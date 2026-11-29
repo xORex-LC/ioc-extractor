@@ -326,7 +326,7 @@ ioc:
         allow-machine-only-formula-preserve: false
     contracts:
       - id: ioc-aggregate-v1
-        version: 1
+        version: 2
         charset: UTF-8
         dialect:
           delimiter: ";"

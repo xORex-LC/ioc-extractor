@@ -5,6 +5,7 @@ import com.iocextractor.application.artifact.DocumentPreparationSeal;
 import com.iocextractor.application.artifact.ArtifactWritePlan;
 import com.iocextractor.application.artifact.PreparedArtifactRow;
 import com.iocextractor.application.artifact.RoutedArtifactCandidate;
+import com.iocextractor.application.artifact.policy.ArtifactFieldText;
 import com.iocextractor.application.artifact.policy.ArtifactWritePolicy;
 import com.iocextractor.application.port.out.artifact.ArtifactIdentityResolver;
 import com.iocextractor.application.port.out.artifact.DocumentPreparationWorkspace;
@@ -182,7 +183,8 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
         requireOpen();
         if (sealed) { throw new IllegalStateException("Document workspace is sealed"); }
         var policy = Objects.requireNonNull(policies.get(candidate.artifact()), "artifact write policy");
-        byte[] payload = codec.encode(candidate.row());
+        RoutedArtifactCandidate prepared = normalizeOrderedFields(candidate, policy);
+        byte[] payload = codec.encode(prepared.row());
         long ordinal = ++candidateOrdinal;
         try {
             if (replay) {
@@ -195,9 +197,23 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
             candidates.setBoolean(4, eligible);
             candidates.setBoolean(5, retainObservations);
             candidates.executeUpdate();
-            selectCandidate(candidate, policy, ordinal, eligible, retainObservations);
+            selectCandidate(prepared, policy, ordinal, eligible, retainObservations);
             if (ordinal % limits.batchRows() == 0) { connection.commit(); diskCheck.run(); }
         } catch (SQLException failure) { throw storageFailure(failure); }
+    }
+
+    private RoutedArtifactCandidate normalizeOrderedFields(RoutedArtifactCandidate candidate,
+                                                           ArtifactWritePolicy policy) {
+        var row = candidate.row();
+        var template = row.template();
+        for (String field : policy.fields().keySet()) {
+            String value = template.value(field);
+            if (value != null && ArtifactFieldText.isEmpty(value)) {
+                template = template.withValue(field, null);
+            }
+        }
+        return template == row.template() ? candidate : new RoutedArtifactCandidate(candidate.artifact(),
+                new PreparedArtifactRow(template, row.idColumn(), row.orderedFieldPositions()));
     }
 
     private void validateReplayedCandidate(long ordinal, String artifact, byte[] payload,
@@ -226,7 +242,7 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
         }
         String selection = candidate.row().template().value(policy.selectionColumn());
         boolean replace = policy.duplicateSelection() == ArtifactWritePolicy.DuplicateSelection.LAST_NONEMPTY
-                && selection != null && !selection.isBlank();
+                && !ArtifactFieldText.isEmpty(selection);
         var statement = replace ? replaceWinner : keepWinner;
         statement.setString(1, candidate.artifact());
         statement.setString(2, key);

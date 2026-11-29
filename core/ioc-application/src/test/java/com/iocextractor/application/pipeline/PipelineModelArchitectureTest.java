@@ -74,6 +74,9 @@ class PipelineModelArchitectureTest {
         if (java.util.Map.class.equals(type)) {
             return java.util.Map.of();
         }
+        if (java.util.Set.class.equals(type)) {
+            return java.util.Set.of();
+        }
         if (List.class.equals(type)) {
             return List.of();
         }

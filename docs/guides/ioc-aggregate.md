@@ -198,7 +198,7 @@ cross-path precedence; storage owns it in the dataframe DB.
 
 ## Managed import
 
-The production template contains an `ioc-aggregate-v1` contract and
+The production template contains contract `ioc-aggregate-v1` (version 2) and
 `ioc-aggregate-feed` authority while global intake is disabled. The classpath
 defaults have empty import catalogs. Keep the full intended catalog when preparing
 a candidate. Daemon intake requires fixed lifecycle and JDBC stores.
@@ -243,13 +243,10 @@ containing an invalid row. A compound IP+URL row is rejected, not split or joine
 missing rows do not delete existing data. `renew-unchanged: true` permits normal
 lifecycle confirmation. No imported public ID/slot is used for this artifact.
 
-Known limitation (`OPS-14`): an imported whitespace-only `name` is still a VALUE
-cell. It can bypass ordered-field candidate handling and replace an existing name
-through the ordinary `replace-non-null` merge. This violates the intended
-nonblank-name preservation; the current implementation does not guarantee that
-protection for whitespace input. Until fixed, use an empty cell or the configured
-`NULL` token for an absent name, never padding spaces. Keep a nonblank real name
-when supplying attribution. Track remediation in [known issues](../KNOWN-ISSUES.md).
+An empty cell, the configured `NULL` token, or a `name` made up of whitespace
+preserves the stored name during canonical promotion. A new record receives no
+name in these cases. Within one file, `last-nonempty` selects the last row with
+a name containing text. Tabs and nonbreaking spaces alone count as empty.
 
 Preview validates/maps individual rows, not duplicate reduction or active-DB
 matching, and performs no canonical import. The full CLI may initialize storage

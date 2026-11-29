@@ -144,16 +144,18 @@ Keep three identity scopes distinct:
 The shipping `original-document` plan uses original values and
 `observation-selection: retained-observations`. KEEP_FIRST passes the original
 observations admitted by `ioc.pipeline.deduplicate` without grouping mapped
-collisions. With deduplication disabled, repeated prepared rows and their ID
-reservation/provenance behavior remain observable. The lifecycle writer still
-rejects duplicate final keys before reservation; this plan does not conceal
-that limitation ([OUT-3](../KNOWN-ISSUES.md)).
+collisions. In fixed mode, the canonical writer confirms one lifecycle per
+final key and counts each accepted occurrence for its source document. It
+reserves IDs for the full prepared stream and captures every occurrence in
+receipt order. A repeated key whose alternate keys resolve to a different
+active row aborts the artifact transaction. See [storage](storage.md#native-mutation-and-resource-ownership).
 
 `final-key` retains occurrences until mapping and selects KEEP_FIRST winners by
 filled artifact identity. It supports detailed URL -> host/IP collapse.
 LAST_NONEMPTY in either mode examines every relevant occurrence and selects the
-last whole row whose configured selection field is nonblank. If no candidate
-has such a field, document preparation keeps the first candidate for that key;
+last whole row whose configured selection field contains text. It uses the same
+Unicode whitespace rule as [CSV import](dataframe-import.md#cell-presence-merge-and-identity).
+If every candidate has an empty selection field, document preparation keeps the first candidate for that key;
 it does not merge cells from different occurrences. Identity is computed
 **after** preparation; a configured composite key can preserve distinct rows
 with the same IP and different metadata. There is no hard-coded country or IOC
@@ -164,6 +166,8 @@ Policies affect new incoming data; enabling cleanup does not rewrite existing
 canonical records. They expire through their existing TTL. Source registration
 precedes processing and survives retry/restart; ordered mutable fields use that
 durable rank plus occurrence position, independently of completion order.
+Preparation maps a whitespace-only field with `empty: keep-existing` to SQL
+`NULL` on creation. Its empty value supplies no ranked update on an active row.
 The `ioc_aggregate` artifact uses configured carrier identity and ordered
 nonempty `name` updates; it is not synthesized from the other artifact tables.
 

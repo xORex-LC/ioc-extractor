@@ -154,8 +154,8 @@ class GoldenPipelineIT {
     void originalRouteMappedCollisionsPreserveReservationAndProvenanceInBothWritePaths() throws Exception {
         Path root = temporary;
         Path source = root.resolve("input.html");
-        Files.writeString(source, "<html><head><meta charset=\"utf-8\"></head><body><p>БИБ-first</p>"
-                + "<p>same.example same.example</p><p>БИБ-second</p><p>other.example</p></body></html>");
+        Files.writeString(source, "<html><head><meta charset=\"utf-8\"></head><body><p>БИБ-101</p>"
+                + "<p>same.example same.example</p><p>БИБ-202</p><p>other.example</p></body></html>");
         for (boolean lifecycle : List.of(false, true)) {
             for (boolean deduplicate : List.of(false, true)) {
                 Path run = Files.createDirectories(root.resolve(lifecycle + "-" + deduplicate));
@@ -200,29 +200,38 @@ class GoldenPipelineIT {
                     var useCase = context.getBean(ExtractIocsUseCase.class);
                     var command = new ExtractionCommand("original-route-accounting", source, false);
                     int expected = deduplicate ? 2 : 3;
-                    if (lifecycle) {
-                        org.assertj.core.api.Assertions.assertThatThrownBy(() -> useCase.extract(command))
-                                .isInstanceOf(com.iocextractor.diagnostics.DiagnosticException.class)
-                                .hasMessageContaining("Canonical confirmation contains duplicate row key");
-                    } else {
-                        var result = useCase.extract(command);
-                        assertThat(result.extracted()).isEqualTo(3);
-                        assertThat(result.retained()).isEqualTo(expected);
-                    }
+                    var result = useCase.extract(command);
+                    assertThat(result.extracted()).isEqualTo(3);
+                    assertThat(result.retained()).isEqualTo(expected);
                     var data = context.getBean("dataframeStorageDataSource", HikariDataSource.class);
                     try (var connection = data.getConnection(); var statement = connection.createStatement()) {
-                        try (var rows = statement.executeQuery("SELECT COUNT(*) FROM masks")) {
+                        try (var rows = statement.executeQuery("SELECT id, mask, source FROM masks")) {
                             assertThat(rows.next()).isTrue();
-                            assertThat(rows.getLong(1)).isEqualTo(lifecycle ? 0 : 1);
+                            assertThat(rows.getLong("id")).isOne();
+                            assertThat(rows.getString("mask")).isEqualTo("same-key");
+                            assertThat(rows.getString("source")).isEqualTo("БИБ-101");
+                            assertThat(rows.next()).isFalse();
                         }
                         try (var rows = statement.executeQuery("SELECT SUM(occurrences) FROM masks_sources")) {
                             assertThat(rows.next()).isTrue();
-                            assertThat(rows.getLong(1)).isEqualTo(lifecycle ? 0 : expected);
+                            assertThat(rows.getLong(1)).isEqualTo(expected);
                         }
                         try (var rows = statement.executeQuery(
                                 "SELECT next_value FROM artifact_id_allocator WHERE artifact='masks'")) {
                             assertThat(rows.next()).isTrue();
-                            assertThat(rows.getLong(1)).isOne();
+                            assertThat(rows.getLong(1)).isEqualTo(lifecycle ? expected + 1 : 1);
+                        }
+                        if (lifecycle) {
+                            try (var rows = statement.executeQuery(
+                                    "SELECT ordinal, source FROM masks_receipt_rows ORDER BY ordinal")) {
+                                for (int ordinal = 0; ordinal < expected; ordinal++) {
+                                    assertThat(rows.next()).isTrue();
+                                    assertThat(rows.getInt(1)).isEqualTo(ordinal);
+                                    assertThat(rows.getString(2)).isEqualTo(
+                                            ordinal == expected - 1 ? "БИБ-202" : "БИБ-101");
+                                }
+                                assertThat(rows.next()).isFalse();
+                            }
                         }
                     }
                 }

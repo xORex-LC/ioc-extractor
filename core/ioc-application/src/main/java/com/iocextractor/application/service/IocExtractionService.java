@@ -33,6 +33,7 @@ import com.iocextractor.application.port.out.artifact.CanonicalArtifactRepositor
 import com.iocextractor.application.port.out.artifact.ArtifactIdentityResolver;
 import com.iocextractor.application.port.out.artifact.DocumentProcessingPlan;
 import com.iocextractor.application.artifact.policy.ArtifactWritePolicy;
+import com.iocextractor.application.artifact.DocumentObservationSelection;
 import com.iocextractor.application.port.out.artifact.lifecycle.CanonicalArtifactWriter;
 import com.iocextractor.application.port.out.observability.PipelineDecisionTracer;
 import com.iocextractor.domain.attribute.SourceAttributor;
@@ -50,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Application core: the ETL pipeline expressed against ports only.
@@ -331,7 +333,18 @@ public final class IocExtractionService implements ExtractIocsUseCase {
                 settings.deduplicate(), diagnostics, settings.maxDiagnosticsPerRun()));
         return prepared.then(new WriteArtifactsStage(
                 components.repository(), components.lifecycleWriter(),
-                components.identityResolver(), components.projection(), diagnostics));
+                components.identityResolver(), components.projection(), diagnostics,
+                retainedObservationArtifacts(components, settings)));
+    }
+
+    private static Set<String> retainedObservationArtifacts(Components components, Settings settings) {
+        if (settings.documentPlan().observationSelection() != DocumentObservationSelection.RETAINED_OBSERVATIONS) {
+            return Set.of();
+        }
+        return components.preparers().stream().map(ArtifactPreparer::name)
+                .filter(name -> settings.writePolicies().getOrDefault(name, ArtifactWritePolicy.keepFirst())
+                        .duplicateSelection() == ArtifactWritePolicy.DuplicateSelection.KEEP_FIRST)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** Ports that define one extraction pipeline without choosing its routing policy. */

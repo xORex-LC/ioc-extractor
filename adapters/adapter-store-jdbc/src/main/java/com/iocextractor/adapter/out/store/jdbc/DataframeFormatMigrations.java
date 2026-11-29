@@ -36,6 +36,9 @@ public final class DataframeFormatMigrations {
     private static final String V13 =
             "com/iocextractor/adapter/out/store/jdbc/dataframe/v13__document_commit_proof.sql";
 
+    private static final String V14 =
+            "com/iocextractor/adapter/out/store/jdbc/dataframe/v14__retained_confirmation_rows.sql";
+
     private DataframeFormatMigrations() {
     }
 
@@ -53,7 +56,9 @@ public final class DataframeFormatMigrations {
                 new SqliteSchemaMigration(10, "registered observation order", resource(V10)),
                 new SqliteSchemaMigration(11, "ordered field provenance", resource(V11)),
                 new SqliteSchemaMigration(12, "accepted import warnings", resource(V12)),
-                new SqliteSchemaMigration(13, "document commit proof", resource(V13)));
+                new SqliteSchemaMigration(13, "document commit proof", resource(V13)),
+                new SqliteSchemaMigration(14, "retained confirmation rows", resource(V14),
+                        JdbcReceiptRowMigration::apply));
     }
 
     private static String resource(String name) {

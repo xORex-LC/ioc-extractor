@@ -39,12 +39,11 @@ See the [fetch cutover](../../../../../../../../../../../../docs/guides/remote-s
 
 [SqliteUserVersionSchemaMigrator](../../../../../../../../java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java)
 requires contiguous versions from one, skips applied versions and refuses a
-database newer than its target. Each version's SQL and user_version advance are
-intended to commit together; separate versions and the two database roles do not
-form one transaction. SQL failures have a rollback path. Unchecked/Error exits
-currently have a demonstrated partial-DDL gap:
-[OPS-15](../../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-15). A failed migration
-must not be assumed to have left schema/version unchanged.
+database newer than its target. Each version commits its SQL, catalog-dependent
+step and user_version together. The two database roles and separate versions
+have independent transactions. SQL, unchecked exceptions and Error exits
+before commit roll back before auto-commit is restored. Applied diagnostics
+run after commit.
 
 Scripts use a simple semicolon splitter after line-comment removal. Do not add
 trigger/BEGIN-END blocks or semicolons inside literals without replacing that
@@ -55,8 +54,7 @@ Never lower user_version to force an incompatible binary to open a database.
 
 The [migration suite](../../../../../../../../../test/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigratorIT.java)
 checks ordered application, current-version skip, supported upgrade preservation,
-SQL rollback and downgrade refusal. It does not currently cover OPS-15's
-unchecked/Error rollback gap. Configured artifact reconciliation has its own
-tests. See [the other database family](../dataframe/README.md), the
+SQL rollback and downgrade refusal. The dataframe v14 upgrade suite also
+checks unchecked and Error rollback while rebuilding receipt tables. See [the other database family](../dataframe/README.md), the
 [production package](../../../../../../../../java/com/iocextractor/adapter/out/store/jdbc/README.md) and
 [storage capability](../../../../../../../../../../../../docs/dev/storage.md) for ownership/recovery.

@@ -31,7 +31,7 @@ ID и перенесите результат со свидетельствам�
 его ID строчными буквами, например `KNOWN-ISSUES.md#ops-11`.
 
 Сначала устраняйте возможную потерю/пропуск входа и несогласованную активацию
-([OPS-12](#ops-12), [OPS-14](#ops-14), [OPS-15](#ops-15)),
+([OPS-12](#ops-12)),
 параллельно рассматривая безопасность [SRC-3](#src-3). Затем — отказы повторов/
 статуса и оставшуюся ресурсную/эксплуатационную квалификацию. Новое обогащение,
 форматы и инструменты не заменяют эту работу.
@@ -54,33 +54,12 @@ ID и перенесите результат со свидетельствам�
 <a id="out-3"></a>
 ### OUT-3 — Коллизии конечных ключей legacy-маршрута с fixed lifecycle
 
-**Open · владелец: processing/canonical writer.** Подготовка legacy KEEP_FIRST
-сохраняет принятые mapped rows. При активном lifecycle повтор конечного ключа
-может дать `SINK.WRITE_FAILED` до резервирования ID/commit: например, при
-выключенном pipeline dedup или разных retained IOC, отображённых в один ключ.
-Без lifecycle действуют прежние canonical uniqueness/provenance keep-first.
-
-Закрытие: контракт подтверждения lifecycle для повторов либо проверяемое
-ограничение конфигурации. Раннее схлопывание не должно молча менять резервирование,
-occurrences или provenance. Регрессия
-`GoldenPipelineIT.originalRouteMappedCollisionsPreserveReservationAndProvenanceInBothWritePaths`
-фиксирует текущее ограничение. См. [обработку](../dev/ru/processing.md).
-
-<a id="ops-14"></a>
-### OPS-14 — Импортируемое поле из пробелов обходит ordered guard
-
-**Open · владелец: managed import/canonical field mutation.** В
-`JdbcCanonicalImportWriter` пустой VALUE не считается ordered candidate, но обычный
-merge всё же может его записать. Воспроизведение packaged local daemon со штатным
-`ioc-aggregate-v1` заменило `Feed-A` тремя пробелами, сохранив четыре carrier-строки;
-ранг field-origin не изменился. В этой ветке обходятся ожидаемое сохранение
-прежнего значения и полномочия упорядоченного обновления поля.
-
-Для отсутствующего имени используйте пустую CSV-ячейку/NULL, не пробелы;
-preview не гарантирует результат merge. Закрытие: единая blank-политика до обычной
-мутации и тесты nonblank/blank/NULL, обоих порядков регистрации, новых/активных
-lifecycle и реального aggregate import. См. [эксплуатацию aggregate](../guides/ru/ioc-aggregate.md)
-и [import writer](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java).
+**Исправлено · владелец: processing/canonical writer.** Режим fixed принимает
+повторы итоговых ключей при KEEP_FIRST с сохранением наблюдений, подтверждает
+один жизненный цикл на ключ и учитывает все принятые вхождения. Квитанция
+воспроизводит их в исходном порядке. Конфликт с другой активной записью
+откатывает транзакцию артефакта. Миграция dataframe v14 сохраняет существующие
+типизированные квитанции. См. [хранилище](../dev/ru/storage.md).
 
 ## Дефекты sync, статуса и развёртывания
 
@@ -123,27 +102,12 @@ CLI не разделяет полосу демона. Закрытие: ато�
 <a id="ops-15"></a>
 ### OPS-15 — Unchecked-сбой миграции может зафиксировать часть DDL
 
-**Решение по релизу, 2026-11-17:** владелец перенёс исправление за пределы
-0.3.0. Дефект остаётся открытым; согласованный backup/restore и описанная ниже
-обработка нештатного отказа сохраняются. Отсрочка не доказывает атомарность миграций.
-
-**Открыто · владелец: миграции SQLite schema.** `SqliteUserVersionSchemaMigrator.apply`
-откатывает `SQLException`, но в `finally` восстанавливает auto-commit без
-безусловного rollback guard. На соединении с обычным исходным auto-commit
-unchecked-исключение или Error между DDL statements может зафиксировать предыдущие
-statements при неизменном `user_version`. Локальный fault-injection probe
-2026-11-12 на файловой SQLite выбросил `AssertionError` перед вторым CREATE:
-первая таблица сохранилась при версии ноль. Дефект касается обоих каталогов
-миграций; более сильный cleanup-контракт canonical writers на него не распространяется.
-
-После нештатного сбоя миграции сохраните и проверьте schema/version evidence,
-перед повтором восстановите согласованную резервную копию; не снижайте
-`user_version` и не считайте неуспешную версию гарантированно свободной от изменений.
-Закрытие требует rollback-before-restore для любого неуспешного pre-commit выхода,
-сохранения исходной/suppressed ошибки и регрессий для SQL, unchecked и Error paths.
-Сбой observer после commit должен оставаться отличимым от rollback. См.
-[мигратор](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java)
-и [storage adapter](../../adapters/adapter-store-jdbc/README.md).
+**Исправлено для версионируемых миграций · владелец: SQLite schema migration.**
+Для миграции OUT-3 общий мигратор получил откат при `SQLException`, unchecked
+исключении и `Error` до восстановления auto-commit. Версия и DDL фиксируются
+одной транзакцией. Диагностика об успешной миграции публикуется после транзакции.
+Исходный случай частичной фиксации наблюдался 12 ноября 2026 года.
+См. [мигратор](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java).
 
 ## Ресурсы, безопасность и квалификация цели
 
@@ -566,6 +530,7 @@ pilots и рассмотренной политики. Differential analysis р�
 | <a id="ops-1"></a>OPS-1 | `closed` | Исходная проверка нескольких/новых файлов покрыта записанным intake 100 DOCX; deterministic running-daemon/watch тесты заново прошли 2026-11-07. Полный polling по умолчанию, watcher — ускоритель. Multi-endpoint identity/landing остаются OPS-12. [тесты демона](../../bootstrap/ioc-app/src/test/java/com/iocextractor/DaemonIngestE2EIT.java) [история batch](../dev/ru/native-capacity.md) |
 | <a id="ops-11"></a>OPS-11 | `closed` | ID источника входит в ключ детектора, in-flight и JDBC. Равные метаданные с параллельных endpoint дают отдельные файлы. Миграция v17 удаляет прежнюю историю без ID источника и сохраняет записи с ID. [Регрессия с перезапуском](../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) · [Переход](../guides/ru/remote-storage-sync.md#переход-с-прежнего-журнала-fetch) |
 | <a id="ops-13"></a>OPS-13 | `closed` | Локальное развёртывание держит unit и оба CLI-скрипта в staging до успешной проверки. При сбое активации восстанавливаются активная ссылка и предыдущие файлы. После попытки запуска восстанавливается снимок остановленных баз из этой попытки. [Регрессия активации](../../packaging/tests/deploy-local-activation-test.sh) · [Ручное восстановление](../guides/ru/deployment.md#ручной-application-rollback) |
+| <a id="ops-14"></a>OPS-14 | `closed` | Отсутствие, явный NULL и пробельная строка сохраняют значение и происхождение упорядоченного поля. CSV и документы используют одно правило пустоты для `last-nonempty`. Запечатанные стадии v2/v3 сохраняют выбранные строки. [Контракт SQLite](../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java) · [Семантика импорта](../dev/ru/dataframe-import.md) |
 | <a id="obs-d1"></a>OBS-D1 | `closed` | Диагностики ADR-0017, bounded outcomes, exactly-once runner delivery и prepare→checkpoint→commit; producer ratchet пуст. [наблюдаемость](../dev/ru/observability.md) |
 | <a id="obs-d3"></a>OBS-D3 | `closed` | Локальные scalar fields события передаются типизированными SLF4J key/value; ambient correlation принадлежит MDC. Boot 4 encoder сохраняет контракт. [наблюдаемость](../dev/ru/observability.md) |
 | <a id="obs-1"></a>OBS-1 | `closed` | Шесть severity→log-level описаны/проверены, включая FATAL/ERROR→error. [наблюдаемость](../dev/ru/observability.md) |

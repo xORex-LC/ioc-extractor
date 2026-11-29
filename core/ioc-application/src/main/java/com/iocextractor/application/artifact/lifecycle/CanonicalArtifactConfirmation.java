@@ -19,6 +19,7 @@ import java.util.Objects;
  * @param records identity-resolved prepared records
  * @param registration durable dataframe admission, when present
  * @param documentWrite identity of the admitted document plan, when present
+ * @param rowSelection whether the prepared stream may repeat a final key
  */
 public record CanonicalArtifactConfirmation(ObservationId observationId,
                                             String sourceKey,
@@ -27,7 +28,11 @@ public record CanonicalArtifactConfirmation(ObservationId observationId,
                                             List<String> header,
                                             RowSource<CanonicalRecordConfirmation> records,
                                             RegisteredObservation registration,
-                                            DocumentWriteIdentity documentWrite) {
+                                            DocumentWriteIdentity documentWrite,
+                                            RowSelection rowSelection) {
+
+    /** Whether preparation selected unique final keys or retained every accepted occurrence. */
+    public enum RowSelection { UNIQUE_KEYS, RETAINED_OBSERVATIONS }
 
     /** Copies metadata; the writer validates streamed rows before reserving identities. */
     public CanonicalArtifactConfirmation {
@@ -37,6 +42,7 @@ public record CanonicalArtifactConfirmation(ObservationId observationId,
         artifactName = requireText(artifactName, "artifactName");
         header = List.copyOf(Objects.requireNonNull(header, "header"));
         Objects.requireNonNull(records, "records");
+        Objects.requireNonNull(rowSelection, "rowSelection");
         if (documentWrite != null && (!documentWrite.lifecycleActive()
                 || !documentWrite.registration().equals(registration)
                 || !observationId.equals(documentWrite.registration().observationId())
@@ -47,6 +53,15 @@ public record CanonicalArtifactConfirmation(ObservationId observationId,
         if (header.isEmpty()) {
             throw new IllegalArgumentException("Artifact header must not be empty");
         }
+    }
+
+    /** Creates a command whose prepared rows must have distinct final keys. */
+    public CanonicalArtifactConfirmation(ObservationId observationId, String sourceKey,
+            ConfirmationReceiptContext receipt, String artifactName, List<String> header,
+            RowSource<CanonicalRecordConfirmation> records, RegisteredObservation registration,
+            DocumentWriteIdentity documentWrite) {
+        this(observationId, sourceKey, receipt, artifactName, header, records, registration,
+                documentWrite, RowSelection.UNIQUE_KEYS);
     }
 
     public CanonicalArtifactConfirmation(ObservationId observationId, String sourceKey,

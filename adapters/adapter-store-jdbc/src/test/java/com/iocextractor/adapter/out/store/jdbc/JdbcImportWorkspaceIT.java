@@ -109,6 +109,10 @@ class JdbcImportWorkspaceIT {
                 .isInstanceOfSatisfying(ImportWorkspaceException.class,
                         failure -> assertThat(failure.reason()).isEqualTo(
                                 ImportWorkspaceException.Reason.STAGE_INTEGRITY_FAILED));
+        assertThatThrownBy(() -> workspace.adoptSealed(command.deliveryId(), command.snapshot(), command.contract()))
+                .isInstanceOfSatisfying(ImportWorkspaceException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(
+                                ImportWorkspaceException.Reason.STAGE_INTEGRITY_FAILED));
     }
 
     @Test
@@ -123,6 +127,7 @@ class JdbcImportWorkspaceIT {
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + sealedFile());
              var statement = connection.createStatement()) {
             statement.execute("DROP TABLE stage_row_warning");
+            statement.execute("ALTER TABLE stage_input_row DROP COLUMN selection_nonempty");
             statement.execute("PRAGMA user_version=2");
             statement.execute("""
                     UPDATE stage_meta SET schema_version=2,
@@ -241,6 +246,9 @@ class JdbcImportWorkspaceIT {
                     "name", ImportCell.nullValue(), "ip", ImportCell.value("192.0.2.2"))));
             writer.append(row(6, "key-b", Map.of(
                     "name", ImportCell.value("   "), "ip", ImportCell.value("192.0.2.2"))));
+            writer.append(row(7, "key-a", Map.of(
+                    "name", ImportCell.value(" \t\u00A0\u202F"), "ip", ImportCell.value("192.0.2.1"))));
+            writer.append(row(8, "key-b", Map.of("ip", ImportCell.value("192.0.2.2"))));
             stage = writer.seal();
         }
 
@@ -259,7 +267,7 @@ class JdbcImportWorkspaceIT {
         assertThat(queryLong("""
                 SELECT COUNT(*) FROM stage_row_error
                 WHERE diagnostic_code = 'IMPORT.DUPLICATE_IGNORED'
-                """)).isEqualTo(3);
+                """)).isEqualTo(5);
     }
 
     @Test

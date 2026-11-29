@@ -282,7 +282,7 @@ class DataframeImportRuntimeConfiguration {
         return new DataframeImportRowMapper(
                 transforms, validators,
                 new CanonicalArtifactKeyResolver(appConfig.artifactIdentityDefinitions(properties)),
-                processed);
+                processed, ArtifactPolicyCatalog.compile(properties));
     }
 
     @Bean

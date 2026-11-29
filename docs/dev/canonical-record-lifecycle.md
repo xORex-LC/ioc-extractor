@@ -170,7 +170,10 @@ admission and remain burned on failure or unused worst-case reservation.
 Mutation, provenance, lifecycle and receipt effects then commit together in the
 owning artifact transaction; there is no alternate mutation database or
 effect-journal backend. Private source/row preparation is described in
-[processing](processing.md).
+[processing](processing.md). Retained KEEP_FIRST observations reserve for each
+prepared row, including repeats. Confirmation creates, renews or restarts a
+lifecycle once per final key and records every accepted occurrence. The same
+committed observation reuses its outcome without renewing again.
 
 ## Extending the policy
 
