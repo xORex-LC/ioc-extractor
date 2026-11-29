@@ -274,7 +274,7 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
             if (missing.contains(artifact.artifactName())) {
                 canonical.writer().confirm(new CanonicalArtifactConfirmation(context.observationId(), context.sourceKey(),
                         context.receipt(), artifact.artifactName(), artifact.header(), artifact.records(),
-                        command.registration(), identity));
+                        command.registration(), identity, artifact.rowSelection()));
             }
         }
     }

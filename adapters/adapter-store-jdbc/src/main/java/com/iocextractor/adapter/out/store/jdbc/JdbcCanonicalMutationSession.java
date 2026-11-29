@@ -100,16 +100,9 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
 
         List<CanonicalKeyMaterial> matchKeys =
                 keyResolver.matchKeysOf(schema.artifactName(), incoming);
-        CanonicalMatchPlan plan = matchPlanner.plan(
-                List.of(new CanonicalMatchRequest("ordinary", matchKeys))).getFirst();
-        if (plan.cardinality() == CanonicalMatchCardinality.MULTIPLE) {
-            throw new IocExtractorException("Multiple active canonical matches for artifact: "
-                    + schema.artifactName());
-        }
-
-        var exactCandidate = plan.exactCandidate();
-        Optional<StoredLifecycle> stored = exactCandidate.isPresent()
-                ? Optional.of(loadStored(exactCandidate.orElseThrow().canonicalRowId()))
+        var candidate = ordinaryMatch(matchKeys).exactCandidate();
+        Optional<StoredLifecycle> stored = candidate.isPresent()
+                ? Optional.of(loadStored(candidate.orElseThrow().canonicalRowId()))
                 : findStored(recordKey.value());
         if (stored.isEmpty()) {
             long rowId = insertActive(sourceKey, incoming, recordKey,
@@ -122,21 +115,7 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
 
         StoredLifecycle current = stored.orElseThrow();
         if (current.validUntilEpochMs() > epochMillis(asOf)) {
-            var resolution = orderedFields.resolveLifecycle(
-                    statements, schema.artifactName(), current.lifecycleId(), current.publicRow(),
-                    confirmation.preparedRow(), registration);
-            if (resolution.publicChanged()) {
-                updatePublicRow(current.rowId(), resolution.finalRow(),
-                        List.copyOf(resolution.publicChangedFields()));
-            }
-            renewActive(sourceKey, current);
-            replaceAliases(current.rowId(), current.lifecycleId(), resolution.finalRow());
-            CanonicalRecordMutationKind kind = resolution.publicChanged()
-                    ? CanonicalRecordMutationKind.UPDATED
-                    : CanonicalRecordMutationKind.TTL_CONFIRMED;
-            return new CanonicalRecordMutationOutcome(
-                    kind, current.rowId(), current.lifecycleId(),
-                    resolution.publicChangedFields(), Set.of(), resolution.metadataChanged());
+            return updateFromObservation(sourceKey, current, confirmation.preparedRow(), registration, true);
         }
 
         lifecycleArchive.archiveAndDelete(connection, schema, current.rowId(), asOf);
@@ -146,6 +125,50 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
                 confirmation.preparedRow(), registration);
         replaceAliases(rowId, lifecycleId.value(), matchKeys);
         return outcome(CanonicalRecordMutationKind.RESTARTED, rowId, lifecycleId.value());
+    }
+
+    /** Applies a later occurrence to the already confirmed target within the same transaction. */
+    CanonicalRecordMutationOutcome repeat(String sourceKey, CanonicalRecordConfirmation confirmation,
+                                           long rowId, RegisteredObservation registration) throws SQLException {
+        var prepared = confirmation.preparedRow();
+        var candidate = ordinaryMatch(keyResolver.matchKeysOf(schema.artifactName(), prepared.template()))
+                .exactCandidate();
+        if (candidate.isPresent() && candidate.orElseThrow().canonicalRowId() != rowId) {
+            throw new IocExtractorException("Retained confirmation matches another active record for artifact: "
+                    + schema.artifactName());
+        }
+        // The target was confirmed with this transaction's fixed asOf under write ownership.
+        return updateFromObservation(sourceKey, loadStored(rowId), prepared, registration, false);
+    }
+
+    private CanonicalMatchPlan ordinaryMatch(List<CanonicalKeyMaterial> keys) throws SQLException {
+        var plan = matchPlanner.plan(List.of(new CanonicalMatchRequest("ordinary", keys))).getFirst();
+        if (plan.cardinality() == CanonicalMatchCardinality.MULTIPLE) {
+            throw new IocExtractorException("Multiple active canonical matches for artifact: "
+                    + schema.artifactName());
+        }
+        return plan;
+    }
+
+    private CanonicalRecordMutationOutcome updateFromObservation(String sourceKey, StoredLifecycle current,
+            PreparedArtifactRow prepared, RegisteredObservation registration, boolean renew) throws SQLException {
+        var resolution = orderedFields.resolveLifecycle(statements, schema.artifactName(), current.lifecycleId(),
+                current.publicRow(), prepared, registration);
+        if (resolution.publicChanged()) {
+            updatePublicRow(current.rowId(), resolution.finalRow(), List.copyOf(resolution.publicChangedFields()));
+        }
+        if (renew) {
+            renewActive(sourceKey, current);
+        } else {
+            recordSource(current.rowId(), sourceKey, asOf.value().toString());
+        }
+        if (renew || resolution.publicChanged()) {
+            replaceAliases(current.rowId(), current.lifecycleId(), resolution.finalRow());
+        }
+        var kind = resolution.publicChanged() ? CanonicalRecordMutationKind.UPDATED
+                : CanonicalRecordMutationKind.TTL_CONFIRMED;
+        return new CanonicalRecordMutationOutcome(kind, current.rowId(), current.lifecycleId(),
+                resolution.publicChangedFields(), Set.of(), resolution.metadataChanged());
     }
 
     /** Applies a pre-resolved import patch and records its source occurrence. */

@@ -26,6 +26,10 @@ public final class JdbcCanonicalMutationEngine {
     private final JdbcLifecycleArchive lifecycleArchive;
     private final JdbcOrderedFieldStore orderedFields;
 
+    CanonicalArtifactKeyResolver keyResolver() {
+        return keyResolver;
+    }
+
     /** Creates a kernel for one immutable schema and key catalog. */
     public JdbcCanonicalMutationEngine(javax.sql.DataSource dataSource,
                                        List<DataframeArtifactSchema> schemas,

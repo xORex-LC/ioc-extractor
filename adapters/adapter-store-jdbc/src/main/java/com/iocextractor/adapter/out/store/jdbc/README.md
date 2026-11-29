@@ -29,7 +29,7 @@ Java package, not separate Maven modules or new layer boundaries.
 | [SqliteSynchronousMode.java](SqliteSynchronousMode.java) | SQLite `PRAGMA synchronous` modes ordered by durability strength |
 | [SqliteTempStore.java](SqliteTempStore.java) | SQLite `PRAGMA temp_store` values |
 | [SqliteTuningPreset.java](SqliteTuningPreset.java) | Host-tunable SQLite performance presets. Correctness PRAGMAs are not part of the preset surface and are fixed by `SqlitePragmaPolicy` |
-| [SqliteUserVersionSchemaMigrator.java](SqliteUserVersionSchemaMigrator.java) | Apply explicitly cataloged versions using user_version; unchecked rollback gap is OPS-15 |
+| [SqliteUserVersionSchemaMigrator.java](SqliteUserVersionSchemaMigrator.java) | Apply explicitly cataloged versions using user_version and rollback before restoring auto-commit |
 | [JdbcSql.java](JdbcSql.java) | Shared, grammar-safe SQL construction primitives for the JDBC adapter |
 | [JdbcStorageHealth.java](JdbcStorageHealth.java) | Snapshot returned by `JdbcStorageHealthProbe`. It is intentionally a storage VO, not an Actuator type, so bootstrap remains the only web/Actuator integration point |
 | [JdbcStorageHealthProbe.java](JdbcStorageHealthProbe.java) | Connectivity, foreign keys, WAL and quick_check observation; returns a VO without Actuator |
@@ -167,7 +167,7 @@ and active-row decisions. They reserve non-reusable IDs independently before
 canonical ownership, and roll back before restoring pooled auto-commit on
 unsuccessful work. An explicit commit remains durable if later observation or
 cleanup fails; receipts decide replay. This strong cleanup contract belongs to
-those writers, not every helper: [OPS-15](../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-15) records the migrator's partial-DDL unchecked-failure path.
+those writers and the versioned format migrator.
 
 `JdbcStatementScope` caches at most 32 statements per thread-confined scope.
 Leases clear parameters/batches, while the scope owns statement close. Match and

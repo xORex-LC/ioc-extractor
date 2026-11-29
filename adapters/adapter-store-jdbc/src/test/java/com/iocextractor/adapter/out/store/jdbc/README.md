@@ -60,11 +60,9 @@ power-loss durability, an entire deployment or total process memory. Some normal
 tests use large deterministic datasets; that does not turn an ordinary gate into
 the separate reference-load profile or close ING-15/OUT-4 acceptance.
 
-Migration tests currently demonstrate SQL-exception rollback, not universal
-unchecked/Error atomicity. [OPS-15](../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-15)
-records the reproduced partial-DDL defect. NULL import-status and fetch-namespace
-issues also remain open. A green TCK/gate is evidence for its exercised scope,
-not proof that every ledger field or failure window is correct.
+Migration tests cover SQL and unchecked pre-commit failure, including Error,
+during the typed receipt rebuild. The version and old receipt contents survive
+those failures. NULL import-status and concurrent fetch landing remain open.
 
 ## Verification and related docs
 

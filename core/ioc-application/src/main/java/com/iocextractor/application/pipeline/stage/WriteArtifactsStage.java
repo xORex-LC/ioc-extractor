@@ -41,6 +41,7 @@ public final class WriteArtifactsStage implements Stage<PreparedArtifacts, Artif
     private final ArtifactIdentityResolver identityResolver;
     private final ArtifactProjection projection;
     private final DiagnosticFactory diagnosticFactory;
+    private final Set<String> retainedObservationArtifacts;
 
     /**
      * Creates the stage.
@@ -61,6 +62,17 @@ public final class WriteArtifactsStage implements Stage<PreparedArtifacts, Artif
                                ArtifactIdentityResolver identityResolver,
                                ArtifactProjection projection,
                                DiagnosticFactory diagnosticFactory) {
+        this(repository, lifecycleWriter, identityResolver, projection, diagnosticFactory, Set.of());
+    }
+
+    /** Creates a writer stage with the artifact names that admit repeated prepared keys. */
+    public WriteArtifactsStage(CanonicalArtifactRepository repository,
+                               CanonicalArtifactWriter lifecycleWriter,
+                               ArtifactIdentityResolver identityResolver,
+                               ArtifactProjection projection,
+                               DiagnosticFactory diagnosticFactory,
+                               Set<String> retainedObservationArtifacts) {
+        this.retainedObservationArtifacts = Set.copyOf(retainedObservationArtifacts);
         this.repository = Objects.requireNonNull(repository, "repository");
         this.lifecycleWriter = lifecycleWriter;
         this.identityResolver = identityResolver;
@@ -171,7 +183,9 @@ public final class WriteArtifactsStage implements Stage<PreparedArtifacts, Artif
                 plan.artifactName(),
                 plan.header(),
                 records,
-                registration, identity));
+                registration, identity, retainedObservationArtifacts.contains(plan.artifactName())
+                        ? CanonicalArtifactConfirmation.RowSelection.RETAINED_OBSERVATIONS
+                        : CanonicalArtifactConfirmation.RowSelection.UNIQUE_KEYS));
         return new WriteOutcome(result.publicRowsInserted(), result.publicRowsChanged() > 0);
     }
 

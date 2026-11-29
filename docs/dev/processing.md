@@ -144,10 +144,11 @@ Keep three identity scopes distinct:
 The shipping `original-document` plan uses original values and
 `observation-selection: retained-observations`. KEEP_FIRST passes the original
 observations admitted by `ioc.pipeline.deduplicate` without grouping mapped
-collisions. With deduplication disabled, repeated prepared rows and their ID
-reservation/provenance behavior remain observable. The lifecycle writer still
-rejects duplicate final keys before reservation; this plan does not conceal
-that limitation ([OUT-3](../KNOWN-ISSUES.md)).
+collisions. In fixed mode, the canonical writer confirms one lifecycle per
+final key and counts each accepted occurrence for its source document. It
+reserves IDs for the full prepared stream and captures every occurrence in
+receipt order. A repeated key whose alternate keys resolve to a different
+active row aborts the artifact transaction. See [storage](storage.md#native-mutation-and-resource-ownership).
 
 `final-key` retains occurrences until mapping and selects KEEP_FIRST winners by
 filled artifact identity. It supports detailed URL -> host/IP collapse.

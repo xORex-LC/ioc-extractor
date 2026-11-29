@@ -31,7 +31,7 @@ ID и перенесите результат со свидетельствам�
 его ID строчными буквами, например `KNOWN-ISSUES.md#ops-11`.
 
 Сначала устраняйте возможную потерю/пропуск входа и несогласованную активацию
-([OPS-12](#ops-12), [OPS-14](#ops-14), [OPS-15](#ops-15)),
+([OPS-12](#ops-12), [OPS-14](#ops-14)),
 параллельно рассматривая безопасность [SRC-3](#src-3). Затем — отказы повторов/
 статуса и оставшуюся ресурсную/эксплуатационную квалификацию. Новое обогащение,
 форматы и инструменты не заменяют эту работу.
@@ -54,17 +54,12 @@ ID и перенесите результат со свидетельствам�
 <a id="out-3"></a>
 ### OUT-3 — Коллизии конечных ключей legacy-маршрута с fixed lifecycle
 
-**Open · владелец: processing/canonical writer.** Подготовка legacy KEEP_FIRST
-сохраняет принятые mapped rows. При активном lifecycle повтор конечного ключа
-может дать `SINK.WRITE_FAILED` до резервирования ID/commit: например, при
-выключенном pipeline dedup или разных retained IOC, отображённых в один ключ.
-Без lifecycle действуют прежние canonical uniqueness/provenance keep-first.
-
-Закрытие: контракт подтверждения lifecycle для повторов либо проверяемое
-ограничение конфигурации. Раннее схлопывание не должно молча менять резервирование,
-occurrences или provenance. Регрессия
-`GoldenPipelineIT.originalRouteMappedCollisionsPreserveReservationAndProvenanceInBothWritePaths`
-фиксирует текущее ограничение. См. [обработку](../dev/ru/processing.md).
+**Исправлено · владелец: processing/canonical writer.** Режим fixed принимает
+повторы итоговых ключей при KEEP_FIRST с сохранением наблюдений, подтверждает
+один жизненный цикл на ключ и учитывает все принятые вхождения. Квитанция
+воспроизводит их в исходном порядке. Конфликт с другой активной записью
+откатывает транзакцию артефакта. Миграция dataframe v14 сохраняет существующие
+типизированные квитанции. См. [хранилище](../dev/ru/storage.md).
 
 <a id="ops-14"></a>
 ### OPS-14 — Импортируемое поле из пробелов обходит ordered guard
@@ -123,27 +118,12 @@ CLI не разделяет полосу демона. Закрытие: ато�
 <a id="ops-15"></a>
 ### OPS-15 — Unchecked-сбой миграции может зафиксировать часть DDL
 
-**Решение по релизу, 2026-11-17:** владелец перенёс исправление за пределы
-0.3.0. Дефект остаётся открытым; согласованный backup/restore и описанная ниже
-обработка нештатного отказа сохраняются. Отсрочка не доказывает атомарность миграций.
-
-**Открыто · владелец: миграции SQLite schema.** `SqliteUserVersionSchemaMigrator.apply`
-откатывает `SQLException`, но в `finally` восстанавливает auto-commit без
-безусловного rollback guard. На соединении с обычным исходным auto-commit
-unchecked-исключение или Error между DDL statements может зафиксировать предыдущие
-statements при неизменном `user_version`. Локальный fault-injection probe
-2026-11-12 на файловой SQLite выбросил `AssertionError` перед вторым CREATE:
-первая таблица сохранилась при версии ноль. Дефект касается обоих каталогов
-миграций; более сильный cleanup-контракт canonical writers на него не распространяется.
-
-После нештатного сбоя миграции сохраните и проверьте schema/version evidence,
-перед повтором восстановите согласованную резервную копию; не снижайте
-`user_version` и не считайте неуспешную версию гарантированно свободной от изменений.
-Закрытие требует rollback-before-restore для любого неуспешного pre-commit выхода,
-сохранения исходной/suppressed ошибки и регрессий для SQL, unchecked и Error paths.
-Сбой observer после commit должен оставаться отличимым от rollback. См.
-[мигратор](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java)
-и [storage adapter](../../adapters/adapter-store-jdbc/README.md).
+**Исправлено для версионируемых миграций · владелец: SQLite schema migration.**
+Для миграции OUT-3 общий мигратор получил откат при `SQLException`, unchecked
+исключении и `Error` до восстановления auto-commit. Версия и DDL фиксируются
+одной транзакцией. Диагностика об успешной миграции публикуется после транзакции.
+Исходный случай частичной фиксации наблюдался 12 ноября 2026 года.
+См. [мигратор](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java).
 
 ## Ресурсы, безопасность и квалификация цели
 

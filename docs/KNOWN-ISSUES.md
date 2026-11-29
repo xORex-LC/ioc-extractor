@@ -29,7 +29,7 @@ and move the outcome and evidence to the archive. Link to an item with its lower
 ID anchor, for example `KNOWN-ISSUES.md#ops-11`.
 
 Address possible lost/skipped input and inconsistent activation first
-([OPS-12](#ops-12), [OPS-14](#ops-14), [OPS-15](#ops-15)),
+([OPS-12](#ops-12), [OPS-14](#ops-14)),
 alongside the security disposition in [SRC-3](#src-3). Then address retry/status
 failures and outstanding resource/deployment qualification. New enrichment,
 formats and tooling options do not replace this operational work.
@@ -52,17 +52,11 @@ manual reconciliation during cutover. See
 <a id="out-3"></a>
 ### OUT-3 — Legacy mapped-key collisions with fixed lifecycle
 
-**Open · owner: processing/canonical writer.** Legacy KEEP_FIRST preparation retains
-accepted mapped rows. With lifecycle active, duplicate final keys can produce
-`SINK.WRITE_FAILED` before ID reservation/commit: for example with pipeline dedup
-disabled, or distinct retained IOC values mapping to one key. Without lifecycle,
-canonical uniqueness/provenance use the existing keep-first path.
-
-Close by defining lifecycle confirmation of duplicates or a validated configuration
-restriction. Collapsing rows early must not silently change reservation,
-occurrences or provenance. The regression
-`GoldenPipelineIT.originalRouteMappedCollisionsPreserveReservationAndProvenanceInBothWritePaths`
-pins the current limitation. See [processing](dev/processing.md).
+**Fixed · owner: processing/canonical writer.** Fixed lifecycle accepts repeated
+mapped keys in retained KEEP_FIRST observations. It confirms one lifecycle per
+key, records all accepted occurrences and replays them in receipt order. A
+conflict with another active match rolls back the artifact. Dataframe v14
+preserves existing typed receipts during upgrade. See [storage](dev/storage.md#native-mutation-and-resource-ownership).
 
 <a id="ops-14"></a>
 ### OPS-14 — Whitespace-only imported ordered field bypasses its guard
@@ -121,27 +115,11 @@ and [remote operations](guides/remote-storage-sync.md).
 <a id="ops-15"></a>
 ### OPS-15 — Unchecked migration failure can commit partial DDL
 
-**Release disposition, 2026-11-17:** the maintainer deferred remediation beyond
-0.3.0. The defect remains open; coordinated backup/restore and the abnormal-failure
-handling below remain necessary. Deferral does not establish migration atomicity.
-
-**Open · owner: SQLite schema migration.** `SqliteUserVersionSchemaMigrator.apply`
-rolls back `SQLException`, but its `finally` restores auto-commit without an
-unconditional rollback guard. On a normally auto-committing connection, an
-unchecked failure or Error between DDL statements can therefore commit earlier
-statements while `user_version` remains unchanged. A 2026-11-12 fault-injection
-probe on file-backed SQLite threw `AssertionError` before the second CREATE:
-the first table remained durable at version zero. This affects both migration
-catalogs; canonical writers' stronger cleanup contract does not cover it.
-
-After abnormal migration failure, preserve and inspect schema/version evidence
-and restore a coordinated backup before retrying; do not lower `user_version`
-or assume the failed version left no changes. Close with rollback-before-restore
-for every unsuccessful pre-commit exit, original/suppressed failure preservation
-and regressions for SQL, unchecked and Error paths. A post-commit observer failure
-must remain distinguishable from rollback. See the
-[migrator](../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java)
-and [storage adapter](../adapters/adapter-store-jdbc/README.md).
+**Fixed for versioned migrations · owner: SQLite schema migration.** The
+migration used by OUT-3 now rolls back SQL, unchecked and Error exits before
+restoring auto-commit. The version and DDL advance in one transaction.
+Post-commit diagnostics run after the transaction. The original partial-DDL
+incident was observed on 2026-11-12. See [the migrator](../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java).
 
 ## Resource, security and target qualification
 

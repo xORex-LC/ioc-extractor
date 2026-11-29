@@ -192,13 +192,24 @@
     <finding id="SB04-007" module="adapters/adapter-store-jdbc" type="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE" hash="9946f8de9403808af3cd5b1070963635" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="R030-BUILD" evidence="C1-SQL-E; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigratorIT.java" review="migration-source-version-contract-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.SqliteUserVersionSchemaMigrator" />
         <method name="apply" signature="(Ljava/sql/Connection;Lcom/iocextractor/adapter/out/store/jdbc/SqliteSchemaMigration;)V" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java" startLine="147" bytecode="83" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java" startLine="146" bytecode="66" />
         <suppression>
             <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.SqliteUserVersionSchemaMigrator" />
             <Method name="apply" />
         </suppression>
         <rationale>Reviewed analyzer false positive: migration statements come from adapter-owned packaged SQL resources admitted by the migration catalog. The user_version assignment uses the validated positive integer migration version, not an operator-provided token or row value.</rationale>
+    </finding>
+    <finding id="OUT-3-SB-001" module="adapters/adapter-store-jdbc" type="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE" hash="c357812ae0525ba1178b03ac43bd3624" occurrence="0" priority="2" rank="12" category="SECURITY" disposition="false-positive" owner="R030-BUILD" evidence="OUT-3; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcReceiptRowMigration.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/DataframeSchemaReconcilerIT.java" review="sql-identifier-grammar-change">
+        <class name="com.iocextractor.adapter.out.store.jdbc.JdbcReceiptRowMigration" />
+        <method name="rebuild" signature="(Ljava/sql/Connection;Lcom/iocextractor/adapter/out/store/jdbc/JdbcReceiptRowMigration$Table;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcReceiptRowMigration.java" startLine="56" bytecode="123" />
+        <suppression>
+            <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE" />
+            <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcReceiptRowMigration" />
+            <Method name="rebuild" />
+        </suppression>
+        <rationale>Reviewed analyzer false positive for the local dataframe upgrade. The migration identifies installed typed receipt tables through the SQLite catalog and their receipt foreign key. It validates and quotes table and column identifiers, copies values through an INSERT SELECT, and reconstructs the known legacy constraint from installed schema DDL. Any dependent SQL is already installed in the same database. IOC values, source content and operator text supply no SQL fragments.</rationale>
     </finding>
     <finding id="SB04-008" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="871b08de27a8b2db96cde977757ffc6a" occurrence="0" priority="2" rank="12" category="SECURITY" disposition="false-positive" owner="R030-BUILD" evidence="C1-SQL-B/DATA-AGGREGATE-P4-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCompatibilityArtifactWriter.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalMatchAndMutationIT.java,adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcArtifactRepositoriesIT.java" review="sql-schema-map-binding-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcCompatibilityArtifactWriter" />

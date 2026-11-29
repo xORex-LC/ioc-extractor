@@ -162,16 +162,28 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
         if (prior.isPresent()) {
             return prior.orElseThrow();
         }
-        validateRows(confirmation, schema);
+        boolean repeatedKeys = validateRows(confirmation, schema);
         ReservedIds ids = reserveWorstCase(schema, confirmation.records());
-        return writerAdmission.execute(() -> confirmAdmitted(schema, confirmation, ids));
+        return writerAdmission.execute(() -> confirmAdmitted(schema, confirmation, ids, repeatedKeys));
     }
 
     private LifecycleWriteResult confirmAdmitted(DataframeArtifactSchema schema,
                                                   CanonicalArtifactConfirmation confirmation,
-                                                  ReservedIds ids) {
+                                                  ReservedIds ids, boolean repeatedKeys) {
         try (Connection connection = dataSource.getConnection()) {
-            return confirm(connection, schema, confirmation, ids);
+            if (!repeatedKeys) {
+                return confirm(connection, schema, confirmation, ids, false);
+            }
+            int tempStore = useDiskTemp(connection);
+            Throwable primary = null;
+            try {
+                return confirm(connection, schema, confirmation, ids, true);
+            } catch (SQLException | RuntimeException | Error failure) {
+                primary = failure;
+                throw failure;
+            } finally {
+                restoreTempStore(connection, tempStore, primary);
+            }
         } catch (IocExtractorException e) {
             throw e;
         } catch (SQLException | RuntimeException e) {
@@ -183,7 +195,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
     private LifecycleWriteResult confirm(Connection connection,
                                          DataframeArtifactSchema schema,
                                          CanonicalArtifactConfirmation confirmation,
-                                         ReservedIds ids) throws SQLException {
+                                         ReservedIds ids, boolean repeatedKeys) throws SQLException {
         boolean previousAutoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
         Throwable failure = null;
@@ -213,64 +225,88 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
                                 "ordered confirmation registration"));
             }
 
-            int created = 0;
-            int renewed = 0;
-            int restarted = 0;
-            int updated = 0;
-            int metadataOnly = 0;
-            int publicOffset = 0;
-            int lifecycleOffset = 0;
-            try (var session = mutationEngine.openSession(connection, schema, asOf, validity);
-                 var cursor = records.open()) {
-                while (cursor.next()) {
-                    CanonicalRecordConfirmation record = cursor.value();
-                    var outcome = session.confirm(
-                            confirmation.sourceKey(), record,
-                            ids.publicId(publicOffset, record), ids.lifecycleIds().idAt(lifecycleOffset),
-                            confirmation.registration());
-                    if (outcome.kind() == CanonicalRecordMutationKind.INSERTED) {
-                        publicOffset += publicIdIncrement(record);
-                        lifecycleOffset++;
-                        created++;
-                    } else if (outcome.kind() == CanonicalRecordMutationKind.TTL_CONFIRMED) {
-                        renewed++;
-                    } else if (outcome.kind() == CanonicalRecordMutationKind.RESTARTED) {
-                        publicOffset += publicIdIncrement(record);
-                        lifecycleOffset++;
-                        restarted++;
-                    } else if (outcome.kind() == CanonicalRecordMutationKind.UPDATED) {
-                        updated++;
-                    } else {
-                        throw new IocExtractorException("Unexpected ordinary-ingest mutation outcome: "
-                                + outcome.kind());
-                    }
-                    if (outcome.metadataMutation() && !outcome.publicMutation()) {
-                        metadataOnly++;
-                    }
-                }
-            }
-
-            int newPublicRows = Math.addExact(created, restarted);
-            int changedPublicRows = Math.addExact(newPublicRows, updated);
+            var counts = applyRows(connection, schema, confirmation, ids, records, asOf, validity, repeatedKeys);
+            int changedPublicRows = Math.addExact(Math.addExact(counts.created, counts.restarted), counts.updated);
             long revision = changedPublicRows == 0
                     ? currentRevision(connection, schema.artifactName())
                     : bumpRevision(connection, schema.artifactName(), asOf.value().toString());
             ProjectionGeneration generation = projectionGeneration(connection, schema.artifactName(), asOf,
                     changedPublicRows > 0, document != null);
 
-            insertCommitMarker(connection, confirmation, asOf, created, renewed, restarted,
-                    updated, metadataOnly, revision, generation);
+            insertCommitMarker(connection, confirmation, asOf, counts.created, counts.renewed, counts.restarted,
+                    counts.updated, counts.metadataOnly, revision, generation);
             receiptWriter.stageAndPublishIfComplete(connection, schema, confirmation, asOf);
             connection.commit();
             return new LifecycleWriteResult(
                     confirmation.observationId(), confirmation.artifactName(), asOf,
-                    created, renewed, restarted, updated, metadataOnly, revision, generation, false);
+                    counts.created, counts.renewed, counts.restarted, counts.updated, counts.metadataOnly,
+                    revision, generation, false);
         } catch (SQLException | RuntimeException | Error e) {
             failure = e;
             JdbcLifecycleTransactions.rollback(connection, e);
             throw e;
         } finally {
             JdbcLifecycleTransactions.restoreAutoCommit(connection, previousAutoCommit, failure);
+        }
+    }
+
+    private ConfirmationCounts applyRows(Connection connection, DataframeArtifactSchema schema,
+            CanonicalArtifactConfirmation confirmation, ReservedIds ids, RowSource<CanonicalRecordConfirmation> records,
+            EffectiveTime asOf, ValidityDecision validity, boolean repeatedKeys) throws SQLException {
+        var counts = new ConfirmationCounts();
+        int publicOffset = 0;
+        int lifecycleOffset = 0;
+        try (var groups = repeatedKeys ? new JdbcRetainedConfirmationGroups(connection) : null;
+             var session = mutationEngine.openSession(connection, schema, asOf, validity);
+             var cursor = records.open()) {
+            while (cursor.next()) {
+                var record = cursor.value();
+                String key = record.rowKey().value();
+                var target = groups == null ? null : groups.target(key);
+                if (target != null) {
+                    var outcome = session.repeat(confirmation.sourceKey(), record, target, confirmation.registration());
+                    groups.repeated(key, outcome);
+                    continue;
+                }
+                var outcome = session.confirm(confirmation.sourceKey(), record, ids.publicId(publicOffset, record),
+                        ids.lifecycleIds().idAt(lifecycleOffset), confirmation.registration());
+                if (outcome.kind() == CanonicalRecordMutationKind.INSERTED
+                        || outcome.kind() == CanonicalRecordMutationKind.RESTARTED) {
+                    publicOffset += publicIdIncrement(record);
+                    lifecycleOffset++;
+                }
+                if (groups == null) {
+                    counts.add(outcome.kind(), outcome.metadataMutation() && !outcome.publicMutation(), 1);
+                } else {
+                    groups.first(key, outcome);
+                }
+            }
+            if (groups != null) {
+                groups.addCounts(counts);
+            }
+        }
+        return counts;
+    }
+
+    /** Aggregates mutually exclusive canonical dispositions, independent of receipt row counts. */
+    static final class ConfirmationCounts {
+        private int created;
+        private int renewed;
+        private int restarted;
+        private int updated;
+        private int metadataOnly;
+
+        void add(CanonicalRecordMutationKind kind, boolean metadataChange, int count) {
+            switch (kind) {
+                case INSERTED -> created = Math.addExact(created, count);
+                case TTL_CONFIRMED -> renewed = Math.addExact(renewed, count);
+                case RESTARTED -> restarted = Math.addExact(restarted, count);
+                case UPDATED -> updated = Math.addExact(updated, count);
+                default -> throw new IocExtractorException("Unexpected ordinary-ingest mutation outcome: " + kind);
+            }
+            if (metadataChange) {
+                metadataOnly = Math.addExact(metadataOnly, count);
+            }
         }
     }
 
@@ -287,22 +323,17 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
         return schema;
     }
 
-    private void validateRows(CanonicalArtifactConfirmation confirmation, DataframeArtifactSchema schema) {
+    private boolean validateRows(CanonicalArtifactConfirmation confirmation, DataframeArtifactSchema schema) {
         try (var connection = dataSource.getConnection()) {
-            int tempStore;
-            try (var pragma = connection.createStatement(); var result = pragma.executeQuery("PRAGMA temp_store")) {
-                result.next(); tempStore = result.getInt(1);
-            }
-            // This pool lease is exclusive. TEMP tables belong to individual operations;
-            // switching temp_store deletes them, and restoring the PRAGMA cannot restore rows.
-            // FILE keeps duplicate validation on disk under the validator's page limit.
-            try (var pragma = connection.createStatement()) { pragma.execute("PRAGMA temp_store=FILE"); }
+            int tempStore = useDiskTemp(connection);
             boolean autoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
             Throwable validationFailure = null;
             try {
-                JdbcConfirmationValidator.validate(connection, confirmation, publicHeader(schema).contains("id"));
+                boolean repeated = JdbcConfirmationValidator.validate(connection, confirmation,
+                        publicHeader(schema).contains("id"), mutationEngine.keyResolver());
                 connection.commit();
+                return repeated;
             } catch (SQLException | RuntimeException | Error failure) {
                 validationFailure = failure;
                 JdbcLifecycleTransactions.rollback(connection, failure);
@@ -315,12 +346,36 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
         }
     }
 
+    // This pool lease is exclusive. Switching temp_store discards all operation-owned TEMP objects.
+    private static int useDiskTemp(Connection connection) throws SQLException {
+        int prior;
+        try (var pragma = connection.createStatement(); var result = pragma.executeQuery("PRAGMA temp_store")) {
+            result.next();
+            prior = result.getInt(1);
+        }
+        try (var pragma = connection.createStatement()) {
+            pragma.execute("PRAGMA temp_store=FILE");
+        }
+        return prior;
+    }
+
+    private static void restoreTempStore(Connection connection, int tempStore, Throwable primary) throws SQLException {
+        try (var pragma = connection.createStatement()) {
+            pragma.execute("PRAGMA temp_store=" + tempStore);
+        } catch (SQLException failure) {
+            if (primary == null) {
+                throw failure;
+            }
+            primary.addSuppressed(failure);
+        }
+    }
+
     private void restoreValidationConnection(Connection connection, boolean autoCommit,
             int tempStore, Throwable original) throws SQLException {
         SQLException failure = null;
         try { JdbcLifecycleTransactions.restoreAutoCommit(connection, autoCommit, null); }
         catch (SQLException restoreFailure) { failure = restoreFailure; }
-        try (var pragma = connection.createStatement()) { pragma.execute("PRAGMA temp_store=" + tempStore); }
+        try { restoreTempStore(connection, tempStore, null); }
         catch (SQLException restoreFailure) {
             if (failure == null) { failure = restoreFailure; }
             else { failure.addSuppressed(restoreFailure); }

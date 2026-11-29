@@ -52,7 +52,7 @@ public final class ConfirmationReceiptReplayService implements ReplayConfirmatio
                     artifact.artifactName(),
                     artifact.header(),
                     artifact.records(),
-                    context.registration()));
+                    context.registration(), null, artifact.rowSelection()));
             outcomes.put(artifact.artifactName(), outcome);
         }
         return new ConfirmationReceiptReplayResult(outcomes);

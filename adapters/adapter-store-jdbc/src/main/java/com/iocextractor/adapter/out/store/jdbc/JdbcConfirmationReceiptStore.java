@@ -1,5 +1,6 @@
 package com.iocextractor.adapter.out.store.jdbc;
 
+import com.iocextractor.application.artifact.lifecycle.CanonicalArtifactConfirmation.RowSelection;
 import com.iocextractor.application.artifact.lifecycle.ConfirmationReceiptArtifact;
 import com.iocextractor.application.artifact.lifecycle.ConfirmationReceiptId;
 import com.iocextractor.application.artifact.lifecycle.ConfirmationReceiptSnapshot;
@@ -268,7 +269,7 @@ public final class JdbcConfirmationReceiptStore
         var artifacts = new ArrayList<ConfirmationReceiptArtifact>();
         long totalRows = 0;
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT artifact, row_count
+                SELECT artifact, row_count, row_selection
                 FROM confirmation_receipt_artifact
                 WHERE receipt_id = ?
                 ORDER BY artifact
@@ -290,7 +291,8 @@ public final class JdbcConfirmationReceiptStore
                     }
                     totalRows = Math.addExact(totalRows, rows.size());
                     artifacts.add(new ConfirmationReceiptArtifact(
-                            artifact, publicHeader(schema), rows));
+                            artifact, publicHeader(schema), rows,
+                            RowSelection.valueOf(resultSet.getString("row_selection"))));
                 }
             }
         }

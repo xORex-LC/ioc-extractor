@@ -165,7 +165,6 @@ final class LifecycleArtifactSchemaPlanner {
     private List<String> receiptConstraints() {
         return List.of(
                 "PRIMARY KEY (" + quote("receipt_id") + ", " + quote("ordinal") + ")",
-                "UNIQUE (" + quote("receipt_id") + ", " + quote("row_key") + ")",
                 "FOREIGN KEY (" + quote("receipt_id") + ") REFERENCES "
                         + quote("confirmation_receipt") + "(" + quote("receipt_id") + ") ON DELETE CASCADE");
     }

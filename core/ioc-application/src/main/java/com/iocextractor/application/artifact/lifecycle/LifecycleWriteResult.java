@@ -63,7 +63,7 @@ public record LifecycleWriteResult(ObservationId observationId,
         return Math.addExact(publicRowsInserted(), publicRowsUpdated);
     }
 
-    /** Returns the number of prepared records classified by the transaction. */
+    /** Returns the number of confirmed targets, counting a repeated final key once. */
     public int confirmedRecords() {
         return Math.addExact(Math.addExact(publicRowsInserted(), renewed), publicRowsUpdated);
     }

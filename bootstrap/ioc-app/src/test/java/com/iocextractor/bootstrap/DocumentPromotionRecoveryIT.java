@@ -179,10 +179,12 @@ class DocumentPromotionRecoveryIT {
         String first;
         String second;
         List<String> firstArtifact;
-        try (var app = start("fixed", "jdbc")) {
+        try (var app = start("fixed", "jdbc", "--ioc.pipeline.deduplicate=false")) {
             submit(app, "original.html");
             observe(() -> assertThat(value(service, "SELECT status FROM ingest_run")).isEqualTo("COMPLETED"));
             first = value(service, "SELECT observation_id FROM ingest_run");
+            assertThat(value(dataframe, "SELECT occurrences FROM masks_sources")).isEqualTo("2");
+            assertThat(value(dataframe, "SELECT COUNT(*) FROM masks_receipt_rows")).isEqualTo("2");
             observe(() -> assertThat(admission(app, first).registrationFinalized()).isTrue());
             execute(dataframe, """
                     CREATE TRIGGER stop_receipt_replay BEFORE INSERT ON canonical_observation_commit
@@ -211,17 +213,21 @@ class DocumentPromotionRecoveryIT {
         }
 
         execute(dataframe, "DROP TRIGGER stop_receipt_replay");
-        try (var app = start("fixed", "jdbc")) {
+        try (var app = start("fixed", "jdbc", "--ioc.pipeline.deduplicate=false")) {
             observe(() -> assertThat(admission(app, second).registrationFinalized()).isTrue());
         }
         assertThat(replayedHashProof(dataframe)).isEqualTo(firstArtifact);
         assertThat(value(dataframe, "SELECT COUNT(*) FROM document_confirmation_receipt_pin")).isEqualTo("0");
         assertThat(value(dataframe, "SELECT COUNT(*) FROM masks")).isEqualTo("1");
+        assertThat(value(dataframe, "SELECT occurrences FROM masks_sources")).isEqualTo("4");
+        assertThat(value(dataframe, """
+                SELECT COUNT(*) FROM masks_receipt_rows WHERE receipt_id = 'receipt:%s'
+                """.formatted(second))).isEqualTo("2");
     }
 
     private void submit(ConfigurableApplicationContext app, String filename) throws IOException {
         Path candidate = root.resolve("inbox").resolve(filename);
-        Files.writeString(candidate, "<p>receipt.example</p><p>d41d8cd98f00b204e9800998ecf8427e</p>");
+        Files.writeString(candidate, "<p>receipt.example receipt.example</p><p>d41d8cd98f00b204e9800998ecf8427e</p>");
         app.getBean(DurableDocumentDispatcher.class).handle(candidate.toFile());
     }
 
@@ -234,7 +240,7 @@ class DocumentPromotionRecoveryIT {
                 """);
     }
 
-    private ConfigurableApplicationContext start(String lifecycle, String ledger) {
+    private ConfigurableApplicationContext start(String lifecycle, String ledger, String... overrides) {
         var args = new ArrayList<>(List.of(
                 "--spring.main.banner-mode=off", "--server.port=0", "--logging.level.root=WARN",
                 "--ioc.runtime.mode=daemon", "--ioc.export.enabled=false",
@@ -248,6 +254,7 @@ class DocumentPromotionRecoveryIT {
                 "--ioc.ingestion.retry.max-attempts=50", "--ioc.ingestion.retry.backoff=100ms",
                 "--ioc.lifecycle.validity.mode=" + lifecycle, "--ioc.processing.workspace.directory="
                         + root.resolve("workspace")));
+        args.addAll(List.of(overrides));
         // Override the five projection paths while retaining the complete packaged artifact catalog.
         return new SpringApplicationBuilder(IocExtractorApplication.class)
                 .web(WebApplicationType.NONE)
