@@ -8,6 +8,8 @@ import com.iocextractor.application.dataframeimport.contract.CompiledDataframeIm
 import com.iocextractor.application.dataframeimport.contract.DataframeImportCatalogDraft;
 import com.iocextractor.application.dataframeimport.model.ImportArtifactBranch;
 import com.iocextractor.application.dataframeimport.model.ImportArtifactRole;
+import com.iocextractor.application.artifact.policy.ArtifactFieldText;
+import com.iocextractor.application.artifact.policy.ArtifactWritePolicy;
 import com.iocextractor.application.dataframeimport.model.ImportCell;
 import com.iocextractor.application.dataframeimport.model.ImportDelimitedRecord;
 import com.iocextractor.application.dataframeimport.model.ImportFormulaPolicy;
@@ -42,6 +44,7 @@ public final class DataframeImportRowMapper {
     private final ImportValueValidatorRegistry validators;
     private final CanonicalArtifactKeyResolver keyResolver;
     private final ProcessedImportRowPreparer processed;
+    private final Map<String, ArtifactWritePolicy> writePolicies;
 
     /** Creates a mapper using framework-free transform and canonical-key collaborators. */
     public DataframeImportRowMapper(ImportValueTransformRegistry transforms,
@@ -65,10 +68,20 @@ public final class DataframeImportRowMapper {
                                     ImportValueValidatorRegistry validators,
                                     CanonicalArtifactKeyResolver keyResolver,
                                     ProcessedImportRowPreparer processed) {
+        this(transforms, validators, keyResolver, processed, Map.of());
+    }
+
+    /** Creates a mapper that applies canonical empty-field policies before validation and identity. */
+    public DataframeImportRowMapper(ImportValueTransformRegistry transforms,
+                                    ImportValueValidatorRegistry validators,
+                                    CanonicalArtifactKeyResolver keyResolver,
+                                    ProcessedImportRowPreparer processed,
+                                    Map<String, ArtifactWritePolicy> writePolicies) {
         this.transforms = Objects.requireNonNull(transforms, "transforms");
         this.validators = Objects.requireNonNull(validators, "validators");
         this.keyResolver = Objects.requireNonNull(keyResolver, "keyResolver");
         this.processed = Objects.requireNonNull(processed, "processed");
+        this.writePolicies = Map.copyOf(writePolicies);
     }
 
     /** Admits one source row, then validates identity only on the final output fields. */
@@ -104,7 +117,7 @@ public final class DataframeImportRowMapper {
             preparation = contract.definition().mode() == ImportProcessingMode.AS_IS
                     ? null : Objects.requireNonNull(processed.openSession(contract), "processing session");
             scoped = preparation == null ? DataframeImportRowMapper.this
-                    : new DataframeImportRowMapper(transforms, validators, keyResolver, preparation);
+                    : new DataframeImportRowMapper(transforms, validators, keyResolver, preparation, writePolicies);
         }
 
         public ImportRowMappingResult map(ImportDelimitedRecord record) {
@@ -190,22 +203,37 @@ public final class DataframeImportRowMapper {
                                     branch.cells().get(artifact.sourceLabelTarget()))) {
                 throw new IllegalStateException("Processed import changed admitted cells or source authority");
             }
-            validateFinalCells(contract, artifact, branch.cells(), record, issues);
-            validateRowShape(artifact, branch.cells(), record, issues);
-            ArtifactRow keyRow = ArtifactRow.ordered(values(branch.cells()));
+            Map<String, ImportCell> cells = normalizePreparedCells(artifact.name(), branch.cells());
+            validateFinalCells(contract, artifact, cells, record, issues);
+            validateRowShape(artifact, cells, record, issues);
+            ArtifactRow keyRow = ArtifactRow.ordered(values(cells));
             Optional<CanonicalKeyMaterial> recordKey = keyResolver.recordKeyOf(artifact.name(), keyRow);
             if (recordKey.isEmpty()) {
                 issues.add(issue(record, artifact.name(), RECORD_KEY_MISSING));
             }
             List<CanonicalKeyMaterial> matchKeys = keyResolver.matchKeysOf(artifact.name(), keyRow).stream()
                     .filter(key -> artifact.matchKeys().contains(key.definitionId())).toList();
-            branches.add(new ImportArtifactBranch(artifact.name(), artifact.role(), branch.cells(),
+            branches.add(new ImportArtifactBranch(artifact.name(), artifact.role(), cells,
                     branch.mergePolicies(), branch.requestedSlot(), recordKey, matchKeys));
         }
         return issues.isEmpty()
                 ? ImportRowMappingResult.accepted(
                         new ImportLogicalRow(record.sourceRowNumber(), branches), warnings)
                 : ImportRowMappingResult.rejected(issues);
+    }
+
+    private Map<String, ImportCell> normalizePreparedCells(String artifact, Map<String, ImportCell> cells) {
+        ArtifactWritePolicy policy = writePolicies.get(artifact);
+        if (policy == null || policy.fields().isEmpty()) {
+            return cells;
+        }
+        Map<String, ImportCell> normalized = new LinkedHashMap<>(cells);
+        for (String field : policy.fields().keySet()) {
+            normalized.computeIfPresent(field, (column, cell) ->
+                    cell.presence() == ImportCell.Presence.VALUE && ArtifactFieldText.isEmpty(cell.value())
+                            ? ImportCell.absent() : cell);
+        }
+        return normalized;
     }
 
     private void validateFinalCells(CompiledDataframeImportContract contract,
@@ -273,6 +301,10 @@ public final class DataframeImportRowMapper {
             issues.add(issue(record, artifact, TRANSFORM_FAILED));
             return ImportCell.absent();
         }
+        ArtifactWritePolicy policy = writePolicies.get(artifact);
+        if (policy != null && policy.fields().containsKey(column.target()) && ArtifactFieldText.isEmpty(value)) {
+            return ImportCell.absent();
+        }
         if (value.isEmpty() || contract.dialect().nullLiterals().contains(value)) {
             return ImportCell.nullValue();
         }
@@ -297,7 +329,7 @@ public final class DataframeImportRowMapper {
         long populated = artifact.exactlyOneNonempty().stream()
                 .map(cells::get)
                 .filter(Objects::nonNull)
-                .filter(cell -> cell.presence() == ImportCell.Presence.VALUE && !cell.value().isBlank())
+                .filter(cell -> !ArtifactFieldText.isEmpty(cell.value()))
                 .count();
         if (populated != 1) {
             issues.add(issue(record, artifact.name(), NONEMPTY_CARDINALITY));

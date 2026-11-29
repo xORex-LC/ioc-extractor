@@ -20,7 +20,7 @@ class ArtifactOccurrenceSelectorTest {
         accumulator.add("a", first);
         accumulator.add("b", new Candidate(null, 2));
         accumulator.add("a", replacement);
-        accumulator.add("a", new Candidate(" ", 5));
+        accumulator.add("a", new Candidate(" \t\u00A0\u0085\u202F", 5));
         accumulator.add("b", new Candidate("", 6));
         assertThat(accumulator.winners()).containsExactly(replacement, new Candidate(null, 2));
         assertThatThrownBy(() -> accumulator.winners().clear()).isInstanceOf(UnsupportedOperationException.class);
@@ -37,6 +37,9 @@ class ArtifactOccurrenceSelectorTest {
             assertThat(selector.select(candidates, last, Candidate::label))
                     .isEqualTo(accumulator.winners().getFirst());
         }
+        var zeroWidthText = new Candidate("\u200B", 2);
+        assertThat(selector.select(List.of(new Candidate("named", 1), zeroWidthText), last, Candidate::label))
+                .isEqualTo(zeroWidthText);
     }
 
     @Test

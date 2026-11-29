@@ -213,11 +213,12 @@ class JdbcDocumentPreparationWorkspaceIT {
     }
 
     @Test
-    void nullLastNonemptyAndMissingOrOversizedFinalIdentityAreHandledExplicitly() throws Exception {
+    void emptyLastNonemptyAndMissingOrOversizedFinalIdentityAreHandledExplicitly() throws Exception {
         try (var workspace = factory(limits(1)).open(command("null-last"), POLICIES)) {
             workspace.append(candidate("last", "host", "name"), true, true);
             workspace.append(candidate("last", "host", null), true, true);
-            assertThat(workspace.seal(descriptors(), summary(2)).get(1).rows().snapshot()).singleElement()
+            workspace.append(candidate("last", "host", "\t\u00A0\u202F"), true, true);
+            assertThat(workspace.seal(descriptors(), summary(3)).get(1).rows().snapshot()).singleElement()
                     .satisfies(row -> assertThat(row.template().value("name")).isEqualTo("name"));
             workspace.discard();
         }
@@ -236,6 +237,25 @@ class JdbcDocumentPreparationWorkspaceIT {
         }
         try (var workspace = factory(limits(1)).open(command("utf8-original"), POLICIES)) {
             assertThatThrownBy(() -> workspace.firstOriginal("я".repeat(1025))).hasMessageContaining("field limit");
+        }
+    }
+
+    @Test
+    void documentPreparationKeepsAnEmptyOrderedColumnUnsetForNewRows() throws Exception {
+        var ordered = new ArtifactWritePolicy(ArtifactWritePolicy.DuplicateSelection.LAST_NONEMPTY, "name",
+                Map.of("name", ArtifactWritePolicy.FieldUpdatePolicy.LATEST_REGISTERED_KEEP_EXISTING));
+        try (var workspace = factory(limits(1)).open(command("blank-ordered"),
+                Map.of("first", ArtifactWritePolicy.keepFirst(), "last", ordered))) {
+            workspace.append(candidate("last", "blank.example", "\u00A0\u2007\t"), true, true);
+            workspace.append(candidate("last", "named.example", " Feed A "), true, true);
+            workspace.append(candidate("last", "named.example", "   "), true, true);
+
+            var rows = workspace.seal(descriptors(), summary(3)).get(1).rows().snapshot();
+
+            assertThat(rows).satisfiesExactly(
+                    blank -> assertThat(blank.template().values()).containsEntry("name", null),
+                    named -> assertThat(named.template().values()).containsEntry("name", " Feed A "));
+            workspace.discard();
         }
     }
 

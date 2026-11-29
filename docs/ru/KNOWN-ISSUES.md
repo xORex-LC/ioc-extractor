@@ -31,7 +31,7 @@ ID и перенесите результат со свидетельствам�
 его ID строчными буквами, например `KNOWN-ISSUES.md#ops-11`.
 
 Сначала устраняйте возможную потерю/пропуск входа и несогласованную активацию
-([OPS-12](#ops-12), [OPS-14](#ops-14)),
+([OPS-12](#ops-12)),
 параллельно рассматривая безопасность [SRC-3](#src-3). Затем — отказы повторов/
 статуса и оставшуюся ресурсную/эксплуатационную квалификацию. Новое обогащение,
 форматы и инструменты не заменяют эту работу.
@@ -60,22 +60,6 @@ ID и перенесите результат со свидетельствам�
 воспроизводит их в исходном порядке. Конфликт с другой активной записью
 откатывает транзакцию артефакта. Миграция dataframe v14 сохраняет существующие
 типизированные квитанции. См. [хранилище](../dev/ru/storage.md).
-
-<a id="ops-14"></a>
-### OPS-14 — Импортируемое поле из пробелов обходит ordered guard
-
-**Open · владелец: managed import/canonical field mutation.** В
-`JdbcCanonicalImportWriter` пустой VALUE не считается ordered candidate, но обычный
-merge всё же может его записать. Воспроизведение packaged local daemon со штатным
-`ioc-aggregate-v1` заменило `Feed-A` тремя пробелами, сохранив четыре carrier-строки;
-ранг field-origin не изменился. В этой ветке обходятся ожидаемое сохранение
-прежнего значения и полномочия упорядоченного обновления поля.
-
-Для отсутствующего имени используйте пустую CSV-ячейку/NULL, не пробелы;
-preview не гарантирует результат merge. Закрытие: единая blank-политика до обычной
-мутации и тесты nonblank/blank/NULL, обоих порядков регистрации, новых/активных
-lifecycle и реального aggregate import. См. [эксплуатацию aggregate](../guides/ru/ioc-aggregate.md)
-и [import writer](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java).
 
 ## Дефекты sync, статуса и развёртывания
 
@@ -546,6 +530,7 @@ pilots и рассмотренной политики. Differential analysis р�
 | <a id="ops-1"></a>OPS-1 | `closed` | Исходная проверка нескольких/новых файлов покрыта записанным intake 100 DOCX; deterministic running-daemon/watch тесты заново прошли 2026-11-07. Полный polling по умолчанию, watcher — ускоритель. Multi-endpoint identity/landing остаются OPS-12. [тесты демона](../../bootstrap/ioc-app/src/test/java/com/iocextractor/DaemonIngestE2EIT.java) [история batch](../dev/ru/native-capacity.md) |
 | <a id="ops-11"></a>OPS-11 | `closed` | ID источника входит в ключ детектора, in-flight и JDBC. Равные метаданные с параллельных endpoint дают отдельные файлы. Миграция v17 удаляет прежнюю историю без ID источника и сохраняет записи с ID. [Регрессия с перезапуском](../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) · [Переход](../guides/ru/remote-storage-sync.md#переход-с-прежнего-журнала-fetch) |
 | <a id="ops-13"></a>OPS-13 | `closed` | Локальное развёртывание держит unit и оба CLI-скрипта в staging до успешной проверки. При сбое активации восстанавливаются активная ссылка и предыдущие файлы. После попытки запуска восстанавливается снимок остановленных баз из этой попытки. [Регрессия активации](../../packaging/tests/deploy-local-activation-test.sh) · [Ручное восстановление](../guides/ru/deployment.md#ручной-application-rollback) |
+| <a id="ops-14"></a>OPS-14 | `closed` | Отсутствие, явный NULL и пробельная строка сохраняют значение и происхождение упорядоченного поля. CSV и документы используют одно правило пустоты для `last-nonempty`. Запечатанные стадии v2/v3 сохраняют выбранные строки. [Контракт SQLite](../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java) · [Семантика импорта](../dev/ru/dataframe-import.md) |
 | <a id="obs-d1"></a>OBS-D1 | `closed` | Диагностики ADR-0017, bounded outcomes, exactly-once runner delivery и prepare→checkpoint→commit; producer ratchet пуст. [наблюдаемость](../dev/ru/observability.md) |
 | <a id="obs-d3"></a>OBS-D3 | `closed` | Локальные scalar fields события передаются типизированными SLF4J key/value; ambient correlation принадлежит MDC. Boot 4 encoder сохраняет контракт. [наблюдаемость](../dev/ru/observability.md) |
 | <a id="obs-1"></a>OBS-1 | `closed` | Шесть severity→log-level описаны/проверены, включая FATAL/ERROR→error. [наблюдаемость](../dev/ru/observability.md) |

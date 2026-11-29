@@ -757,7 +757,7 @@ public final class DataframeImportCatalogCompiler {
 
     private String contractDescriptor(DataframeImportCatalogDraft.Contract contract,
                                       String processingPolicyFingerprint) {
-        FingerprintBuilder builder = new FingerprintBuilder("dataframe-import-contract:v3");
+        FingerprintBuilder builder = new FingerprintBuilder("dataframe-import-contract:v4");
         builder.value("processing-policy-fingerprint", processingPolicyFingerprint);
         builder.value("id", contract.id()).number("version", contract.version()).value("charset", contract.charset());
         DataframeImportCatalogDraft.Dialect dialect = contract.dialect();

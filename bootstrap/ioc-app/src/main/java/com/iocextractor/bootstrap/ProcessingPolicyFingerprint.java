@@ -18,7 +18,7 @@ import java.util.Objects;
 final class ProcessingPolicyFingerprint {
 
     private static final String POLICY_EPOCH = "processing-policy:v4";
-    private static final String DOCUMENT_ROUTE_SEMANTICS = "document-route:v1";
+    private static final String DOCUMENT_ROUTE_SEMANTICS = "document-route:v2";
     private static final String PROCESSED_IMPORT_ROUTE_SEMANTICS = "processed-import-route:v1";
     private static final String EXACT_PARSE_SEMANTICS = "exact-indicator-parser:v1";
     private static final String HOST_DERIVATION_SEMANTICS = "network-host-derivation:v1";

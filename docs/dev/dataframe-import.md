@@ -148,14 +148,25 @@ contract default, bounded by source authority. For an existing active record:
 
 `ABSENT` never changes a field. New records initialize from supplied values;
 `keep-existing` does not discard values just because no existing record exists.
-Configured ordered mutable fields additionally obey shared observation rank:
-an older late completion cannot overwrite a newer registered value.
+For fields configured with `latest-registered` and `empty: keep-existing`,
+the mapper converts whitespace-only values to `ABSENT` before value validation
+and identity resolution. It applies the policy after input transforms and again
+to processed output. The writer treats `ABSENT`, explicit `NULL` and
+whitespace-only values as no update.
+The field and its origin stay unchanged on an active record. On a new lifecycle
+the field remains SQL `NULL`. A nonblank candidate must pass the merge policy
+before the shared observation rank can update the value and origin together.
 
 Within-delivery reduction uses the primary artifact's final record key.
 `keep-first` retains the first admitted whole row; `last-nonempty` selects the
-last whole row with a nonblank `duplicate-selection-column`, or the first row
-if none has one; `coalesce` combines compatible
-presence/value contributions and rejects conflicting groups. These do not
+last whole row with a nonempty `duplicate-selection-column`, or the first row
+if none has one. CSV and document preparation use the same field rule for
+emptiness, including tabs, nonbreaking spaces and other Unicode whitespace.
+Text with content retains its exact spelling. The CSV workspace computes the
+selection flag from the primary branch as rows are appended. `coalesce`
+combines compatible presence/value contributions and rejects conflicting groups.
+For a field with `empty: keep-existing`, a whitespace-only value contributes
+`ABSENT` to coalescing. An explicit `NULL` retains its separate presence state. These policies do not
 override cross-delivery matching. Primary and declared alternative match keys
 resolve only active rows; multiple active matches reject the logical row.
 A merge that would change a matched record's stable primary identity is rejected
@@ -168,6 +179,9 @@ requests confirmation, even when its public text already matches. The flag is
 not a blanket TTL freeze. TTL-only confirmation does not advance public revision or require a new
 immutable export. A retry recovered from the same commit receipt does not
 confirm the delivery again.
+
+Ignoring an empty ordered field alone requests no confirmation. An otherwise
+unchanged record follows `renew-unchanged`.
 
 ## Source ownership
 
@@ -264,10 +278,13 @@ continues when notifications are disabled, lost, duplicated or reconnecting.
    local rows. Historical lifecycles do not participate.
 8. **A sealed stage is immutable evidence.** Snapshot and contract pins, plan
    hash, counts, SQLite integrity and stage digest must agree before promotion.
-   On restart without a sealed stage, the active contract must match the durable
+   New stages use private schema v4 and store the selection flag. The reader
+   also accepts sealed v2/v3 stages and promotes the rows already selected
+   under their original pin. The writer applies the current empty-field guard
+   to those rows. On restart without a sealed stage, the active contract must match the durable
    pin before any row is remapped. A mismatch blocks the ordered lane until the
-   previous configuration is restored; committed deliveries finalize solely
-   from the dataframe receipt.
+   previous contract implementation and configuration are available. Committed
+   deliveries finalize solely from the dataframe receipt.
 9. **Events are latency hints.** Complete source listing, the service ledger,
    dataframe receipt and periodic reconciliation recover lost process-local
    notifications.

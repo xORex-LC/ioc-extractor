@@ -8,6 +8,7 @@ import com.iocextractor.application.artifact.CanonicalArtifactKeyResolver;
 import com.iocextractor.application.artifact.CanonicalRecordMutationKind;
 import com.iocextractor.application.artifact.CanonicalRecordMutationOutcome;
 import com.iocextractor.application.artifact.PreparedArtifactRow;
+import com.iocextractor.application.artifact.policy.ArtifactFieldText;
 import com.iocextractor.application.artifact.policy.ArtifactWritePolicy;
 import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.RecordValidityPolicy;
@@ -658,6 +659,10 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
                         return PlannedBranch.rejected(candidate, "IMPORT.STAGE_COLUMN_INVALID");
                     }
                     ImportCell cell = importCell(cells);
+                    boolean ordered = writePolicy.fields().containsKey(column);
+                    if (ordered && ArtifactFieldText.isEmpty(cell.value())) {
+                        continue;
+                    }
                     ImportMergePolicy mergePolicy = ImportMergePolicy.valueOf(
                             cells.getString("merge_policy"));
                     ImportMergeResult merged = mergeResolver.resolve(
@@ -666,12 +671,11 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
                     if (merged.decision() == ImportMergeResult.Decision.CONFLICT) {
                         return PlannedBranch.rejected(candidate, "IMPORT.MERGE_CONFLICT");
                     }
-                    if (writePolicy.fields().containsKey(column)
-                            && orderedCandidate(cell, mergePolicy, merged, values.get(column))) {
-                        orderedValues.put(column, cell.value());
-                        continue;
-                    }
-                    if (merged.decision() == ImportMergeResult.Decision.SET
+                    if (ordered) {
+                        if (orderedCandidate(cell.value(), mergePolicy, merged, values.get(column))) {
+                            orderedValues.put(column, cell.value());
+                        }
+                    } else if (merged.decision() == ImportMergeResult.Decision.SET
                             || merged.decision() == ImportMergeResult.Decision.CLEAR) {
                         values.put(column, merged.value());
                     }
@@ -701,19 +705,15 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
         return PlannedBranch.accepted(candidate, finalRow, orderedValues, renew);
     }
 
-    private boolean orderedCandidate(ImportCell cell,
+    private boolean orderedCandidate(String incomingValue,
                                      ImportMergePolicy mergePolicy,
                                      ImportMergeResult result,
                                      String existingValue) {
-        if (cell.presence() != ImportCell.Presence.VALUE
-                || cell.value() == null || cell.value().isBlank()) {
-            return false;
-        }
         if (result.decision() == ImportMergeResult.Decision.SET) {
             return true;
         }
         return result.decision() == ImportMergeResult.Decision.UNCHANGED
-                && Objects.equals(existingValue, cell.value())
+                && Objects.equals(existingValue, incomingValue)
                 && mergePolicy != ImportMergePolicy.KEEP_EXISTING
                 && mergePolicy != ImportMergePolicy.FILL_MISSING;
     }

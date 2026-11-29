@@ -29,7 +29,7 @@ and move the outcome and evidence to the archive. Link to an item with its lower
 ID anchor, for example `KNOWN-ISSUES.md#ops-11`.
 
 Address possible lost/skipped input and inconsistent activation first
-([OPS-12](#ops-12), [OPS-14](#ops-14)),
+([OPS-12](#ops-12)),
 alongside the security disposition in [SRC-3](#src-3). Then address retry/status
 failures and outstanding resource/deployment qualification. New enrichment,
 formats and tooling options do not replace this operational work.
@@ -57,22 +57,6 @@ mapped keys in retained KEEP_FIRST observations. It confirms one lifecycle per
 key, records all accepted occurrences and replays them in receipt order. A
 conflict with another active match rolls back the artifact. Dataframe v14
 preserves existing typed receipts during upgrade. See [storage](dev/storage.md#native-mutation-and-resource-ownership).
-
-<a id="ops-14"></a>
-### OPS-14 — Whitespace-only imported ordered field bypasses its guard
-
-**Open · owner: managed import/canonical field mutation.** In
-`JdbcCanonicalImportWriter`, a blank VALUE is not an ordered candidate, but generic
-merge can still write it. The packaged local-daemon reproduction with
-`ioc-aggregate-v1` replaced `Feed-A` with three spaces while keeping four carrier
-rows; field-origin rank did not advance. The intended keep-existing behavior and
-ordered-field authority are therefore bypassed in this branch.
-
-For an absent name, supply an empty CSV cell/NULL, not padding; preview is not a
-merge-outcome guarantee. Close by applying one blank policy before generic mutation
-and testing nonblank/blank/NULL, both registration orders, new/active lifecycles
-and real aggregate import. See [aggregate operations](guides/ioc-aggregate.md)
-and [import writer](../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java).
 
 ## Sync, status and deployment defects
 
@@ -532,6 +516,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 | <a id="ops-1"></a>OPS-1 | `closed` | Original multi-file/new-file verification is covered by recorded 100-DOCX intake; deterministic running-daemon/watch tests were freshly rechecked 2026-11-07. Full polling is the default; watcher is an accelerator. This does not qualify multi-endpoint identity/landing (OPS-12). [Daemon tests](../bootstrap/ioc-app/src/test/java/com/iocextractor/DaemonIngestE2EIT.java), [batch history](dev/native-capacity.md) |
 | <a id="ops-11"></a>OPS-11 | `closed` | Stable source ID scopes listing deduplication, in-flight work and the JDBC ledger. Equal metadata from parallel endpoints lands separate files. Schema v17 removes unscoped history and keeps records with a source ID. [Restart regression](../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) · [Cutover](guides/remote-storage-sync.md#cut-over-the-legacy-fetch-ledger) |
 | <a id="ops-13"></a>OPS-13 | `closed` | Local deployment stages the unit and both CLI helpers through preflight. A failed activation recovers their prior versions, the active link and, after a start attempt, the stopped database snapshot for that attempt. [Activation regression](../packaging/tests/deploy-local-activation-test.sh) · [Rollback procedure](guides/deployment.md#manual-application-rollback) |
+| <a id="ops-14"></a>OPS-14 | `closed` | Ordered fields preserve active values and origins on absent, NULL or whitespace-only input. Document and CSV preparation use the same whitespace rule for `last-nonempty`. Sealed v2/v3 imports retain their selected rows. [SQLite contract](../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java) · [Import semantics](dev/dataframe-import.md#cell-presence-merge-and-identity) |
 | <a id="obs-d1"></a>OBS-D1 | `closed` | ADR-0017 diagnostics, bounded outcomes, exactly-once runner delivery and prepare→checkpoint→commit; empty producer ratchet. [Observability](dev/observability.md) |
 | <a id="obs-d3"></a>OBS-D3 | `closed` | Event-local scalar fields use typed SLF4J key/value; MDC owns ambient correlation. Current Boot 4 encoder preserves the contract. [Observability](dev/observability.md) |
 | <a id="obs-1"></a>OBS-1 | `closed` | Six-level severity→log-level mapping documented/tested, including FATAL/ERROR→error. [Observability](dev/observability.md) |

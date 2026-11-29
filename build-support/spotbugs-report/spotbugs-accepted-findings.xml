@@ -546,7 +546,7 @@
     <finding id="DATA-IMPORT-P4-SB-001" module="adapters/adapter-store-jdbc" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="cb04b55a4f02854fce439c638ed6a494" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-IMPORT-01" evidence="P4-FAILURE-BOUNDARY; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceWriter.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceIT.java" review="cleanup-ownership-accounting-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcImportWorkspaceWriter" />
         <method name="append" signature="(Lcom/iocextractor/application/dataframeimport/model/ImportLogicalRow;Ljava/util/List;)V" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceWriter.java" startLine="139" bytecode="304" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceWriter.java" startLine="142" bytecode="315" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcImportWorkspaceWriter" />
@@ -557,7 +557,7 @@
     <finding id="DATA-IMPORT-P4-SB-002" module="adapters/adapter-store-jdbc" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="6a74f2f8ba0fa52193fb305f08d8b2c1" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-IMPORT-01" evidence="P4-FAILURE-BOUNDARY; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceWriter.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceIT.java" review="cleanup-ownership-accounting-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcImportWorkspaceWriter" />
         <method name="reject" signature="(Lcom/iocextractor/application/dataframeimport/model/ImportRejectedLogicalRow;)V" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceWriter.java" startLine="156" bytecode="129" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcImportWorkspaceWriter.java" startLine="159" bytecode="130" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcImportWorkspaceWriter" />

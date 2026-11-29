@@ -2,6 +2,7 @@ package com.iocextractor.adapter.out.store.jdbc;
 
 import com.iocextractor.application.artifact.ArtifactRow;
 import com.iocextractor.application.artifact.PreparedArtifactRow;
+import com.iocextractor.application.artifact.policy.ArtifactFieldText;
 import com.iocextractor.application.artifact.policy.FieldUpdateDecision;
 import com.iocextractor.application.artifact.policy.FieldValueOrigin;
 import com.iocextractor.application.artifact.policy.LatestRegisteredValuePolicy;
@@ -140,7 +141,7 @@ final class JdbcOrderedFieldStore {
         Objects.requireNonNull(registration, "registration");
         for (var field : incoming.orderedFieldPositions().entrySet()) {
             String value = incoming.template().value(field.getKey());
-            if (value != null && !value.isBlank()) {
+            if (!ArtifactFieldText.isEmpty(value)) {
                 upsert(statements, scope, field.getKey(), origin(registration, field.getValue()));
             }
         }

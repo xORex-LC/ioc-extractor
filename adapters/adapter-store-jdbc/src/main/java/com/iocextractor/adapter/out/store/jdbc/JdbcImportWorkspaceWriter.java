@@ -3,6 +3,7 @@ package com.iocextractor.adapter.out.store.jdbc;
 import com.iocextractor.application.artifact.CanonicalKeyMaterial;
 import com.iocextractor.application.dataframeimport.model.ImportArtifactBranch;
 import com.iocextractor.application.dataframeimport.model.ImportArtifactRole;
+import com.iocextractor.application.artifact.policy.ArtifactFieldText;
 import com.iocextractor.application.dataframeimport.model.ImportCell;
 import com.iocextractor.application.dataframeimport.model.ImportDuplicatePolicy;
 import com.iocextractor.application.dataframeimport.model.ImportLogicalRow;
@@ -72,8 +73,8 @@ final class JdbcImportWorkspaceWriter implements ImportWorkspaceWriter {
         this.sealOperation = Objects.requireNonNull(sealOperation, "sealOperation");
         this.insertInput = connection.prepareStatement("""
                 INSERT INTO stage_input_row(
-                    source_row_number, group_key_hash, group_key_canonical, status, error_count)
-                VALUES (?, ?, ?, ?, ?)
+                    source_row_number, group_key_hash, group_key_canonical, selection_nonempty, status, error_count)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """);
         this.insertBranch = connection.prepareStatement("""
                 INSERT INTO stage_branch(
@@ -113,12 +114,14 @@ final class JdbcImportWorkspaceWriter implements ImportWorkspaceWriter {
         checkOpen();
         requireNextRow(row.sourceRowNumber());
         requireRowShape(row);
-        CanonicalKeyMaterial groupKey = row.branches().stream()
+        ImportArtifactBranch primary = row.branches().stream()
                 .filter(branch -> branch.role() == ImportArtifactRole.PRIMARY)
-                .findFirst().orElseThrow().recordKey()
+                .findFirst().orElseThrow();
+        CanonicalKeyMaterial groupKey = primary.recordKey()
                 .orElseThrow(() -> new IllegalArgumentException("Mapped import row requires a primary record key"));
         try {
-            insertInput(row.sourceRowNumber(), groupKey.keyHash(), groupKey.keyCanonical(), MAPPED, 0);
+            insertInput(row.sourceRowNumber(), groupKey.keyHash(), groupKey.keyCanonical(),
+                    hasSelectionValue(primary), MAPPED, 0);
             for (int ordinal = 0; ordinal < row.branches().size(); ordinal++) {
                 insertBranch(row.sourceRowNumber(), ordinal, row.branches().get(ordinal));
             }
@@ -147,7 +150,7 @@ final class JdbcImportWorkspaceWriter implements ImportWorkspaceWriter {
         requireNextRow(row.sourceRowNumber());
         requireErrorCapacity(row.issues().size());
         try {
-            insertInput(row.sourceRowNumber(), null, null, REJECTED, row.issues().size());
+            insertInput(row.sourceRowNumber(), null, null, false, REJECTED, row.issues().size());
             for (ImportRowIssue issue : row.issues()) {
                 insertError(row.sourceRowNumber(), issue);
             }
@@ -219,14 +222,22 @@ final class JdbcImportWorkspaceWriter implements ImportWorkspaceWriter {
     private void insertInput(long sourceRowNumber,
                              String groupHash,
                              String groupCanonical,
+                             boolean selectionNonempty,
                              String status,
                              int errorCount) throws SQLException {
         insertInput.setLong(1, sourceRowNumber);
         insertInput.setString(2, groupHash);
         insertInput.setString(3, groupCanonical);
-        insertInput.setString(4, status);
-        insertInput.setInt(5, errorCount);
+        insertInput.setBoolean(4, selectionNonempty);
+        insertInput.setString(5, status);
+        insertInput.setInt(6, errorCount);
         insertInput.executeUpdate();
+    }
+
+    private boolean hasSelectionValue(ImportArtifactBranch primary) {
+        String column = command.duplicateSelectionColumn();
+        ImportCell cell = column == null ? null : primary.cells().get(column);
+        return cell != null && !ArtifactFieldText.isEmpty(cell.value());
     }
 
     private void insertBranch(long sourceRowNumber,
@@ -370,29 +381,17 @@ final class JdbcImportWorkspaceWriter implements ImportWorkspaceWriter {
     }
 
     private void lastNonemptyDuplicates() throws SQLException {
-        try (PreparedStatement winners = connection.prepareStatement("""
+        execute("""
                 CREATE TEMP TABLE duplicate_winner AS
                 SELECT candidate.group_key_hash, candidate.group_key_canonical,
                        COALESCE(
-                           MAX(CASE WHEN EXISTS (
-                               SELECT 1
-                               FROM stage_branch primary_branch
-                               JOIN stage_cell selection_cell
-                                 ON selection_cell.branch_id = primary_branch.branch_id
-                               WHERE primary_branch.source_row_number = candidate.source_row_number
-                                 AND primary_branch.primary_flag = 1
-                                 AND selection_cell.target_column = ?
-                                 AND selection_cell.presence = 2
-                                 AND length(trim(selection_cell.value)) > 0)
+                           MAX(CASE WHEN candidate.selection_nonempty = 1
                            THEN candidate.source_row_number END),
                            MIN(candidate.source_row_number)) AS source_row_number
                 FROM stage_input_row candidate
                 WHERE candidate.status = 'MAPPED'
                 GROUP BY candidate.group_key_hash, candidate.group_key_canonical
-                """)) {
-            winners.setString(1, command.duplicateSelectionColumn());
-            winners.executeUpdate();
-        }
+                """);
         execute("""
                 CREATE UNIQUE INDEX ux_duplicate_winner
                 ON duplicate_winner(group_key_hash, group_key_canonical)

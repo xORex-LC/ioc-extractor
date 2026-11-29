@@ -151,7 +151,7 @@ public final class JdbcImportWorkspace implements ImportWorkspace {
         String url = "jdbc:sqlite:file:" + paths.sealed().toAbsolutePath() + "?mode=ro";
         try (Connection connection = DriverManager.getConnection(url);
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT snapshot_sha256, snapshot_size, contract_id, contract_version,
+                     SELECT schema_version, snapshot_sha256, snapshot_size, contract_id, contract_version,
                             contract_fingerprint, source_row_count, accepted_count,
                             rejected_count, sealed_at_ms
                      FROM stage_meta WHERE delivery_id = ?
@@ -159,6 +159,7 @@ public final class JdbcImportWorkspace implements ImportWorkspace {
             statement.setString(1, deliveryId.value());
             try (ResultSet row = statement.executeQuery()) {
                 boolean valid = row.next()
+                        && ImportWorkspaceSchema.readable(row.getInt("schema_version"))
                         && snapshot.digest().value().equals(row.getString("snapshot_sha256"))
                         && snapshot.size() == row.getLong("snapshot_size")
                         && contract.id().value().equals(row.getString("contract_id"))

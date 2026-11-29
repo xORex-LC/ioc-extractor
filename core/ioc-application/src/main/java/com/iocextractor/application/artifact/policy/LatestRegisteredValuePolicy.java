@@ -8,7 +8,7 @@ public final class LatestRegisteredValuePolicy {
     public FieldUpdateDecision decide(String currentValue, FieldValueOrigin currentOrigin,
                                       String incomingValue, FieldValueOrigin incomingOrigin) {
         Objects.requireNonNull(incomingOrigin, "incomingOrigin");
-        if (incomingValue == null || incomingValue.isBlank()) {
+        if (ArtifactFieldText.isEmpty(incomingValue)) {
             return FieldUpdateDecision.PRESERVE;
         }
         if (currentOrigin == null) {
