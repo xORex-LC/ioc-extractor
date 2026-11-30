@@ -25,3 +25,6 @@ ioc-adapter-ingest	929	260	328	135	1080	observed	Real local WatchService hint li
 ioc-adapter-cli-picocli	415	149	140	113	979	observed	Health endpoint selection, failure classification and structured-detail rendering over the conservative line minimum.
 ioc-app	4443	624	1372	496	2734	observed	JDK regex engine selection over the conservative bootstrap line and branch minima.
 ioc-events-spring	34	0	6	0	0	enforced	E2 measured publisher baseline: null/reference contracts, partial dispatch, direct/wrapped Error, primary/suppressed observer evidence and throwing fallback logging; all existing floors and ratchets preserved.
+ioc-source-parser-protocol	74	2	28	5	7	enforced	SRC-2 protocol serialization, UTF-16 framing and malformed-frame contracts.
+ioc-adapter-source-process	147	43	50	29	142	enforced	SRC-2 process success, failure, blocked spool, cancellation and scratch ownership contracts, including application integration.
+ioc-parser-worker	37	30	13	11	90	enforced	SRC-2 worker protocol, ordinary parser smoke and controlled limit outcomes. Packaged subprocess smoke runs outside the coverage agent.

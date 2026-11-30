@@ -73,6 +73,8 @@
         <module>adapters/adapter-events-spring</module>
         <module>adapters/adapter-regex-re2j</module>
         <module>adapters/adapter-psl</module>
+        <module>adapters/source-parser-protocol</module>
+        <module>adapters/adapter-source-process</module>
         <module>adapters/adapter-source-tika</module>
         <module>adapters/adapter-csv</module>
         <module>adapters/adapter-processing-camel</module>
@@ -81,6 +83,7 @@
         <module>adapters/adapter-transport-smb</module>
         <module>adapters/adapter-ingest</module>
         <module>adapters/adapter-cli-picocli</module>
+        <module>bootstrap/ioc-parser-worker</module>
         <module>bootstrap/ioc-app</module>
         <module>build-support/coverage-report</module>
         <module>build-support/spotbugs-report</module>
@@ -586,6 +589,21 @@
             <dependency>
                 <groupId>com.iocextractor</groupId>
                 <artifactId>ioc-adapter-psl</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-source-parser-protocol</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-adapter-source-process</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-parser-worker</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

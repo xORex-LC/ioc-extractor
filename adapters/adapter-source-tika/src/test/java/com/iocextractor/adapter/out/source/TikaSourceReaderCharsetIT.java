@@ -25,7 +25,7 @@ class TikaSourceReaderCharsetIT {
         Path html = tempDir.resolve("legacy.htm");
         Files.write(html, "<html><body>Письмо ФСТЭК России</body></html>".getBytes(CP1251));
 
-        String forced = new TikaSourceReader(CP1251).readText(html);
+        String forced = new TikaDocumentParser(CP1251).readText(html);
 
         assertThat(forced).contains("ФСТЭК");
     }
@@ -36,7 +36,7 @@ class TikaSourceReaderCharsetIT {
         Files.write(html, "<html><body>Письмо ФСТЭК России</body></html>".getBytes(CP1251));
 
         // Forcing US-ASCII proves the knob takes effect: cp1251 high bytes cannot decode to Cyrillic.
-        String wrong = new TikaSourceReader(StandardCharsets.US_ASCII).readText(html);
+        String wrong = new TikaDocumentParser(StandardCharsets.US_ASCII).readText(html);
 
         assertThat(wrong).doesNotContain("ФСТЭК");
     }

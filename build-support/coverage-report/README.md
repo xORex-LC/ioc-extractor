@@ -26,9 +26,9 @@ as a replacement for the reviewed policy inputs.
 
 ## Universe, lifecycle and comparison
 
-The current scope declares all 31 Maven projects, with 25 covered production
+The current scope declares all 34 Maven projects, with 28 covered production
 groups. The TCK, root parent and report POMs are outside production denominators.
-There are no manual class/package exclusions. Twenty-four production modules
+There are no manual class/package exclusions. Twenty-seven production modules
 require local XML/HTML plus execution data. `platform-errors` is explicitly
 aggregate-only because its bytecode is exercised downstream; absent local data
 there is intentional, not a missing-coverage exemption.

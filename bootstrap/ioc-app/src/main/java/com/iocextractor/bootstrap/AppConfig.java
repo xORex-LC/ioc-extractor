@@ -16,7 +16,7 @@ import com.iocextractor.adapter.out.sink.csv.NioExportOperationGuard;
 import com.iocextractor.processing.mapping.RowMapper;
 import com.iocextractor.processing.mapping.Transform;
 import com.iocextractor.processing.mapping.ValueProvider;
-import com.iocextractor.adapter.out.source.TikaSourceReader;
+import com.iocextractor.adapter.out.source.process.ProcessSourceReader;
 import com.iocextractor.adapter.out.manifest.json.JacksonSliceManifestCodec;
 import com.iocextractor.adapter.out.store.jdbc.JdbcArtifactIdentityStore;
 import com.iocextractor.adapter.out.store.jdbc.JdbcArtifactProjectionWorkStore;
@@ -206,6 +206,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.Lifecycle;
 import org.springframework.integration.dsl.IntegrationFlow;
 
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -305,8 +306,26 @@ public class AppConfig {
     }
 
     @Bean
-    public SourceReader sourceReader(IocProperties props, Clock clock) {
-        return new TikaSourceReader(sourceCharset(props), new DiagnosticFactory(clock), props.processing().workspace().maximumRowBytes());
+    public SourceReader sourceReader(IocProperties props, Clock clock) throws IOException {
+        var workspace = props.processing().workspace();
+        int maximumTextUnits = (int) Math.clamp(workspace.workspaceBytes() / 8, 1, Integer.MAX_VALUE);
+        var settings = new ProcessSourceReader.Settings(sourceCharset(props), workspace.maximumRowBytes(),
+                maximumTextUnits, Duration.ofSeconds(15), Duration.ofMinutes(2), Duration.ofSeconds(30),
+                Duration.ofSeconds(5));
+        return new ProcessSourceReader(parserReleaseDirectory().resolve("ioc-parser-worker.jar"),
+                settings, new DiagnosticFactory(clock));
+    }
+
+    private Path parserReleaseDirectory() throws IOException {
+        var app = com.iocextractor.IocExtractorApplication.class;
+        var codeSource = Objects.requireNonNull(app.getProtectionDomain().getCodeSource(), "application code source");
+        var location = codeSource.getLocation();
+        if ("file".equals(location.getProtocol())) {
+            // A reactor class directory and a plain launch JAR share their parent with the worker.
+            var entry = org.springframework.util.ResourceUtils.getFile(location).getCanonicalFile().toPath();
+            return Objects.requireNonNull(entry.getParent(), "application release directory");
+        }
+        return new org.springframework.boot.system.ApplicationHome(app).getDir().getCanonicalFile().toPath();
     }
 
     @Bean

@@ -1,0 +1,84 @@
+package com.iocextractor.bootstrap;
+
+import com.iocextractor.application.tck.junit.IntegrationTest;
+import com.iocextractor.sourceprotocol.ParserProtocol;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.jar.JarFile;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@IntegrationTest
+@Timeout(30)
+class ParserBundleIT {
+    @TempDir
+    Path directory;
+
+    @Test
+    void packagedExecutablesHaveSeparateRuntimeClosures() throws IOException {
+        String version = System.getProperty("test.project.version");
+        try (var parent = new JarFile(Path.of("target", "ioc-app-" + version + ".jar").toFile());
+             var worker = new JarFile(Path.of("target", "ioc-parser-worker.jar").toFile())) {
+            assertThat(parent.stream().map(entry -> entry.getName()).filter(name -> name.startsWith("BOOT-INF/lib/")))
+                    .noneMatch(name -> name.contains("tika-") || name.contains("/poi-") || name.contains("pdfbox-")
+                            || name.contains("ioc-parser-worker-"));
+            assertThat(worker.stream().map(entry -> entry.getName()))
+                    .noneMatch(name -> name.startsWith("org/springframework/") || name.startsWith("org/sqlite/")
+                            || name.startsWith("com/hierynomus/") || name.startsWith("com/iocextractor/application/")
+                            || name.startsWith("com/iocextractor/processing/"));
+            assertThat(worker.getJarEntry("org/apache/tika/parser/AutoDetectParser.class")).isNotNull();
+            assertThat(worker.getJarEntry("META-INF/maven/org.apache.commons/commons-csv/pom.properties")).isNotNull();
+            var parsers = worker.getJarEntry("META-INF/services/org.apache.tika.parser.Parser");
+            try (var services = worker.getInputStream(parsers)) {
+                assertThat(new String(services.readAllBytes(), StandardCharsets.UTF_8))
+                        .contains("org.apache.tika.parser.pdf.PDFParser")
+                        .doesNotContain("org.apache.tika.parser.ocr.TesseractOCRParser",
+                                "org.apache.tika.parser.external.CompositeExternalParser");
+            }
+        }
+    }
+
+    @Test
+    void workerStopsWhenItsParentControlPipeDisappears() throws Exception {
+        Path source = Files.writeString(directory.resolve("source.html"),
+                ("<p>" + "ordinary text ".repeat(200) + "</p>\n").repeat(1000));
+        Path workerJar = Path.of("target", "ioc-parser-worker.jar").toAbsolutePath();
+        Process worker = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.io.tmpdir=" + directory, "-jar", workerJar.toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        try (var response = new DataInputStream(new BufferedInputStream(worker.getInputStream()));
+             var control = new DataOutputStream(worker.getOutputStream())) {
+            var firstFrame = new FutureTask<>(() -> {
+                ParserProtocol.verifyHello(response);
+                ParserProtocol.writeRequest(control, new ParserProtocol.Request(
+                        source.toString(), "UTF-8", 32_768, 4_000_000));
+                return ParserProtocol.readFrame(response, new char[ParserProtocol.MAX_TEXT_UNITS], 4_000_000);
+            });
+            Thread receiver = Thread.ofVirtual().start(firstFrame);
+            try {
+                assertThat(firstFrame.get(8, TimeUnit.SECONDS).length()).isPositive();
+                control.close();
+                assertThat(worker.waitFor(5, TimeUnit.SECONDS)).as("worker stop after loss of control pipe").isTrue();
+                assertThat(worker.exitValue()).isNotZero();
+            } finally {
+                if (worker.isAlive()) {
+                    worker.destroyForcibly();
+                }
+                assertThat(worker.waitFor(5, TimeUnit.SECONDS)).as("test-owned worker terminated").isTrue();
+                assertThat(receiver.join(Duration.ofSeconds(5))).as("test pipe reader terminated").isTrue();
+            }
+        }
+    }
+}

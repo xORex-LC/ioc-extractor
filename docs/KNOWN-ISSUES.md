@@ -143,10 +143,11 @@ See [security policy](SECURITY-ENGINEERING.md) and [deployment dependencies](gui
 **Partial · owner: source parsing/bootstrap security.** The old unbounded-buffer
 description is obsolete: production document processing uses disk-backed cursors,
 streaming HTML/DOCX, bounded workspaces and daemon source admission. HTML repair
-regions are bounded too. However, there is no uniform operator contract for
-parser decompression ratio/depth and wall-clock cancellation across all Tika
-formats and oneshot/daemon paths. The String-returning convenience API still
-materializes text; managed CSV import limits are a separate contract.
+regions are bounded too. Both modes use a separate parser JVM with bounded IPC
+and supervised deadlines. The operator contract for format-specific
+decompression limits, shared capacity and recovery is still incomplete.
+The String-returning convenience API materializes text; managed CSV import
+limits are a separate contract.
 
 Close by defining input/parser/time budgets, cancellation and typed failure
 outcomes for the claimed paths, then testing malicious/oversized formats without
@@ -357,7 +358,7 @@ dependency rule and service-owned policies when activating a proposal.
 | <a id="ops-4"></a>OPS-4 | `deferred`: baseline event/reconcile/keyed coordination exists; durable outbox/broker and high/low-water hysteresis do not | Real interprocess delivery or measured pressure requiring hysteresis; events remain hints, ledgers/reconcile authority | Sync/events; [coordination](dev/event-coordination.md) |
 | <a id="ops-5"></a>OPS-5 | `deferred`: fetch-history retention and targeted discovery | Bound historical ledger growth with reviewed idempotency retention; optimize listing only after detection-duration evidence | Fetch/storage; [sync](dev/sync.md) |
 | <a id="ops-6"></a>OPS-6 | `deferred`: fetch is serial within an endpoint; cross-endpoint execution exists | Measured one-share batch SLO bottleneck; bounded sessions/admission/health and first address OPS-12. Parallel safety is not blanket-proven | SMB/concurrency; [sync](dev/sync.md) |
-| <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set exceeds the qualified HTML/PDF/DOCX/XLSX baseline | Measured size/security benefit justifies loss of best-effort formats; compare explicit modules and extraction quality | Source/packaging; [source reader](../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaSourceReader.java) |
+| <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set exceeds the qualified HTML/PDF/DOCX/XLSX baseline | Measured size/security benefit justifies loss of best-effort formats; compare explicit modules and extraction quality | Source/packaging; [source reader](../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaDocumentParser.java) |
 | <a id="tool-1"></a>TOOL-1 | `deferred`: safe affected-test accelerator; existing taxonomy/module targets already work | Measured local-cycle cost; include staged/unstaged/untracked paths and upstream/downstream closure, fall back to full gate for unknown/shared changes | Build; [testing](TESTING.md) |
 | <a id="tool-2"></a>TOOL-2 | `deferred`: deterministic Java formatter/fmt-check absent; SpotBugs/CPD/PMD gates already exist separately | Dedicated mechanical-change slice after formatter/diff review; introduce check only after clean baseline | Build/style; [build quality](dev/build-quality.md) |
 | <a id="tool-3"></a>TOOL-3 | `partial`: seeded fixtures, isolated runtime, smoke and dedicated lifecycle/import/aggregate load tools exist; no single generic performance report contract | Need for comparable oneshot measurements: input/unique/committed counts, diagnostics, elapsed/memory and binary/config identity. Keep TOOL-10 failure and load acceptance separate | Developer tooling; [tools](../tools/dev/README.md) |

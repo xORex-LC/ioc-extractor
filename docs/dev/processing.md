@@ -22,6 +22,12 @@ Rules, condition parameters, mapping and failure policy are declarative. Domain,
 application and `ioc-processing` remain framework-free. Tika/RE2/J/PSL/CSV/Camel
 live in adapters and Spring composition lives in bootstrap.
 
+The application and daemon stream document text through the same
+[process adapter](../../adapters/adapter-source-process/README.md). A private
+[worker](../../bootstrap/ioc-parser-worker/README.md) runs Tika. The parent
+accepts its text only after a terminal success frame, stream completion and
+a successful exit. On failure the workspace owns disposal of partial text.
+
 ## Extraction, attribution and classification
 
 Refang applies ordered literal replacements, not regular expressions. A later

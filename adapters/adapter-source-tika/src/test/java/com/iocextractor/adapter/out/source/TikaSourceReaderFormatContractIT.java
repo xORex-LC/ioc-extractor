@@ -35,7 +35,7 @@ class TikaSourceReaderFormatContractIT {
         Path source = tempDir.resolve("source.pdf");
         Files.write(source, minimalPdf(PDF_SENTINEL));
 
-        String text = new TikaSourceReader().readText(source);
+        String text = new TikaDocumentParser().readText(source);
 
         assertThat(text).contains(PDF_SENTINEL);
     }
@@ -45,7 +45,7 @@ class TikaSourceReaderFormatContractIT {
         Path source = tempDir.resolve("source.docx");
         writeZip(source, docxEntries(DOCX_SENTINEL));
 
-        String text = new TikaSourceReader().readText(source);
+        String text = new TikaDocumentParser().readText(source);
 
         assertThat(text).contains(DOCX_SENTINEL);
     }
@@ -55,7 +55,7 @@ class TikaSourceReaderFormatContractIT {
         Path source = tempDir.resolve("source.xlsx");
         writeZip(source, xlsxEntries(XLSX_SENTINEL));
 
-        String text = new TikaSourceReader().readText(source);
+        String text = new TikaDocumentParser().readText(source);
 
         assertThat(text).contains(XLSX_SENTINEL);
     }

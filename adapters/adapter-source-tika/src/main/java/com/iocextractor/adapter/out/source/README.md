@@ -1,15 +1,13 @@
 # com.iocextractor.adapter.out.source
 
-This outbound package implements document decoding through the application
-[SourceReader](../../../../../../../../../../core/ioc-application/src/main/java/com/iocextractor/application/port/out/SourceReader.java)
-port. [Module rules](../../../../../../../../README.md) own dependencies and
+This package implements document decoding inside the parser worker. [Module rules](../../../../../../../../README.md) own dependencies and
 verification; exact method contracts remain with the Java sources.
 
 ## Source map
 
 | Source | Responsibility |
 |---|---|
-| [TikaSourceReader.java](TikaSourceReader.java) | Public adapter, parser selection, per-read metadata/context, charset and typed failures |
+| [TikaDocumentParser.java](TikaDocumentParser.java) | Public adapter, parser selection, per-read metadata/context, charset and typed failures |
 | [StreamingHtmlParser.java](StreamingHtmlParser.java) | Package-private HTML5 parser, region admission/pruning, bounded reader and Tika-compatible body text events |
 
 ## Reader ownership and failures

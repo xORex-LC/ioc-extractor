@@ -13,7 +13,7 @@
 
     <artifactId>ioc-adapter-source-tika</artifactId>
     <name>ioc-adapter-source-tika</name>
-    <description>SourceReader implementation via Apache Tika</description>
+    <description>Document format parser via Apache Tika</description>
 
     <dependencies>
         <dependency>
@@ -21,10 +21,6 @@
             <artifactId>ioc-platform-diagnostics-api</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>com.iocextractor</groupId>
-            <artifactId>ioc-application</artifactId>
-        </dependency>
         <dependency>
             <groupId>com.iocextractor</groupId>
             <artifactId>ioc-application-tck</artifactId>
@@ -53,6 +49,12 @@
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-parsers-standard-package</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>jcl-over-slf4j</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 </project>

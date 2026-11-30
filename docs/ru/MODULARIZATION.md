@@ -10,11 +10,11 @@ Maven reactor разделяет доменное поведение, прикл
 
 ## Топология реактора
 
-Корневой [pom.xml](../../pom.xml) объявляет 31 проект: один parent/aggregator,
-26 функциональных JAR и четыре build-only report POM. Из JAR 25 содержат
-production code, один предназначен для общих тестовых контрактов. Только
-[bootstrap/ioc-app](../../bootstrap/ioc-app/README.md) проходит Boot repackage
-и является runnable.
+Корневой [pom.xml](../../pom.xml) объявляет 34 проекта: один parent/aggregator,
+29 функциональных JAR и четыре build-only report POM. Из JAR 28 содержат
+production code, один предназначен для общих тестовых контрактов.
+[Приложение](../../bootstrap/ioc-app/README.md) и его
+[парсер](../../bootstrap/ioc-parser-worker/README.md) запускаются отдельными JVM.
 
 Таблицы задают ответственность модулей. README каждого каталога владеет справочником
 пакетов/API, его POM — точными прямыми зависимостями.
@@ -60,6 +60,8 @@ capabilities, как lifecycle и Artifact Emission, используют сущ
 | [adapter-events-spring](../../adapters/adapter-events-spring/README.md) † | Явная Spring control-event publication; events core той же версии, Spring Context и SLF4J. Dispatch configuration и recovery принадлежат сервису |
 | [adapter-regex-re2j](../../adapters/adapter-regex-re2j/README.md) | Реализации domain pattern engine; RE2/J и JDK regex fallback |
 | [adapter-psl](../../adapters/adapter-psl/README.md) | Host classification; Guava Public Suffix List |
+| [source-parser-protocol](../../adapters/source-parser-protocol/README.md) | Внутренний протокол связи с парсером |
+| [adapter-source-process](../../adapters/adapter-source-process/README.md) | SourceReader с управляемой дочерней JVM |
 | [adapter-source-tika](../../adapters/adapter-source-tika/README.md) | Извлечение текста документа; семейство Tika parsers |
 | [adapter-csv](../../adapters/adapter-csv/README.md) | Строгий CSV import, artifact preparation/projection и slice output; Commons CSV |
 | [adapter-processing-camel](../../adapters/adapter-processing-camel/README.md) | Ограниченное исполнение обязательных локальных processing plans; Camel, без права canonical commit |
@@ -78,6 +80,7 @@ capabilities, как lifecycle и Artifact Emission, используют сущ
 
 | Проект/каталог | Ответственность |
 |---|---|
+| [ioc-parser-worker](../../bootstrap/ioc-parser-worker/README.md) | Исполняемый компонент разбора документов |
 | [ioc-app](../../bootstrap/ioc-app/README.md) | Composition root продукта, typed configuration/preflight, runtime lifecycle, health и runnable Boot JAR |
 | [coverage-report](../../build-support/coverage-report/README.md) | Build-only JaCoCo aggregation и проверка целостности production scopes |
 | [spotbugs-report](../../build-support/spotbugs-report/README.md) | Build-only raw/filtered SpotBugs aggregate и проверка точных reviewed findings |

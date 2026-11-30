@@ -35,7 +35,7 @@ class TikaSourceReaderDiagnosticIT {
     void preserves_unsupported_format_as_typed_run_failure(String name) throws Exception {
         Path source = Files.writeString(tempDir.resolve(name), "data");
         var failure = new UnsupportedFormatException("test-format-detail");
-        var reader = new TikaSourceReader(new FailingParser(failure), null,
+        var reader = new TikaDocumentParser(new FailingParser(failure), null,
                 new DiagnosticFactory(Clock.systemUTC()));
 
         assertThatThrownBy(() -> reader.readText(source))
@@ -54,7 +54,7 @@ class TikaSourceReaderDiagnosticIT {
     @Test
     void preserves_io_failure_as_typed_read_failure() {
         Path missing = tempDir.resolve("missing.html");
-        var reader = new TikaSourceReader(null, new DiagnosticFactory(Clock.systemUTC()));
+        var reader = new TikaDocumentParser(null, new DiagnosticFactory(Clock.systemUTC()));
 
         assertThatThrownBy(() -> reader.readText(missing))
                 .isInstanceOf(DiagnosticException.class)
@@ -71,7 +71,7 @@ class TikaSourceReaderDiagnosticIT {
     @Test
     void preserves_filesystem_root_as_typed_read_failure() {
         Path filesystemRoot = tempDir.toAbsolutePath().getRoot();
-        var reader = new TikaSourceReader(null, new DiagnosticFactory(Clock.systemUTC()));
+        var reader = new TikaDocumentParser(null, new DiagnosticFactory(Clock.systemUTC()));
 
         assertThat(filesystemRoot).isNotNull();
         assertThatThrownBy(() -> reader.readText(filesystemRoot))
@@ -93,7 +93,7 @@ class TikaSourceReaderDiagnosticIT {
         Path source = Files.writeString(tempDir.resolve("broken.html"), "data");
         var failure = new org.apache.tika.exception.TikaException(message, new IOException("test-cause-detail"));
         failure.addSuppressed(new IOException("test-suppressed-detail"));
-        var reader = new TikaSourceReader(new FailingParser(failure), null, new DiagnosticFactory(Clock.systemUTC()));
+        var reader = new TikaDocumentParser(new FailingParser(failure), null, new DiagnosticFactory(Clock.systemUTC()));
         assertThatThrownBy(() -> reader.readText(source)).satisfies(thrown -> {
             var diagnostic = (DiagnosticException) thrown;
             assertThat(diagnostic.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.READ_FAILED);

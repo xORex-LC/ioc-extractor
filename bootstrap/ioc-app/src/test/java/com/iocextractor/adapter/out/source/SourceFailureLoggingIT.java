@@ -201,7 +201,19 @@ class SourceFailureLoggingIT {
         @Bean
         @Primary
         SourceReader testSourceReader() {
-            return new TikaSourceReader(new FailingParser(), null, new DiagnosticFactory(Clock.systemUTC()));
+            TikaDocumentParser parser = new TikaDocumentParser(
+                    new FailingParser(), null, new DiagnosticFactory(Clock.systemUTC()));
+            return new SourceReader() {
+                @Override
+                public String readText(Path path) {
+                    return parser.readText(path);
+                }
+
+                @Override
+                public void readText(Path path, java.io.Writer output) {
+                    parser.readText(path, output);
+                }
+            };
         }
     }
 

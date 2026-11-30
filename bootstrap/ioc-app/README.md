@@ -44,7 +44,10 @@ module is not part of the runtime graph. Datasources, migrations, admission and
 writers are wired explicitly. Bootstrap can reference concrete adapters to bind
 ports; their SDK types must not leak inward into core contracts.
 
-This is the reactor's runnable JAR. The Boot plugin repackages it and generates
+This is the main Boot executable. Maven stages the private
+[parser worker](../ioc-parser-worker/README.md) as `ioc-parser-worker.jar`
+beside the Boot JAR. Document commands and daemon extraction resolve that
+sibling from the running app. The Boot plugin repackages the application and generates
 `META-INF/build-info.properties`. Local builds record Maven identity and UTC time;
 `-Dbuild.commit=<full-hex-object-id>` activates the validated commit-metadata
 profile. Runtime does not need `.git`. CLI version reads that resource before

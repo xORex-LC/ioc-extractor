@@ -2,11 +2,10 @@
 
 ## Purpose and boundary
 
-Internal `com.iocextractor:ioc-adapter-source-tika` implements the application
-[SourceReader](../../core/ioc-application/src/main/java/com/iocextractor/application/port/out/SourceReader.java)
-port. It converts documents to Unicode text; refanging, IOC extraction,
-attribution, scratch storage and canonical commits belong to the application.
-Bootstrap constructs it explicitly; this module contains no Spring configuration.
+Internal `com.iocextractor:ioc-adapter-source-tika` converts documents to
+Unicode text inside the [parser worker](../../bootstrap/ioc-parser-worker/README.md).
+It owns Tika configuration and progressive HTML parsing. The parent application
+owns refanging, IOC extraction, attribution and canonical commits.
 
 ## Structure and dependencies
 
@@ -16,7 +15,7 @@ Bootstrap constructs it explicitly; this module contains no Spring configuration
 | [Source package](src/main/java/com/iocextractor/adapter/out/source/README.md) | Public reader, internal progressive HTML parser, decoding, ownership and failure boundary |
 | [Test package](src/test/java/com/iocextractor/adapter/out/source/README.md) | Synthetic formats, charset/diagnostic contracts and complete-text streaming comparisons |
 
-Production dependencies point inward to application, shared diagnostic API,
+Production dependencies include the shared diagnostic API,
 IOC diagnostics and IOC observability. The external integration family is Tika
 core/standard parsers, jsoup and SLF4J API. Standard parsers bring format-specific
 implementations such as POI/PDFBox and their transitive closure; this is broader
@@ -26,7 +25,7 @@ the reusable-library publication catalog.
 
 ## Entry points and supported behavior
 
-`TikaSourceReader.readText(Path, Writer)` feeds decoded text into a caller-owned
+`TikaDocumentParser.readText(Path, Writer)` feeds decoded text into a caller-owned
 writer without Tika's default 100k-character output cutoff. The `String` overload
 explicitly materializes the entire result and remains useful for finite callers
 and test oracles. The production document path uses
@@ -59,8 +58,8 @@ HTML admission rejects excessive region read/retained characters, node counts,
 nesting and embedded `srcdoc` or `src=data:` input. Repair-sensitive regions stay
 intact until complete. Rejection does not truncate to a successful result or fall
 back to a full DOM. The application owns disposal of partial scratch and the
-pre-commit checkpoint. These mechanisms do not establish a uniform decompression
-or wall-clock limit for every Tika format: see
+pre-commit checkpoint. The [process adapter](../adapter-source-process/README.md) bounds worker time
+from the parent. Format-specific decompression limits remain tracked under
 [SRC-2](../../docs/KNOWN-ISSUES.md#src-2). The dated dependency advisory intake remains
 [SRC-3](../../docs/KNOWN-ISSUES.md#src-3); a green parser test is not fresh security
 qualification.

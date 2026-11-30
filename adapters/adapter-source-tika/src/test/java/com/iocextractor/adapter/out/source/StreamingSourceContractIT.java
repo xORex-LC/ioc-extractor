@@ -210,7 +210,7 @@ class StreamingSourceContractIT {
 
     private static String stream(Path source, int limit) {
         var output = new StringWriter();
-        new TikaSourceReader(StandardCharsets.UTF_8, new DiagnosticFactory(Clock.systemUTC()), limit).readText(source, output);
+        new TikaDocumentParser(StandardCharsets.UTF_8, new DiagnosticFactory(Clock.systemUTC()), limit).readText(source, output);
         return output.toString();
     }
 
