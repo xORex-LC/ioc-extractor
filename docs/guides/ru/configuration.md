@@ -323,9 +323,12 @@ Dataframe database — канонический источник бизнес-д
 | `ioc.source.execution.no-progress-timeout` | `30s` | Интервал разбора или записи промежуточного результата без прогресса. |
 | `ioc.source.execution.cleanup-timeout` | `5s` | Время на подтверждение остановки парсера и очистку его рабочего пространства. |
 | `ioc.source.execution.probe-interval` | `5s` | Минимальный интервал между независимыми проверками восстановления. |
+| `ioc.source.execution.download-timeout` | `2m` | Полное время обычной загрузки SMB с учётом повторных попыток. |
+| `ioc.source.execution.download-no-progress-timeout` | `30s` | Предельный интервал без получения данных при обычной загрузке SMB. |
 | `ioc.source.execution.scratch-bytes` | `134217728` | Контролируемый предел размера временных данных в байтах на парсер. |
 | `ioc.source.execution.scratch-files` | `128` | Контролируемый предел числа временных файлов и каталогов на парсер. |
 | `ioc.source.execution.storage-headroom-bytes` | `67108864` | Минимальный запас файловой системы в байтах для записи в базы данных и восстановления. |
+| `ioc.source.execution.remote-directory-entries` | `4096` | Предельное число записей в обычном каталоге SMB-источника. Разделите больший каталог на настроенные источники. |
 
 ## Refang и detection
 

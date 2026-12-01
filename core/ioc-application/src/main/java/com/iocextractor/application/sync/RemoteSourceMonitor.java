@@ -92,7 +92,7 @@ public final class RemoteSourceMonitor {
 
     private boolean fetched(RemoteObjectIdentity identity) {
         return ledger.find(identity)
-                .filter(record -> record.status() == RemoteFetchStatus.FETCHED)
+                .filter(RemoteFetchRecord::settled)
                 .isPresent();
     }
 

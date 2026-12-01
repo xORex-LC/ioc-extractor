@@ -127,9 +127,12 @@ ioc:
       no-progress-timeout: 30s
       cleanup-timeout: 5s
       probe-interval: 5s
+      download-timeout: 2m
+      download-no-progress-timeout: 30s
       scratch-bytes: 134217728
       scratch-files: 128
       storage-headroom-bytes: 67108864
+      remote-directory-entries: 4096
     # Section headers that set the `source` attribution for following indicators.
     section-markers:
       - "БИБ-\\d+"
@@ -518,7 +521,7 @@ ioc:
         - name: incoming-ioc
           endpoint: delivery-share
           remote-path: /incoming
-          include: [ "*.htm", "*.html", "*.docx" ]
+          include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
           exclude: [ "*.tmp", "*.part", ".*" ]
           change-notify:
             enabled: false

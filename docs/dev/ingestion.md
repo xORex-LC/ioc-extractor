@@ -190,12 +190,14 @@ their recovery paths.
 Confirmed input limits, unsupported media, password-required documents and
 textless PDFs create a durable rejection before the file moves. A sidecar
 contains the safe reason and any available budget name, unit, limit and measured
-value. The daemon's live parser state is shared with the installed CLI through
-a lease and a bounded snapshot. Export, publication and managed CSV import
-have separate admission.
+value. The daemon's live parser state is shared with the installed CLI and
+ordinary SMB fetch through a lease and a bounded snapshot. A download already
+admitted can finish. Export, publication and managed CSV import have separate
+admission.
 
 The default inbox reconciliation advances a bounded directory slice per scan.
-The worker holds its installation slot through parsing.
+Transfers and document preparation share reservations when their storage is on
+the same filesystem. The worker holds its installation slot through parsing.
 The JVM watchdog samples private scratch usage. Host storage quotas offer an
 additional bound between observations.
 

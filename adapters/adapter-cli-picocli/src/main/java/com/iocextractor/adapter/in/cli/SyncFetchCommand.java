@@ -98,5 +98,8 @@ public final class SyncFetchCommand implements Callable<Integer> {
     void render(RemoteFetchResult result) {
         spec.commandLine().getOut().printf("Fetch%s: fetched=%d skipped=%d failed=%d%n",
                 dryRun ? " dry-run" : "", result.fetched(), result.skipped(), result.failed());
+        if (result.deferred() > 0) {
+            spec.commandLine().getOut().printf("Fetch deferred pending parser or staging capacity: %d%n", result.deferred());
+        }
     }
 }

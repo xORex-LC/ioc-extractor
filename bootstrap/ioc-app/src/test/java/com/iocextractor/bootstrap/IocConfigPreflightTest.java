@@ -24,12 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class IocConfigPreflightTest {
 
     @Test
-    void parserPreflightReportsInvalidExecutionDurationsTogether() {
+    void parserPreflightReportsInvalidExecutionAndDownloadDurationsTogether() {
         var properties = defaults();
         var source = properties.source();
         var invalid = new IocProperties.Source.ParserExecution(1, 256,
                 Duration.ZERO, Duration.ofSeconds(2), Duration.ofSeconds(3), Duration.ofDays(2),
-                Duration.ofSeconds(5), 100, 10, 67_108_864);
+                Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(3), 100, 10, 67_108_864, 100);
         var configured = new IocProperties(properties.engine(), properties.runtime(), properties.storage(),
                 new IocProperties.Source(source.type(), source.charset(), source.sectionMarkers(), source.parser(), invalid),
                 properties.refang(), properties.patterns(), properties.classify(), properties.sink(),
@@ -37,7 +37,7 @@ class IocConfigPreflightTest {
                 properties.dataframeImport(), properties.export(), properties.sync(), properties.maintenance(),
                 properties.lifecycle(), properties.observability(), properties.processing());
         assertThat(fields(validate(configured))).contains("source.execution.startupTimeout", "source.execution.cleanupTimeout",
-                "source.execution.noProgressTimeout");
+                "source.execution.noProgressTimeout", "source.execution.downloadNoProgressTimeout");
     }
 
     @Test

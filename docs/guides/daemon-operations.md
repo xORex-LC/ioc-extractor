@@ -148,9 +148,10 @@ files with a filesystem snapshot when unfinished claims must survive rollback.
 ### Parser pause and document limits
 
 The `documentParser` health component reports when the daemon is checking or
-waiting for its parser. Ordinary document preparation waits while the parser
-is unavailable. Already pinned work can recover and independent publication
-can continue.
+waiting for its parser. Ordinary document preparation and new SMB downloads
+wait while the parser is unavailable. Already pinned work can recover and
+independent publication can continue. `ioc sync fetch` reports deferred
+transfers so the next discovery cycle can pick them up.
 
 Inspect `ioc ingest status` and the failed file's `.error` for the reason
 and budget. Supply a readable copy for a password-protected or textless

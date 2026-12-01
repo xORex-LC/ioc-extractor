@@ -51,6 +51,8 @@ final class IocConfigPreflight implements Validator {
         durations.put("noProgressTimeout", execution.noProgressTimeout());
         durations.put("cleanupTimeout", execution.cleanupTimeout());
         durations.put("probeInterval", execution.probeInterval());
+        durations.put("downloadTimeout", execution.downloadTimeout());
+        durations.put("downloadNoProgressTimeout", execution.downloadNoProgressTimeout());
         durations.forEach((field, value) -> {
             if (!isPositive(value) || value.compareTo(Duration.ofDays(1)) > 0) {
                 reject(errors, "source.execution." + field, value,
@@ -61,6 +63,11 @@ final class IocConfigPreflight implements Validator {
                 && execution.noProgressTimeout().compareTo(execution.readTimeout()) > 0) {
             reject(errors, "source.execution.noProgressTimeout", execution.noProgressTimeout(),
                     "Parser no-progress timeout must not exceed read timeout");
+        }
+        if (isPositive(execution.downloadNoProgressTimeout()) && isPositive(execution.downloadTimeout())
+                && execution.downloadNoProgressTimeout().compareTo(execution.downloadTimeout()) > 0) {
+            reject(errors, "source.execution.downloadNoProgressTimeout", execution.downloadNoProgressTimeout(),
+                    "Download no-progress timeout must not exceed download timeout");
         }
     }
 

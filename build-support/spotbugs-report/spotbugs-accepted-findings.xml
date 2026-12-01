@@ -1246,17 +1246,6 @@
         </suppression>
         <rationale>Reviewed exception-policy signal: the outer recovery scan preserves an already typed ingest diagnostic and otherwise adds the recovery-scan context. The original failure remains its cause, and incomplete recovery prevents a successful startup result.</rationale>
     </finding>
-    <finding id="SB04-099" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="5b4c8c3522a8c9b5fc449feff65e94e9" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="R030-BUILD" evidence="C2-EX-B; source=core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/sync/RemoteFetchServiceTest.java" review="cleanup-ownership-accounting-change">
-        <class name="com.iocextractor.application.sync.RemoteFetchService" />
-        <method name="fetchOne" signature="(Lcom/iocextractor/application/sync/RemoteFetchSource;Lcom/iocextractor/application/sync/RemoteObject;ZLcom/iocextractor/application/sync/RemoteFetchService$FetchCounters;)V" />
-        <anchor sourcePath="com/iocextractor/application/sync/RemoteFetchService.java" startLine="125" bytecode="351" />
-        <suppression>
-            <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
-            <Class name="com.iocextractor.application.sync.RemoteFetchService" />
-            <Method name="fetchOne" />
-        </suppression>
-        <rationale>Reviewed exception-policy signal: an unexpected runtime failure removes the locally owned staging file and is rethrown unchanged. This differs deliberately from expected transport or I/O failures, which are accounted as failed fetch attempts; cleanup I/O failure is suppressed under the unexpected primary failure.</rationale>
-    </finding>
     <finding id="I4-SB-02" module="platform/platform-concurrency" type="VO_VOLATILE_INCREMENT" hash="98bdb7da1779ed395d6afafcc61a1efc" occurrence="0" priority="2" rank="14" category="MT_CORRECTNESS" disposition="false-positive" owner="R030-BUILD" evidence="I4/D-025; source=platform/platform-concurrency/src/main/java/com/iocextractor/platform/concurrent/SynchronousKeyedExecutionGuard.java; tests=platform/platform-concurrency/src/test/java/com/iocextractor/platform/concurrent/SynchronousKeyedExecutionGuardTest.java" review="keyed-accounting-compute-change">
         <class name="com.iocextractor.platform.concurrent.SynchronousKeyedExecutionGuard" />
         <method name="lambda$execute$0" signature="(Lcom/iocextractor/platform/concurrent/WorkKey;Lcom/iocextractor/platform/concurrent/SynchronousKeyedExecutionGuard$KeyState;)Lcom/iocextractor/platform/concurrent/SynchronousKeyedExecutionGuard$KeyState;" />

@@ -35,6 +35,67 @@ class RemoteFetchServiceTest {
     Path tempDir;
 
     @Test
+    void settlesOversizeIdentityAndDefersTheNextObjectWhenTheParserPauses() {
+        var big = object("/share/big.htm", 17);
+        var first = object("/share/first.htm", 2);
+        var deferred = object("/share/later.htm", 2);
+        var transport = new FakeTransport(List.of(big, first, deferred));
+        var ledger = new FakeLedger();
+        var diagnostics = new SyncDiagnosticReporter(new CollectingDiagnosticSink(), CLOCK);
+        var service = new RemoteFetchService(transport, ledger, List.of(source()), tempDir,
+                new Retrier(new RetryPolicy(1, Duration.ofMillis(1), 1, Duration.ofMillis(1), false)), CLOCK, diagnostics,
+                () -> transport.getCalls == 0, new DownloadBudget.Limits(16, Duration.ofSeconds(4), Duration.ofSeconds(2)),
+                (directory, bytes) -> Optional.of(() -> { }));
+
+        assertThat(service.fetch(new RemoteFetchCommand(false)).fetched()).isEqualTo(1);
+        assertThat(ledger.find(big.identity("src"))).hasValueSatisfying(value ->
+                assertThat(value.status()).isEqualTo(RemoteFetchStatus.SKIPPED));
+        assertThat(ledger.find(deferred.identity("src"))).isEmpty();
+        assertThat(transport.getCalls).isEqualTo(1);
+    }
+
+    @Test
+    void accountsForActualTransferredBytesAndOneNoProgressBudget() throws Exception {
+        var limits = new DownloadBudget.Limits(5, Duration.ofSeconds(2), Duration.ofMillis(150));
+        var bytes = new java.io.ByteArrayOutputStream();
+        var size = new DownloadBudget(limits);
+        assertThatThrownBy(() -> size.copy(new java.io.ByteArrayInputStream(new byte[6]), bytes))
+                .isInstanceOf(DownloadBudget.Exceeded.class).hasMessage("SOURCE_BYTES");
+        assertThat(bytes.size()).isZero();
+        var stalled = new DownloadBudget(limits);
+        assertThatThrownBy(() -> stalled.run(() -> {
+            try { Thread.sleep(1000); }
+            catch (InterruptedException deadline) { Thread.currentThread().interrupt(); }
+        })).isInstanceOf(DownloadBudget.Exceeded.class).hasMessage("NO_PROGRESS");
+        assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+
+    @Test
+    void chargesEarlierBytesAgainAfterRestartingTheTransfer() throws Exception {
+        var budget = new DownloadBudget(new DownloadBudget.Limits(8, Duration.ofSeconds(10), Duration.ofSeconds(5)));
+        var output = new java.io.ByteArrayOutputStream();
+        budget.copy(new java.io.ByteArrayInputStream(new byte[5]), output);
+        assertThatThrownBy(() -> budget.copy(new java.io.ByteArrayInputStream(new byte[4]), output))
+                .isInstanceOfSatisfying(DownloadBudget.Exceeded.class, exceeded ->
+                        assertThat(exceeded.limit()).isEqualTo(DownloadBudget.Limit.RETRY_BYTES));
+        assertThat(output.size()).isEqualTo(5);
+    }
+
+    @Test
+    void enforcesTheWholeDownloadDeadlineEvenWhenTheConnectionHasNotStalled() {
+        var budget = new DownloadBudget(new DownloadBudget.Limits(8, Duration.ofMillis(150), Duration.ofSeconds(2)));
+        assertThatThrownBy(() -> budget.run(() -> {
+            try { Thread.sleep(1000); }
+            catch (InterruptedException deadline) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("transport interrupted");
+            }
+        })).isInstanceOfSatisfying(DownloadBudget.Exceeded.class, exceeded ->
+                assertThat(exceeded.limit()).isEqualTo(DownloadBudget.Limit.ELAPSED));
+        assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+
+    @Test
     void duplicateRemoteIdentityIsSkippedWithoutTransportGet() {
         RemoteObject object = object("/share/a.htm", 10);
         FakeTransport transport = new FakeTransport(List.of(object));
@@ -382,6 +443,16 @@ class RemoteFetchServiceTest {
             }
             if (writeThenFail) {
                 throw new RemoteTransportException(RemoteErrorKind.TRANSIENT, "failed after write");
+            }
+        }
+
+        @Override
+        public void get(String endpoint, String remotePath, Path localDestination, DownloadBudget budget) {
+            getCalls++;
+            try (var output = Files.newOutputStream(localDestination)) {
+                budget.copy(new java.io.ByteArrayInputStream(new byte[2]), output);
+            } catch (java.io.IOException failure) {
+                throw new java.io.UncheckedIOException(failure);
             }
         }
 

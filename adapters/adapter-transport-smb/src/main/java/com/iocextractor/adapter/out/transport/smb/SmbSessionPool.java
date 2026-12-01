@@ -78,6 +78,8 @@ public final class SmbSessionPool implements AutoCloseable {
                 telemetry.recordOperationSuccess(
                         endpoint, SmbTransportTelemetry.Role.POOLED_TRANSPORT, POOL_OWNER);
                 return result;
+            } catch (com.iocextractor.application.sync.DownloadBudget.Exceeded failure) {
+                throw failure;
             } catch (RuntimeException failure) {
                 RemoteTransportException mapped = SmbExceptionMapper.map(failure, operation, endpoint);
                 telemetry.recordOperationFailure(endpoint,

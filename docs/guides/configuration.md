@@ -312,9 +312,12 @@ The ordinary document intake and parser use the following limits.
 | `ioc.source.execution.no-progress-timeout` | `30s` | Maximum parsing or spool interval without progress. |
 | `ioc.source.execution.cleanup-timeout` | `5s` | Time to confirm worker termination and clean its workspace. |
 | `ioc.source.execution.probe-interval` | `5s` | Minimum interval between independent recovery probes. |
+| `ioc.source.execution.download-timeout` | `2m` | Total ordinary SMB download time across transport attempts. |
+| `ioc.source.execution.download-no-progress-timeout` | `30s` | Maximum interval without receiving ordinary SMB bytes. |
 | `ioc.source.execution.scratch-bytes` | `134217728` | Scratch byte allowance monitored per worker. |
 | `ioc.source.execution.scratch-files` | `128` | Scratch entry allowance monitored per worker. |
 | `ioc.source.execution.storage-headroom-bytes` | `67108864` | Minimum filesystem space reserved for database and recovery writes, in bytes. |
+| `ioc.source.execution.remote-directory-entries` | `4096` | Maximum entries in an ordinary SMB source listing. Split a larger source into configured directories. |
 
 ## Refang and detection
 
