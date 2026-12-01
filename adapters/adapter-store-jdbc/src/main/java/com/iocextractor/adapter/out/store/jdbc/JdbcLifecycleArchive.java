@@ -21,6 +21,7 @@ final class JdbcLifecycleArchive {
     void archiveAndDelete(Connection connection,
                           DataframeArtifactSchema schema,
                           long rowId,
+                          long lifecycleId,
                           EffectiveTime closedAt) throws SQLException {
         List<String> historyColumns = new ArrayList<>(List.of(
                 "former_row_id", "row_key", "_lifecycle_id",
@@ -47,7 +48,7 @@ final class JdbcLifecycleArchive {
         long historyId = lastInsertId(connection);
         copyHistorySources(connection, schema.artifactName(), rowId, historyId);
         archiveFieldOrigins(connection, schema.artifactName(), rowId, closedAt);
-        deleteMatchAliases(connection, schema.artifactName(), rowId);
+        deleteMatchAliases(connection, schema.artifactName(), rowId, lifecycleId);
         try (PreparedStatement statement = connection.prepareStatement(
                 "DELETE FROM " + quote(schema.artifactName()) + " WHERE " + quote("id") + " = ?")) {
             statement.setLong(1, rowId);
@@ -90,13 +91,16 @@ final class JdbcLifecycleArchive {
         }
     }
 
-    private void deleteMatchAliases(Connection connection, String artifact, long rowId) throws SQLException {
+    private void deleteMatchAliases(Connection connection, String artifact, long rowId, long lifecycleId)
+            throws SQLException {
+        // The lifecycle key keeps each deletion indexed during large expiry waves.
         try (PreparedStatement statement = connection.prepareStatement("""
                 DELETE FROM canonical_match_alias
-                WHERE artifact = ? AND canonical_row_id = ?
+                WHERE artifact = ? AND lifecycle_id = ? AND canonical_row_id = ?
                 """)) {
             statement.setString(1, artifact);
-            statement.setLong(2, rowId);
+            statement.setLong(2, lifecycleId);
+            statement.setLong(3, rowId);
             statement.executeUpdate();
         }
     }

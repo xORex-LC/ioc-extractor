@@ -118,7 +118,7 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
             return updateFromObservation(sourceKey, current, confirmation.preparedRow(), registration, true);
         }
 
-        lifecycleArchive.archiveAndDelete(connection, schema, current.rowId(), asOf);
+        lifecycleArchive.archiveAndDelete(connection, schema, current.rowId(), current.lifecycleId(), asOf);
         long rowId = insertActive(sourceKey, incoming, recordKey,
                 lifecycleId);
         orderedFields.initializeLifecycle(statements, schema.artifactName(), lifecycleId.value(),
@@ -254,7 +254,7 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
             if (stored.validUntilEpochMs() > epochMillis(asOf)) {
                 throw new IocExtractorException("Active canonical record-key collision after import planning");
             }
-            lifecycleArchive.archiveAndDelete(connection, schema, stored.rowId(), asOf);
+            lifecycleArchive.archiveAndDelete(connection, schema, stored.rowId(), stored.lifecycleId(), asOf);
             kind = CanonicalRecordMutationKind.RESTARTED;
         }
         long rowId = insertActive(sourceKey, incoming, recordKey,

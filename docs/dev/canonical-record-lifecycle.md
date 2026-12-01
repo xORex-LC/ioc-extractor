@@ -32,6 +32,10 @@ and the latest reconciliation checkpoint are the correctness authority after
 lost events or process restarts. An idle deadline refresh is read-only and does
 not create a reconciliation cycle.
 
+Expiry batches select the canonical row and lifecycle IDs together. The
+transaction removes the lifecycle's match aliases through the existing
+`(artifact, lifecycle_id)` index before deleting the active row.
+
 ## Confirmation and activation
 
 The supported validity modes are `disabled` and `fixed`. The classpath default

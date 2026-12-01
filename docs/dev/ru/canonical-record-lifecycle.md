@@ -31,6 +31,10 @@ independent hourly retention scheduler
 checkpoint reconciliation обеспечивают корректность после потери событий или
 restart. Пустой deadline refresh только читает и не создаёт цикл reconciliation.
 
+В каждом пакете истечения выбираются ID канонических записей и их жизненных
+циклов. Транзакция удаляет поисковые псевдонимы по существующему индексу
+`(artifact, lifecycle_id)` перед удалением активной записи.
+
 ## Подтверждение и активация
 
 Поддерживаются режимы `disabled` и `fixed`. Classpath default — `disabled`;
