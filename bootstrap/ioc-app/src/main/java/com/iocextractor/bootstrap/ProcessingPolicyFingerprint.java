@@ -52,7 +52,7 @@ final class ProcessingPolicyFingerprint {
     static String forDocumentAcceptance(IocProperties properties) {
         var digest = sha256();
         var source = properties.source();
-        add(digest, "document-acceptance:v1");
+        add(digest, "document-acceptance:v2");
         addValue(digest, source.parser());
         addValue(digest, source.execution().readTimeout());
         addValue(digest, source.execution().noProgressTimeout());

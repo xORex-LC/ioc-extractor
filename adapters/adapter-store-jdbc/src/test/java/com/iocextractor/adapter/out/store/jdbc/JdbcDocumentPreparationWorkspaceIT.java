@@ -721,6 +721,31 @@ class JdbcDocumentPreparationWorkspaceIT {
     }
 
     @Test
+    void snapshotKeepsTheOriginalFormatHintAndRecoversOldSealedNames() throws Exception {
+        Path claim = Files.writeString(temporary.resolve("claimed.csv.sealed"), "type,value\nip,192.0.2.1");
+        var current = new ExtractionCommand("current-csv", claim, false, null, null, "original.csv");
+        var old = new ExtractionCommand("old-csv", claim, false);
+        var factory = factory(limits(1));
+        try (var workspace = factory.open(current, POLICIES)) {
+            assertThat(workspace.source().getFileName()).isEqualTo(Path.of("source.csv"));
+        }
+        var summary = summary(1);
+        DocumentPreparationSeal seal;
+        try (var workspace = factory.open(old, POLICIES)) {
+            assertThat(workspace.source().getFileName()).isEqualTo(Path.of("source.sealed"));
+            workspace.append(candidate("first", "keep", "winner"), true, false);
+            seal = workspace.pinForRecovery(old.runId(), workspace.seal(descriptors(), summary), summary);
+        }
+        Files.delete(claim);
+        var resume = new ExtractionCommand(old.runId(), claim, false, null, null, "original.csv");
+        try (var workspace = factory.reopen(resume, POLICIES)) {
+            assertThat(workspace.source().getFileName()).isEqualTo(Path.of("source.sealed"));
+            assertThat(workspace.restore(resume.runId(), seal, descriptors()).plans().getFirst().rows().snapshot())
+                    .hasSize(1);
+        }
+    }
+
+    @Test
     void checkpointPinRestoresExactRowsWithoutInputAndSurvivesAgePruning() throws Exception {
         var command = command("durable-plan");
         var observation = new ObservationId(command.runId());

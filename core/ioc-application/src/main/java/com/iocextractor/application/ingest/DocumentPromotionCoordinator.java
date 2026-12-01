@@ -146,7 +146,7 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
     private ExtractionCommand extractionCommand(IngestSourceCommand command, DocumentRun run, int artifacts) {
         var unit = command.claimedSource();
         return new ExtractionCommand(run.run().runId(), unit.processingPath(), false,
-                lifecycleContext(unit, artifacts), command.registration());
+                lifecycleContext(unit, artifacts), command.registration(), unit.originalFilename());
     }
 
     private LifecycleWriteContext lifecycleContext(SourceUnit unit, int artifacts) {

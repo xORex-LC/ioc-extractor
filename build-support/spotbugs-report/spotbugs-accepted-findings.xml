@@ -1216,7 +1216,7 @@
     <finding id="SB04-096" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="2e13b4e0b2d7769c9f835c3caebcc76b" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="R030-BUILD" evidence="C2-EX-B/HARDEN-01/CAP-5-OWNERSHIP; source=core/ioc-application/src/main/java/com/iocextractor/application/ingest/IngestionService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/ingest/IngestionServiceTest.java" review="cleanup-ownership-accounting-change">
         <class name="com.iocextractor.application.ingest.IngestionService" />
         <method name="processClaimed" signature="(Lcom/iocextractor/application/ingest/SourceUnit;Lcom/iocextractor/application/observation/RegisteredObservation;Lcom/iocextractor/application/ingest/IngestionService$PreparedDocument;)Lcom/iocextractor/application/port/in/ingest/IngestSourceResult;" />
-        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="558" bytecode="413" />
+        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="567" bytecode="417" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.application.ingest.IngestionService" />
@@ -1464,7 +1464,7 @@
     <finding id="CAP-5-SB-004" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="aab1dcb2db3a591de1abaa16a41abdbe" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-PROCESSING-CAPACITY" evidence="CAP-5-OWNERSHIP; source=core/ioc-application/src/main/java/com/iocextractor/application/ingest/IngestionService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/ingest/IngestionServiceTest.java" review="ingestion-cleanup-propagation-change">
         <class name="com.iocextractor.application.ingest.IngestionService" />
         <method name="prepare" signature="(Lcom/iocextractor/application/port/in/ingest/IngestSourceCommand;)Lcom/iocextractor/application/port/in/ingest/PreparedIngestion;" />
-        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="203" bytecode="224" />
+        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="207" bytecode="228" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.application.ingest.IngestionService" />

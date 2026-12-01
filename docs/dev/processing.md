@@ -26,7 +26,10 @@ The application and daemon stream document text through the same
 [process adapter](../../adapters/adapter-source-process/README.md). A private
 [worker](../../bootstrap/ioc-parser-worker/README.md) runs Tika. The parent
 accepts its text only after a terminal success frame, stream completion and
-a successful exit. On failure the workspace owns disposal of partial text.
+a successful exit. On failure the workspace owns disposal of partial text. The
+private snapshot uses the original filename suffix for format hints. Recovery
+can reopen older sealed plans using their original private snapshot layout.
+[Architecture decision](../ADR/0049-isolated-document-parser.md).
 
 ## Extraction, attribution and classification
 

@@ -244,9 +244,15 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
         String identity = identity(command, observation, sourceHash);
         if (identity.length() > MAXIMUM_IDENTITY_CHARACTERS) { throw new IocExtractorException("Document pin identity exceeds limit"); }
         if (existing) {
+            Path recordedSnapshot = recordedSnapshot(command, directory, snapshot);
             if (Files.isSymbolicLink(pin) || Files.size(pin) > MAXIMUM_IDENTITY_BYTES || !Files.readString(pin).equals(identity)
-                    || !sourceHash.equals(DocumentWorkspaceFiles.hashSource(snapshot, capacity))) {
+                    || !sourceHash.equals(DocumentWorkspaceFiles.hashSource(recordedSnapshot, capacity))) {
                 throw new IocExtractorException("Document preparation pin identity mismatch");
+            }
+            if (!recordedSnapshot.equals(snapshot)) {
+                if (DocumentWorkspaceRecovery.pinned(directory)) { return recordedSnapshot; }
+                Files.move(recordedSnapshot, snapshot, StandardCopyOption.ATOMIC_MOVE);
+                DocumentWorkspaceFiles.syncDirectory(directory);
             }
         } else {
             DocumentWorkspaceFiles.write(pin, identity);
@@ -276,7 +282,7 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
             throw new IocExtractorException("Document preparation pin identity mismatch");
         }
         String sourceHash = recorded.substring(prefix.length(), hashEnd);
-        Path snapshot = sourceSnapshot(command, directory);
+        Path snapshot = recordedSnapshot(command, directory, sourceSnapshot(command, directory));
         if (!sourceHash.matches("[a-f0-9]{64}") || !recorded.equals(identity(command, observation, sourceHash))
                 || !Files.isRegularFile(snapshot, LinkOption.NOFOLLOW_LINKS)) {
             throw new IocExtractorException("Document preparation pin identity mismatch");
@@ -294,8 +300,15 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
     }
 
     private static Path sourceSnapshot(ExtractionCommand command, Path directory) {
-        String filename = Objects.requireNonNull(command.source().getFileName(), "source filename").toString();
-        return directory.resolve("source" + extension(filename));
+        return directory.resolve("source" + extension(command.sourceFilename()));
+    }
+
+    private static Path recordedSnapshot(ExtractionCommand command, Path directory, Path preferred) {
+        if (Files.exists(preferred, LinkOption.NOFOLLOW_LINKS)) { return preferred; }
+        // Older pins used the suffix of the physical claim. Sealed recovery keeps
+        // those bytes and uses the existing plan without parsing it again.
+        String claimedFilename = Objects.toString(command.source().getFileName(), "");
+        return directory.resolve("source" + extension(claimedFilename));
     }
 
     private Lease acquireAdmission() throws IOException {
