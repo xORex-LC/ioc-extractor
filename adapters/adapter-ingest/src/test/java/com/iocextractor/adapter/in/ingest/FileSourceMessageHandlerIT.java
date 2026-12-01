@@ -402,6 +402,41 @@ class FileSourceMessageHandlerIT {
     }
 
     @Test
+    void contentionForTheParserSlotDefersTheSameObservationWithoutTakingACrashRetry() throws Exception {
+        Fixture fixture = new Fixture(2, 500);
+        var observations = new java.util.concurrent.CopyOnWriteArrayList<ObservationId>();
+        var diagnostics = new com.iocextractor.platform.diagnostics.DiagnosticFactory(fixture.clock);
+        var contention = new PrepareIngestionUseCase() {
+            @Override
+            public PreparedIngestion prepare(IngestSourceCommand command) {
+                throw new AssertionError("Expected the parser admission callback");
+            }
+
+            @Override
+            public PreparedIngestion prepare(IngestSourceCommand command, Runnable beforeParser) {
+                beforeParser.run();
+                observations.add(command.observationId());
+                if (observations.size() == 1) {
+                    throw new com.iocextractor.diagnostics.DiagnosticException(diagnostics
+                            .create(com.iocextractor.diagnostics.codes.SourceDiagnosticCodes.PARSER_CAPACITY)
+                            .with("source", "fixture").with("reason", "occupied slot").build());
+                }
+                return fixture.prepared(command, () -> { });
+            }
+        };
+        try (var dispatcher = fixture.dispatcher(contention)) {
+            dispatcher.start();
+            dispatcher.handle(fixture.file("waiting.html", "fixture").toFile());
+            awaitTerminal(fixture);
+        }
+        var terminal = fixture.terminal().getFirst();
+        assertThat(observations).containsExactly(terminal.observationId(), terminal.observationId());
+        assertThat(terminal.terminalOutcome()).contains(DocumentTerminalOutcome.SUCCEEDED);
+        assertThat(terminal.execution().parserAttempt()).isEqualTo(
+                com.iocextractor.application.ingest.admission.ParserAttempt.INITIAL_STARTED);
+    }
+
+    @Test
     void orderedWindowCannotOversubscribeOneWorkspaceLease() throws Exception {
         Fixture fixture = new Fixture(4, 100);
         var headEntered = new CountDownLatch(1);

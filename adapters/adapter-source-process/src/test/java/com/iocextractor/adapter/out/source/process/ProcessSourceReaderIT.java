@@ -2,6 +2,7 @@ package com.iocextractor.adapter.out.source.process;
 
 import com.iocextractor.application.ingest.admission.DocumentRejection.Budget;
 import com.iocextractor.application.ingest.admission.DocumentRejection.Resource;
+import com.iocextractor.application.ingest.admission.ProbeFormat;
 import com.iocextractor.application.tck.junit.IntegrationTest;
 import com.iocextractor.diagnostics.DiagnosticException;
 import com.iocextractor.diagnostics.codes.SourceDiagnosticCodes;
@@ -51,6 +52,65 @@ class ProcessSourceReaderIT {
         assertThat(output.toString()).isEqualTo("x\r\n🚀");
         assertThat(output.closed).isFalse();
         assertScratchRemoved();
+    }
+
+    @Test
+    void availabilityRejectsAReadableFixtureWithAMismatchedFormat() throws Exception {
+        assertThat(reader("probe-mismatch", 100).checkAvailability(ProbeFormat.PDF)).isFalse();
+    }
+
+    @Test
+    void distinguishesMissingAndPausedWorkersAtTheAdmissionBoundary() throws Exception {
+        Path source = source();
+        Path missing = directory.resolve("absent-worker.jar");
+        var settings = new ProcessSourceReader.Settings(null, 100, 100,
+                Duration.ofSeconds(3), Duration.ofSeconds(4), Duration.ofSeconds(1), Duration.ofSeconds(2));
+        var diagnostics = new DiagnosticFactory(Clock.systemUTC());
+        var paused = new ProcessSourceReader(missing, settings, diagnostics, probe -> false);
+        assertThatThrownBy(() -> paused.readText(source)).isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+            assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.PARSER_UNAVAILABLE);
+            assertThat(failure).hasMessageContaining("paused by the owning daemon");
+        });
+        var missingWorker = new ProcessSourceReader(missing, settings, diagnostics);
+        assertThat(missingWorker.checkAvailability()).isFalse();
+        assertThat(missingWorker.checkReleaseBuild("different", "different")).isEmpty();
+        assertScratchRemoved();
+    }
+
+    @Test
+    void distinguishesAnOccupiedInstallationSlotFromAnInaccessibleSlotDirectory() throws Exception {
+        Path slotRoot = directory.resolve("slots");
+        Path missing = directory.resolve("absent-worker.jar");
+        var settings = new ProcessSourceReader.Settings(null, 100, 100,
+                Duration.ofSeconds(3), Duration.ofSeconds(4), Duration.ofSeconds(1), Duration.ofSeconds(2));
+        var diagnostics = new DiagnosticFactory(Clock.systemUTC());
+        var busy = new ProcessSourceReader(missing, settings, diagnostics, probe -> true, slotRoot, 1);
+        try (var occupied = new ParserProcessSlots(slotRoot, 1).acquire()) {
+            assertThat(occupied).isNotNull();
+            assertThatThrownBy(() -> busy.checkAvailability(ProbeFormat.TXT))
+                    .isInstanceOfSatisfying(DiagnosticException.class, failure ->
+                            assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.PARSER_CAPACITY));
+        }
+        Path file = Files.createFile(directory.resolve("not-a-directory"));
+        var blocked = new ProcessSourceReader(missing, settings, diagnostics, probe -> true, file, 1);
+        assertThatThrownBy(() -> blocked.readText(source())).isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+            assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.PARSER_UNAVAILABLE);
+            assertThat(failure).hasMessageContaining("slot coordination failed");
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0,100,64,100,4,8,100,1", "100,0,64,100,4,8,100,1", "100,100,63,100,4,8,100,1",
+        "100,100,64,0,4,8,100,1", "100,100,64,100,0,8,100,1", "100,100,64,100,4,0,100,1",
+        "100,100,64,100,4,8,0,1", "100,100,64,100,4,8,100,0", "100,100,64,100,4,8,100,-1"
+    })
+    void rejectsEachInvalidParserWorkingLimit(int region, int text, int heap, long scratch, int files,
+            int entries, long archive, int readSeconds) {
+        var oneSecond = Duration.ofSeconds(1);
+        assertThatThrownBy(() -> new ProcessSourceReader.Settings(null, region, text, oneSecond,
+                Duration.ofSeconds(readSeconds), oneSecond, oneSecond, heap, scratch, files, entries, archive))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Invalid parser process settings");
     }
 
     @ParameterizedTest
@@ -287,6 +347,13 @@ class ProcessSourceReaderIT {
                  var output = new DataOutputStream(new BufferedOutputStream(System.out))) {
                 ParserProtocol.writeHello(output);
                 ParserProtocol.readRequest(input);
+                if (mode.equals("probe-mismatch")) {
+                    var text = "ioc parser check".toCharArray();
+                    ParserProtocol.writeText(output, text, text.length);
+                    ParserProtocol.writeOutcome(output, ParserProtocol.Outcome.SUCCESS,
+                            ParserProtocol.Format.TXT, true);
+                    return;
+                }
                 System.err.println("private stderr");
                 if (mode.equals("rejected")) {
                     ParserProtocol.writeOutcome(output, ParserProtocol.Outcome.OPEN_FAILED);
