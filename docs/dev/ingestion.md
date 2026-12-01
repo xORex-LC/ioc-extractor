@@ -287,10 +287,8 @@ These are smoke timings, not capacity acceptance. There were no terminalization
 CAS conflicts or cleanup errors; the namespace was removed and the private
 process terminated. Raw reports remain local and are not repository artifacts.
 
-This historical smoke does not qualify the current lifecycle harness;
-[TOOL-10](../KNOWN-ISSUES.md) records its archive-name mismatch. Live SMB and
-whole-process capacity still require their own exact-bundle evidence; see
-[native capacity](native-capacity.md).
+Lifecycle smoke verifies the local file path. Live SMB and whole-process
+capacity require their own exact-bundle evidence. See [Native capacity](native-capacity.md).
 
 ## Extension and maintenance
 

@@ -312,18 +312,14 @@ local reactor substitution. Trigger: before the first independently versioned
 release. A policy change alone is insufficient.
 
 <a id="tool-10"></a>
-### TOOL-10 — Lifecycle smoke/load waits for an obsolete terminal filename
+### TOOL-10 — Lifecycle smoke/load waited for an obsolete terminal filename
 
-**Open · owner: lifecycle developer tooling.** `lifecycle-smoke.sh` waits for
-`*-initial.html`/`*-reappearance.html`; Native archives sealed input as
-`.html.sealed`. The 2026-11-04 1,000-row smoke stopped at the first wait despite
-an existing done file; later expiry/retention/non-reuse assertions did not run.
-`make lifecycle-load` shares this harness.
-
-Close with a terminal-delivery-aware wait that cannot falsely match another
-file, a regression fixture and a complete isolated smoke without retries;
-qualify load separately with its thresholds. Focused JUnit does not replace it.
-See [harness](../tools/dev/lifecycle-smoke.sh) and [lifecycle operations](guides/canonical-record-lifecycle.md).
+**Fixed · owner: lifecycle developer tooling.** The harness selects the archived
+delivery by submitted name and content digest, including the sealed form.
+The 1,000-row isolated smoke passed expiry, retention and canonical ID
+non-reuse after the change. The load profile has its own acceptance thresholds.
+See [harness](../tools/dev/lifecycle-smoke.sh) and
+[lifecycle operations](guides/canonical-record-lifecycle.md).
 
 <a id="tool-11"></a>
 ### TOOL-11 — Local deploy source guard compares status instead of contents
@@ -384,7 +380,7 @@ dependency rule and service-owned policies when activating a proposal.
 | <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set exceeds the qualified HTML/PDF/DOCX/XLSX baseline | Measured size/security benefit justifies loss of best-effort formats; compare explicit modules and extraction quality | Source/packaging; [source reader](../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaDocumentParser.java) |
 | <a id="tool-1"></a>TOOL-1 | `deferred`: safe affected-test accelerator; existing taxonomy/module targets already work | Measured local-cycle cost; include staged/unstaged/untracked paths and upstream/downstream closure, fall back to full gate for unknown/shared changes | Build; [testing](TESTING.md) |
 | <a id="tool-2"></a>TOOL-2 | `deferred`: deterministic Java formatter/fmt-check absent; SpotBugs/CPD/PMD gates already exist separately | Dedicated mechanical-change slice after formatter/diff review; introduce check only after clean baseline | Build/style; [build quality](dev/build-quality.md) |
-| <a id="tool-3"></a>TOOL-3 | `partial`: seeded fixtures, isolated runtime, smoke and dedicated lifecycle/import/aggregate load tools exist; no single generic performance report contract | Need for comparable oneshot measurements: input/unique/committed counts, diagnostics, elapsed/memory and binary/config identity. Keep TOOL-10 failure and load acceptance separate | Developer tooling; [tools](../tools/dev/README.md) |
+| <a id="tool-3"></a>TOOL-3 | `partial`: seeded fixtures, isolated runtime, smoke and dedicated lifecycle/import/aggregate load tools exist; no single generic performance report contract | Need for comparable oneshot measurements: input/unique/committed counts, diagnostics, elapsed/memory and binary/config identity. Keep harness behavior and load acceptance separate | Developer tooling; [tools](../tools/dev/README.md) |
 | <a id="tool-4"></a>TOOL-4 | `deferred`: external suites still require operator-provided fixtures; centralized capability/provisioning/evidence control is absent | Before another integration family or required external CI status; meet the acceptance contract below | Integration/test infrastructure; [external tests](TESTING.md#external-and-slow-evidence) |
 | <a id="tool-5"></a>TOOL-5 | `deferred`: PIT pilot is intentionally domain-only; no reviewed adoption matrix for other production scopes | Dedicated test-quality work or a demonstrated critical assertion gap; meet the acceptance contract below | Test quality/module owners; [mutation pilot](TESTING.md#diagnostic-pilots) |
 

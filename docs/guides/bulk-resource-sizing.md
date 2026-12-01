@@ -230,11 +230,8 @@ declared scenario passes its agreed end-to-end and operational requirements;
 record remaining stack costs and unavailable evidence explicitly.
 
 The historical results are collected in [Native capacity](../dev/native-capacity.md).
-`OUT-4` resource acceptance and `TOOL-10` lifecycle harness qualification remain
-open in [known issues](../KNOWN-ISSUES.md). In particular, the current lifecycle
-smoke/load waits can time out on the archived `.html.sealed` suffix before later
-assertions run. Do not report those assertions as passed or reinterpret the
-timeout as a measured capacity limit.
+`OUT-4` resource acceptance remains open in [known issues](../KNOWN-ISSUES.md).
+Lifecycle smoke and load retain separate thresholds and target-specific evidence.
 
 ## Sources and maintenance
 

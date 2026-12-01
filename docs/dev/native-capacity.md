@@ -137,8 +137,7 @@ non-reuse assertion was superseded by P7 stable reusable export slots. Internal
 canonical/lifecycle non-reuse remains a separate contract.
 
 This rootless run does not qualify packaged upgrade/rollback or current source.
-The current terminal-filename mismatch, TOOL-10, still requires harness repair
-and requalification as described below. Retained candidate qualification and
+Retained candidate qualification and
 supersession boundaries are recorded in the
 [0.3.0 release evidence](../../.github/release-evidence/0.3.0.md).
 
@@ -295,13 +294,10 @@ Its exact identity and checks are in [ingestion](ingestion.md#verification-bound
 That smoke belongs to its named binary; offline checks do not create new live
 transport evidence for later source.
 
-The current `make lifecycle-smoke` / `make lifecycle-load` harness has an open
-terminal-filename mismatch (`TOOL-10` in [known issues](../KNOWN-ISSUES.md)):
-it waits for the original `.html` suffix, whereas the archived sealed source can
-end in `.html.sealed`. A timeout at that wait does not exercise later expiry,
-retention or non-reuse assertions. Preserve the failed result; those commands
-need repair and requalification before their results support a current capacity
-claim. The older successful Native smoke remains historical evidence.
+`make lifecycle-smoke` and `make lifecycle-load` match the archived fixture
+by submitted name and content hash. The smoke exercises lifecycle behavior
+with a small dataset. Capacity claims require a load run against its own
+thresholds and the selected bundle.
 
 Known costs remain one SQLite writer, nonpreemptive large atomic promotions,
 full projection/export work, per-occurrence mapping, allocations and file-cache

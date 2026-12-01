@@ -129,6 +129,25 @@ if command -v sqlite3 >/dev/null 2>&1; then
     | grep -q contract_row || fail "read-only database helper did not expose tables"
 fi
 
+ARCHIVE_DIR="${WORKSPACE}/archive"
+ARCHIVE_HASH="$(printf 'lifecycle fixture' | sha256sum)"
+ARCHIVE_HASH="${ARCHIVE_HASH%% *}"
+[[ -z "$(dev_find_archived_document "${ARCHIVE_DIR}" initial.html "${ARCHIVE_HASH}")" ]] \
+  || fail 'archived fixture lookup requires a pre-created done directory'
+mkdir "${ARCHIVE_DIR}"
+touch "${ARCHIVE_DIR}/observed__${ARCHIVE_HASH}-claimed__pending__not-initial.html.sealed" \
+  "${ARCHIVE_DIR}/observed__wrong-hash-claimed__pending__initial.html.sealed"
+[[ -z "$(dev_find_archived_document "${ARCHIVE_DIR}" initial.html "${ARCHIVE_HASH}")" ]] \
+  || fail 'archived fixture lookup accepted another name or digest'
+SEALED_ARCHIVE="${ARCHIVE_DIR}/observed__${ARCHIVE_HASH}-claimed__pending__initial.html.sealed"
+touch "${SEALED_ARCHIVE}"
+[[ "$(dev_find_archived_document "${ARCHIVE_DIR}" initial.html "${ARCHIVE_HASH}")" == "${SEALED_ARCHIVE}" ]] \
+  || fail 'archived fixture lookup missed the sealed delivery'
+LEGACY_ARCHIVE="${ARCHIVE_DIR}/observed__${ARCHIVE_HASH}-reappearance.html"
+touch "${LEGACY_ARCHIVE}"
+[[ "$(dev_find_archived_document "${ARCHIVE_DIR}" reappearance.html "${ARCHIVE_HASH}")" == "${LEGACY_ARCHIVE}" ]] \
+  || fail 'archived fixture lookup missed the pre-seal delivery'
+
 for script in \
     tools/dev/common.sh \
     tools/dev/context.sh \

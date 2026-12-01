@@ -206,8 +206,8 @@ business fields requires a separate versioned consumer contract.
   [classpath configuration](../../bootstrap/ioc-app/src/main/resources/application.yml) and
   [production template](../../packaging/templates/application.yml).
 - Operator behavior: [canonical record lifecycle guide](../guides/canonical-record-lifecycle.md).
-- Runtime harness: `tools/dev/lifecycle-smoke.sh`; its current terminal-filename
-  limitation is tracked as [TOOL-10](../KNOWN-ISSUES.md), not accepted smoke evidence.
+- Runtime harness: [lifecycle smoke](../../tools/dev/lifecycle-smoke.sh) verifies
+  sealed delivery, expiry, retention and canonical ID non-reuse.
 
 ## When to update this document
 

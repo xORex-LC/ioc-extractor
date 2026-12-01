@@ -141,8 +141,7 @@ export slots. Непереиспользование внутренних canoni
 отдельным контрактом.
 
 Этот rootless-прогон не квалифицирует packaged upgrade/rollback или текущий source.
-Нынешний terminal-filename mismatch TOOL-10 по-прежнему требует исправления
-harness и переквалификации, как описано ниже. Идентичности квалификационных
+Идентичности квалификационных
 кандидатов и границы замены прежних утверждений сохраняют
 [свидетельства релиза 0.3.0](../../../.github/release-evidence/ru/0.3.0.md).
 
@@ -300,14 +299,10 @@ SMB-цикл (1,000 IOC в десяти DOCX плюс fixed additional/recovery 
 к своему binary; offline checks не создают нового live transport evidence
 для более позднего source.
 
-У текущего harness `make lifecycle-smoke` / `make lifecycle-load` открыт
-terminal-filename mismatch (`TOOL-10` в [known issues](../../KNOWN-ISSUES.md)):
-он ждёт исходный суффикс `.html`, тогда как архивированный sealed source может
-оканчиваться на `.html.sealed`. Timeout на этом ожидании не проверяет последующие
-expiry, retention и non-reuse assertions. Сохраняйте неудачный результат; команды
-нуждаются в исправлении и переквалификации, прежде чем их результаты смогут
-подтверждать текущую ёмкость. Старый успешный Native smoke остаётся историческим
-свидетельством.
+Сценарии `make lifecycle-smoke` и `make lifecycle-load` сопоставляют запечатанный
+архив с именем входного файла и SHA-256. Smoke проверяет жизненный цикл на
+небольшом наборе данных. Для выводов о ёмкости нужен нагрузочный прогон со
+своими порогами на выбранном комплекте.
 
 Известные затраты: один SQLite writer, nonpreemptive large atomic promotions,
 полные projection/export, per-occurrence mapping, allocations и file-cache

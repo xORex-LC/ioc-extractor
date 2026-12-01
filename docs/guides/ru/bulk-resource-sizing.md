@@ -232,11 +232,8 @@ operational requirements; явно фиксируйте оставшиеся sta
 evidence.
 
 Исторические результаты собраны в [Native capacity](../../dev/ru/native-capacity.md).
-`OUT-4` resource acceptance и `TOOL-10` lifecycle harness qualification остаются
-открытыми в [known issues](../../KNOWN-ISSUES.md). В частности, текущий lifecycle
-smoke/load может завершиться timeout при ожидании архивного суффикса
-`.html.sealed`, до последующих assertions. Не объявляйте эти assertions
-пройденными и не считайте timeout измеренным capacity limit.
+Приёмка ресурсов `OUT-4` остаётся открытой в [known issues](../../KNOWN-ISSUES.md).
+Для lifecycle smoke и load действуют отдельные пороги и доказательства по стенду.
 
 ## Источники и сопровождение
 

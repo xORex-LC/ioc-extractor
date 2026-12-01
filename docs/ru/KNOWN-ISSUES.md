@@ -321,17 +321,12 @@ recovery identity, точная версия events family и потреблен
 выпуска. Одной правки политики недостаточно.
 
 <a id="tool-10"></a>
-### TOOL-10 — Lifecycle smoke/load ждёт устаревшее terminal filename
+### TOOL-10 — Lifecycle smoke/load ждал устаревшее имя архива
 
-**Open · владелец: lifecycle developer tooling.** `lifecycle-smoke.sh` ждёт
-`*-initial.html`/`*-reappearance.html`; Native архивирует sealed-вход как
-`.html.sealed`. Smoke 1000 строк 2026-11-04 остановился на первом ожидании при уже
-существующем done-файле; проверки expiry/retention/non-reuse не исполнились.
-`make lifecycle-load` использует тот же harness.
-
-Закрытие: ожидание по terminal delivery без ложного совпадения с другим файлом,
-регрессионный fixture и полный isolated smoke без retries; нагрузка отдельно
-квалифицируется со своими порогами. Точечный JUnit этого не заменяет.
+**Исправлено · владелец: инструментарий lifecycle.** Harness ищет архив
+доставки по имени и SHA-256 исходного файла с учётом запечатанного формата.
+Изолированный smoke на 1000 строк прошёл проверки истечения, хранения истории
+и неповторного выделения канонических ID. У нагрузочного профиля свои пороги.
 См. [harness](../../tools/dev/lifecycle-smoke.sh) и
 [эксплуатацию lifecycle](../guides/ru/canonical-record-lifecycle.md).
 
@@ -394,7 +389,7 @@ recovery identity, точная версия events family и потреблен
 | <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set шире квалифицированных HTML/PDF/DOCX/XLSX | Измеренная польза размера/безопасности оправдывает потерю best-effort форматов; сравнить явные modules и качество extraction | Source/packaging; [чтение источника](../../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaDocumentParser.java) |
 | <a id="tool-1"></a>TOOL-1 | `deferred`: Безопасный affected-test accelerator; taxonomy/module targets уже работают | Измеренная цена локального цикла; staged/unstaged/untracked и upstream/downstream closure, полный gate для unknown/shared изменений | Сборка; [тестирование](TESTING.md) |
 | <a id="tool-2"></a>TOOL-2 | `deferred`: Нет детерминированного Java formatter/fmt-check; SpotBugs/CPD/PMD существуют отдельно | Отдельный mechanical-change срез после review formatter/diff; включать check после чистого baseline | Сборка/стиль; [качество сборки](../dev/ru/build-quality.md) |
-| <a id="tool-3"></a>TOOL-3 | `partial`: Seeded fixtures, isolated runtime, smoke и lifecycle/import/aggregate load tools уже есть; нет общего контракта performance report | Сравнимые oneshot measurements: input/unique/committed counts, diagnostics, время/память, binary/config identity. TOOL-10 и load acceptance отдельно | Инструментарий разработки; [инструменты](../../tools/dev/README.md) |
+| <a id="tool-3"></a>TOOL-3 | `partial`: Seeded fixtures, isolated runtime, smoke и lifecycle/import/aggregate load tools уже есть; нет общего контракта performance report | Сравнимые oneshot measurements: input/unique/committed counts, diagnostics, время/память, binary/config identity. поведение harness и приёмка нагрузки отдельно | Инструментарий разработки; [инструменты](../../tools/dev/README.md) |
 | <a id="tool-4"></a>TOOL-4 | `deferred`: External suites ещё требуют fixtures оператора; общего capability/provisioning/evidence control нет | До следующего семейства интеграций или обязательного external CI status; критерии ниже | Инфраструктура интеграционных тестов; [внешние тесты](TESTING.md#внешние-и-медленные-проверки) |
 | <a id="tool-5"></a>TOOL-5 | `deferred`: PIT pilot намеренно domain-only; нет рассмотренной adoption matrix остальных production scopes | Отдельная test-quality работа или доказанный критичный assertion gap; критерии ниже | Качество тестов/владельцы модулей; [mutation pilot](TESTING.md#диагностические-пилоты) |
 
