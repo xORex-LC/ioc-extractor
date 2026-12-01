@@ -15,7 +15,7 @@ operator YAML/env remain external state; helpers/unit are refreshed from templat
 | [ioc-config](ioc-config) | Root-invoked configuration-only check and YAML apply/restore |
 
 `@PREFIX@`, `@JAVA_BIN@`, `@USER@` and `@GROUP@` are rendered into relevant
-unit/helpers. The daemon unit additionally uses `@SERVER_PORT_ARG@`, while the
+unit/helpers. The daemon unit additionally uses `@RELEASE_DIR@` and `@SERVER_PORT_ARG@`, while the
 config helper uses `@SERVER_PORT@`. The scripts do not substitute these tokens in
 YAML/env; Spring resolves credential placeholders at runtime. Installation must
 leave no unresolved host-rendering tokens in executable output.
@@ -45,7 +45,7 @@ file needs operator handling; `ioc-config apply` manages only YAML.
 ## Main unit and CLI differences
 
 The daemon unit validates config in `ExecCondition`, forces daemon and servlet
-mode, and optionally pins `server.port` on its command line. Config validation uses
+mode, runs the exact release path and optionally pins `server.port` on its command line. Config validation uses
 small explicit heap flags after `JAVA_OPTS`; normal runtime uses daemon JVM options.
 `Restart=on-failure`, config exit prevention and rate limiting govern restarts;
 shutdown has a 60-second systemd bound. Condition failure and runtime failure are
@@ -59,7 +59,7 @@ budget. Custom data paths/JDK locations must fit the sandbox and target native
 loader requirements; tuning YAML alone does not extend systemd write permissions.
 
 The `ioc` launcher reads the same env file and external YAML but starts a separate
-oneshot process with fixed JVM flags, not daemon `JAVA_OPTS`. It sets oneshot
+oneshot process with fixed JVM flags and resolves the active release before launch. It sets oneshot
 runtime/observability/profile and no web application. It does not inherit a daemon
 unit's CLI port override; pass the intended port to `health`. Review commands that
 mutate shared state before using them beside an active daemon. The transient CLI
@@ -76,8 +76,7 @@ still local filesystem work, even though application validation is state-free.
 `apply candidate.yml` requires a separate file, holds the config-apply lock,
 validates staged bytes, saves the previous YAML, atomically replaces it and restarts.
 Its gate checks service activity plus aggregate health `UP` (40 attempts at one-second
-intervals plus request time); install/deploy instead check three local storage
-components. Optional component degradation can therefore reject a YAML apply even
+intervals plus request time); install/deploy check the local storage and document parser components. Optional component degradation can therefore reject a YAML apply even
 when deployment storage checks would pass.
 
 On that failed restart/health path it retains a rejected candidate, restores YAML

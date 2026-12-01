@@ -9,7 +9,7 @@ command -v shellcheck >/dev/null 2>&1 || {
   echo "shellcheck is required; run tools/dev/doctor.sh ci" >&2
   exit 1
 }
-shellcheck -x packaging/*.sh packaging/templates/ioc packaging/tests/*.sh \
+shellcheck -x packaging/*.sh packaging/templates/ioc{,-config} packaging/tests/*.sh \
   tools/dev/*.sh tools/ci/*.sh tools/tests/*.sh
 packaging/tests/packaging-contract-test.sh
 packaging/tests/deploy-local-activation-test.sh

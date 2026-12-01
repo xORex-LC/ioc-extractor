@@ -171,10 +171,12 @@ listed in [configuration](guides/configuration.md#source-reading). The
 which operations continue during parser unavailability. Managed CSV import
 uses its own limits and recovery contract.
 
-Closure requires qualifying share cancellation, disk and scratch headroom,
-the representative workload, the paired release bundle and its upgrade and
-rollback. See [capacity](dev/native-capacity.md) and the
-[threat model](THREAT-MODEL.md).
+The release bundle pairs the application and worker. Deployment checks their
+identity and parser readiness before accepting activation. Exact release
+candidate qualification still requires the representative workload, disk and
+scratch headroom, source and security gates, and target upgrade and rollback.
+[Packaging](../packaging/README.md) · [Capacity](dev/native-capacity.md) ·
+[Threat model](THREAT-MODEL.md).
 
 <a id="ing-15"></a>
 ### ING-15 — Large-document end-to-end resource acceptance

@@ -9,6 +9,7 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 [[ $# -gt 0 ]] || set -- --help
 
+APP_JAR="$(readlink -e -- "@PREFIX@/current/ioc-app.jar")"
 UNIT="ioc-extractor-cli-$(date -u +%Y%m%d%H%M%S)-$$"
 exec systemd-run \
   --quiet \
@@ -37,4 +38,4 @@ exec systemd-run \
   --setenv=SPRING_MAIN_WEB_APPLICATION_TYPE=none \
   --setenv=SPRING_CONFIG_ADDITIONAL_LOCATION=optional:file:./etc/application.yml \
   @JAVA_BIN@ -Xms64m -Xmx512m -Duser.timezone=UTC -Dfile.encoding=UTF-8 \
-  -jar @PREFIX@/current/ioc-app.jar "$@"
+  -jar "${APP_JAR}" "$@"

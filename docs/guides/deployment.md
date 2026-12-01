@@ -30,7 +30,7 @@ checkout's installer is not necessarily compatible with an older JAR.
 | Host | GNU/Linux with Bash, GNU coreutils/findutils/tar and systemd as PID 1. Native Windows/macOS and containers without systemd are not supported by these scripts. WSL needs systemd enabled. |
 | Privileges/tools | Root or `sudo` for activation; `curl`, CA trust, `flock` (`util-linux`), account tools (`passwd`), `systemctl`, `systemd-run`, `journalctl`. The installer checks commands; it does not install OS packages. |
 | Java | Java 21 is the qualified runtime/build baseline. The installer accepts system Java 21+ or a verified archive; accepting a higher major does not qualify it. Default archives target Linux x86-64/AArch64; other CPU/libc combinations need validation. |
-| Application | Bootable application JAR, trusted SHA-256, matched packaging files and release notes. Ordinary reactor module/library JARs are not runnable distributions. |
+| Application | Application archive (main and parser JARs), trusted SHA-256, matched packaging files and release notes. Ordinary reactor module/library JARs are not runnable distributions. |
 | Filesystem | Local storage with reliable SQLite locking and same-filesystem atomic rename for file hand-off. Budget both DBs/WAL, source snapshots/workspaces, exports, backups, JDK and retained releases. Do not put live DBs on SMB/NFS. |
 | Optional SMB | DNS/routing and outbound TCP to configured SMB ports (normally 445), an existing share, credentials and ACLs. Required encryption needs an effectively encrypted SMB3 session. The application does not provision shares/ACLs. |
 | Build host only | Git, full JDK 21 and Maven wrapper, with repositories or a prepared cache. A target running a prepared JAR needs no Maven, Git, separate Spring/Tomcat installation or library publication setup. |
@@ -60,26 +60,30 @@ Java and application state outside `/home`, which `ProtectHome` hides.
 
 ## Fresh installation
 
-For a released installation, obtain the selected JAR, checksum and matching
+For a released installation, obtain the selected archive, checksum and matching
 packaging files from the trusted release and review its upgrade notes. Calculating
 a new checksum for an untrusted download does not verify its origin.
 
 Developers building their own candidate run the reactor as an ordinary user:
 
 ```bash
-./mvnw -B -ntp -T 1C clean verify
+APP_COMMIT="$(git rev-parse HEAD)"
+./mvnw -B -ntp -T 1C "-Dbuild.commit=${APP_COMMIT}" clean verify
 APP_VERSION="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
-APP_JAR="bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar"
-sha256sum "${APP_JAR}" > "${APP_JAR}.sha256"
+packaging/prepare-release-artifacts.sh --development \
+  --project-version "${APP_VERSION}" --commit "${APP_COMMIT}" \
+  --jar "bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar" \
+  --worker bootstrap/ioc-app/target/ioc-parser-worker.jar --output-dir release-dist
+BUNDLE="release-dist/ioc-extractor-${APP_VERSION}.tar.gz"
 ```
 
-Install with an explicit jar and checksum:
+Supply the archive and its checksum sidecar.
 
 ```bash
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar "${APP_JAR}" \
-  --checksum "${APP_JAR}.sha256" \
+  --bundle "${BUNDLE}" \
+  --checksum "${BUNDLE}.sha256" \
   --no-start
 ```
 
@@ -87,8 +91,13 @@ The installer creates a dedicated `ioc` account, installs the pinned Temurin 21
 archive unless `--system-java` is selected, verifies it against the pinned
 SHA-256 before staged extraction, deploys an immutable release, installs the
 launcher and systemd unit. This example leaves it stopped for review. Without
-`--no-start`, installation starts it immediately and checks three local storage
+`--no-start`, installation starts it immediately and checks the local storage and document parser
 health components.
+
+For a manual run, unpack the verified archive into a directory dedicated to the
+release. Run `java -jar /path/to/release/ioc-app.jar`. The parser resolves from
+that same directory. With `documentParser=DEGRADED`, the daemon pauses document
+processing. Delivery of already prepared exports can continue.
 
 The fresh production configuration enables canonical record validity at `12h`.
 Review the [canonical record lifecycle guide](canonical-record-lifecycle.md)
@@ -99,8 +108,8 @@ For an offline host, transfer a trusted Temurin 21 tarball with the application:
 
 ```bash
 sudo packaging/install.sh \
-  --jar /tmp/ioc-extractor.jar \
-  --checksum /tmp/ioc-extractor.jar.sha256 \
+  --bundle /tmp/ioc-extractor.tar.gz \
+  --checksum /tmp/ioc-extractor.tar.gz.sha256 \
   --jdk-tarball /tmp/temurin-21.tar.gz \
   --jdk-sha256 "REPLACE_WITH_TRUSTED_SHA256" \
   --no-start
@@ -120,7 +129,11 @@ previously active service is also left stopped. Run
 ```text
 <prefix>/
 ├── current -> releases/<release-id>
-├── releases/<release-id>/ioc-app.jar
+├── releases/<release-id>/
+│   ├── ioc-app.jar
+│   ├── ioc-parser-worker.jar
+│   ├── manifest.properties
+│   └── release.properties
 ├── jdk/                 # unless using system Java
 ├── backups/
 ├── bin/
@@ -206,7 +219,7 @@ override is not inherited by that CLI: use `ioc health --port PORT`.
 
 | Check | Meaning |
 |---|---|
-| `install.sh` / `deploy-local.sh` | Service active and `jdbcStorage`, `dataframeStorage`, `artifactStorage` individually `UP`; optional remote health is not a promotion gate. |
+| `install.sh` / `deploy-local.sh` | Service active and `jdbcStorage`, `dataframeStorage`, `artifactStorage`, `documentParser` individually `UP`; optional remote health is not a promotion gate. |
 | `ioc-config apply` | Service active and aggregate `/actuator/health` reports `UP`; another component's failure can reject a valid YAML candidate. |
 | `ioc health` | Queries the daemon; exit `0` only for `UP`, `1` for another reported status, `2` for unreachable/malformed response. Does not start or repair it. |
 
@@ -243,7 +256,7 @@ only one instance of the shared `ioc-extractor.service` runs at a time:
    before accepting new input.
 8. Retain the old prefix and unit backup for the entire rollback window.
 
-Example cutover from the historical default prefix:
+Example cutover from the historical default prefix using the installer from a checkout of the `v0.2.0` tag:
 
 ```bash
 OLD_PREFIX=/opt/ioc-extractor
@@ -289,7 +302,7 @@ binary/commit, YAML/environment, both database states, lifecycle mode and artifa
 identities; compare the selected release's upgrade/rollback contract. Startup may
 migrate both schemas before intake. There is no general schema downgrade.
 
-1. Verify the new jar and checksum on a trusted build host.
+1. Verify the new archive and checksum on a trusted build host.
 2. Pause producers, optional sync and mutating CLI work; stop the service.
 3. Back up the complete prefix and unit to protected external storage: both DBs
    and sidecars, config/secrets, private intake files, exports/projections,
@@ -311,8 +324,8 @@ sudo install -o root -g root -m 0600 \
 
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar /tmp/ioc-extractor-new.jar \
-  --checksum /tmp/ioc-extractor-new.jar.sha256 \
+  --bundle /tmp/ioc-extractor-new.tar.gz \
+  --checksum /tmp/ioc-extractor-new.tar.gz.sha256 \
   --release-id v0.3.0 \
   --no-start
 ```

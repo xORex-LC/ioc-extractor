@@ -92,6 +92,7 @@ in relocated Russian originals, including repeated occurrences.
 | ADR-0046 | Extract Spring Boot configuration declaration inspection | [EN](0046-reusable-spring-boot-configuration-inspection.md) | [RU](ru/0046-reusable-spring-boot-configuration-inspection.md) |
 | ADR-0047 | Separate local event contracts from explicit Spring delivery | [EN](0047-explicit-spring-control-event-adapter.md) | [RU](ru/0047-explicit-spring-control-event-adapter.md) |
 | ADR-0048 | Independent library versions and reuse before duplication | [EN](0048-independent-library-versions-and-reuse.md) | [RU](ru/0048-independent-library-versions-and-reuse.md) |
+| ADR-0049 | Isolate document parsing in a release-owned worker | [EN](0049-isolated-document-parser.md) | [RU](ru/0049-isolated-document-parser.md) |
 
 ## Authoring
 

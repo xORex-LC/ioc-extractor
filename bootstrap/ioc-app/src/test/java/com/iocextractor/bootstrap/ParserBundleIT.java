@@ -26,6 +26,38 @@ class ParserBundleIT {
     @TempDir
     Path directory;
 
+    @Test
+    void stagedCheckRequiresItsSiblingWorkerAndLeavesRuntimeStateUntouched() throws Exception {
+        String version = System.getProperty("test.project.version");
+        Path release = Files.createDirectory(directory.resolve("release"));
+        Path app = Files.copy(Path.of("target", "ioc-app-" + version + ".jar"), release.resolve("ioc-app.jar"));
+        Path output = directory.resolve("check.log");
+        assertThat(stagedCheck(app, output)).isEqualTo(78);
+        assertThat(Files.readString(output)).contains("SOURCE.PARSER_UNAVAILABLE");
+
+        Files.copy(Path.of("target", "ioc-parser-worker.jar"), release.resolve("ioc-parser-worker.jar"));
+        assertThat(stagedCheck(app, output)).isZero();
+        assertThat(Files.readAllLines(output)).contains("build.version=" + version,
+                "parser.protocol=" + ParserProtocol.version());
+        assertThat(directory.resolve("var")).doesNotExist();
+        assertThat(directory.resolve("dataframe")).doesNotExist();
+    }
+
+    private int stagedCheck(Path jar, Path output) throws IOException, InterruptedException {
+        var check = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-jar", jar.toString(), "--ioc.check-parser")
+                .directory(directory.toFile()).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+        try {
+            assertThat(check.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            return check.exitValue();
+        } finally {
+            if (check.isAlive()) {
+                check.destroyForcibly();
+                assertThat(check.waitFor(5, TimeUnit.SECONDS)).isTrue();
+            }
+        }
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.EnumSource(com.iocextractor.application.ingest.admission.ProbeFormat.class)
     void independentProbeExtractsTheSentinelThroughThePackagedWorker(

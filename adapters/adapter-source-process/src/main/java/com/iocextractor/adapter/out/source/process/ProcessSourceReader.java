@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -200,6 +201,15 @@ public final class ProcessSourceReader implements SourceReader {
 
     @Override
     public boolean checkAvailability() { return checkAvailability(ProbeFormat.HTML); }
+
+    /**
+     * Checks the launcher's version and full commit against the normal worker handshake
+     * and a bounded parse. An absent result means the pair failed validation.
+     */
+    public OptionalInt checkReleaseBuild(String version, String commit) {
+        return ParserProtocol.matchesBuild(version, commit) && checkAvailability()
+                ? OptionalInt.of(ParserProtocol.version()) : OptionalInt.empty();
+    }
 
     @Override
     public boolean checkAvailability(ProbeFormat format) {

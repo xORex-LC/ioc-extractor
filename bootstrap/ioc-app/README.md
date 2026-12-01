@@ -47,7 +47,8 @@ ports; their SDK types must not leak inward into core contracts.
 This is the main Boot executable. Maven stages the private
 [parser worker](../ioc-parser-worker/README.md) as `ioc-parser-worker.jar`
 beside the Boot JAR. Document commands and daemon extraction resolve that
-sibling from the running app. The Boot plugin repackages the application and generates
+sibling from the running app. [Packaging](../../packaging/README.md) qualifies
+and installs the immutable pair. The Boot plugin repackages the application and generates
 `META-INF/build-info.properties`. Local builds record Maven identity and UTC time;
 `-Dbuild.commit=<full-hex-object-id>` activates the validated commit-metadata
 profile. Runtime does not need `.git`. CLI version reads that resource before
@@ -56,7 +57,8 @@ build metadata without preventing runtime bean construction.
 
 ## Runtime boundaries
 
-`IocExtractorApplication` checks internal YAML/semantic-validation requests before
+`IocExtractorApplication` handles separate internal parser and YAML/semantic
+checks before
 lightweight picocli help/version/health/syntax paths. Ordinary commands then enter
 Spring; oneshot closes the context and exits, while daemon mode keeps it running.
 The semantic checker creates only its explicit configuration/preflight graph;

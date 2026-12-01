@@ -8,12 +8,9 @@ UNIT="/etc/systemd/system/${SERVICE}.service"
 DEPLOY_LOCK="/run/lock/ioc-extractor-deploy.lock"
 CONFIG_LOCK="/run/lock/ioc-extractor-config.lock"
 PREFIX=""
-JAR=""
-EXPECTED_JAR_SHA256=""
+BUNDLE=""
+EXPECTED_BUNDLE_SHA256=""
 RELEASE_ID=""
-COMMIT=""
-DIRTY="false"
-BUILT_AT=""
 PORT="8081"
 RELEASE_RETENTION="5"
 BACKUP_RETENTION="5"
@@ -22,6 +19,8 @@ HEALTH_INTERVAL="2"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 # shellcheck source=packaging/install-layout.sh
 . "${SCRIPT_DIR}/install-layout.sh"
+# shellcheck source=packaging/release-bundle.sh
+. "${SCRIPT_DIR}/release-bundle.sh"
 
 log() { printf '\033[1;34m[activate]\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; exit 1; }
@@ -29,12 +28,9 @@ die() { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; exit 1; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --prefix) PREFIX="${2:?}"; shift 2 ;;
-    --jar) JAR="${2:?}"; shift 2 ;;
-    --jar-sha256) EXPECTED_JAR_SHA256="${2:?}"; shift 2 ;;
+    --bundle) BUNDLE="${2:?}"; shift 2 ;;
+    --bundle-sha256) EXPECTED_BUNDLE_SHA256="${2:?}"; shift 2 ;;
     --release-id) RELEASE_ID="${2:?}"; shift 2 ;;
-    --commit) COMMIT="${2:?}"; shift 2 ;;
-    --dirty) DIRTY="${2:?}"; shift 2 ;;
-    --built-at) BUILT_AT="${2:?}"; shift 2 ;;
     --port) PORT="${2:?}"; shift 2 ;;
     --release-retention) RELEASE_RETENTION="${2:?}"; shift 2 ;;
     --backup-retention) BACKUP_RETENTION="${2:?}"; shift 2 ;;
@@ -51,13 +47,9 @@ for command in awk chmod chown cmp cp curl date find flock getent grep id instal
 done
 ioc_validate_prefix "${PREFIX}" || die "unsafe installation prefix"
 PREFIX="${IOC_VALIDATED_PREFIX}"
-[[ -f "${JAR}" && ! -L "${JAR}" ]] || die "application jar must be a regular non-symlink file"
-[[ "${EXPECTED_JAR_SHA256}" =~ ^[0-9a-f]{64}$ ]] || die "invalid application SHA-256"
-[[ "$(sha256sum "${JAR}" | awk '{print $1}')" == "${EXPECTED_JAR_SHA256}" ]] \
-  || die "application jar changed after unprivileged verification"
+ioc_verify_archive "${BUNDLE}" "${EXPECTED_BUNDLE_SHA256}" \
+  || die 'release archive changed after unprivileged verification'
 [[ "${RELEASE_ID}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || die "invalid release id"
-[[ "${COMMIT}" =~ ^[0-9a-f]{40}$ ]] || die "invalid commit SHA"
-[[ "${DIRTY}" == "true" || "${DIRTY}" == "false" ]] || die "invalid dirty flag"
 for value in "${PORT}" "${RELEASE_RETENTION}" "${BACKUP_RETENTION}" "${HEALTH_ATTEMPTS}" "${HEALTH_INTERVAL}"; do
   [[ "${value}" =~ ^[1-9][0-9]*$ ]] || die "numeric arguments must be positive integers"
 done
@@ -66,20 +58,10 @@ done
 exec 9>"${DEPLOY_LOCK}"
 flock -n 9 || die "another privileged deployment is already running"
 
-health_ready() {
-  local base="http://127.0.0.1:$1/actuator/health" component body
-  for component in jdbcStorage dataframeStorage artifactStorage; do
-    body="$(curl --noproxy '*' --silent --fail --max-time 2 \
-      "${base}/${component}" 2>/dev/null)" || return 1
-    grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"' \
-      <<< "${body}" || return 1
-  done
-}
-
 wait_for_health() {
-  local port="$1" attempt
+  local port="$1" release="$2" attempt
   for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
-    systemctl is-active --quiet "${SERVICE}" && health_ready "${port}" && return 0
+    systemctl is-active --quiet "${SERVICE}" && ioc_release_health "${port}" "${release}" && return 0
     (( attempt == HEALTH_ATTEMPTS )) || sleep "${HEALTH_INTERVAL}"
   done
   return 1
@@ -120,17 +102,17 @@ if [[ ! -e "${PREFIX}/current" || ! -f "${UNIT}" ]]; then
     fi
   fi
   log "bootstrapping ${PREFIX}"
-  "${SCRIPT_DIR}/install.sh" --prefix "${PREFIX}" --jar "${JAR}" \
+  # Hold the expected local digest across the privileged installer boundary.
+  install_receipt="$(mktemp -d)"
+  trap 'rm -rf -- "${install_receipt}"' EXIT
+  printf '%s  %s\n' "${EXPECTED_BUNDLE_SHA256}" "${BUNDLE##*/}" > "${install_receipt}/bundle.sha256"
+  RELEASE_DIR="${PREFIX}/releases/${RELEASE_ID}"
+  "${SCRIPT_DIR}/install.sh" --prefix "${PREFIX}" --bundle "${BUNDLE}" \
+    --checksum "${install_receipt}/bundle.sha256" \
     --release-id "${RELEASE_ID}" --server-port "${PORT}" --no-start \
     "${INSTALL_JAVA_ARGS[@]}"
-  [[ "$(sha256sum "${PREFIX}/releases/${RELEASE_ID}/ioc-app.jar" | awk '{print $1}')" \
-      == "${EXPECTED_JAR_SHA256}" ]] || die "installed application checksum mismatch"
-  printf 'release.id=%s\ncommit=%s\ndirty=%s\nbuilt.at=%s\nartifact.sha256=%s\n' \
-    "${RELEASE_ID}" "${COMMIT}" "${DIRTY}" "${BUILT_AT}" "${EXPECTED_JAR_SHA256}" \
-    > "${PREFIX}/releases/${RELEASE_ID}/release.properties"
-  chmod 0644 "${PREFIX}/releases/${RELEASE_ID}/release.properties"
   systemctl start "${SERVICE}"
-  if ! wait_for_health "${PORT}"; then
+  if ! wait_for_health "${PORT}" "${RELEASE_DIR}"; then
     systemctl --no-pager --full status "${SERVICE}" || true
     journalctl -u "${SERVICE}" -n 80 --no-pager || true
     systemctl stop "${SERVICE}" 2>/dev/null || true
@@ -269,7 +251,7 @@ rollback() {
         return 1
       fi
     fi
-    if ! wait_for_health "${PREVIOUS_PORT}"; then
+    if ! wait_for_health "${PREVIOUS_PORT}" "${PREVIOUS_DIR}"; then
       show_service_failure
       printf '[activate] previous release did not become healthy on port %s\n' "${PREVIOUS_PORT}" >&2
       return 1
@@ -305,6 +287,17 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 WORK_DIR="$(mktemp -d "${PREFIX}/releases/.deploy.XXXXXX")"
 
+RELEASE_DIR="${PREFIX}/releases/${RELEASE_ID}"
+ioc_stage_bundle "${BUNDLE}" "${EXPECTED_BUNDLE_SHA256}" "${RELEASE_DIR}" "${WORK_DIR}" "${RUN_GROUP}" "${RELEASE_ID}" \
+  || die 'invalid release bundle or release ID collision'
+STEP="checking staged parser"
+ioc_check_staged_parser "${JAVA_BIN}" "${RELEASE_DIR}" "${RUN_USER}" "${RUN_GROUP}" true \
+  || die 'staged parser pair failed its smoke check'
+STEP="validating effective configuration"
+log "validating effective configuration with ${RELEASE_ID}"
+ioc_check_installed_config "${JAVA_BIN}" "${RELEASE_DIR}" "${PREFIX}" "${RUN_USER}" "${RUN_GROUP}" "${PORT}" \
+  || die 'new release rejected the effective installed configuration before activation'
+
 refresh_config_candidate() { # template installed-file
   local template="$1" installed="$2"
   if [[ -f "${installed}" ]] && cmp -s "${template}" "${installed}"; then
@@ -324,6 +317,7 @@ sed -e "s|@PREFIX@|${PREFIX}|g" \
     -e "s|@JAVA_BIN@|${JAVA_BIN}|g" \
     -e "s|@USER@|${RUN_USER}|g" \
     -e "s|@GROUP@|${RUN_GROUP}|g" \
+    -e "s|@RELEASE_DIR@|${RELEASE_DIR}|g" \
     -e "s|@SERVER_PORT_ARG@|--server.port=${PORT}|g" \
     "${SCRIPT_DIR}/templates/ioc-extractor.service" > "${WORK_DIR}/unit.service"
 chown root:root "${WORK_DIR}/unit.service"
@@ -342,49 +336,6 @@ sed -e "s|@PREFIX@|${PREFIX}|g" \
 chown root:"${RUN_GROUP}" "${WORK_DIR}/ioc" "${WORK_DIR}/ioc-config"
 chmod 0750 "${WORK_DIR}/ioc" "${WORK_DIR}/ioc-config"
 ln -s "releases/${RELEASE_ID}" "${WORK_DIR}/current"
-
-RELEASE_DIR="${PREFIX}/releases/${RELEASE_ID}"
-if [[ -e "${RELEASE_DIR}" ]]; then
-  [[ -f "${RELEASE_DIR}/ioc-app.jar" ]] || die "existing release is incomplete"
-  [[ "${EXPECTED_JAR_SHA256}" == \
-     "$(sha256sum "${RELEASE_DIR}/ioc-app.jar" | awk '{print $1}')" ]] \
-    || die "release id collision with different artifact bytes"
-else
-  STAGING="${WORK_DIR}/release"
-  install -d -o root -g "${RUN_GROUP}" -m 0750 "${STAGING}"
-  install -m 0644 "${JAR}" "${STAGING}/ioc-app.jar"
-  [[ "$(sha256sum "${STAGING}/ioc-app.jar" | awk '{print $1}')" \
-      == "${EXPECTED_JAR_SHA256}" ]] || die "staged application checksum mismatch"
-  printf '%s  ioc-app.jar\n' "${EXPECTED_JAR_SHA256}" \
-    > "${STAGING}/ioc-app.jar.sha256"
-  printf 'release.id=%s\ncommit=%s\ndirty=%s\nbuilt.at=%s\nartifact.sha256=%s\n' \
-    "${RELEASE_ID}" "${COMMIT}" "${DIRTY}" "${BUILT_AT}" "${EXPECTED_JAR_SHA256}" \
-    > "${STAGING}/release.properties"
-  chmod 0644 "${STAGING}/release.properties" "${STAGING}/ioc-app.jar.sha256"
-  mv -T -- "${STAGING}" "${RELEASE_DIR}"
-fi
-
-STEP="validating effective configuration"
-log "validating effective configuration with ${RELEASE_ID}"
-CONFIG_CHECK_UNIT="ioc-extractor-config-check-$$"
-if ! systemd-run --quiet --wait --pipe --collect \
-    --unit="${CONFIG_CHECK_UNIT}" \
-    --property=Type=exec \
-    --property="User=${RUN_USER}" \
-    --property="Group=${RUN_GROUP}" \
-    --property="WorkingDirectory=${PREFIX}" \
-    --property="EnvironmentFile=${PREFIX}/etc/ioc-extractor.env" \
-    --property=NoNewPrivileges=true \
-    --property=ProtectSystem=strict \
-    --property=ProtectHome=true \
-    --property=PrivateTmp=true \
-    "${JAVA_BIN}" "\$JAVA_OPTS" -Xms32m -Xmx128m \
-    -Duser.timezone=UTC -Dfile.encoding=UTF-8 \
-    -jar "${RELEASE_DIR}/ioc-app.jar" \
-    "--ioc.validate-config=${PREFIX}/etc/application.yml" \
-    --ioc.runtime.mode=daemon "--server.port=${PORT}"; then
-  die "new release rejected the effective installed configuration before activation"
-fi
 
 STEP="preparing rollback point"
 PREVIOUS_STATE="$(service_state)"
@@ -451,7 +402,7 @@ PHASE="starting"
 log "starting ${RELEASE_ID}"
 systemctl start "${SERVICE}"
 STEP="checking candidate health"
-if ! wait_for_health "${PORT}"; then
+if ! wait_for_health "${PORT}" "${RELEASE_DIR}"; then
   show_service_failure
   die "candidate did not become healthy after ${HEALTH_ATTEMPTS} attempts"
 fi

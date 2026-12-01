@@ -265,12 +265,12 @@ workflow text alone cannot prove branch/tag protection.
 
 | Family | Required identity and content |
 |---|---|
-| Application | Annotated source tag, curated notes, `ioc-extractor-X.Y.Z.jar` and its `.sha256` sidecar |
+| Application | Annotated source tag, curated notes, `ioc-extractor-X.Y.Z.tar.gz` and its `.sha256` sidecar |
 | Reusable library | Admitted coordinate/tag, parent-independent POM, main/sources/Javadoc and license, manifest/checksums, required signatures and repository qualification |
 
 The component descriptors and [publication guide](guides/library-publication.md)
 own exact library files/dependencies. Source archives supplement the tested
-application JAR; they do not replace it. Additional application signing, SBOM or
+application bundle; they do not replace it. Additional application signing, SBOM or
 attestation controls become mandatory when adopted with a defined trust/consumer
 and verification workflow. Library repository signing requirements remain scoped
 to their publication contract.
@@ -279,6 +279,12 @@ Build one qualified bundle and promote its exact bytes across draft, release,
 stand and production. Multiple development builds are allowed; each newly built
 bundle needs its own applicable binary evidence. Same source/version does not
 establish reproducible bytes across runs.
+
+The application archive includes `ioc-app.jar`, `ioc-parser-worker.jar` and
+`manifest.properties`. The manifest identifies the full source commit, version,
+build time, parser protocol and both executable SHA-256 digests. The detached
+sidecar verifies the archive bytes. An installed release keeps both executables
+in its immutable release directory. [Packaging contract](../packaging/README.md).
 
 ## Release notes contract
 
@@ -398,9 +404,9 @@ Preserve tag/source identity throughout publication and recovery.
 The [application workflow](../.github/workflows/release.yml) resolves exact
 source/tag/version, verifies annotation and commit selection for draft creation,
 injects source identity, runs one `clean verify`, rejects source-tree changes,
-and verifies packaged build metadata plus lightweight version output. It
-prepares the JAR/checksum once and passes those bytes to a separate write-enabled
-job that performs no Maven build.
+and verifies packaged build metadata plus lightweight version output. A bounded parser smoke qualifies the pair before the build job produces
+the archive and sidecar. A separate write-enabled job checks the expected digest
+and uses those bytes without another Maven build.
 
 A manual build-only dispatch validates/builds the selected ref and retains
 workflow artifacts; it does not create a release. Draft mode requires the
@@ -425,7 +431,8 @@ Qualify the exact candidate bundle on the required stand before publication
 where the release plan requires it; promote the same approved bytes to targets.
 Use the supported [packaging protocol](../packaging/README.md), verify checksum
 before host mutation and compare installed version, full source identity,
-deployment ID, digest, build information and local storage/artifact health.
+deployment ID, archive and executable digests, build information and local
+storage, artifact and document parser readiness.
 
 A release version alone does not prove installation-layout, configuration or
 schema compatibility. Reconcile operator configuration explicitly, validate it
@@ -453,7 +460,7 @@ binary-only switch, coordinated restore, side-by-side migration or explicitly
 unsupported rollback. Qualify that claim against representative previous state;
 do not infer support from an additive migration or a healthy startup alone.
 
-An application recovery point includes the matching application, operator configuration,
+An application recovery point includes the matching application binaries, operator configuration,
 systemd/unit state and both SQLite databases with a consistent backup procedure.
 Keep relevant side files, permissions and ownership as required by packaging.
 Never copy a live SQLite file with an ordinary filesystem copy and assume the
@@ -467,7 +474,7 @@ qualification; automatic local rollback cannot reverse remote effects.
 For a hotfix, reproduce/classify the defect, fix the supported line, run normal
 gates, publish a new compatible patch or an appropriate breaking version, and
 state remediation for already-upgraded data/configuration. Never replace an
-existing version's JAR or Maven files.
+existing version's application bundle or Maven files.
 
 ## Definition of Done
 

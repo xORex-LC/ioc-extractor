@@ -37,7 +37,8 @@ cleanup() {
 trap cleanup EXIT
 
 validate_config() {
-  local file="$1" unit
+  local file="$1" unit app_jar
+  app_jar="$(readlink -e -- "${PREFIX}/current/ioc-app.jar")"
   CONFIG_CHECK_SEQUENCE=$((CONFIG_CHECK_SEQUENCE + 1))
   unit="ioc-extractor-config-check-$$-${CONFIG_CHECK_SEQUENCE}"
   systemd-run --quiet --wait --pipe --collect \
@@ -53,7 +54,7 @@ validate_config() {
     --property=PrivateTmp=true \
     "${JAVA_BIN}" "\$JAVA_OPTS" -Xms32m -Xmx128m \
     -Duser.timezone=UTC -Dfile.encoding=UTF-8 \
-    -jar "${PREFIX}/current/ioc-app.jar" "--ioc.validate-config=${file}" \
+    -jar "${app_jar}" "--ioc.validate-config=${file}" \
     --ioc.runtime.mode=daemon
 }
 
@@ -67,10 +68,9 @@ stage_candidate() {
 }
 
 health_ready() {
-  local body
-  body="$(curl --noproxy '*' --silent --fail --max-time 2 \
-    "http://127.0.0.1:${SERVER_PORT}/actuator/health" 2>/dev/null)" || return 1
-  grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"' <<< "${body}"
+  # The CLI reads the aggregate status even when a nested component is UP.
+  "${PREFIX}/bin/ioc" health --host 127.0.0.1 --port "${SERVER_PORT}" --timeout 2 \
+    >/dev/null 2>&1
 }
 
 wait_for_health() {

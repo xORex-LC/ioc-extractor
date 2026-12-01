@@ -316,7 +316,7 @@ public class AppConfig {
                 execution.readTimeout(), execution.noProgressTimeout(), execution.cleanupTimeout(),
                 execution.heapMib(), effectiveScratchBytes(props),
                 execution.scratchFiles(), parser.archiveEntries(), parser.archiveExpandedBytes());
-        return new ProcessSourceReader(parserReleaseDirectory().resolve("ioc-parser-worker.jar"),
+        return new ProcessSourceReader(ParserReleaseCheck.releaseDirectory().resolve("ioc-parser-worker.jar"),
                 settings, new DiagnosticFactory(clock), probe ->
                         props.runtime().mode() == RuntimeMode.DAEMON || installation.allowsNewWork(probe), installation.slotDirectory(), execution.slots());
     }
@@ -331,7 +331,7 @@ public class AppConfig {
     @Bean
     ParserInstallationState parserInstallationState(IocProperties props) throws IOException {
         return new ParserInstallationState(Path.of(props.processing().workspace().directory()),
-                parserReleaseDirectory());
+                ParserReleaseCheck.releaseDirectory());
     }
 
     @Bean
@@ -354,18 +354,6 @@ public class AppConfig {
             return health.withDetail("state", state.state().name())
                     .withDetail("changedAt", state.changedAt().toString()).build();
         };
-    }
-
-    private Path parserReleaseDirectory() throws IOException {
-        var app = com.iocextractor.IocExtractorApplication.class;
-        var codeSource = Objects.requireNonNull(app.getProtectionDomain().getCodeSource(), "application code source");
-        var location = codeSource.getLocation();
-        if ("file".equals(location.getProtocol())) {
-            // A reactor class directory and a plain launch JAR share their parent with the worker.
-            var entry = org.springframework.util.ResourceUtils.getFile(location).getCanonicalFile().toPath();
-            return Objects.requireNonNull(entry.getParent(), "application release directory");
-        }
-        return new org.springframework.boot.system.ApplicationHome(app).getDir().getCanonicalFile().toPath();
     }
 
     @Bean

@@ -3,6 +3,7 @@ package com.iocextractor;
 import com.iocextractor.adapter.in.cli.EarlyCliLauncher;
 import com.iocextractor.bootstrap.IocSemanticConfigurationCheck;
 import com.iocextractor.bootstrap.IocYamlSyntaxCheck;
+import com.iocextractor.bootstrap.ParserReleaseCheck;
 import com.iocextractor.bootstrap.RuntimeMode;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -22,6 +23,10 @@ import java.util.OptionalInt;
 public class IocExtractorApplication {
 
     public static void main(String[] args) {
+        if (args.length == 1 && "--ioc.check-parser".equals(args[0])) {
+            System.exit(ParserReleaseCheck.run());
+            return;
+        }
         OptionalInt syntaxCheckExit = IocYamlSyntaxCheck.executeIfRequested(
                 args,
                 new PrintWriter(System.out, true, StandardCharsets.UTF_8),

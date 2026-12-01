@@ -22,6 +22,14 @@ public final class ParserProtocol {
 
     private ParserProtocol() {}
 
+    /** Returns the protocol version recorded in release manifests. */
+    public static int version() { return VERSION; }
+
+    /** Checks whether the launcher's build metadata agrees with this protocol artifact. */
+    public static boolean matchesBuild(String version, String commit) {
+        return BUILD.equals(version + ":" + commit);
+    }
+
     /** Request fields refer to an existing private source snapshot and effective parser settings. */
     public record Request(String source, String charset, int htmlRegionUnits, int maximumTextUnits,
                           int maximumArchiveEntries, long maximumArchiveBytes) {

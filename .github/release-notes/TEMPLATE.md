@@ -88,11 +88,11 @@ before the final candidate exists. Do not reuse evidence for different bytes.
 
 <!-- Asset names must agree with the effective Maven version and workflow. -->
 
-- `ioc-extractor-X.Y.Z.jar`
-- `ioc-extractor-X.Y.Z.jar.sha256`
+- `ioc-extractor-X.Y.Z.tar.gz`
+- `ioc-extractor-X.Y.Z.tar.gz.sha256`
 
 ```bash
-sha256sum --check ioc-extractor-X.Y.Z.jar.sha256
+sha256sum --check ioc-extractor-X.Y.Z.tar.gz.sha256
 ```
 
 ## Technical references
