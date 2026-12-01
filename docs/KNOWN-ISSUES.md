@@ -61,6 +61,29 @@ preserves existing typed receipts during upgrade. See [storage](dev/storage.md#n
 ## Sync, status and deployment defects
 
 <a id="7-экспорт--упаковка--ops-exp--ops"></a>
+<a id="exp-7"></a>
+### EXP-7 — Export can miss a revision committed during slice creation
+
+**Open · owner: daemon export scheduling.** A canonical write can advance an
+artifact revision after an export reads its snapshot and before that export
+records completion. The scheduler compares the latest canonical change time
+with the latest export checkpoint time. A later checkpoint can make the
+profile appear idle while its durable export progress still trails the
+canonical revision.
+
+The 2026-12-01 stand run `12-B` completed ingestion and successfully published
+an SMB slice that covered `ioc_aggregate` revision 1. SQLite already held
+revision 2. A slice covering revision 2 did not appear during the 55-second
+observation window. Both benchmark builds used the same scheduler logic.
+
+Close when the scheduler detects pending work by comparing each artifact's
+canonical revision with the revision covered by the profile's export progress.
+Add a deterministic regression that commits a revision between snapshot read
+and export completion, then verifies that periodic reconciliation forms and
+publishes a covering slice even if the change event is lost.
+See [scheduler](../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/DaemonExportScheduler.java)
+and [export cadence](dev/artifact-export.md#cadence-and-retention).
+
 <a id="ops-10"></a>
 ### OPS-10 — Import status fails on a NULL retry deadline
 
