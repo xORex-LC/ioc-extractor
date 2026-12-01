@@ -140,20 +140,18 @@ See [security policy](SECURITY-ENGINEERING.md) and [deployment dependencies](gui
 <a id="src-2"></a>
 ### SRC-2 — Parser budgets do not cover every supported input path
 
-**Partial · owner: source parsing/bootstrap security.** The old unbounded-buffer
-description is obsolete: production document processing uses disk-backed cursors,
-streaming HTML/DOCX, bounded workspaces and daemon source admission. HTML repair
-regions are bounded too. Both modes use a separate parser JVM with bounded IPC
-and supervised deadlines. The operator contract for format-specific
-decompression limits, shared capacity and recovery is still incomplete.
-The String-returning convenience API materializes text; managed CSV import
-limits are a separate contract.
+**Partial · owner: source parsing/bootstrap security.** Ordinary document
+processing uses bounded snapshots, shared parser slots, a separate parser JVM,
+typed outcomes and a durable parser retry. The supported formats and limits are
+listed in [configuration](guides/configuration.md#source-reading). The
+[ingestion lifecycle](dev/ingestion.md#parser-outage-and-rejection) describes
+which operations continue during parser unavailability. Managed CSV import
+uses its own limits and recovery contract.
 
-Close by defining input/parser/time budgets, cancellation and typed failure
-outcomes for the claimed paths, then testing malicious/oversized formats without
-partial canonical writes. Do not generalize HTML/DOCX bounds to every auto-detected
-format. See [processing](dev/processing.md#preparation-and-bounded-data),
-[capacity](dev/native-capacity.md) and [threat model](THREAT-MODEL.md).
+Closure requires qualifying share cancellation, disk and scratch headroom,
+the representative workload, the paired release bundle and its upgrade and
+rollback. See [capacity](dev/native-capacity.md) and the
+[threat model](THREAT-MODEL.md).
 
 <a id="ing-15"></a>
 ### ING-15 — Large-document end-to-end resource acceptance

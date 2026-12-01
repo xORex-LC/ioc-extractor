@@ -102,13 +102,24 @@ public final class DocumentAdmissionService {
     public DocumentAdmission beginExecution(ObservationId id) {
         DocumentAdmission current = required(id);
         return advance(current, current.execution(new DocumentExecutionState(
-                Math.addExact(current.execution().attempts(), 1), Instant.EPOCH, null), clock.instant()));
+                Math.addExact(current.execution().attempts(), 1), Instant.EPOCH, null,
+                current.execution().parserAttempt(), current.execution().parserAttemptAt()), clock.instant()));
     }
 
     public DocumentAdmission retryExecution(ObservationId id, Instant retryAfter, String failure) {
         DocumentAdmission current = required(id);
         return advance(current, current.execution(new DocumentExecutionState(
-                current.execution().attempts(), retryAfter, failure), clock.instant()));
+                current.execution().attempts(), retryAfter, failure,
+                current.execution().parserAttempt(), current.execution().parserAttemptAt()), clock.instant()));
+    }
+
+    /** Changes the parser allowance under the admission's versioned journal CAS. */
+    public DocumentAdmission parserAttempt(DocumentAdmission current, ParserAttempt attempt) {
+        if (current.phase() != DocumentAdmissionPhase.LINKED || current.rejection().isPresent()) {
+            throw new IllegalStateException("Parser attempt requires an unsealed linked document");
+        }
+        Instant now = clock.instant();
+        return advance(current, current.execution(current.execution().withParserAttempt(attempt, now), now));
     }
 
     public int purgeTerminalBefore(Instant cutoff, int limit) {

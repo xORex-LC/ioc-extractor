@@ -5,7 +5,18 @@ Generated from `DiagnosticCatalogs`.
 | Code | Category | Severity | Impact | Message Key | Default Template |
 |---|---|---|---|---|---|
 | `SOURCE.READ_FAILED` | SOURCE | FATAL | RUN | `source.read-failed` | Source {source} could not be read: {reason} |
+| `SOURCE.PARSER_LIMIT` | SOURCE | FATAL | RUN | `source.parser-limit` | Source {source} exceeded a parser limit: {reason} |
+| `SOURCE.PARSER_CAPACITY` | SOURCE | FATAL | RUN | `source.parser-capacity` | Source {source} is waiting for parser capacity: {reason} |
+| `SOURCE.PARSER_UNAVAILABLE` | SOURCE | FATAL | RUN | `source.parser-unavailable` | Source {source} is waiting for the parser: {reason} |
+| `SOURCE.PARSER_CHECK_REQUIRED` | SOURCE | FATAL | RUN | `source.parser-check-required` | Source {source} requires an independent parser check |
+| `SOURCE.PARSER_RETRY_EXHAUSTED` | SOURCE | FATAL | RUN | `source.parser-retry-exhausted` | Source {source} exhausted its parser retry |
+| `SOURCE.PARSER_FAILED` | SOURCE | FATAL | RUN | `source.parser-failed` | Parser failed for source {source}: {reason} |
 | `SOURCE.UNSUPPORTED_FORMAT` | SOURCE | ERROR | RUN | `source.unsupported-format` | Source {source} has unsupported format {format} |
+| `SOURCE.DOCUMENT_POLICY_CHANGED` | SOURCE | FATAL | RUN | `source.document-policy-changed` | Source {source} requires recovery under its pinned document policy |
+| `SOURCE.DOCUMENT_PASSWORD_REQUIRED` | SOURCE | FATAL | RUN | `source.document-password-required` | Source {source} requires a password. Supply a readable copy |
+| `SOURCE.PDF_WITHOUT_TEXT` | SOURCE | FATAL | RUN | `source.pdf-without-text` | PDF {source} has no extractable text. Supply a text-bearing copy |
+| `SOURCE.DOCUMENT_FORMAT_MISMATCH` | SOURCE | WARN | RUN | `source.document-format-mismatch` | Source {source} was read as {format} based on its contents |
+| `SOURCE.PDF_TEXT_LAYER` | SOURCE | INFO | RUN | `source.pdf-text-layer` | PDF {source} was read from its text layer |
 | `SOURCE.EMPTY_TEXT` | SOURCE | WARN | RUN | `source.empty-text` | Source {source} produced empty text |
 | `SOURCE.MARKERS_UNMATCHED` | SOURCE | WARN | RUN | `source.markers-unmatched` | No section marker matched {unattributed} of {total} indicator(s); source left empty (extend ioc.source.section-markers) |
 | `EXTRACTION.INDICATOR_SKIPPED` | EXTRACTION | DEBUG | ELEMENT | `extraction.indicator-skipped` | Indicator {indicator} was skipped: {reason} |

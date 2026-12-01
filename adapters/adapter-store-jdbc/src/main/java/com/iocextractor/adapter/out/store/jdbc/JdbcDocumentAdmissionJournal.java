@@ -7,6 +7,7 @@ import com.iocextractor.application.ingest.admission.DocumentAdmissionPhase;
 import com.iocextractor.application.ingest.admission.DocumentAdmissionReservation;
 import com.iocextractor.application.ingest.admission.DocumentCandidateEvidence;
 import com.iocextractor.application.ingest.admission.DocumentExecutionState;
+import com.iocextractor.application.ingest.admission.ParserAttempt;
 import com.iocextractor.application.ingest.admission.DocumentRejection;
 import com.iocextractor.application.ingest.admission.DocumentTerminalOutcome;
 import com.iocextractor.application.observation.ObservationOrder;
@@ -34,7 +35,7 @@ public final class JdbcDocumentAdmissionJournal implements DocumentAdmissionJour
             occurrence_id, candidate_path, candidate_file_key, candidate_size, candidate_mtime_ns,
             claim_path, claimed_file_key, claimed_size, claimed_mtime_ns, version, phase,
             dataframe_namespace, admission_order, source_key, terminal_outcome,
-            registration_finalized, created_at_ms, updated_at_ms, execution_attempts, retry_after_ms, execution_failure,
+            registration_finalized, created_at_ms, updated_at_ms, execution_attempts, retry_after_ms, execution_failure, parser_attempt, parser_attempt_at_ms, rejection_budget,
             rejection_code, rejection_source, rejection_target, rejection_file_key, rejection_size, rejection_mtime_ns
             """;
     private static final String RECOVERABLE_QUERY = "SELECT " + COLUMNS + """
@@ -105,7 +106,8 @@ public final class JdbcDocumentAdmissionJournal implements DocumentAdmissionJour
                        source_key = ?, terminal_outcome = ?, registration_finalized = ?, updated_at_ms = ?,
                        execution_attempts = ?, retry_after_ms = ?, execution_failure = ?,
                        rejection_code = ?, rejection_source = ?, rejection_target = ?,
-                       rejection_file_key = ?, rejection_size = ?, rejection_mtime_ns = ?
+                       rejection_file_key = ?, rejection_size = ?, rejection_mtime_ns = ?, parser_attempt = ?, parser_attempt_at_ms = ?,
+                       rejection_budget = ?
                      WHERE occurrence_id = ? AND version = ? AND phase = ?
                      """)) {
             bindOptionalEvidence(statement, 1, updated.claimedEvidence());
@@ -124,9 +126,13 @@ public final class JdbcDocumentAdmissionJournal implements DocumentAdmissionJour
             statement.setString(16, rejection.map(value -> value.source().toString()).orElse(null));
             statement.setString(17, rejection.map(value -> value.target().toString()).orElse(null));
             bindOptionalEvidence(statement, 18, rejection.map(DocumentRejection::evidence));
-            statement.setString(21, expected.observationId().value());
-            statement.setLong(22, expected.version());
-            statement.setString(23, expected.phase().name());
+            statement.setString(21, updated.execution().parserAttempt().name());
+            statement.setLong(22, updated.execution().parserAttemptAt().toEpochMilli());
+            statement.setString(23, rejection.flatMap(DocumentRejection::budget)
+                    .map(DocumentRejection.Budget::encode).orElse(null));
+            statement.setString(24, expected.observationId().value());
+            statement.setLong(25, expected.version());
+            statement.setString(26, expected.phase().name());
             return statement.executeUpdate() == 1;
         } catch (SQLException failure) {
             throw new IocExtractorException("Failed to advance document admission", failure);
@@ -188,8 +194,8 @@ public final class JdbcDocumentAdmissionJournal implements DocumentAdmissionJour
                 INSERT INTO document_admission(
                   occurrence_id, candidate_path, candidate_file_key, candidate_size,
                   candidate_mtime_ns, claim_path, version, phase, registration_finalized,
-                  created_at_ms, updated_at_ms)
-                VALUES (?, ?, ?, ?, ?, ?, 0, 'RESERVED', 0, ?, ?)
+                  created_at_ms, updated_at_ms, parser_attempt)
+                VALUES (?, ?, ?, ?, ?, ?, 0, 'RESERVED', 0, ?, ?, 'NOT_STARTED')
                 """)) {
             statement.setString(1, admission.observationId().value());
             statement.setString(2, admission.candidatePath().toString());
@@ -246,7 +252,9 @@ public final class JdbcDocumentAdmissionJournal implements DocumentAdmissionJour
                 new DocumentExecutionState(
                         result.getInt("execution_attempts"),
                         Instant.ofEpochMilli(result.getLong("retry_after_ms")),
-                        result.getString("execution_failure")), readRejection(result));
+                        result.getString("execution_failure"),
+                        ParserAttempt.valueOf(result.getString("parser_attempt")),
+                        Instant.ofEpochMilli(result.getLong("parser_attempt_at_ms"))), readRejection(result));
     }
 
     private Optional<DocumentRejection> readRejection(ResultSet result) throws SQLException {
@@ -258,7 +266,8 @@ public final class JdbcDocumentAdmissionJournal implements DocumentAdmissionJour
                 Path.of(result.getString("rejection_source")), Path.of(result.getString("rejection_target")),
                 new DocumentCandidateEvidence(Optional.of(result.getString("rejection_file_key")),
                         result.getLong("rejection_size"), result.getLong("rejection_mtime_ns")),
-                DocumentRejection.Code.valueOf(code)));
+                DocumentRejection.Code.valueOf(code),
+                Optional.ofNullable(result.getString("rejection_budget")).map(DocumentRejection.Budget::decode)));
     }
 
     private Long nullableLong(ResultSet result, String column) throws SQLException {

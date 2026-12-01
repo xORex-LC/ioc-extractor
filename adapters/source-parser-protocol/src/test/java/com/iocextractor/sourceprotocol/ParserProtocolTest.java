@@ -74,6 +74,31 @@ class ParserProtocolTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void validatesFormatReportsAndArchiveLimits() throws IOException {
+        var bytes = new ByteArrayOutputStream();
+        ParserProtocol.writeOutcome(new DataOutputStream(bytes), ParserProtocol.Outcome.SUCCESS, ParserProtocol.Format.PDF, true);
+        assertThat(ParserProtocol.readFrame(input(bytes.toByteArray()), new char[0], 0))
+                .isEqualTo(new ParserProtocol.Frame(0, ParserProtocol.Outcome.SUCCESS, ParserProtocol.Format.PDF, true));
+        byte[] invalid = bytes.toByteArray();
+        invalid[invalid.length - 1] = 2;
+        assertThatThrownBy(() -> ParserProtocol.readFrame(input(invalid), new char[0], 0))
+                .isInstanceOf(IOException.class).hasMessageContaining("terminal report");
+        bytes.reset();
+        ParserProtocol.writeOutcome(new DataOutputStream(bytes), ParserProtocol.Outcome.SUCCESS,
+                ParserProtocol.Format.UNKNOWN, true);
+        assertThatThrownBy(() -> ParserProtocol.readFrame(input(bytes.toByteArray()), new char[0], 0))
+                .isInstanceOf(IOException.class).hasMessageContaining("terminal report");
+        assertThatThrownBy(() -> new ParserProtocol.Request("input.docx", "", 0, 1, 1, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ParserProtocol.Request("input.docx", "", 1, 0, 1, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ParserProtocol.Request("input.docx", "", 1, 1, 0, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ParserProtocol.Request("input.docx", "", 1, 1, 1, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static DataInputStream input(byte[] bytes) {
         return new DataInputStream(new ByteArrayInputStream(bytes));
     }

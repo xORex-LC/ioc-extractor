@@ -33,12 +33,35 @@ final class IocConfigPreflight implements Validator {
         if (!(target instanceof IocProperties props)) {
             return;
         }
+        validateParser(props.source(), errors);
         validateIngestion(props, errors);
         validateCsv(props, errors);
         validateLifecycle(props.lifecycle(), errors);
         validateArtifactIdentityReferences(props, errors);
         validateSync(props, errors);
         validateDataframeImport(props, errors);
+    }
+
+    private void validateParser(IocProperties.Source source, Errors errors) {
+        if (source == null) { return; }
+        var execution = source.execution();
+        Map<String, Duration> durations = new LinkedHashMap<>();
+        durations.put("startupTimeout", execution.startupTimeout());
+        durations.put("readTimeout", execution.readTimeout());
+        durations.put("noProgressTimeout", execution.noProgressTimeout());
+        durations.put("cleanupTimeout", execution.cleanupTimeout());
+        durations.put("probeInterval", execution.probeInterval());
+        durations.forEach((field, value) -> {
+            if (!isPositive(value) || value.compareTo(Duration.ofDays(1)) > 0) {
+                reject(errors, "source.execution." + field, value,
+                        "Parser time budgets must be positive and at most one day");
+            }
+        });
+        if (isPositive(execution.noProgressTimeout()) && isPositive(execution.readTimeout())
+                && execution.noProgressTimeout().compareTo(execution.readTimeout()) > 0) {
+            reject(errors, "source.execution.noProgressTimeout", execution.noProgressTimeout(),
+                    "Parser no-progress timeout must not exceed read timeout");
+        }
     }
 
     private void validateCsv(IocProperties props, Errors errors) {

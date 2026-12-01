@@ -32,6 +32,23 @@ public final class ParserWorker {
 
     /** Reserves stdout for IPC and monitors stdin for loss of the calling process. */
     public static void main(String[] args) throws IOException {
+        if (args.length == 0) {
+            serve();
+            return;
+        }
+        if (args.length != 3) { throw new IOException("Invalid parser slot request"); }
+        try (var guard = java.nio.channels.FileChannel.open(Path.of(args[0]), java.nio.file.StandardOpenOption.WRITE);
+             var lock = guard.tryLock()) {
+            if (lock == null || !args[2].equals(java.nio.file.Files.readString(Path.of(args[1])))) {
+                throw new IOException("Parser slot generation is unavailable");
+            }
+            serve();
+            // The OS releases the guard when this worker exits.
+            Runtime.getRuntime().halt(0);
+        }
+    }
+
+    private static void serve() throws IOException {
         try (var output = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(FileDescriptor.out)));
              var input = new DataInputStream(new BufferedInputStream(System.in));
              var discarded = new PrintStream(OutputStream.nullOutputStream(), false, StandardCharsets.UTF_8)) {
@@ -52,15 +69,17 @@ public final class ParserWorker {
         Charset charset = request.charset().isEmpty() ? null : Charset.forName(request.charset());
         var parser = new TikaDocumentParser(charset, new DiagnosticFactory(Clock.systemUTC()), request.htmlRegionUnits());
         var writer = new FrameWriter(output, request.maximumTextUnits());
-        Outcome outcome;
         try {
-            parser.readText(Path.of(request.source()), writer);
+            var report = parser.readDocument(Path.of(request.source()), writer,
+                    request.maximumArchiveEntries(), request.maximumArchiveBytes());
             writer.flush();
-            outcome = Outcome.SUCCESS;
+            var format = ParserProtocol.Format.valueOf(report.format().name());
+            Outcome outcome = format == ParserProtocol.Format.PDF && !writer.nonblank
+                    ? Outcome.NO_PDF_TEXT : Outcome.SUCCESS;
+            ParserProtocol.writeOutcome(output, outcome, format, report.extensionMismatch());
         } catch (DiagnosticException failure) {
-            outcome = writer.exceeded ? Outcome.TEXT_LIMIT : translate(failure);
+            ParserProtocol.writeOutcome(output, writer.exceeded ? Outcome.TEXT_LIMIT : translate(failure));
         }
-        ParserProtocol.writeOutcome(output, outcome);
     }
 
     private static void monitorParent(DataInputStream input, AtomicBoolean completed) {
@@ -80,11 +99,16 @@ public final class ParserWorker {
     }
 
     private static Outcome translate(DiagnosticException failure) {
+        if (failure.diagnostic().code().equals(SourceDiagnosticCodes.DOCUMENT_PASSWORD_REQUIRED)) {
+            return Outcome.PASSWORD_REQUIRED;
+        }
         if (failure.diagnostic().code().equals(SourceDiagnosticCodes.UNSUPPORTED_FORMAT)) {
             return Outcome.UNSUPPORTED;
         }
         return switch (Objects.toString(failure.diagnostic().context().get("reason"), "")) {
             case "could not open input stream" -> Outcome.OPEN_FAILED;
+            case "archive entry allowance exceeded" -> Outcome.ARCHIVE_ENTRIES_LIMIT;
+            case "archive expanded byte allowance exceeded" -> Outcome.ARCHIVE_BYTES_LIMIT;
             case "HTML region exceeds admitted parser working limit" -> Outcome.HTML_REGION_LIMIT;
             case "HTML node count exceeds admitted parser working limit" -> Outcome.HTML_NODE_LIMIT;
             case "HTML nesting exceeds admitted parser working limit" -> Outcome.HTML_DEPTH_LIMIT;
@@ -99,6 +123,7 @@ public final class ParserWorker {
         private int remaining;
         private int used;
         private boolean exceeded;
+        private boolean nonblank;
 
         private FrameWriter(DataOutputStream output, int limit) {
             this.output = output;
@@ -113,6 +138,9 @@ public final class ParserWorker {
                 throw new IOException("Parser text limit exceeded");
             }
             remaining -= count;
+            for (int index = offset; !nonblank && index < offset + count; index++) {
+                nonblank = !Character.isWhitespace(units[index]);
+            }
             while (count > 0) {
                 int copied = Math.min(count, pending.length - used);
                 System.arraycopy(units, offset, pending, used, copied);

@@ -306,14 +306,54 @@ public class AppConfig {
     }
 
     @Bean
-    public SourceReader sourceReader(IocProperties props, Clock clock) throws IOException {
+    public SourceReader sourceReader(IocProperties props, Clock clock, ParserInstallationState installation) throws IOException {
         var workspace = props.processing().workspace();
         int maximumTextUnits = (int) Math.clamp(workspace.workspaceBytes() / 8, 1, Integer.MAX_VALUE);
-        var settings = new ProcessSourceReader.Settings(sourceCharset(props), workspace.maximumRowBytes(),
-                maximumTextUnits, Duration.ofSeconds(15), Duration.ofMinutes(2), Duration.ofSeconds(30),
-                Duration.ofSeconds(5));
+        var parser = props.source().parser();
+        var execution = props.source().execution();
+        var settings = new ProcessSourceReader.Settings(sourceCharset(props), parser.htmlRegionUnits(),
+                Math.min(maximumTextUnits, parser.decodedTextUnits()), execution.startupTimeout(),
+                execution.readTimeout(), execution.noProgressTimeout(), execution.cleanupTimeout(),
+                execution.heapMib(), effectiveScratchBytes(props),
+                execution.scratchFiles(), parser.archiveEntries(), parser.archiveExpandedBytes());
         return new ProcessSourceReader(parserReleaseDirectory().resolve("ioc-parser-worker.jar"),
-                settings, new DiagnosticFactory(clock));
+                settings, new DiagnosticFactory(clock), probe ->
+                        props.runtime().mode() == RuntimeMode.DAEMON || installation.allowsNewWork(probe), installation.slotDirectory(), execution.slots());
+    }
+
+    private static long effectiveScratchBytes(IocProperties props) {
+        var workspace = props.processing().workspace();
+        var execution = props.source().execution();
+        return Math.min(execution.scratchBytes(),
+                Math.min(workspace.workspaceBytes() / 4, workspace.totalDiskBytes() / (4L * execution.slots())));
+    }
+
+    @Bean
+    ParserInstallationState parserInstallationState(IocProperties props) throws IOException {
+        return new ParserInstallationState(Path.of(props.processing().workspace().directory()),
+                parserReleaseDirectory());
+    }
+
+    @Bean
+    public com.iocextractor.application.ingest.admission.DocumentParserAvailability documentParserAvailability(
+            SourceReader reader, Clock clock, ParserInstallationState installation, IocProperties props) {
+        return new com.iocextractor.application.ingest.admission.DocumentParserAvailability(
+                clock, reader::checkAvailability, props.source().execution().probeInterval(), state -> {
+                    if (props.runtime().mode() == RuntimeMode.DAEMON) { installation.publish(state); }
+                }, props.runtime().mode() == RuntimeMode.DAEMON);
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "ioc.runtime", name = "mode", havingValue = RuntimeMode.DAEMON_VALUE)
+    org.springframework.boot.health.contributor.HealthIndicator documentParserHealthIndicator(
+            com.iocextractor.application.ingest.admission.DocumentParserAvailability parser) {
+        return () -> {
+            var state = parser.snapshot();
+            var health = state.available() ? org.springframework.boot.health.contributor.Health.up()
+                    : org.springframework.boot.health.contributor.Health.status("DEGRADED");
+            return health.withDetail("state", state.state().name())
+                    .withDetail("changedAt", state.changedAt().toString()).build();
+        };
     }
 
     private Path parserReleaseDirectory() throws IOException {
@@ -389,7 +429,10 @@ public class AppConfig {
                 new com.iocextractor.adapter.out.store.jdbc.DocumentPreparationLimits(
                         workspace.memoryBytes(), workspace.cacheKib(), workspace.maximumRowBytes(),
                         workspace.maximumFieldBytes(), workspace.workspaceBytes(), workspace.totalDiskBytes(), workspace.batchRows()),
-                artifactIdentityResolver, ProcessingPolicyFingerprint.from(props), workspace.retention());
+                artifactIdentityResolver, ProcessingPolicyFingerprint.from(props), workspace.retention(),
+                props.ingestion().execution().maxSourceBytes(),
+                effectiveScratchBytes(props) * props.source().execution().slots(),
+                props.source().execution().storageHeadroomBytes());
     }
 
     @Bean
@@ -453,7 +496,8 @@ public class AppConfig {
                 return delegate.extract(command);
             }
             var observationId = new ObservationId(command.runId());
-            var sourceKey = new FileSourceHasher().sha256(command.source());
+            var sourceKey = new FileSourceHasher().sha256(command.source(),
+                    Math.min(props.ingestion().execution().maxSourceBytes(), props.processing().workspace().workspaceBytes() / 4));
             var receipt = new ConfirmationReceiptContext(
                     new ConfirmationReceiptId("receipt:" + observationId.value()),
                     processingPolicyIdentity.value(),
@@ -1457,8 +1501,9 @@ public class AppConfig {
         var lifecycle = fixed ? new IngestionLifecycleSupport(
                 receiptReplay, receipts, lifecycleClock, policy, retention) : null;
         var recoveryPolicy = fixed ? policy + ":fixed:" + validity.fixedTtl() + ":" + retention : policy;
-        return new DocumentPromotionCoordinator.Processing(preparers, extraction, guard, policy, recoveryPolicy,
-                lifecycle, events, diagnostics, clock);
+        String currentRecoveryPolicy = recoveryPolicy + ":parser:" + ProcessingPolicyFingerprint.forDocumentAcceptance(props);
+        return new DocumentPromotionCoordinator.Processing(preparers, extraction, guard, policy, currentRecoveryPolicy,
+                recoveryPolicy, lifecycle, events, diagnostics, clock);
     }
 
     @Bean

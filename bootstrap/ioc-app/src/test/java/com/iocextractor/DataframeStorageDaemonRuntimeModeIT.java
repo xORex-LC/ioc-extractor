@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = {
         "ioc.runtime.mode=daemon",
         "ioc.ingestion.dirs.inbox=target/test-dataframe-storage/inbox",
+        "ioc.processing.workspace.directory=target/test-dataframe-storage/document-workspaces",
         "ioc.ingestion.dirs.processing=target/test-dataframe-storage/processing",
         "ioc.ingestion.dirs.done=target/test-dataframe-storage/done",
         "ioc.ingestion.dirs.failed=target/test-dataframe-storage/failed",

@@ -87,13 +87,22 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
 
     @Override
     public PreparedIngestion prepare(IngestSourceCommand command) {
+        return prepare(command, () -> { });
+    }
+
+    @Override
+    public PreparedIngestion prepare(IngestSourceCommand command, Runnable beforeParser) {
         var unit = command.claimedSourceOptional().orElseThrow();
         var registration = journals.admissions().resume(unit.observationId());
         if (!registration.equals(command.registration())) {
             throw new IllegalStateException("Document registration changed");
         }
-        var identity = new DocumentRun.Identity(registration, unit.key(), processing.recoveryPolicy(),
-                processing.lifecycle() != null);
+        var previous = journals.runs().findDocument(unit.observationId());
+        String policy = previous.filter(run -> run.plan().isPresent())
+                .filter(run -> processing.previousRecoveryPolicy().equals(run.identity().policy()))
+                .map(run -> processing.previousRecoveryPolicy()).orElse(processing.recoveryPolicy());
+        requireCurrentPolicy(previous, policy, unit);
+        var identity = new DocumentRun.Identity(registration, unit.key(), policy, processing.lifecycle() != null);
         if (!hasPromotionPlan(unit.observationId()) && journals.sources().find(unit.observationId()).isPresent()) {
             throw new IllegalStateException("Previous document claim has no pinned plan");
         }
@@ -107,8 +116,17 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
         var preparers = processing.preparers().createFor(unit);
         var receipt = pinReceipt(unit, identity);
         var extraction = receipt.isPresent() ? null : extraction(preparers)
-                .prepare(extractionCommand(command, run, preparers.artifactNames().size()));
+                .prepare(extractionCommand(command, run, preparers.artifactNames().size()), beforeParser);
         return new Attempt(command, run, extraction, receipt.map(DocumentPromotionCoordinator::receiptPlan).orElse(null));
+    }
+
+    private void requireCurrentPolicy(Optional<DocumentRun> previous, String policy, SourceUnit unit) {
+        if (previous.filter(run -> !policy.equals(run.identity().policy())).isPresent()) {
+            var diagnostic = new com.iocextractor.platform.diagnostics.DiagnosticFactory(processing.clock())
+                    .create(com.iocextractor.diagnostics.codes.SourceDiagnosticCodes.DOCUMENT_POLICY_CHANGED)
+                    .with("source", unit.observationId().value()).build();
+            throw new com.iocextractor.diagnostics.DiagnosticException(diagnostic);
+        }
     }
 
     private Optional<ConfirmationReceiptSnapshot> pinReceipt(SourceUnit unit, DocumentRun.Identity identity) {
@@ -357,7 +375,7 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
                             ArtifactProjection projection) { }
 
     public record Processing(SourcePreparerFactory preparers, IocExtractionServiceFactory extraction,
-                             KeyedExecutionGuard guard, String policy, String recoveryPolicy,
+                             KeyedExecutionGuard guard, String policy, String recoveryPolicy, String previousRecoveryPolicy,
                              IngestionLifecycleSupport lifecycle, ControlEventPublisher events,
                              DiagnosticSink diagnostics, Clock clock) { }
 }

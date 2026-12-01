@@ -9,9 +9,13 @@ import com.iocextractor.observability.LogField;
 import com.iocextractor.observability.logging.LogEvents;
 import org.apache.tika.detect.EncodingDetector;
 import org.apache.tika.exception.TikaException;
+import org.apache.tika.exception.EncryptedDocumentException;
+import org.apache.tika.extractor.EmbeddedDocumentExtractor;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.exception.UnsupportedFormatException;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
+import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
 import org.apache.tika.parser.Parser;
@@ -26,10 +30,12 @@ import org.xml.sax.SAXException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Document text extraction backed by Apache Tika. Auto-detects the
@@ -50,6 +56,11 @@ import java.util.Objects;
 public final class TikaDocumentParser {
 
     private static final Logger log = LoggerFactory.getLogger(TikaDocumentParser.class);
+    private static final int HTML_PREFIX_BYTES = 1024;
+    private static final Pattern HTML_FRAGMENT = Pattern.compile(
+            "^\\uFEFF?\\s*<(?:address|article|aside|blockquote|br|div|dl|h[1-6]|head|hr|li|main"
+                    + "|meta|nav|ol|p|pre|section|span|table|tbody|td|th|title|tr|ul)(?=[\\s/>])",
+            Pattern.CASE_INSENSITIVE);
 
     private final Parser parser;
 
@@ -123,6 +134,65 @@ public final class TikaDocumentParser {
                 .field(LogField.IOC_SOURCE_PATH, source)
                 .message("source read")
                 .log();
+    }
+
+    /** Qualified worker path. Detects content before applying the format and attachment policy. */
+    public Report readDocument(Path source, java.io.Writer output, int maximumArchiveEntries, long maximumArchiveBytes) {
+        String filename = resourceName(source);
+        String suffix = extension(filename).toLowerCase(java.util.Locale.ROOT);
+        Metadata metadata = new Metadata();
+        try (var input = TikaInputStream.get(source)) {
+            DocumentArchiveBudget.verify(input, source, maximumArchiveEntries, maximumArchiveBytes);
+            var detector = ((AutoDetectParser) parser).getDetector();
+            var media = detector.detect(input, metadata).getBaseType();
+            if (media.toString().equals("application/x-tika-ooxml-protected")) {
+                throw new EncryptedDocumentException("Password required");
+            }
+            if ((media.equals(MediaType.OCTET_STREAM) || media.equals(MediaType.TEXT_PLAIN))
+                    && DocumentFormat.HTML.matchesExtension(suffix) && hasHtmlFragmentPrefix(input)) {
+                media = MediaType.TEXT_HTML;
+            }
+            if (media.toString().equals("text/plain") && suffix.equals("csv")) {
+                metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, filename);
+                var hinted = detector.detect(input, metadata).getBaseType();
+                if (DocumentFormat.detected(hinted.toString()) == DocumentFormat.CSV) { media = hinted; }
+            }
+            var format = DocumentFormat.detected(media.toString());
+            if (format == DocumentFormat.UNKNOWN) {
+                throw new UnsupportedFormatException("Unsupported document media");
+            }
+            metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, filename);
+            metadata.set(TikaCoreProperties.CONTENT_TYPE_USER_OVERRIDE, media.toString());
+            var context = parseContext();
+            context.set(EmbeddedDocumentExtractor.class, SkipDocumentAttachments.INSTANCE);
+            parser.parse(input, new BodyContentHandler(output), metadata, context);
+            return new Report(format, !suffix.equals("unknown") && !format.matchesExtension(suffix));
+        } catch (DocumentArchiveBudget.Exceeded limit) {
+            throw readFailure(source, limit.getMessage());
+        } catch (EncryptedDocumentException failure) {
+            throw new DiagnosticException(diagnosticFactory.create(SourceDiagnosticCodes.DOCUMENT_PASSWORD_REQUIRED)
+                    .with("source", source).build());
+        } catch (UnsupportedFormatException failure) {
+            throw new DiagnosticException(diagnosticFactory.create(SourceDiagnosticCodes.UNSUPPORTED_FORMAT)
+                    .with("source", source).with("format", "unknown").build());
+        } catch (java.nio.file.NoSuchFileException failure) {
+            throw readFailure(source, "could not open input stream");
+        } catch (IOException | SAXException | TikaException | RuntimeException failure) {
+            throw readFailure(source, StreamingHtmlParser.controlledFailureReason(failure));
+        }
+    }
+
+    public record Report(DocumentFormat format, boolean extensionMismatch) { }
+
+    private boolean hasHtmlFragmentPrefix(TikaInputStream input) throws IOException {
+        byte[] bytes = new byte[HTML_PREFIX_BYTES];
+        int length = input.peek(bytes);
+        if (length <= 0) { return false; }
+        Charset charset = forcedCharset == null ? StandardCharsets.ISO_8859_1 : forcedCharset;
+        String preview = new String(bytes, 0, length, charset);
+        return HTML_FRAGMENT.matcher(preview).find()
+                && preview.chars().noneMatch(character ->
+                        character < ' ' && character != '\t' && character != '\n' && character != '\r');
     }
 
     private static String extension(String resourceName) {

@@ -114,6 +114,22 @@ ioc:
     # FORCES decoding of text/HTML sources (use for legacy cp1251 Word exports
     # that auto-detect wrongly); docx/pdf ignore it (POI/PDFBox own their encoding).
     charset: auto
+    parser:
+      html-region-units: 262144
+      decoded-text-units: 268435456
+      archive-entries: 4096
+      archive-expanded-bytes: 536870912
+    execution:
+      slots: 1
+      heap-mib: 256
+      startup-timeout: 15s
+      read-timeout: 2m
+      no-progress-timeout: 30s
+      cleanup-timeout: 5s
+      probe-interval: 5s
+      scratch-bytes: 134217728
+      scratch-files: 128
+      storage-headroom-bytes: 67108864
     # Section headers that set the `source` attribution for following indicators.
     section-markers:
       - "БИБ-\\d+"
@@ -445,7 +461,7 @@ ioc:
       done: "./var/done"
       failed: "./var/failed"
     patterns:
-      include: [ "*.htm", "*.html", "*.docx" ]
+      include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
       exclude: [ "*.tmp", "*.part", ".*" ]
     detect:
       use-watch-service: false

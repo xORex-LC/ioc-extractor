@@ -32,6 +32,21 @@ class IngestFileListFilterIT {
     Path tempDir;
 
     @Test
+    void boundedScannerContinuesFromItsLastDirectoryPosition() throws Exception {
+        for (int index = 0; index < 5; index++) {
+            Files.writeString(tempDir.resolve("source-" + index + ".html"), "fixture");
+        }
+        try (var scanner = new BoundedInboxScanner(2)) {
+            var first = scanner.listFiles(tempDir.toFile());
+            var second = scanner.listFiles(tempDir.toFile());
+            var third = scanner.listFiles(tempDir.toFile());
+            assertThat(first).hasSize(2);
+            assertThat(second).hasSize(2).doesNotContainAnyElementsOf(first);
+            assertThat(third).hasSize(1).doesNotContainAnyElementsOf(first).doesNotContainAnyElementsOf(second);
+        }
+    }
+
+    @Test
     void accepts_only_included_non_excluded_files_after_quiet_period() throws Exception {
         var clock = Clock.fixed(Instant.parse("2026-06-22T00:00:10Z"), ZoneOffset.UTC);
         var accepted = Files.writeString(tempDir.resolve("source.html"), "data");

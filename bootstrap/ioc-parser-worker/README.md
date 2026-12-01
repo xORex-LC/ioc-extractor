@@ -5,6 +5,8 @@ Private Java executable assembled from the
 [parser protocol](../../adapters/source-parser-protocol/README.md).
 It receives one request over stdin, streams frames over stdout and exits.
 The control pipe allows the worker to terminate when its parent disappears.
+With an installation slot, the worker verifies its generation and holds the
+slot guard through process exit.
 The worker uses PDF text extraction with OCR disabled. Its executable omits
 the Tesseract and generic external-parser service registrations.
 

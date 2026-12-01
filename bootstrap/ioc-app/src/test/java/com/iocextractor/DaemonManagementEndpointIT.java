@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "ioc.runtime.mode=daemon",
         "spring.main.web-application-type=servlet",
         "ioc.ingestion.dirs.inbox=target/test-mgmt/inbox",
+        "ioc.processing.workspace.directory=target/test-mgmt/document-workspaces",
         "ioc.ingestion.dirs.processing=target/test-mgmt/processing",
         "ioc.ingestion.dirs.done=target/test-mgmt/done",
         "ioc.ingestion.dirs.failed=target/test-mgmt/failed",

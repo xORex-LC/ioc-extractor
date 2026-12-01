@@ -21,9 +21,18 @@ public record ReadSourceStreamStage(SourceReader reader, DiagnosticFactory diagn
         var owner = (DocumentPreparationWorkspace) java.util.Objects.requireNonNull(
                 input.meta().attributes().get(PipelineMetaAttributes.DOCUMENT_PREPARATION_WORKSPACE));
         var source = owner.sourceWorkspace();
-        try (var writer = source.writer()) { reader.readText(input.payload().source(), writer); }
+        SourceReader.ReadResult report;
+        try (var writer = source.writer()) { report = reader.read(input.payload().source(), writer); }
         catch (IOException failure) { throw new UncheckedIOException("Cannot finish source text spool", failure); }
         var output = input.withPayload(source);
+        if (report.extensionMismatch()) {
+            output = output.withDiagnostic(diagnostics.create(SourceDiagnosticCodes.DOCUMENT_FORMAT_MISMATCH)
+                    .with("source", input.payload().source()).with("format", report.format()).build());
+        }
+        if (report.pdfTextLayer()) {
+            output = output.withDiagnostic(diagnostics.create(SourceDiagnosticCodes.PDF_TEXT_LAYER)
+                    .with("source", input.payload().source()).build());
+        }
         boolean blank = true;
         var text = source.text();
         for (int offset = 0; offset < text.length();) {

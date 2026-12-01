@@ -147,6 +147,22 @@ ioc:
   source:
     type: auto
     charset: auto             # use windows-1251 only for misdetected legacy HTML/text
+    parser:
+      html-region-units: 262144
+      decoded-text-units: 268435456
+      archive-entries: 4096
+      archive-expanded-bytes: 536870912
+    execution:
+      slots: 1
+      heap-mib: 256
+      startup-timeout: 15s
+      read-timeout: 2m
+      no-progress-timeout: 30s
+      cleanup-timeout: 5s
+      probe-interval: 5s
+      scratch-bytes: 134217728
+      scratch-files: 128
+      storage-headroom-bytes: 67108864
     section-markers:
       - "БИБ-\\d+"
       - "Письмо ФСТЭК России[^№]*№\\s*[\\d/]+"
@@ -479,7 +495,7 @@ ioc:
       done: "./var/done"
       failed: "./var/failed"
     patterns:
-      include: [ "*.htm", "*.html", "*.docx" ]  # add "*.pdf" when required
+      include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
       exclude: [ "*.tmp", "*.part", ".*" ]
     detect:
       # Polling is the correctness baseline. WatchService remains an opt-in

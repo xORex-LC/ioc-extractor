@@ -145,6 +145,21 @@ admission journal for the file backend and any pinned workspaces. Restoring an
 unfinished claim from a file copy can change its identity. Preserve the private
 files with a filesystem snapshot when unfinished claims must survive rollback.
 
+### Parser pause and document limits
+
+The `documentParser` health component reports when the daemon is checking or
+waiting for its parser. Ordinary document preparation waits while the parser
+is unavailable. Already pinned work can recover and independent publication
+can continue.
+
+Inspect `ioc ingest status` and the failed file's `.error` for the reason
+and budget. Supply a readable copy for a password-protected or textless
+document. PDF extraction covers the available text layer. For an oversized
+report, split it into complete smaller documents and submit each through the
+normal inbox. Each submitted part receives its own observation, rank and
+lifecycle timing. Review the settings under `ioc.source.parser` and
+`ioc.source.execution` in the production configuration template.
+
 ## Health checks
 
 `ioc health` queries actuator and returns a table; `--json` returns the response

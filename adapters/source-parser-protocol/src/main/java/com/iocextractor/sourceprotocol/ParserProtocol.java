@@ -12,7 +12,7 @@ import java.util.Properties;
  */
 public final class ParserProtocol {
     private static final int MAGIC = 0x494F4350;
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_FIELD_UNITS = 4_096;
     /** Maximum UTF-16 code units in a text frame. */
     public static final int MAX_TEXT_UNITS = 8_192;
@@ -23,11 +23,16 @@ public final class ParserProtocol {
     private ParserProtocol() {}
 
     /** Request fields refer to an existing private source snapshot and effective parser settings. */
-    public record Request(String source, String charset, int htmlRegionUnits, int maximumTextUnits) {
+    public record Request(String source, String charset, int htmlRegionUnits, int maximumTextUnits,
+                          int maximumArchiveEntries, long maximumArchiveBytes) {
+        public Request(String source, String charset, int htmlRegionUnits, int maximumTextUnits) {
+            this(source, charset, htmlRegionUnits, maximumTextUnits, 4096, 536_870_912);
+        }
+
         public Request {
             Objects.requireNonNull(source, "source");
             Objects.requireNonNull(charset, "charset");
-            if (source.isEmpty() || htmlRegionUnits < 1 || maximumTextUnits < 1) {
+            if (source.isEmpty() || htmlRegionUnits < 1 || maximumTextUnits < 1 || maximumArchiveEntries < 1 || maximumArchiveBytes < 1) {
                 throw new IllegalArgumentException("Invalid parser request");
             }
         }
@@ -37,14 +42,20 @@ public final class ParserProtocol {
     public enum Outcome {
         SUCCESS,
         UNSUPPORTED,
+        PASSWORD_REQUIRED,
+        NO_PDF_TEXT,
         OPEN_FAILED,
         PARSE_FAILED,
         HTML_REGION_LIMIT,
         HTML_NODE_LIMIT,
         HTML_DEPTH_LIMIT,
         HTML_EMBEDDED_CONTENT,
-        TEXT_LIMIT
+        TEXT_LIMIT,
+        ARCHIVE_ENTRIES_LIMIT,
+        ARCHIVE_BYTES_LIMIT
     }
+
+    public enum Format { HTML, TXT, CSV, DOC, DOCX, XLS, XLSX, PDF, UNKNOWN }
 
     /** Writes the protocol version and the worker's build identity. */
     public static void writeHello(DataOutputStream output) throws IOException {
@@ -67,12 +78,15 @@ public final class ParserProtocol {
         writeField(output, request.charset());
         output.writeInt(request.htmlRegionUnits());
         output.writeInt(request.maximumTextUnits());
+        output.writeInt(request.maximumArchiveEntries());
+        output.writeLong(request.maximumArchiveBytes());
         output.flush();
     }
 
     /** Reads one request with bounded fields. */
     public static Request readRequest(DataInputStream input) throws IOException {
-        return new Request(readField(input), readField(input), input.readInt(), input.readInt());
+        return new Request(readField(input), readField(input), input.readInt(), input.readInt(),
+                input.readInt(), input.readLong());
     }
 
     /**
@@ -94,8 +108,15 @@ public final class ParserProtocol {
 
     /** Writes one terminal outcome and flushes it. */
     public static void writeOutcome(DataOutputStream output, Outcome outcome) throws IOException {
+        writeOutcome(output, outcome, Format.UNKNOWN, false);
+    }
+
+    public static void writeOutcome(DataOutputStream output, Outcome outcome, Format format, boolean mismatch)
+            throws IOException {
         output.writeByte(TERMINAL);
         writeField(output, outcome.name());
+        writeField(output, format.name());
+        output.writeBoolean(mismatch);
         output.flush();
     }
 
@@ -111,19 +132,25 @@ public final class ParserProtocol {
                 for (int index = 0; index < length; index++) {
                     buffer[index] = input.readChar();
                 }
-                yield new Frame(length, null);
+                yield new Frame(length, null, Format.UNKNOWN, false);
             }
-            case TERMINAL -> new Frame(0, readOutcome(input));
+            case TERMINAL -> terminal(input);
             default -> throw new IOException("Invalid parser frame type");
         };
     }
 
     /** A frame is either a positive count of text units or a terminal outcome. */
-    public record Frame(int length, Outcome outcome) {}
+    public record Frame(int length, Outcome outcome, Format format, boolean extensionMismatch) {}
 
-    private static Outcome readOutcome(DataInputStream input) throws IOException {
+    private static Frame terminal(DataInputStream input) throws IOException {
         try {
-            return Outcome.valueOf(readField(input));
+            Outcome outcome = Outcome.valueOf(readField(input));
+            Format format = Format.valueOf(readField(input));
+            int mismatch = input.readUnsignedByte();
+            if (mismatch > 1 || mismatch == 1 && format == Format.UNKNOWN) {
+                throw new IOException("Invalid parser terminal report");
+            }
+            return new Frame(0, outcome, format, mismatch == 1);
         } catch (IllegalArgumentException invalid) {
             throw new IOException("Invalid parser terminal outcome");
         }

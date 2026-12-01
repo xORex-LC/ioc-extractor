@@ -330,6 +330,52 @@ class FileSourceMessageHandlerIT {
     }
 
     @Test
+    void parserCrashKeepsTheObservationDuringAnOutageAndConsumesOneRetryAfterRestart() throws Exception {
+        Fixture fixture = new Fixture(2, 500);
+        var reads = new AtomicInteger();
+        var probeFailed = new CountDownLatch(1);
+        var crashed = new PrepareIngestionUseCase() {
+            @Override
+            public PreparedIngestion prepare(IngestSourceCommand command) {
+                throw new AssertionError("Expected parser admission callback");
+            }
+
+            @Override
+            public PreparedIngestion prepare(IngestSourceCommand command, Runnable beforeParser) {
+                beforeParser.run();
+                reads.incrementAndGet();
+                throw new com.iocextractor.diagnostics.DiagnosticException(
+                        new com.iocextractor.platform.diagnostics.DiagnosticFactory(fixture.clock)
+                                .create(com.iocextractor.diagnostics.codes.SourceDiagnosticCodes.PARSER_FAILED)
+                                .with("source", command.observationId().value()).with("reason", "controlled stop").build());
+            }
+        };
+        var unavailable = new com.iocextractor.application.ingest.admission.DocumentParserAvailability(
+                fixture.clock, () -> {
+                    probeFailed.countDown();
+                    return false;
+                }, Duration.ofSeconds(5));
+        Path source = fixture.file("crash.html", "fixture");
+        try (var dispatcher = fixture.dispatcher(crashed, unavailable)) {
+            dispatcher.start();
+            dispatcher.handle(source.toFile());
+            assertThat(probeFailed.await(8, TimeUnit.SECONDS)).isTrue();
+            assertThat(reads).hasValue(1);
+            assertThat(fixture.terminal()).isEmpty();
+        }
+
+        var available = new com.iocextractor.application.ingest.admission.DocumentParserAvailability(
+                fixture.clock, () -> true, Duration.ofSeconds(5));
+        try (var dispatcher = fixture.dispatcher(crashed, available)) {
+            dispatcher.start();
+            awaitTerminal(fixture);
+        }
+        assertThat(reads).hasValue(2);
+        assertThat(fixture.terminal().getFirst().rejection().orElseThrow().code())
+                .isEqualTo(DocumentRejection.Code.PARSER_RETRY_EXHAUSTED);
+    }
+
+    @Test
     void oversizeInputIsRejectedWithoutReadingOrHashingIt() throws Exception {
         Fixture fixture = new Fixture(2, 6);
         var calls = new AtomicInteger();
@@ -348,7 +394,7 @@ class FileSourceMessageHandlerIT {
         assertThat(intent.source()).isEqualTo(terminal.claimPath());
         assertThat(intent.target()).hasContent("too many bytes");
         assertThat(intent.target().resolveSibling(intent.target().getFileName() + ".error"))
-                .hasContent("SOURCE_TOO_LARGE\n");
+                .hasContent("SOURCE_TOO_LARGE\nbudget=SOURCE_BYTES\nunit=bytes\nlimit=6\nobserved=14\n");
         assertThat(terminal.sourceKey()).isEmpty();
         assertThat(fixture.ledger.find(terminal.observationId())).isEmpty();
         assertThat(source).doesNotExist();
@@ -804,6 +850,10 @@ class FileSourceMessageHandlerIT {
         }
         private DurableDocumentDispatcher dispatcher(PrepareIngestionUseCase prepare) {
             return new DurableDocumentDispatcher(handler, prepare, properties, clock, diagnostics);
+        }
+        private DurableDocumentDispatcher dispatcher(PrepareIngestionUseCase prepare,
+                com.iocextractor.application.ingest.admission.DocumentParserAvailability parser) {
+            return new DurableDocumentDispatcher(handler, prepare, properties, clock, diagnostics, 4, parser);
         }
         private PreparedIngestion prepared(IngestSourceCommand command, Runnable callback) {
             return new PreparedIngestion() {

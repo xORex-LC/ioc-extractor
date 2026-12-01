@@ -147,6 +147,11 @@ public final class OrderedDocumentAdmissionHandler {
     /** Read-only bounded metadata for health; reconciliation remains an execution responsibility. */
     public List<DocumentAdmission> inspectPending(int limit) { return admissions.pending(limit); }
 
+    DocumentAdmission parserAttempt(DocumentAdmission current,
+            com.iocextractor.application.ingest.admission.ParserAttempt attempt) {
+        return admissions.parserAttempt(current, attempt);
+    }
+
     public DocumentAdmission beginExecution(ObservationId id) { return admissions.beginExecution(id); }
 
     public void retryExecution(ObservationId id, Instant retryAfter, String failure) {
@@ -188,6 +193,11 @@ public final class OrderedDocumentAdmissionHandler {
 
     /** Saves the ownership proof and destination before moving the exact private file. */
     DocumentAdmission beginRejection(DocumentAdmission current, DocumentRejection.Code code) {
+        return beginRejection(current, code, java.util.Optional.empty());
+    }
+
+    DocumentAdmission beginRejection(DocumentAdmission current, DocumentRejection.Code code,
+            java.util.Optional<DocumentRejection.Budget> budget) {
         if (promotionUncertain(current)) {
             throw new IllegalStateException("Canonical promotion outcome requires reconciliation");
         }
@@ -208,7 +218,7 @@ public final class OrderedDocumentAdmissionHandler {
             requireClaimIdentity(current, evidence);
         }
         return admissions.beginRejection(current, new DocumentRejection(
-                source, failedTarget(current.observationId()), evidence, code));
+                source, failedTarget(current.observationId()), evidence, code, budget));
     }
 
     /** Reconciles file, sidecar, keyed ledger and terminal registration in that order. */
@@ -279,7 +289,7 @@ public final class OrderedDocumentAdmissionHandler {
 
     private SourceKey stableHash(Path claimedPath) {
         var before = evidenceReader.read(claimedPath);
-        SourceKey key = hasher.sha256(claimedPath);
+        SourceKey key = hasher.sha256(claimedPath, before.size());
         var after = evidenceReader.read(claimedPath);
         if (!before.sameObjectAs(after)) {
             throw new IllegalStateException("Document changed while hashing");

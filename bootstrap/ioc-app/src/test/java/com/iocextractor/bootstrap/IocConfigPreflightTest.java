@@ -24,6 +24,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class IocConfigPreflightTest {
 
     @Test
+    void parserPreflightReportsInvalidExecutionDurationsTogether() {
+        var properties = defaults();
+        var source = properties.source();
+        var invalid = new IocProperties.Source.ParserExecution(1, 256,
+                Duration.ZERO, Duration.ofSeconds(2), Duration.ofSeconds(3), Duration.ofDays(2),
+                Duration.ofSeconds(5), 100, 10, 67_108_864);
+        var configured = new IocProperties(properties.engine(), properties.runtime(), properties.storage(),
+                new IocProperties.Source(source.type(), source.charset(), source.sectionMarkers(), source.parser(), invalid),
+                properties.refang(), properties.patterns(), properties.classify(), properties.sink(),
+                properties.pipeline(), properties.ingestion(), properties.artifactIdentity(),
+                properties.dataframeImport(), properties.export(), properties.sync(), properties.maintenance(),
+                properties.lifecycle(), properties.observability(), properties.processing());
+        assertThat(fields(validate(configured))).contains("source.execution.startupTimeout", "source.execution.cleanupTimeout",
+                "source.execution.noProgressTimeout");
+    }
+
+    @Test
     void validates_csv_null_markers_and_delimiters_before_writing() {
         var source = defaults();
         for (String marker : List.of("N;A", "\"NULL\"", "N\rA", "N\nA")) {

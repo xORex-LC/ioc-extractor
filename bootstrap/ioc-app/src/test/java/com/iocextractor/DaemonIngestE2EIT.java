@@ -62,6 +62,7 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, properties = {
         "ioc.runtime.mode=daemon",
         "ioc.ingestion.dirs.inbox=target/daemon-e2e/inbox",
+        "ioc.processing.workspace.directory=target/daemon-e2e/document-workspaces",
         "ioc.ingestion.dirs.processing=target/daemon-e2e/processing",
         "ioc.ingestion.dirs.done=target/daemon-e2e/done",
         "ioc.ingestion.dirs.failed=target/daemon-e2e/failed",

@@ -49,6 +49,19 @@ final class ProcessingPolicyFingerprint {
         return HexFormat.of().formatHex(digest.digest());
     }
 
+    static String forDocumentAcceptance(IocProperties properties) {
+        var digest = sha256();
+        var source = properties.source();
+        add(digest, "document-acceptance:v1");
+        addValue(digest, source.parser());
+        addValue(digest, source.execution().readTimeout());
+        addValue(digest, source.execution().noProgressTimeout());
+        addValue(digest, source.execution().scratchBytes());
+        addValue(digest, source.execution().scratchFiles());
+        addValue(digest, properties.ingestion().execution().maxSourceBytes());
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
     static String forImport(IocProperties properties) {
         MessageDigest digest = sha256();
         add(digest, from(properties));
@@ -118,6 +131,17 @@ final class ProcessingPolicyFingerprint {
             iterable.forEach(items::add);
             add(digest, "list:" + items.size());
             items.forEach(item -> addValue(digest, item));
+            return;
+        }
+        if (value instanceof IocProperties.Source source) {
+            // Preserve the framing of existing document receipts and sealed managed CSV stages.
+            add(digest, value.getClass().getName());
+            add(digest, "type");
+            addValue(digest, source.type());
+            add(digest, "charset");
+            addValue(digest, source.charset());
+            add(digest, "sectionMarkers");
+            addValue(digest, source.sectionMarkers());
             return;
         }
         if (value instanceof IocProcessingProperties processing) {

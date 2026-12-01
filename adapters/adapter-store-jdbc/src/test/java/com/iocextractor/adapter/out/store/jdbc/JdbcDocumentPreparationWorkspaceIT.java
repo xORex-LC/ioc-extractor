@@ -390,6 +390,41 @@ class JdbcDocumentPreparationWorkspaceIT {
     }
 
     @Test
+    void workspaceAndRemoteLandingShareTheSameBudget() throws Exception {
+        var small = new DocumentPreparationLimits(1048576, 64, 4096, 2048, 131072, 262144, 1);
+        var factory = factory(small);
+        Path inbox = temporary.resolve("inbox");
+        try (var landing = factory.reserveLanding(inbox, 196608).orElseThrow()) {
+            assertThat(factory.reserveLanding(inbox, 65537)).isEmpty();
+            assertThatThrownBy(() -> factory.open(command("during-download"), POLICIES))
+                    .hasMessageContaining("SOURCE.PARSER_CAPACITY");
+        }
+        try (var document = factory.open(command("after-download"), POLICIES)) {
+            assertThat(factory.reserveLanding(inbox, 196608)).isEmpty();
+            document.discard();
+        }
+    }
+
+    @Test
+    void reconcilesAnOrphanedLandingPartialWithoutTouchingAnOwnedTransfer() throws Exception {
+        var factory = factory(limits(1));
+        Path staging = temporary.resolve("inbox/.sync-staging");
+        try (var active = factory.reserveLanding(staging, 1).orElseThrow()) {
+            Path owned = active.stage(staging);
+            Files.writeString(owned, "active");
+            Path partial = Files.writeString(staging.resolve("fetch-123.part"), "abandoned");
+            Path leftover = Files.writeString(temporary.resolve("workspace/.transfer-123.lease"), "1\n" + staging);
+            try (var next = factory.reserveLanding(staging, 1).orElseThrow()) {
+                assertThat(leftover).doesNotExist();
+                assertThat(partial).doesNotExist();
+                assertThat(owned).hasContent("active");
+                assertThat(next.stage(staging)).exists();
+            }
+        }
+        try (var files = Files.list(staging)) { assertThat(files).isEmpty(); }
+    }
+
+    @Test
     void pinCountAndRootDiskGrowthAreAdmissionLimitsAndSameObservationCannotBeLeasedTwice() throws Exception {
         var command = command("same-observation");
         var factory = factory(limits(1));
@@ -399,7 +434,7 @@ class JdbcDocumentPreparationWorkspaceIT {
         }
         Path root = temporary.resolve("workspace");
         for (int index = 0; index < 128; index++) { Files.createDirectory(root.resolve(ArtifactIdentityDefinition.sha256("pin-" + index))); }
-        assertThatThrownBy(() -> factory.open(command, POLICIES)).hasRootCauseMessage("Document preparation disk admission exhausted");
+        assertThatThrownBy(() -> factory.open(command, POLICIES)).hasMessageContaining("SOURCE.PARSER_CAPACITY");
         for (int index = 0; index < 128; index++) {
             JdbcDocumentPreparationWorkspaceFactory.deletePrivateDirectory(root.resolve(ArtifactIdentityDefinition.sha256("pin-" + index)));
         }
@@ -816,11 +851,11 @@ class JdbcDocumentPreparationWorkspaceIT {
         var small = new DocumentPreparationLimits(1048576, 64, 4096, 2048, 131072, 131072, 1);
         var command = command("big-source");
         Files.writeString(command.source(), "a".repeat(32769));
-        assertThatThrownBy(() -> factory(small).open(command, POLICIES)).hasRootCauseMessage("Document source snapshot exceeds workspace quota");
+        assertThatThrownBy(() -> factory(small).open(command, POLICIES)).hasMessageContaining("SOURCE.PARSER_LIMIT");
         assertThat(pin(command)).doesNotExist();
         var factory = factory(small);
         try (var workspace = factory.open(command("one-live"), POLICIES)) {
-            assertThatThrownBy(() -> factory.open(command("second-live"), POLICIES)).hasRootCauseMessage("Document preparation disk admission exhausted");
+            assertThatThrownBy(() -> factory.open(command("second-live"), POLICIES)).hasMessageContaining("SOURCE.PARSER_CAPACITY");
             workspace.discard();
         }
     }

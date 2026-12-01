@@ -297,6 +297,25 @@ imports finalize from receipts.
 | `ioc.source.charset` | `auto` or Java charset name | `auto` | For legacy HTML/text, force values such as `windows-1251` only when detection is wrong. DOCX/PDF ignore this setting. |
 | `ioc.source.section-markers` | list of RE2-compatible regexes | built-in Russian authority markers | A matching heading becomes the source label for following indicators. Order is preserved. |
 
+The ordinary document intake and parser use the following limits.
+
+| Property | Built-in default | Guidance |
+|---|---|---|
+| `ioc.source.parser.html-region-units` | `262144` | UTF-16 code units per retained HTML region. |
+| `ioc.source.parser.decoded-text-units` | `268435456` | UTF-16 code units per document. Workspace storage may impose a smaller limit. |
+| `ioc.source.parser.archive-entries` | `4096` | Maximum ZIP entries checked before Office parsing. |
+| `ioc.source.parser.archive-expanded-bytes` | `536870912` | Maximum declared uncompressed ZIP bytes. |
+| `ioc.source.execution.slots` | `1` | Concurrent workers per installation, shared by daemon and CLI. |
+| `ioc.source.execution.heap-mib` | `256` | Maximum Java heap in MiB per worker. |
+| `ioc.source.execution.startup-timeout` | `15s` | Time to establish the worker protocol. |
+| `ioc.source.execution.read-timeout` | `2m` | Total parsing time after the worker handshake. |
+| `ioc.source.execution.no-progress-timeout` | `30s` | Maximum parsing or spool interval without progress. |
+| `ioc.source.execution.cleanup-timeout` | `5s` | Time to confirm worker termination and clean its workspace. |
+| `ioc.source.execution.probe-interval` | `5s` | Minimum interval between independent recovery probes. |
+| `ioc.source.execution.scratch-bytes` | `134217728` | Scratch byte allowance monitored per worker. |
+| `ioc.source.execution.scratch-files` | `128` | Scratch entry allowance monitored per worker. |
+| `ioc.source.execution.storage-headroom-bytes` | `67108864` | Minimum filesystem space reserved for database and recovery writes, in bytes. |
+
 ## Refang and detection
 
 Refang rules are applied in order. Keep more specific replacements before their

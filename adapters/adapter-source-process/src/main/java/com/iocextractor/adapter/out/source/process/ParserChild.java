@@ -3,6 +3,8 @@ package com.iocextractor.adapter.out.source.process;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import com.iocextractor.application.ingest.admission.DocumentRejection.Budget;
+import com.iocextractor.application.ingest.admission.DocumentRejection.Resource;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +27,8 @@ final class ParserChild implements AutoCloseable {
     private volatile long progressedAt = startedAt;
     private volatile boolean writingSpool;
     private volatile boolean timedOut;
+    private volatile Budget exceededBudget;
+    private long lastScratchCheck;
     private volatile String failureReason = "parser process failed or returned an invalid response";
 
     private ParserChild(Process process, Path scratch, ProcessSourceReader.Settings settings) {
@@ -35,16 +39,19 @@ final class ParserChild implements AutoCloseable {
     }
 
     static ParserChild start(List<String> javaCommand, Path workerJar, Path source,
-                             ProcessSourceReader.Settings settings) throws IOException {
+                             ProcessSourceReader.Settings settings, ParserProcessSlots.Reservation slot) throws IOException {
         if (workerJar != null && !Files.isRegularFile(workerJar)) {
             throw new IOException("Paired parser worker is missing");
         }
-        Path scratch = Files.createTempDirectory(Objects.requireNonNull(source.getParent(), "source directory"), "parser-");
+        Path scratch = slot == null
+                ? Files.createTempDirectory(Objects.requireNonNull(source.getParent(), "source directory"), "parser-")
+                : Files.createDirectory(slot.scratch());
         try {
             var command = new ArrayList<>(javaCommand);
             if (workerJar != null) {
-                command.addAll(List.of("-Xmx256m", "-Djava.io.tmpdir=" + scratch,
+                command.addAll(List.of("-Xmx" + settings.heapMib() + "m", "-Djava.io.tmpdir=" + scratch,
                         "-jar", workerJar.toString()));
+                if (slot != null) { command.addAll(slot.arguments()); }
             }
             var builder = new ProcessBuilder(command).directory(scratch.toFile())
                     .redirectError(ProcessBuilder.Redirect.DISCARD);
@@ -68,6 +75,8 @@ final class ParserChild implements AutoCloseable {
         return process.getOutputStream();
     }
 
+    boolean requestStarted() { return parsingAt != 0; }
+
     void beginParsing() {
         progressedAt = System.nanoTime();
         parsingAt = progressedAt;
@@ -82,6 +91,8 @@ final class ParserChild implements AutoCloseable {
         progressedAt = System.nanoTime();
         writingSpool = false;
     }
+
+    Budget exceededBudget() { return exceededBudget; }
 
     String failureReason() {
         return failureReason;
@@ -100,7 +111,12 @@ final class ParserChild implements AutoCloseable {
 
     private void watch() {
         while (!Thread.currentThread().isInterrupted()) {
-            String expired = expiredReason(System.nanoTime());
+            long now = System.nanoTime();
+            String expired = expiredReason(now);
+            if (expired == null && now - lastScratchCheck >= TimeUnit.MILLISECONDS.toNanos(200)) {
+                lastScratchCheck = now;
+                expired = checkScratch();
+            }
             if (expired != null) {
                 failureReason = expired;
                 timedOut = true;
@@ -113,6 +129,33 @@ final class ParserChild implements AutoCloseable {
                 Thread.currentThread().interrupt();
                 return;
             }
+        }
+    }
+
+    private String checkScratch() {
+        try (var paths = Files.walk(scratch)) {
+            var entries = paths.iterator();
+            long bytes = 0;
+            long files = -1; // The owned root is outside the entry allowance.
+            while (entries.hasNext()) {
+                Path path = entries.next();
+                if (++files > settings.scratchFiles()) {
+                    exceededBudget = new Budget(Resource.SCRATCH_FILES, settings.scratchFiles(), files);
+                    return "parser scratch file allowance exceeded";
+                }
+                if (Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                    bytes = Math.addExact(bytes, Files.size(path));
+                    if (bytes > settings.scratchBytes()) {
+                        exceededBudget = new Budget(Resource.SCRATCH_BYTES, settings.scratchBytes(), bytes);
+                        return "parser scratch byte allowance exceeded";
+                    }
+                }
+            }
+            return null;
+        } catch (java.nio.file.NoSuchFileException transientFile) {
+            return null;
+        } catch (IOException | java.io.UncheckedIOException io) {
+            return "parser scratch could not be accounted";
         }
     }
 
@@ -170,7 +213,7 @@ final class ParserChild implements AutoCloseable {
         }
     }
 
-    private static void deleteScratch(Path directory) throws IOException {
+    static void deleteScratch(Path directory) throws IOException {
         Files.walkFileTree(directory, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {

@@ -176,6 +176,29 @@ Document admission progress timestamps never precede the record's durable
 `updatedAt`. Retry deadlines use absolute UTC. Canonical publication still uses
 its independent safe clock.
 
+### Parser outage and rejection
+
+The parser attempt has its own state and timestamp in the admission journal.
+Service schema v19 adds these fields and optional rejection budget evidence.
+File and JDBC journals decode older rows with an unknown parser attempt.
+A failed worker triggers a bounded independent check. A successful check
+permits one journal-reserved retry in a new worker. Restart and operator resume
+preserve its use. Unavailability and shared capacity defer the observation at
+its original position. Existing intents, sealed plans and pinned receipts keep
+their recovery paths.
+
+Confirmed input limits, unsupported media, password-required documents and
+textless PDFs create a durable rejection before the file moves. A sidecar
+contains the safe reason and any available budget name, unit, limit and measured
+value. The daemon's live parser state is shared with the installed CLI through
+a lease and a bounded snapshot. Export, publication and managed CSV import
+have separate admission.
+
+The default inbox reconciliation advances a bounded directory slice per scan.
+The worker holds its installation slot through parsing.
+The JVM watchdog samples private scratch usage. Host storage quotas offer an
+additional bound between observations.
+
 ## Startup, recovery and shutdown
 
 `CanonicalIntakeStartupCoordinator` is the highest-precedence ApplicationRunner.

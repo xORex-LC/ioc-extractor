@@ -25,25 +25,23 @@ the reusable-library publication catalog.
 
 ## Entry points and supported behavior
 
-`TikaDocumentParser.readText(Path, Writer)` feeds decoded text into a caller-owned
-writer without Tika's default 100k-character output cutoff. The `String` overload
-explicitly materializes the entire result and remains useful for finite callers
-and test oracles. The production document path uses
+`TikaDocumentParser.readDocument` streams decoded text into a caller-owned
+writer and returns the detected format and extension mismatch. The older
+`readText` overloads retain the behavior used by parity tests.
+The production document path uses
 [ReadSourceStreamStage](../../core/ioc-application/src/main/java/com/iocextractor/application/pipeline/stage/ReadSourceStreamStage.java).
 
 [AppConfig](../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java)
-binds `ioc.source.charset` and supplies
-`ioc.processing.workspace.maximum-row-bytes` as the HTML region character limit.
-Constructors without an explicit region limit use 262144 characters. This setting
-has different units at the parser boundary from its byte-oriented workspace name;
-it is not a whole-document character quota.
+binds `ioc.source.charset` and the
+[ordinary parser limits](../../docs/guides/configuration.md#source-reading).
+The HTML region limit is measured in UTF-16 code units. A separate cumulative
+limit applies to the whole decoded document.
 
-Auto-detection selects installed parsers using content and resource-name metadata.
-HTML replaces Tika's normal parser with progressive jsoup parsing and completed
-subtree pruning; DOCX selects Tika's SAX extractor. PDF, XLSX, legacy DOC and other
-installed formats retain their parser behavior. Minimal PDF/DOCX/XLSX fixtures
-prove extraction, not equal memory/cancellation guarantees across those formats.
-Daemon inbox extension admission is separately owned by ingestion.
+Content detection selects the ordinary worker's supported reader for HTML,
+TXT, CSV, DOC, DOCX, XLS, XLSX or PDF. HTML uses progressive jsoup parsing
+with completed subtree pruning. DOCX uses Tika's SAX extractor. The worker
+skips embedded documents and extracts only the PDF text layer. Daemon inbox
+extension admission is separately owned by ingestion.
 
 The reader reports `SOURCE.UNSUPPORTED_FORMAT` for a directly reported Tika
 `UnsupportedFormatException` and `SOURCE.READ_FAILED` for other caught read or
@@ -58,9 +56,10 @@ HTML admission rejects excessive region read/retained characters, node counts,
 nesting and embedded `srcdoc` or `src=data:` input. Repair-sensitive regions stay
 intact until complete. Rejection does not truncate to a successful result or fall
 back to a full DOM. The application owns disposal of partial scratch and the
-pre-commit checkpoint. The [process adapter](../adapter-source-process/README.md) bounds worker time
-from the parent. Format-specific decompression limits remain tracked under
-[SRC-2](../../docs/KNOWN-ISSUES.md#src-2). The dated dependency advisory intake remains
+pre-commit checkpoint. ZIP entry count and declared expanded size are checked
+before parsing an Office container. The
+[process adapter](../adapter-source-process/README.md) bounds worker time and
+monitors scratch use. The dated dependency advisory intake remains
 [SRC-3](../../docs/KNOWN-ISSUES.md#src-3); a green parser test is not fresh security
 qualification.
 

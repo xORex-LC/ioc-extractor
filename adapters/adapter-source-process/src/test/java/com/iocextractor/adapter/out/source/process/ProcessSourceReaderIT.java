@@ -1,13 +1,17 @@
 package com.iocextractor.adapter.out.source.process;
 
+import com.iocextractor.application.ingest.admission.DocumentRejection.Budget;
+import com.iocextractor.application.ingest.admission.DocumentRejection.Resource;
 import com.iocextractor.application.tck.junit.IntegrationTest;
 import com.iocextractor.diagnostics.DiagnosticException;
+import com.iocextractor.diagnostics.codes.SourceDiagnosticCodes;
 import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.sourceprotocol.ParserProtocol;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.BufferedInputStream;
@@ -17,10 +21,13 @@ import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -66,6 +73,40 @@ class ProcessSourceReaderIT {
                 .isInstanceOf(DiagnosticException.class).hasMessageContaining("could not open input stream")
                 .hasMessageNotContaining("private stderr");
         assertScratchRemoved();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "TEXT_LIMIT, DECODED_TEXT, 100",
+        "HTML_REGION_LIMIT, HTML_REGION, 100",
+        "HTML_NODE_LIMIT, HTML_NODES, 26",
+        "HTML_DEPTH_LIMIT, HTML_DEPTH, 256",
+        "ARCHIVE_ENTRIES_LIMIT, ARCHIVE_ENTRIES, 4096",
+        "ARCHIVE_BYTES_LIMIT, ARCHIVE_BYTES, 536870912"
+    })
+    void exposesTheOwningBudgetForControlledWorkerLimits(String outcome, Resource resource, long maximum)
+            throws Exception {
+        Path source = source();
+        var reader = reader("outcome-" + outcome, 100);
+        assertThatThrownBy(() -> reader.readText(source)).isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+            assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.PARSER_LIMIT);
+            assertThat(failure).hasMessageNotContaining("private stderr");
+            assertThat(failure.diagnostic().context()).containsEntry("budget", new Budget(resource, maximum, null).encode());
+        });
+        assertScratchRemoved();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "UNSUPPORTED, UNSUPPORTED_FORMAT", "HTML_EMBEDDED_CONTENT, UNSUPPORTED_FORMAT",
+        "PASSWORD_REQUIRED, DOCUMENT_PASSWORD_REQUIRED", "NO_PDF_TEXT, PDF_WITHOUT_TEXT",
+        "PARSE_FAILED, PARSER_FAILED"
+    })
+    void mapsWorkerRejectionsToSafeOperatorDiagnostics(String outcome, SourceDiagnosticCodes code) throws Exception {
+        Path source = source();
+        var reader = reader("outcome-" + outcome, 100);
+        assertThatThrownBy(() -> reader.readText(source)).isInstanceOfSatisfying(DiagnosticException.class, failure ->
+                assertThat(failure.diagnostic().code()).isEqualTo(code));
     }
 
     @Test
@@ -147,6 +188,50 @@ class ProcessSourceReaderIT {
         assertScratchRemoved();
     }
 
+    @Test
+    void retainsASlotAfterTheParentLeaseClosesUntilTheWorkerExits() throws Exception {
+        Path slotRoot = directory.resolve("slots");
+        var slots = new ParserProcessSlots(slotRoot, 1);
+        var secondParent = new ParserProcessSlots(slotRoot, 1);
+        Process worker = null;
+        var parent = slots.acquire();
+        assertThat(parent).isNotNull();
+        Path scratch = Files.createDirectory(parent.scratch());
+        Path partial = Files.writeString(scratch.resolve("partial"), "worker-owned scratch");
+        try {
+            assertThat(secondParent.acquire()).isNull();
+            worker = new ProcessBuilder(command("hold-slot", parent.arguments().getFirst())).start();
+            assertThat(worker.onExit().isDone()).isFalse();
+            try (var stream = worker.inputReader()) {
+                Process child = worker;
+                var ready = new FutureTask<>(stream::readLine);
+                Thread reader = Thread.ofVirtual().start(ready);
+                try {
+                    assertThat(ready.get(5, TimeUnit.SECONDS)).isEqualTo("locked");
+                    parent.close();
+                    assertThat(secondParent.acquire()).isNull();
+                    assertThat(partial).exists();
+                    child.destroyForcibly();
+                    assertThat(child.waitFor(5, TimeUnit.SECONDS)).isTrue();
+                } finally {
+                    child.destroyForcibly();
+                    assertThat(reader.join(Duration.ofSeconds(5))).isTrue();
+                }
+            }
+            try (var next = secondParent.acquire()) {
+                assertThat(next).isNotNull();
+                assertThat(next.arguments().getLast()).isNotEqualTo(parent.arguments().getLast());
+                assertThat(scratch).doesNotExist();
+            }
+        } finally {
+            if (parent.channel().isOpen()) { parent.close(); }
+            if (worker != null) {
+                worker.destroyForcibly();
+                assertThat(worker.waitFor(5, TimeUnit.SECONDS)).isTrue();
+            }
+        }
+    }
+
     private Path source() throws IOException {
         return Files.writeString(directory.resolve("source.txt"), "synthetic");
     }
@@ -158,14 +243,19 @@ class ProcessSourceReaderIT {
     }
 
     private ProcessSourceReader reader(String mode, int limit) throws Exception {
+        var settings = new ProcessSourceReader.Settings(null, 100, limit,
+                Duration.ofSeconds(3), Duration.ofSeconds(4), Duration.ofSeconds(1), Duration.ofSeconds(2));
+        return new ProcessSourceReader(command(mode), null, settings, new DiagnosticFactory(Clock.systemUTC()));
+    }
+
+    private static List<String> command(String... arguments) throws Exception {
         String classpath = Path.of(FakeWorker.class.getProtectionDomain().getCodeSource().getLocation().toURI())
                 + File.pathSeparator
                 + Path.of(ParserProtocol.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        var command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-cp", classpath, FakeWorker.class.getName(), mode);
-        var settings = new ProcessSourceReader.Settings(null, 100, limit,
-                Duration.ofSeconds(3), Duration.ofSeconds(4), Duration.ofSeconds(1), Duration.ofSeconds(2));
-        return new ProcessSourceReader(command, null, settings, new DiagnosticFactory(Clock.systemUTC()));
+        var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", classpath, FakeWorker.class.getName()));
+        command.addAll(List.of(arguments));
+        return command;
     }
 
     private static final class BorrowedWriter extends StringWriter {
@@ -181,6 +271,14 @@ class ProcessSourceReaderIT {
     public static final class FakeWorker {
         public static void main(String[] args) throws Exception {
             String mode = args[0];
+            if (mode.equals("hold-slot")) {
+                try (var channel = FileChannel.open(Path.of(args[1]), StandardOpenOption.WRITE);
+                     var lock = channel.lock()) {
+                    System.out.println(lock.isValid() ? "locked" : "invalid");
+                    System.in.read();
+                }
+                return;
+            }
             if (mode.equals("stalled-startup")) {
                 Thread.sleep(20_000);
                 return;
@@ -192,6 +290,10 @@ class ProcessSourceReaderIT {
                 System.err.println("private stderr");
                 if (mode.equals("rejected")) {
                     ParserProtocol.writeOutcome(output, ParserProtocol.Outcome.OPEN_FAILED);
+                    return;
+                }
+                if (mode.startsWith("outcome-")) {
+                    ParserProtocol.writeOutcome(output, ParserProtocol.Outcome.valueOf(mode.substring("outcome-".length())));
                     return;
                 }
                 if (mode.equals("stalled-output")) {

@@ -12,8 +12,11 @@ owns the worker, private scratch and watchdog. The calling application owns
 input snapshots and discards unsealed output on failure. Worker stderr goes to
 a sink to keep raw parser details out of operator diagnostics.
 
-The parity implementation admits one active child per parent JVM. The
-watchdog can terminate the child while the caller writes to storage.
-Installation-wide reservations and daemon recovery policy belong to the
-subsequent SRC-2 work tracked in [known issues](../../docs/KNOWN-ISSUES.md#src-2).
-`ProcessSourceReaderIT` exercises bounded failure and cleanup with test workers.
+The installed app and CLI share parser slots in the installation workspace.
+The worker holds an OS lock through exit, so a parent crash cannot release a
+live worker's slot. The watchdog bounds worker execution and monitors scratch
+usage while the caller writes to storage. Independent probes use a small
+fixture from the affected supported format family. The
+[ingestion lifecycle](../../docs/dev/ingestion.md#parser-outage-and-rejection)
+owns recovery and retry decisions. `ProcessSourceReaderIT` exercises bounded
+failure, slot ownership, diagnostics and cleanup with test workers.

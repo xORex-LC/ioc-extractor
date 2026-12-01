@@ -33,7 +33,8 @@ public final class DocumentAdmissionOperations {
         if (current.version() != version || closedDisposition || !current.execution().retryAfter().equals(DocumentExecutionState.HELD)) {
             throw new IllegalStateException("Document admission is not held at the requested version");
         }
-        var resumed = current.execution(DocumentExecutionState.NEW, clock.instant());
+        var resumed = current.execution(DocumentExecutionState.NEW.withParserAttempt(
+                current.execution().parserAttempt(), current.execution().parserAttemptAt()), clock.instant());
         if (!store.replace(current, resumed)) {
             throw new IllegalStateException("Document admission changed concurrently");
         }

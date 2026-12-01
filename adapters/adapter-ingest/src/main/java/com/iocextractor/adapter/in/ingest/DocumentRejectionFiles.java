@@ -74,7 +74,7 @@ final class DocumentRejectionFiles {
             }
             Files.deleteIfExists(sibling(expectedClaim, ".sealing"));
             forceDirectory(processingDir);
-            writeSidecar(target, intent.code().name() + "\n");
+            writeSidecar(target, intent.code().name() + "\n" + intent.budget().map(DocumentRejection.Budget::render).orElse(""));
             forceDirectory(failedDir);
         } catch (IOException failure) {
             throw new IocExtractorException("Document rejection filesystem operation failed", failure);

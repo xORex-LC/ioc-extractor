@@ -26,6 +26,48 @@ class ParserBundleIT {
     @TempDir
     Path directory;
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(com.iocextractor.application.ingest.admission.ProbeFormat.class)
+    void independentProbeExtractsTheSentinelThroughThePackagedWorker(
+            com.iocextractor.application.ingest.admission.ProbeFormat format) {
+        var settings = new com.iocextractor.adapter.out.source.process.ProcessSourceReader.Settings(
+                null, 262_144, 100_000, Duration.ofSeconds(10), Duration.ofSeconds(15),
+                Duration.ofSeconds(5), Duration.ofSeconds(3));
+        var reader = new com.iocextractor.adapter.out.source.process.ProcessSourceReader(
+                Path.of("target/ioc-parser-worker.jar").toAbsolutePath(), settings,
+                new com.iocextractor.platform.diagnostics.DiagnosticFactory(java.time.Clock.systemUTC()),
+                probe -> true, directory.resolve("slots"), 1);
+        assertThat(reader.checkAvailability(format)).isTrue();
+    }
+
+    @Test
+    void liveOwnerPausesSameReleaseAndStaleOwnerRequiresOneProbe() throws IOException {
+        Path workspace = directory.resolve("document-preparation");
+        Path release = directory.resolve("release");
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var now = java.time.Instant.EPOCH;
+        var unavailable = com.iocextractor.application.ingest.admission.DocumentParserAvailability.State.UNAVAILABLE;
+        try (var owner = new ParserInstallationState(workspace, release);
+             var same = new ParserInstallationState(workspace, release);
+             var other = new ParserInstallationState(workspace, directory.resolve("other"))) {
+            assertThat(same.allowsNewWork(() -> false)).isTrue();
+            owner.publish(new com.iocextractor.application.ingest.admission.DocumentParserAvailability.Snapshot(
+                    unavailable, now, null));
+            assertThat(same.allowsNewWork(() -> {
+                calls.incrementAndGet();
+                return true;
+            })).isFalse();
+            assertThat(other.allowsNewWork(() -> false)).isTrue();
+            owner.close();
+            assertThat(same.allowsNewWork(() -> {
+                calls.incrementAndGet();
+                return true;
+            })).isTrue();
+            assertThat(same.allowsNewWork(() -> false)).isTrue();
+            assertThat(calls).hasValue(1);
+        }
+    }
+
     @Test
     void packagedExecutablesHaveSeparateRuntimeClosures() throws IOException {
         String version = System.getProperty("test.project.version");
@@ -55,8 +97,11 @@ class ParserBundleIT {
         Path source = Files.writeString(directory.resolve("source.html"),
                 ("<p>" + "ordinary text ".repeat(200) + "</p>\n").repeat(1000));
         Path workerJar = Path.of("target", "ioc-parser-worker.jar").toAbsolutePath();
+        Path guard = Files.createFile(directory.resolve("worker.guard"));
+        Path generation = Files.writeString(directory.resolve("worker.generation"), "fixture-owner");
         Process worker = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Djava.io.tmpdir=" + directory, "-jar", workerJar.toString())
+                "-Djava.io.tmpdir=" + directory, "-jar", workerJar.toString(),
+                guard.toString(), generation.toString(), "fixture-owner")
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         try (var response = new DataInputStream(new BufferedInputStream(worker.getInputStream()));
              var control = new DataOutputStream(worker.getOutputStream())) {
@@ -69,9 +114,15 @@ class ParserBundleIT {
             Thread receiver = Thread.ofVirtual().start(firstFrame);
             try {
                 assertThat(firstFrame.get(8, TimeUnit.SECONDS).length()).isPositive();
-                control.close();
-                assertThat(worker.waitFor(5, TimeUnit.SECONDS)).as("worker stop after loss of control pipe").isTrue();
-                assertThat(worker.exitValue()).isNotZero();
+                try (var observer = java.nio.channels.FileChannel.open(guard, java.nio.file.StandardOpenOption.WRITE)) {
+                    assertThat(observer.tryLock()).as("worker owns its installation guard").isNull();
+                    control.close();
+                    assertThat(worker.waitFor(5, TimeUnit.SECONDS)).as("worker stop after loss of control pipe").isTrue();
+                    assertThat(worker.exitValue()).isNotZero();
+                    try (var lock = observer.tryLock()) {
+                        assertThat(lock).as("installation guard released after exit").isNotNull();
+                    }
+                }
             } finally {
                 if (worker.isAlive()) {
                     worker.destroyForcibly();
