@@ -38,6 +38,7 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
     private static final int MINIMUM_DATABASE_PAGES = 8;
     private static final int PAGE_AND_JOURNAL_BYTES = 2 * 4096;
     private static final int CACHE_PARTITIONS = 2;
+    private static final int DISK_CHECK_ROWS = 128;
     private static final int MAXIMUM_ARTIFACTS = 128;
     private static final int MAXIMUM_CATALOG_CHARACTERS = 32 * 1024;
     private static final int MAXIMUM_CATALOG_BYTES = 128 * 1024;
@@ -198,7 +199,14 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
             candidates.setBoolean(5, retainObservations);
             candidates.executeUpdate();
             selectCandidate(prepared, policy, ordinal, eligible, retainObservations);
-            if (ordinal % limits.batchRows() == 0) { connection.commit(); diskCheck.run(); }
+            boolean batchComplete = ordinal % limits.batchRows() == 0;
+            if (batchComplete) {
+                connection.commit();
+            }
+            // Bound the quota check interval even when a transaction spans several checks.
+            if (batchComplete || ordinal % DISK_CHECK_ROWS == 0) {
+                diskCheck.run();
+            }
         } catch (SQLException failure) { throw storageFailure(failure); }
     }
 

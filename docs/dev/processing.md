@@ -79,6 +79,13 @@ so preparation, reservation, mutation and receipt capture do not require a
 retained document-wide winner list. Oneshot remains synchronous. Daemon splits
 owned `prepare` and ordered `promote`; see [ingestion](ingestion.md).
 
+`ioc.processing.workspace.batch-rows` controls the transaction size for
+candidate writes in the private SQLite database. The workspace checks its
+disk budget and the preparation root budget after every 128 candidates and
+at transaction boundaries. An open transaction's rollback journal counts
+toward both budgets. Sealing also checks the budgets before promotion can
+begin.
+
 Attribution chooses the nearest preceding section marker. Ordered occurrences
 use a linear cursor (`O(N+S)`); arbitrary occurrence order uses binary search
 (`O(N log S)`). Source decisions also supply the unattributed count without

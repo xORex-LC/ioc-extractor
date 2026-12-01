@@ -389,6 +389,51 @@ class JdbcDocumentPreparationWorkspaceIT {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void largeTransactionChecksDiskBeforeCommitAndReleasesRejectedWorkspace(boolean sharedQuota) throws Exception {
+        int workspaceBytes = 2 * 1024 * 1024;
+        int rootBytes = 3 * workspaceBytes;
+        var limits = new DocumentPreparationLimits(4 * 1024 * 1024, 256, 16384, 8192,
+                workspaceBytes, rootBytes, 1024);
+        var factory = factory(limits);
+        var retained = command("retained");
+        try (var workspace = factory.open(retained, POLICIES)) {
+            workspace.seal(descriptors(), summary(0));
+        }
+
+        var rejected = command("over-quota");
+        var sibling = command("sibling");
+        var large = candidate("first", "value", "x".repeat(4096));
+        try (var other = factory.open(sibling, POLICIES)) {
+            try (var workspace = factory.open(rejected, POLICIES)) {
+                for (int row = 1; row < 128; row++) {
+                    workspace.append(large, true, false);
+                }
+                Path scope = sharedQuota ? pin(rejected).getParent() : pin(rejected);
+                int limit = sharedQuota ? rootBytes : workspaceBytes;
+                int excess = Math.toIntExact(limit - DocumentWorkspaceDiskUsage.bytes(scope) + 1);
+                Path occupied = Files.write(scope.resolve("occupied"), new byte[excess]);
+                try {
+                    assertThatThrownBy(() -> workspace.append(large, true, false))
+                            .hasMessageContaining("disk quota exhausted");
+                    assertThatThrownBy(workspace::beginPromotion).hasMessageContaining("unsealed");
+                } finally {
+                    Files.delete(occupied);
+                }
+            }
+            assertThat(pin(rejected)).doesNotExist();
+            assertThat(pin(retained).resolve("seal")).exists();
+            assertThat(factory.pressure().leasedWorkspaces()).isEqualTo(1);
+            try (var next = factory.open(command("next"), POLICIES)) {
+                next.append(large, true, false);
+                next.seal(descriptors(), summary(1));
+            }
+            other.discard();
+        }
+        assertThat(factory.pressure().leasedWorkspaces()).isZero();
+    }
+
     @Test
     void workspaceAndRemoteLandingShareTheSameBudget() throws Exception {
         var small = new DocumentPreparationLimits(1048576, 64, 4096, 2048, 131072, 262144, 1);
