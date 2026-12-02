@@ -321,7 +321,7 @@ existing component versions, signed bundles and tags.
 
 ## Local packaging qualification
 
-Use a complete JDK 21 (including `javadoc`), Python 3, GnuPG 2, the Maven wrapper and
+Use a complete JDK 21 (including `javadoc`), Python 3.11+, GnuPG 2, the Maven wrapper and
 network access for build tools and the empty-cache consumer:
 
 ```sh
@@ -426,6 +426,14 @@ credentials, if present, remain in the temporary directory and are removed with
 it. A network or plugin-download failure is not a passing consumer result.
 
 ## Account and workflow setup
+
+Signing failures report the operation, exit code or timeout, elapsed time,
+GnuPG versions and bounded stderr. Captured stdout is omitted and complete stdin/
+known secrets are masked; this is not general redaction of arbitrary text.
+Agent-stop failure also fails the command; if signing already failed, cleanup
+is reported as a secondary note without replacing the primary error. No automatic
+retry is performed. Keep failed partial unsigned outputs separate from original
+signed recovery bundles; only the latter qualify for immutable recovery.
 
 The owner supplies the verified `io.github.xorex-lc` Central namespace and the
 GitHub Environment **`LIBRARY PUBLISHING`**. Store these environment secrets:

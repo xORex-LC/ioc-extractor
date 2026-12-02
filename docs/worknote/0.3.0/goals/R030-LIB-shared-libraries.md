@@ -60,7 +60,11 @@ reactor parent/placeholders, sources/Javadoc разрешаются, project-own
   исходные RC; выбрать component scope и сохранить соответствующий disposition.
 - `TOOL-7`: unexplained временный signing-key fixture failure остаётся отдельным
   publication-tooling finding; зелёный повтор без root-cause/disposition его не
-  закрывает. Факты и acceptance сохранены в KNOWN-ISSUES.
+  закрывает. Перепроверка 2026-12-02: 231 тест/6 real signing scenarios прошли,
+  исходный отказ не повторился. Затем общая GPG-обвязка fixture/signer исправила
+  timeout stderr и agent cleanup/CLI с регрессиями; 246 тестов прошли без retries.
+  Статус partial: остаётся разбор исторической причины либо явный owner
+  disposition неизвестного остаточного риска. Факты и acceptance — KNOWN-ISSUES.
 - Второй развёрнутый service — отдельная qualification; публикация и consumer
   fixture не доказывают его operational acceptance.
 - ETL остаётся внутренним. Diagnostics/logging bridges, error root, correlation,

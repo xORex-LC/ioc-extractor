@@ -20,7 +20,7 @@ Environment setup is explicit and separate from gate execution.
 | [library-publication-groups.txt](library-publication-groups.txt) | Reviewed public group allowlist for standalone consumer repository routes |
 
 Requirements follow the leaf: Java 21+/Maven wrapper for builds; ShellCheck and
-shell-contract prerequisites for packaging; lychee for links; Python 3/GnuPG for
+shell-contract prerequisites for packaging; lychee for links; Python 3.11+/GnuPG for
 publication contracts. The [root reference](../README.md) explains bootstrap and
 platform support. Analyzer internals and registries belong to
 [build-support](../../build-support/README.md).
@@ -135,6 +135,18 @@ original bundle. Adapter release/recovery retains the qualified signed core and
 its receipt. Recovery preserves signed bytes and deployment identity, skipping
 rebuild/re-signing. `central` may create/upload a deployment even without
 `--publish`; that flag controls automatic publication, not a dry run.
+
+Signing and disposable-key tests share `gpg_command`/`gpg_home`. GPG operations
+run once (900-second signing or 30-second fixture timeout); failures retain a
+bounded stderr report, operation/outcome, elapsed time and allowlisted context.
+Version probes run only on failure, with a separate two-second bound for each of
+GPG, agent and gpgconf. Captured stdout is never reported; complete stdin and
+known credential values are masked in stderr, not arbitrary sensitive text.
+Agent-stop has a ten-second timeout. Cleanup failure alone fails before signed
+metadata is committed; with a primary failure it becomes a visible exception
+note, including in the CLI, while preserving the original exception identity.
+Temporary homes are removed on exit; partial unsigned outputs after failure
+are not qualified recovery bundles. No automatic retry is performed.
 
 Use the [publication procedure](../../docs/guides/library-publication.md) for
 credentials, protected workflow admission, network actions and recovery. Accepted

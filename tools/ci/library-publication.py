@@ -2,6 +2,7 @@
 """Prepare, sign and distribute one immutable, independently consumable library bundle."""
 import argparse
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -18,6 +19,9 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
+
+if sys.version_info < (3, 11):
+    sys.exit('library-publication: Python 3.11 or newer is required for exception notes')
 
 ROOT = Path(__file__).resolve().parents[2]
 GROUP = 'io.github.xorex-lc'
@@ -105,6 +109,87 @@ def require(condition, message):
 
 def run(args, **kwargs):
     return subprocess.run(args, check=True, timeout=900, **kwargs)
+
+
+class GpgCommandError(RuntimeError):
+    """A failed GPG operation with bounded diagnostics and no captured stdout/input."""
+
+
+def gpg_failure_details(env):
+    """Collect allowlisted context after failure; diagnostic probes never retry the operation."""
+    versions = {}
+    for program in ('gpg', 'gpg-agent', 'gpgconf'):
+        try:
+            result = subprocess.run([program, '--version'], capture_output=True, timeout=2, env=env)
+            version = re.search(rb'\b([0-9]+\.[0-9]+(?:\.[0-9]+)?)\b', result.stdout or b'')
+            versions[program] = version[1].decode() if result.returncode == 0 and version else 'unavailable'
+        except (OSError, subprocess.TimeoutExpired):
+            versions[program] = 'unavailable'
+    return {'versions': versions, 'python': sys.version.split()[0], 'platform': sys.platform,
+            'private_home_configured': bool(env.get('GNUPGHOME'))}
+
+
+def gpg_command(env, operation, args, *, data=None, timeout=900, text=False):
+    """Run once, retaining safe failure context, partial timeout stderr and no stdout.
+
+    Operation is a caller-owned label, not a rendered command line. Known secret
+    environment values and the complete stdin value are masked in stderr; this
+    is not a general sanitizer for arbitrary subprocess output. Version probes
+    have independent two-second bounds and cannot replace the original failure.
+    """
+    started = time.monotonic()
+    try:
+        result = subprocess.run(args, input=data, capture_output=True, timeout=timeout, env=env, text=text)
+        if result.returncode == 0:
+            return result
+        outcome, stderr = 'exit:' + str(result.returncode), result.stderr
+    except subprocess.TimeoutExpired as failure:
+        outcome, stderr = 'timeout', failure.stderr
+    except OSError as failure:
+        outcome, stderr = 'spawn:' + type(failure).__name__, b''
+    elapsed = time.monotonic() - started
+    stderr = stderr.decode(errors='replace') if isinstance(stderr, bytes) else (stderr or '')
+    secrets = [value for key, value in {**os.environ, **env}.items()
+               if key.startswith(('GPG_', 'MAVEN_CENTRAL_')) or key == 'GITHUB_TOKEN']
+    secrets.append(data.decode(errors='replace') if isinstance(data, bytes) else data)
+    for secret in sorted(filter(None, secrets), key=len, reverse=True):
+        stderr = stderr.replace(secret, '[REDACTED]')
+    details = dict(operation=operation, outcome=outcome, elapsed_seconds=round(elapsed, 3),
+                   timeout_seconds=timeout, stderr=stderr[:4096], stderr_truncated=len(stderr) > 4096,
+                   **gpg_failure_details(env))
+    raise GpgCommandError('GPG operation failed: ' + json.dumps(details, sort_keys=True)) from None
+
+
+@contextmanager
+def gpg_home(prefix):
+    """Own an isolated keyring and check bounded agent cleanup on every exit.
+
+    Cleanup failure alone fails the operation. With an existing primary failure,
+    attach safe cleanup diagnostics as an exception note and preserve its identity.
+    The private directory is removed in either case. No GPG operation is retried.
+    """
+    with tempfile.TemporaryDirectory(prefix=prefix) as home:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('GPG_', 'MAVEN_CENTRAL_'))}
+        env['GNUPGHOME'] = home
+        try:
+            yield env
+        except BaseException as primary:
+            try:
+                gpg_command(env, 'stop-agent', ['gpgconf', '--kill', 'gpg-agent'], timeout=10)
+            except Exception as cleanup:
+                primary.add_note('GPG cleanup failure: ' + str(cleanup))
+            raise
+        else:
+            gpg_command(env, 'stop-agent', ['gpgconf', '--kill', 'gpg-agent'], timeout=10)
+
+
+def report_failure(failure):
+    """Render owned validation/GPG reports and cleanup notes, never raw subprocess failures."""
+    message = str(failure) if isinstance(failure, (ValueError, GpgCommandError)) else type(failure).__name__
+    print('library-publication: ' + message, file=sys.stderr)
+    for note in getattr(failure, '__notes__', ()):
+        if note.startswith('GPG cleanup failure: '):
+            print(note, file=sys.stderr)
 
 
 def digest(data):
@@ -301,25 +386,20 @@ def sign(bundle, dependency_bundle=None):
     version_check(metadata['version'], release=True)
     key = os.environ['GPG_PRIVATE_KEY']
     passphrase = os.environ['GPG_PASSPHRASE']
-    with tempfile.TemporaryDirectory(prefix='ioc-signing-') as home:
-        env = {k: v for k, v in os.environ.items() if not k.startswith(('GPG_', 'MAVEN_CENTRAL_'))}
-        env['GNUPGHOME'] = home
-        try:
-            run(['gpg', '--batch', '--import'], input=key.encode(), capture_output=True, env=env)
-            listing = run(['gpg', '--batch', '--with-colons', '--list-secret-keys', '--fingerprint'],
-                          capture_output=True, text=True, env=env).stdout
-            fingerprints = [line.split(':')[9] for line in listing.splitlines() if line.startswith('fpr:')]
-            require(fingerprints and fingerprints[0] == FINGERPRINT, 'private key does not match configured fingerprint')
-            for name in list(metadata['files']):
-                path = bundle / 'repository' / name
-                run(['gpg', '--batch', '--yes', '--pinentry-mode', 'loopback', '--passphrase-fd', '0',
-                     '--local-user', FINGERPRINT, '--armor', '--detach-sign', str(path)],
-                    input=passphrase.encode(), capture_output=True, env=env)
-                run(['gpg', '--batch', '--verify', str(path) + '.asc', str(path)], capture_output=True, env=env)
-                for algorithm in ('md5', 'sha1', 'sha256'):
-                    path.with_name(path.name + '.' + algorithm).write_text(hashlib.new(algorithm, path.read_bytes()).hexdigest())
-        finally:
-            subprocess.run(['gpgconf', '--kill', 'gpg-agent'], capture_output=True, env=env, timeout=10)
+    with gpg_home('ioc-signing-') as env:
+        gpg_command(env, 'import-key', ['gpg', '--batch', '--import'], data=key.encode())
+        listing = gpg_command(env, 'list-keys', ['gpg', '--batch', '--with-colons', '--list-secret-keys',
+                                              '--fingerprint'], text=True).stdout
+        fingerprints = [line.split(':')[9] for line in listing.splitlines() if line.startswith('fpr:')]
+        require(fingerprints and fingerprints[0] == FINGERPRINT, 'private key does not match configured fingerprint')
+        for name in list(metadata['files']):
+            path = bundle / 'repository' / name
+            gpg_command(env, 'sign-artifact', ['gpg', '--batch', '--yes', '--pinentry-mode', 'loopback',
+                        '--passphrase-fd', '0', '--local-user', FINGERPRINT, '--armor', '--detach-sign', str(path)],
+                        data=passphrase.encode())
+            gpg_command(env, 'verify-artifact', ['gpg', '--batch', '--verify', str(path) + '.asc', str(path)])
+            for algorithm in ('md5', 'sha1', 'sha256'):
+                path.with_name(path.name + '.' + algorithm).write_text(hashlib.new(algorithm, path.read_bytes()).hexdigest())
     metadata.update(signed=True, fingerprint=FINGERPRINT)
     write_identity(bundle, metadata)
     read_bundle(bundle, signed=True)
@@ -1027,7 +1107,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError, ET.ParseError, zipfile.BadZipFile) as failure:
-        # Never echo subprocess output, credentials or server response bodies.
-        print('library-publication: ' + (str(failure) if isinstance(failure, ValueError) else type(failure).__name__), file=sys.stderr)
+    except (ValueError, KeyError, OSError, subprocess.SubprocessError, ET.ParseError,
+            zipfile.BadZipFile, GpgCommandError) as failure:
+        report_failure(failure)
         sys.exit(1)

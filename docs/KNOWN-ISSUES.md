@@ -227,17 +227,34 @@ Completion requires:
 See [development](guides/libraries/development.md) and [publication](guides/library-publication.md).
 
 <a id="tool-7"></a>
-### TOOL-7 — Unexplained temporary GPG-key fixture failure
+### TOOL-7 — Unexplained historical temporary GPG-key failure
 
-**Open · owner: publication tooling.** During E4 on 2026-10-25, the logging signing
-fixture's `--quick-generate-key` returned 2 and its stderr was lost. The fixture
-now retains safe stderr; separate generation and later full suites passed, but
-the original cause is unknown. No automatic retry was introduced.
+**Partial · owner: publication tooling.** During E4 on 2026-10-25, the logging signing
+fixture's `--quick-generate-key` returned 2 and its stderr was lost. The retained
+176-test failure confirms the operation and exit code, not the cause. The helper
+now reports stderr for nonzero exits and tests omission of stdin/private stdout.
 
-Close by capturing stderr/GnuPG version/conditions on reproduction, finding and
-addressing the cause, and passing the complete suite without retries. A green
-rerun alone is insufficient. See [offline tests](../tools/tests/library-publication-test.py)
-and [retained release evidence](../.github/release-notes/ioc-events-spring-0.3.0-rc.1.md#packaged-consumers-and-retained-evidence).
+Rechecked 2026-12-02 at `1093ffe2`: the unchanged offline suite passed all 231
+tests in 28.789s, including six real disposable-key signing scenarios, on WSL2,
+Python 3.12.3 and GnuPG 2.4.4/libgcrypt 1.10.3. No retry or exclusion was used;
+the original generation failure did not recur. This does not establish its cause
+or show a defect in published signatures.
+
+The diagnostic/cleanup gaps found by failure injection were subsequently fixed:
+fixture and release signer share bounded operation reports and checked agent
+cleanup. Timeout stderr, operation/outcome, elapsed time, tool versions and
+allowlisted context are retained without stdout/complete stdin or known secrets.
+Cleanup failure alone fails; alongside a primary failure it adds a visible note
+without replacing that exception. Regressions cover both paths and CLI rendering;
+real disposable-key signing remains in the full offline suite. No retry or release
+artifact change was introduced. See the dated evidence for final counts/hashes.
+
+Remaining work is the historical cause, not the now-fixed diagnostic gaps.
+Keep the historical cause open until reproduced and addressed; any alternative
+residual-risk disposition requires an explicit owner decision. A green rerun
+alone is insufficient. See [offline tests](../tools/tests/library-publication-test.py)
+and the [dated recheck](../.github/release-evidence/0.3.0.md#tool-7-recheck-2026-12-02).
+
 
 <a id="tool-9"></a>
 ### TOOL-9 — Activate independent library versions in Maven and CI

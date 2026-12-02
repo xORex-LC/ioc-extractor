@@ -46,7 +46,7 @@ environment. Use WSL, a Linux VM or a Linux container on other hosts. Java 21+
 and the committed Maven wrapper are required; do not infer a full compiler or
 `javadoc` installation from doctor's Java-version check. Runtime inspection and
 scenarios additionally use `curl`, `jq` and/or `sqlite3`; publication tooling uses
-Python 3 and GnuPG 2. See each directory reference for command-specific needs.
+Python 3.11+ and GnuPG 2. See each directory reference for command-specific needs.
 `NO_COLOR` disables developer-message colors; captured output is color-free.
 
 `make bootstrap` explicitly downloads checksum-verified lychee to
