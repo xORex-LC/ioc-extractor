@@ -29,6 +29,8 @@ public enum SourceDiagnosticCodes implements IocDiagnosticCode {
             "Source {source} requires recovery under its pinned document policy"),
     DOCUMENT_PASSWORD_REQUIRED(DiagnosticSeverity.FATAL, DiagnosticImpact.RUN, "source.document-password-required",
             "Source {source} requires a password. Supply a readable copy"),
+    DOCUMENT_ARCHIVE_REJECTED(DiagnosticSeverity.FATAL, DiagnosticImpact.RUN, "source.document-archive-rejected",
+            "Source {source} exceeds the archive compression ratio safety limit. Supply smaller text-bearing documents"),
     PDF_WITHOUT_TEXT(DiagnosticSeverity.FATAL, DiagnosticImpact.RUN, "source.pdf-without-text",
             "PDF {source} has no extractable text. Supply a text-bearing copy"),
     DOCUMENT_FORMAT_MISMATCH(DiagnosticSeverity.WARN, DiagnosticImpact.RUN, "source.document-format-mismatch",

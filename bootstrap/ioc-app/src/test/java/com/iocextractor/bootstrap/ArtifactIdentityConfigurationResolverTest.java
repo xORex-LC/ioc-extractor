@@ -3,6 +3,7 @@ package com.iocextractor.bootstrap;
 import com.iocextractor.application.artifact.CanonicalKeyMode;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +61,41 @@ class ArtifactIdentityConfigurationResolverTest {
         assertThat(ArtifactIdentityConfigurationResolver.resolveAll(legacy, true))
                 .extracting(definition -> definition.artifactName())
                 .containsExactly("masks", "ip_list", "address_blacklist", "hashes", "ioc_aggregate");
+        assertThat(ArtifactIdentityConfigurationResolver.resolveAll(legacy, false))
+                .extracting(definition -> definition.artifactName())
+                .containsExactly("masks", "ip_list", "address_blacklist", "hashes");
+        assertThat(ArtifactIdentityConfigurationResolver.resolveAll(legacy.subList(0, 3), true))
+                .extracting(definition -> definition.artifactName())
+                .containsExactly("masks", "ip_list", "address_blacklist");
+
+        var includesExplicitAggregate = new ArrayList<>(legacy);
+        includesExplicitAggregate.add(new IocProperties.ArtifactIdentity.Artifact(
+                "ioc_aggregate", List.of("value"), null, null, "custom-aggregate", null));
+        assertThat(ArtifactIdentityConfigurationResolver.resolveAll(includesExplicitAggregate, true))
+                .filteredOn(definition -> definition.artifactName().equals("ioc_aggregate"))
+                .singleElement().satisfies(aggregate -> {
+                    assertThat(aggregate.recordKey().definitionId()).isEqualTo("custom-aggregate");
+                    assertThat(aggregate.epoch()).isEqualTo(1);
+                    assertThat(aggregate.matchKeys()).isEmpty();
+                });
+    }
+
+    @Test
+    void onlyAnUnconfiguredIdentityEnvelopeIsEligibleForLegacyMigration() {
+        var explicitEmptyMatches = new IocProperties.ArtifactIdentity.Artifact(
+                "masks", List.of("mask"), null, null, null, List.of());
+        var explicitMatches = new IocProperties.ArtifactIdentity.Artifact(
+                "masks", List.of("mask"), null, null, null,
+                List.of(new IocProperties.ArtifactIdentity.Artifact.MatchKey("custom-match", List.of("mask"))));
+        var explicitEpoch = new IocProperties.ArtifactIdentity.Artifact(
+                "masks", List.of("mask"), null, 2, null, null);
+
+        assertThat(ArtifactIdentityConfigurationResolver.resolve(explicitEmptyMatches).recordKey().definitionId())
+                .isEqualTo("mask-row-v1");
+        for (var incomplete : List.of(explicitMatches, explicitEpoch)) {
+            assertThatThrownBy(() -> ArtifactIdentityConfigurationResolver.resolve(incomplete))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("record-key");
+        }
     }
 
     @Test

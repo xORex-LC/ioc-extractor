@@ -25,19 +25,61 @@ class IocConfigPreflightTest {
 
     @Test
     void parserPreflightReportsInvalidExecutionAndDownloadDurationsTogether() {
-        var properties = defaults();
-        var source = properties.source();
         var invalid = new IocProperties.Source.ParserExecution(1, 256,
                 Duration.ZERO, Duration.ofSeconds(2), Duration.ofSeconds(3), Duration.ofDays(2),
                 Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(3), 100, 10, 67_108_864, 100);
-        var configured = new IocProperties(properties.engine(), properties.runtime(), properties.storage(),
-                new IocProperties.Source(source.type(), source.charset(), source.sectionMarkers(), source.parser(), invalid),
+        assertThat(fields(validate(withParserExecution(invalid)))).contains("source.execution.startupTimeout",
+                "source.execution.cleanupTimeout", "source.execution.noProgressTimeout",
+                "source.execution.downloadNoProgressTimeout");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0, 2, readTimeout, downloadTimeout",
+        "2, 0, noProgressTimeout, downloadNoProgressTimeout",
+        "86401, 2, readTimeout, downloadTimeout"
+    })
+    void validatesEachDeadlineBeforeComparingItToItsPartner(long total, long idle,
+            String parserField, String downloadField) {
+        var execution = new IocProperties.Source.ParserExecution(1, 256, Duration.ofSeconds(1),
+                Duration.ofSeconds(total), Duration.ofSeconds(idle), Duration.ofSeconds(1), Duration.ofSeconds(1),
+                Duration.ofSeconds(total), Duration.ofSeconds(idle), 100, 10, 67_108_864, 100);
+
+        assertThat(fields(validate(withParserExecution(execution))).stream()
+                .filter(field -> field.startsWith("source.execution.")))
+                .containsExactlyInAnyOrder("source.execution." + parserField, "source.execution." + downloadField);
+    }
+
+    @Test
+    void acceptsEqualExecutionAndNoProgressDeadlinesAtTheMaximum() {
+        Duration maximum = Duration.ofDays(1);
+        var execution = new IocProperties.Source.ParserExecution(1, 256, maximum, maximum, maximum,
+                maximum, maximum, maximum, maximum, 100, 10, 67_108_864, 100);
+
+        assertThat(fields(validate(withParserExecution(execution))))
+                .noneMatch(field -> field.startsWith("source.execution."));
+    }
+
+    @Test
+    void leavesAnAbsentSourceSectionToBeanValidation() {
+        assertThat(fields(validate(withSource(defaults(), null))))
+                .noneMatch(field -> field.startsWith("source.execution."));
+    }
+
+    private IocProperties withParserExecution(IocProperties.Source.ParserExecution execution) {
+        var properties = defaults();
+        var source = properties.source();
+        return withSource(properties,
+                new IocProperties.Source(source.type(), source.charset(), source.sectionMarkers(), source.parser(), execution));
+    }
+
+    private IocProperties withSource(IocProperties properties, IocProperties.Source source) {
+        return new IocProperties(properties.engine(), properties.runtime(), properties.storage(),
+                source,
                 properties.refang(), properties.patterns(), properties.classify(), properties.sink(),
                 properties.pipeline(), properties.ingestion(), properties.artifactIdentity(),
                 properties.dataframeImport(), properties.export(), properties.sync(), properties.maintenance(),
                 properties.lifecycle(), properties.observability(), properties.processing());
-        assertThat(fields(validate(configured))).contains("source.execution.startupTimeout", "source.execution.cleanupTimeout",
-                "source.execution.noProgressTimeout", "source.execution.downloadNoProgressTimeout");
     }
 
     @Test

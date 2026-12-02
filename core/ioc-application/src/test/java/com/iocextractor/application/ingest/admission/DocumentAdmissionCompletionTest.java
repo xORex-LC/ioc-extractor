@@ -231,6 +231,30 @@ class DocumentAdmissionCompletionTest {
     }
 
     @Test
+    void budgetProofKeepsUnknownMeasurementsAbsentAndRejectsAnUnprovenOverrun() {
+        var budget = new DocumentRejection.Budget(DocumentRejection.Resource.ARCHIVE_ENTRIES, 4, null);
+
+        assertThat(DocumentRejection.Budget.decode(budget.encode())).isEqualTo(budget);
+        assertThat(budget.render()).isEqualTo("budget=ARCHIVE_ENTRIES\nunit=entries\nlimit=4\n");
+        assertThatThrownBy(() -> DocumentRejection.Budget.decode("ARCHIVE_ENTRIES:4"))
+                .hasMessage("Invalid document budget encoding");
+        assertThatThrownBy(() -> new DocumentRejection.Budget(DocumentRejection.Resource.ARCHIVE_ENTRIES, 4, 4L))
+                .hasMessage("Invalid document budget evidence");
+        assertThatThrownBy(() -> new DocumentRejection.Budget(DocumentRejection.Resource.ARCHIVE_ENTRIES, 0, null))
+                .hasMessage("Invalid document budget evidence");
+    }
+
+    @Test
+    void onlyAnUndeliveredRequestCanReturnTheReservedParserRetry() {
+        var running = ParserAttempt.RETRY_READY.reserve();
+        assertThat(running).isEqualTo(ParserAttempt.RETRY_STARTED);
+        assertThatThrownBy(running::reserve).hasMessage("Parser attempt cannot be started in RETRY_STARTED");
+        assertThat(running.cancelUnstarted()).isEqualTo(ParserAttempt.RETRY_READY);
+        assertThat(ParserAttempt.RETRY_READY.cancelUnstarted()).isEqualTo(ParserAttempt.RETRY_READY);
+        assertThatThrownBy(ParserAttempt.UNKNOWN::reserve).hasMessage("Parser attempt cannot be started in UNKNOWN");
+    }
+
+    @Test
     void operatorCanResumeHeldTerminalSuccessUntilFinalAcknowledgement() {
         var linked = linked(REGISTRATION, new SourceKey("digest"));
         var held = new DocumentExecutionState(3, DocumentExecutionState.HELD,

@@ -161,6 +161,13 @@ normal inbox. Each submitted part receives its own observation, rank and
 lifecycle timing. Review the settings under `ioc.source.parser` and
 `ioc.source.execution` in the production configuration template.
 
+`SOURCE.DOCUMENT_ARCHIVE_REJECTED` / `ARCHIVE_COMPRESSION_RATIO` means an Office
+container exceeded the parser's compression-ratio protection. The same file is
+rejected without another parser attempt. Split its content into smaller complete
+documents, such as TXT or CSV, and submit those through the inbox. This does not
+require changing the parser's safety limit. Keep the `.error` and original source
+when investigating a rejection.
+
 ## Health checks
 
 `ioc health` queries actuator and returns a table; `--json` returns the response

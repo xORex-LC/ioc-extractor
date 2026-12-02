@@ -60,7 +60,8 @@ public final class ParserProtocol {
         HTML_EMBEDDED_CONTENT,
         TEXT_LIMIT,
         ARCHIVE_ENTRIES_LIMIT,
-        ARCHIVE_BYTES_LIMIT
+        ARCHIVE_BYTES_LIMIT,
+        ARCHIVE_RATIO_LIMIT
     }
 
     public enum Format { HTML, TXT, CSV, DOC, DOCX, XLS, XLSX, PDF, UNKNOWN }

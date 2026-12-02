@@ -31,6 +31,16 @@ private snapshot uses the original filename suffix for format hints. Recovery
 can reopen older sealed plans using their original private snapshot layout.
 [Architecture decision](../ADR/0049-isolated-document-parser.md).
 
+Tika output-amplification rejection becomes `SOURCE.DOCUMENT_ARCHIVE_REJECTED`,
+worker outcome `ARCHIVE_RATIO_LIMIT` and terminal document reason
+`ARCHIVE_COMPRESSION_RATIO`. It is deterministic for the same bytes and is
+not retried. The adapter recognizes Tika's private ratio exception through a bounded cause
+chain. Tika disables POI's separate inflate-ratio guard when loading its OOXML
+parser. Real highly compressed DOCX fixtures qualify the active Tika guard;
+Tika nesting guards are distinguished from ratio rejection.
+Parser messages, entry names and exception chains are not sent to the parent.
+The operator supplies smaller complete documents without relaxing the guard.
+
 ## Extraction, attribution and classification
 
 Refang applies ordered literal replacements, not regular expressions. A later

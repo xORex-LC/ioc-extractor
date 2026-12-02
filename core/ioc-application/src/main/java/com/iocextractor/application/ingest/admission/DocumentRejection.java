@@ -70,6 +70,7 @@ public record DocumentRejection(Path source, Path target, DocumentCandidateEvide
         PARSER_LIMIT,
         UNSUPPORTED_DOCUMENT,
         PASSWORD_REQUIRED,
+        ARCHIVE_COMPRESSION_RATIO,
         PDF_WITHOUT_TEXT,
         PARSER_RETRY_EXHAUSTED,
         DOCUMENT_PREPARATION_FAILED

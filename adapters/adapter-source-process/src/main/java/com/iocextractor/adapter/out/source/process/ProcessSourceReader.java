@@ -286,6 +286,9 @@ public final class ProcessSourceReader implements SourceReader {
     }
 
     private DiagnosticException rejected(Path source, Outcome outcome) {
+        if (outcome == Outcome.ARCHIVE_RATIO_LIMIT) {
+            return failure(source, SourceDiagnosticCodes.DOCUMENT_ARCHIVE_REJECTED, "archive compression ratio rejected");
+        }
         if (outcome == Outcome.PARSE_FAILED) {
             return failure(source, SourceDiagnosticCodes.PARSER_FAILED, "document parsing or text streaming failed");
         }

@@ -59,6 +59,39 @@ class ProcessSourceReaderIT {
         assertThat(reader("probe-mismatch", 100).checkAvailability(ProbeFormat.PDF)).isFalse();
     }
 
+    @ParameterizedTest
+    @CsvSource({"scratch-bytes,SCRATCH_BYTES", "scratch-files,SCRATCH_FILES"})
+    void stopsTheWorkerWhenItsScratchAllowanceIsExceeded(String mode, Resource resource) throws Exception {
+        Path source = source();
+        var settings = new ProcessSourceReader.Settings(null, 100, 100,
+                Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(4), Duration.ofSeconds(2),
+                64, 1, 1, 8, 1024);
+        var reader = new ProcessSourceReader(command(mode), null, settings, new DiagnosticFactory(Clock.systemUTC()));
+        var output = new BorrowedWriter();
+
+        assertThatThrownBy(() -> reader.readText(source, output))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.PARSER_LIMIT);
+                    assertThat(failure.diagnostic().context()).containsEntry("budget", new Budget(resource, 1, 2L).encode());
+                });
+        assertThat(output.toString()).isEmpty();
+        assertThat(output.closed).isFalse();
+        assertScratchRemoved();
+        assertThat(reader("success", 100).readText(source)).isEqualTo("x\r\n🚀");
+    }
+
+    @Test
+    void enforcesTheAbsoluteExecutionDeadlineWhileWaitingForText() throws Exception {
+        Path source = source();
+        var settings = new ProcessSourceReader.Settings(null, 100, 100, Duration.ofSeconds(5),
+                Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(2));
+        var reader = new ProcessSourceReader(command("stalled-output"), null, settings, new DiagnosticFactory(Clock.systemUTC()));
+
+        assertThatThrownBy(() -> reader.readText(source))
+                .isInstanceOf(DiagnosticException.class).hasMessageContaining("parser execution deadline exceeded");
+        assertScratchRemoved();
+    }
+
     @Test
     void distinguishesMissingAndPausedWorkersAtTheAdmissionBoundary() throws Exception {
         Path source = source();
@@ -160,7 +193,8 @@ class ProcessSourceReaderIT {
     @CsvSource({
         "UNSUPPORTED, UNSUPPORTED_FORMAT", "HTML_EMBEDDED_CONTENT, UNSUPPORTED_FORMAT",
         "PASSWORD_REQUIRED, DOCUMENT_PASSWORD_REQUIRED", "NO_PDF_TEXT, PDF_WITHOUT_TEXT",
-        "PARSE_FAILED, PARSER_FAILED"
+        "PARSE_FAILED, PARSER_FAILED",
+        "ARCHIVE_RATIO_LIMIT, DOCUMENT_ARCHIVE_REJECTED"
     })
     void mapsWorkerRejectionsToSafeOperatorDiagnostics(String outcome, SourceDiagnosticCodes code) throws Exception {
         Path source = source();
@@ -347,6 +381,16 @@ class ProcessSourceReaderIT {
                  var output = new DataOutputStream(new BufferedOutputStream(System.out))) {
                 ParserProtocol.writeHello(output);
                 ParserProtocol.readRequest(input);
+                if (mode.equals("scratch-bytes") || mode.equals("scratch-files")) {
+                    if (mode.equals("scratch-bytes")) {
+                        Files.writeString(Path.of("scratch-1"), "ab");
+                    } else {
+                        Files.createFile(Path.of("scratch-1"));
+                        Files.createFile(Path.of("scratch-2"));
+                    }
+                    input.read();
+                    return;
+                }
                 if (mode.equals("probe-mismatch")) {
                     var text = "ioc parser check".toCharArray();
                     ParserProtocol.writeText(output, text, text.length);

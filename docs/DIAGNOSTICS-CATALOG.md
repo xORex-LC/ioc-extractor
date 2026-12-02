@@ -14,6 +14,7 @@ Generated from `DiagnosticCatalogs`.
 | `SOURCE.UNSUPPORTED_FORMAT` | SOURCE | ERROR | RUN | `source.unsupported-format` | Source {source} has unsupported format {format} |
 | `SOURCE.DOCUMENT_POLICY_CHANGED` | SOURCE | FATAL | RUN | `source.document-policy-changed` | Source {source} requires recovery under its pinned document policy |
 | `SOURCE.DOCUMENT_PASSWORD_REQUIRED` | SOURCE | FATAL | RUN | `source.document-password-required` | Source {source} requires a password. Supply a readable copy |
+| `SOURCE.DOCUMENT_ARCHIVE_REJECTED` | SOURCE | FATAL | RUN | `source.document-archive-rejected` | Source {source} exceeds the archive compression ratio safety limit. Supply smaller text-bearing documents |
 | `SOURCE.PDF_WITHOUT_TEXT` | SOURCE | FATAL | RUN | `source.pdf-without-text` | PDF {source} has no extractable text. Supply a text-bearing copy |
 | `SOURCE.DOCUMENT_FORMAT_MISMATCH` | SOURCE | WARN | RUN | `source.document-format-mismatch` | Source {source} was read as {format} based on its contents |
 | `SOURCE.PDF_TEXT_LAYER` | SOURCE | INFO | RUN | `source.pdf-text-layer` | PDF {source} was read from its text layer |

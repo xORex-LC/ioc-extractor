@@ -3,14 +3,17 @@ package com.iocextractor.application.sync;
 import com.iocextractor.application.port.in.sync.FetchRemoteObjectsCommand;
 import com.iocextractor.application.port.in.sync.RemoteFetchCommand;
 import com.iocextractor.application.port.out.sync.FileTransport;
+import com.iocextractor.application.port.out.sync.LandingCapacity;
 import com.iocextractor.application.port.out.sync.RemoteFetchLedger;
 import com.iocextractor.platform.diagnostics.sink.CollectingDiagnosticSink;
 import com.iocextractor.diagnostics.codes.SyncDiagnosticCodes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,6 +55,131 @@ class RemoteFetchServiceTest {
                 assertThat(value.status()).isEqualTo(RemoteFetchStatus.SKIPPED));
         assertThat(ledger.find(deferred.identity("src"))).isEmpty();
         assertThat(transport.getCalls).isEqualTo(1);
+    }
+
+    @Test
+    void dryRunDoesNotReserveLandingSpaceOrSettleAnOversizeObject() {
+        var object = object("/share/report.txt", 5);
+        var transport = new FakeTransport(List.of(object));
+        var ledger = new FakeLedger();
+        var service = boundedService(transport, ledger, 4, (directory, bytes) -> {
+            throw new AssertionError("Dry run reserved landing space");
+        });
+
+        assertThat(service.fetch(new RemoteFetchCommand(true)).skipped()).isEqualTo(1);
+        assertThat(ledger.find(object.identity("src"))).isEmpty();
+        assertThat(transport.getCalls).isZero();
+        assertThat(stagingFiles()).isEmpty();
+    }
+
+    @Test
+    void resumesADocumentAfterLandingCapacityBecomesAvailable() throws IOException {
+        var object = object("/share/report", 2);
+        var transport = new FakeTransport(List.of(object));
+        var ledger = new FakeLedger();
+        var released = new java.util.concurrent.atomic.AtomicBoolean();
+        LandingCapacity capacity = (directory, bytes) -> {
+            assertThat(directory).isEqualTo(tempDir.resolve(".sync-staging"));
+            assertThat(bytes).isEqualTo(4);
+            return released.get() ? Optional.of(() -> { }) : Optional.empty();
+        };
+        var service = boundedService(transport, ledger, 4, capacity);
+
+        assertThat(service.fetch(new RemoteFetchCommand(false)).deferred()).isEqualTo(1);
+        assertThat(ledger.find(object.identity("src"))).isEmpty();
+        assertThat(transport.getCalls).isZero();
+        assertThat(stagingFiles()).isEmpty();
+
+        released.set(true);
+        assertThat(service.fetch(new RemoteFetchCommand(false)).fetched()).isEqualTo(1);
+        assertThat(Files.readAllBytes(landed(ledger, object))).containsExactly(0, 0);
+    }
+
+    @Test
+    void recordsALandingCapacityIoFailureBeforeCallingTheTransport() {
+        var object = object("/share/report.txt", 2);
+        var transport = new FakeTransport(List.of(object));
+        var ledger = new FakeLedger();
+        var service = boundedService(transport, ledger, 4, (directory, bytes) -> {
+            throw new IOException("fixture cannot reserve landing space");
+        });
+
+        assertThat(service.fetch(new RemoteFetchCommand(false)).failed()).isEqualTo(1);
+        assertThat(ledger.find(object.identity("src"))).hasValueSatisfying(value -> {
+            assertThat(value.status()).isEqualTo(RemoteFetchStatus.FAILED);
+            assertThat(value.lastError()).isEqualTo("LANDING_CAPACITY_IO");
+        });
+        assertThat(transport.getCalls).isZero();
+        assertThat(inboxFiles()).isEmpty();
+        assertThat(stagingFiles()).isEmpty();
+    }
+
+    @Test
+    void aSettledLandingSurvivesAReservationCloseFailureWithoutDownloadingAgain() {
+        var object = object("/share/report.txt", 2);
+        var transport = new FakeTransport(List.of(object));
+        var ledger = new FakeLedger();
+        var service = boundedService(transport, ledger, 4, (directory, bytes) -> Optional.of(() -> {
+            throw new IOException("fixture could not release space");
+        }));
+
+        var result = service.fetch(new RemoteFetchCommand(false));
+
+        assertThat(result.fetched()).isEqualTo(1);
+        assertThat(result.failed()).isZero();
+        assertThat(landed(ledger, object)).isRegularFile();
+        assertThat(service.fetch(new RemoteFetchCommand(false)).skipped()).isEqualTo(1);
+        assertThat(transport.getCalls).isEqualTo(1);
+        assertThat(stagingFiles()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1, 1, SKIPPED, SOURCE_BYTES",
+        "1, 4, FAILED, Remote source size changed during fetch"
+    })
+    void onlyLandsBytesThatFitTheBudgetAndMatchTheDetectedIdentity(
+            long listedBytes, long allowance, RemoteFetchStatus expected, String reason) {
+        var object = object("/share/report.txt", listedBytes);
+        var transport = new FakeTransport(List.of(object));
+        var ledger = new FakeLedger();
+        var service = boundedService(transport, ledger, allowance, (directory, bytes) -> Optional.of(() -> { }));
+
+        var result = service.fetch(new RemoteFetchCommand(false));
+
+        assertThat(result.fetched()).isZero();
+        assertThat(ledger.find(object.identity("src"))).hasValueSatisfying(value -> {
+            assertThat(value.status()).isEqualTo(expected);
+            assertThat(value.lastError()).isEqualTo(reason);
+        });
+        assertThat(transport.getCalls).isEqualTo(1);
+        assertThat(inboxFiles()).isEmpty();
+        assertThat(stagingFiles()).isEmpty();
+    }
+
+    @Test
+    void transferRetryUsesTheSameBudgetAndLeavesTheIdentityRetryableOnExhaustion() {
+        var object = object("/share/report.txt", 2);
+        var transport = new FakeTransport(List.of(object));
+        transport.failFirstBoundedGetAfterWriting = true;
+        var ledger = new FakeLedger();
+        Duration deadline = Duration.ofSeconds(5);
+        var service = new RemoteFetchService(transport, ledger, List.of(source()), tempDir,
+                new Retrier(new RetryPolicy(2, Duration.ofMillis(1), 1, Duration.ofMillis(1), false), delay -> { }),
+                CLOCK, reporter(), () -> true, new DownloadBudget.Limits(3, deadline, deadline),
+                (directory, bytes) -> Optional.of(() -> { }));
+
+        assertThat(service.fetch(new RemoteFetchCommand(false)).failed()).isEqualTo(1);
+        assertThat(transport.getCalls).isEqualTo(2);
+        assertThat(ledger.find(object.identity("src"))).hasValueSatisfying(record -> {
+            assertThat(record.status()).isEqualTo(RemoteFetchStatus.FAILED);
+            assertThat(record.lastError()).isEqualTo("RETRY_BYTES");
+        });
+        assertThat(inboxFiles()).isEmpty();
+        assertThat(stagingFiles()).isEmpty();
+
+        assertThat(service.fetch(new RemoteFetchCommand(false)).fetched()).isEqualTo(1);
+        assertThat(landed(ledger, object)).isRegularFile();
     }
 
     @Test
@@ -343,6 +471,14 @@ class RemoteFetchServiceTest {
         return service(transport, ledger, source());
     }
 
+    private RemoteFetchService boundedService(FakeTransport transport, FakeLedger ledger,
+            long sourceBytes, LandingCapacity capacity) {
+        return new RemoteFetchService(transport, ledger, List.of(source()), tempDir,
+                new Retrier(new RetryPolicy(1, Duration.ofMillis(1), 1, Duration.ofMillis(1), false)),
+                CLOCK, reporter(), () -> true,
+                new DownloadBudget.Limits(sourceBytes, Duration.ofSeconds(5), Duration.ofSeconds(5)), capacity);
+    }
+
     private RemoteFetchSource source() {
         return new RemoteFetchSource(
                 "src", "endpoint", "/share", List.of("*"), List.of("*.part", ".*"));
@@ -406,6 +542,7 @@ class RemoteFetchServiceTest {
         private final List<String> listCalls = new java.util.ArrayList<>();
         private boolean failGet;
         private boolean writeThenFail;
+        private boolean failFirstBoundedGetAfterWriting;
         private RuntimeException unexpectedGetFailure;
         private RemoteTransportException listFailure;
 
@@ -453,6 +590,9 @@ class RemoteFetchServiceTest {
                 budget.copy(new java.io.ByteArrayInputStream(new byte[2]), output);
             } catch (java.io.IOException failure) {
                 throw new java.io.UncheckedIOException(failure);
+            }
+            if (getCalls == 1 && failFirstBoundedGetAfterWriting) {
+                throw new RemoteTransportException(RemoteErrorKind.TRANSIENT, "fixture interrupted the first download");
             }
         }
 

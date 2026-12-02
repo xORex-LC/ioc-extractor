@@ -422,6 +422,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             case DOCUMENT_POLICY_CHANGED -> defer(current, Failure.DOCUMENT_POLICY_CHANGED.name(), true,
                     IngestDiagnosticCodes.RECOVERY_FAILED);
             case DOCUMENT_PASSWORD_REQUIRED -> beginRejection(current, DocumentRejection.Code.PASSWORD_REQUIRED);
+            case DOCUMENT_ARCHIVE_REJECTED -> beginRejection(current, DocumentRejection.Code.ARCHIVE_COMPRESSION_RATIO);
             case PDF_WITHOUT_TEXT -> beginRejection(current, DocumentRejection.Code.PDF_WITHOUT_TEXT);
             case UNSUPPORTED_FORMAT -> beginRejection(current, DocumentRejection.Code.UNSUPPORTED_DOCUMENT);
             case PARSER_RETRY_EXHAUSTED -> beginRejection(current, DocumentRejection.Code.PARSER_RETRY_EXHAUSTED);

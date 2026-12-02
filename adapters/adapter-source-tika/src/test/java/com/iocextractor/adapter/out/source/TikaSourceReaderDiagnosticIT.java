@@ -52,6 +52,28 @@ class TikaSourceReaderDiagnosticIT {
     }
 
     @Test
+    void archiveClassificationDistinguishesRatioFromNestingAndBoundsCauseInspection() throws Exception {
+        assertThat(DocumentArchiveBudget.compressionRatioExceeded(new IOException())).isFalse();
+        assertThat(DocumentArchiveBudget.compressionRatioExceeded(new IOException("unrelated parser failure"))).isFalse();
+        Path source = Files.writeString(tempDir.resolve("parser.docx"), "source");
+        try (var input = org.apache.tika.io.TikaInputStream.get(source)) {
+            var handler = new org.apache.tika.sax.SecureContentHandler(new org.xml.sax.helpers.DefaultHandler(), input);
+            handler.setMaximumDepth(1);
+            assertThatThrownBy(() -> handler.startElement("", "div", "div", new org.xml.sax.helpers.AttributesImpl()))
+                    .isInstanceOfSatisfying(SAXException.class,
+                            failure -> assertThat(DocumentArchiveBudget.compressionRatioExceeded(failure)).isFalse());
+            handler.setOutputThreshold(1);
+            assertThatThrownBy(() -> handler.characters(new char[1000], 0, 1000))
+                    .isInstanceOfSatisfying(SAXException.class, failure -> {
+                        assertThat(DocumentArchiveBudget.compressionRatioExceeded(failure)).isTrue();
+                        Throwable deep = failure;
+                        for (int index = 0; index < 8; index++) { deep = new IllegalStateException("wrapper", deep); }
+                        assertThat(DocumentArchiveBudget.compressionRatioExceeded(deep)).isFalse();
+                    });
+        }
+    }
+
+    @Test
     void preserves_io_failure_as_typed_read_failure() {
         Path missing = tempDir.resolve("missing.html");
         var reader = new TikaDocumentParser(null, new DiagnosticFactory(Clock.systemUTC()));

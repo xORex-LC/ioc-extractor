@@ -126,7 +126,7 @@ public final class TikaDocumentParser {
                     .build();
             throw new DiagnosticException(diagnostic);
         } catch (IOException | SAXException | TikaException | RuntimeException failure) {
-            throw readFailure(source, StreamingHtmlParser.controlledFailureReason(failure));
+            throw readFailure(source, failure);
         }
         LogEvents.info(log)
                 .action(EventAction.SOURCE_READ)
@@ -178,7 +178,7 @@ public final class TikaDocumentParser {
         } catch (java.nio.file.NoSuchFileException failure) {
             throw readFailure(source, "could not open input stream");
         } catch (IOException | SAXException | TikaException | RuntimeException failure) {
-            throw readFailure(source, StreamingHtmlParser.controlledFailureReason(failure));
+            throw readFailure(source, failure);
         }
     }
 
@@ -214,6 +214,14 @@ public final class TikaDocumentParser {
         } catch (IOException | RuntimeException failure) {
             throw readFailure(source, "could not open input stream");
         }
+    }
+
+    private DiagnosticException readFailure(Path source, Throwable failure) {
+        if (DocumentArchiveBudget.compressionRatioExceeded(failure)) {
+            return new DiagnosticException(diagnosticFactory.create(SourceDiagnosticCodes.DOCUMENT_ARCHIVE_REJECTED)
+                    .with("source", source).build());
+        }
+        return readFailure(source, StreamingHtmlParser.controlledFailureReason(failure));
     }
 
     private DiagnosticException readFailure(Path source, String reason) {

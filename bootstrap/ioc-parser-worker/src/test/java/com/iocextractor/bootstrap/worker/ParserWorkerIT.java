@@ -68,6 +68,50 @@ class ParserWorkerIT {
         assertThat(input.read()).isEqualTo(-1);
     }
     @Test
+    void streamsMoreThanOneTextFrameInOrderAndTerminatesExactlyOnce() throws IOException {
+        String text = "first section\n" + "ordinary text ".repeat(ParserProtocol.MAX_TEXT_UNITS)
+                + "\nlast section";
+        Path source = Files.writeString(directory.resolve("long-report.txt"), text);
+        var bytes = new ByteArrayOutputStream();
+        int declaredBudget = text.length() + 16;
+        ParserWorker.parse(new Request(source.toString(), "UTF-8", 8192, declaredBudget), new DataOutputStream(bytes));
+
+        try (var input = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            var units = new char[ParserProtocol.MAX_TEXT_UNITS];
+            var restored = new StringBuilder();
+            int frames = 0;
+            for (;;) {
+                var frame = ParserProtocol.readFrame(input, units, declaredBudget);
+                if (frame.outcome() != null) {
+                    assertThat(frame.outcome()).isEqualTo(Outcome.SUCCESS);
+                    assertThat(frame.format()).isEqualTo(ParserProtocol.Format.TXT);
+                    break;
+                }
+                restored.append(units, 0, frame.length());
+                frames++;
+            }
+            assertThat(frames).isGreaterThan(1);
+            assertThat(restored.toString().strip()).isEqualTo(text);
+            assertThat(input.read()).isEqualTo(-1);
+        }
+    }
+
+    @Test
+    void officeCompressionRejectionIsTerminalAndCarriesNoParserDetails() throws IOException {
+        Path source = directory.resolve("repetitive.docx");
+        try (var document = new org.apache.poi.xwpf.usermodel.XWPFDocument();
+             var output = Files.newOutputStream(source)) {
+            for (int paragraph = 0; paragraph < 1000; paragraph++) {
+                document.createParagraph().createRun().setText("ordinary text ".repeat(1000));
+            }
+            document.write(output);
+        }
+
+        assertThat(parse(new Request(source.toString(), "UTF-8", 8192, 33554432)).report().outcome())
+                .isEqualTo(Outcome.ARCHIVE_RATIO_LIMIT);
+    }
+
+    @Test
     void detectsContentIndependentOfTheFilenameAndRejectsUnknownDocuments() throws IOException {
         Path renamed = Files.writeString(directory.resolve("renamed.pdf"), "ordinary plain text");
         assertThat(parse(renamed).report()).satisfies(report -> {
@@ -93,6 +137,17 @@ class ParserWorkerIT {
 
         Path renamed = Files.writeString(directory.resolve("renamed.htm"), "ordinary plain text");
         assertThat(parse(renamed).report().format()).isEqualTo(ParserProtocol.Format.TXT);
+    }
+
+    @Test
+    void reportsTheHtmlRegionLimitBeforeReturningAnyTextFromThatRegion() throws IOException {
+        Path source = Files.writeString(directory.resolve("long-paragraph.html"),
+                "<!doctype html><html><body><p>" + "ordinary text ".repeat(100) + "</p></body></html>");
+
+        var result = parse(new Request(source.toString(), "UTF-8", 512, 8192));
+
+        assertThat(result.report().outcome()).isEqualTo(Outcome.HTML_REGION_LIMIT);
+        assertThat(result.text()).isEmpty();
     }
 
     @Test

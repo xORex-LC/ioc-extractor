@@ -99,6 +99,9 @@ public final class ParserWorker {
     }
 
     private static Outcome translate(DiagnosticException failure) {
+        if (failure.diagnostic().code().equals(SourceDiagnosticCodes.DOCUMENT_ARCHIVE_REJECTED)) {
+            return Outcome.ARCHIVE_RATIO_LIMIT;
+        }
         if (failure.diagnostic().code().equals(SourceDiagnosticCodes.DOCUMENT_PASSWORD_REQUIRED)) {
             return Outcome.PASSWORD_REQUIRED;
         }

@@ -25,6 +25,7 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
@@ -448,6 +449,81 @@ class JdbcDocumentPreparationWorkspaceIT {
             assertThat(factory.reserveLanding(inbox, 196608)).isEmpty();
             document.discard();
         }
+    }
+
+    @Test
+    void transferReservationRejectsADifferentDirectoryAndReleasesCapacityOnClose() throws Exception {
+        var limits = new DocumentPreparationLimits(1048576, 64, 4096, 2048, 131072, 262144, 1);
+        Path staging = temporary.resolve("inbox/.sync-staging");
+        Path other = Files.createDirectory(temporary.resolve("unrelated"));
+        var factory = factory(limits);
+        var restarted = factory(limits);
+        long reservationBytes = limits.totalDiskBytes();
+
+        try (var reservation = factory.reserveLanding(staging, reservationBytes).orElseThrow()) {
+            assertThatThrownBy(() -> reservation.stage(other)).hasMessage("Invalid landing directory");
+            try (var files = Files.list(other)) { assertThat(files).isEmpty(); }
+            Path partial = Files.writeString(reservation.stage(staging), "partial download");
+
+            assertThat(restarted.reserveLanding(staging, 1)).isEmpty();
+            assertThat(partial).hasContent("partial download");
+        }
+        try (var reservation = restarted.reserveLanding(staging, reservationBytes).orElseThrow()) {
+            assertThat(reservation.stage(staging)).isEmptyFile();
+        }
+        try (var files = Files.list(staging)) { assertThat(files).isEmpty(); }
+    }
+
+    @Test
+    void diskHeadroomIsRequiredEvenWhenTheApplicationQuotaHasSpace() throws Exception {
+        var factory = new JdbcDocumentPreparationWorkspaceFactory(temporary.resolve("workspace"), limits(1),
+                identities(), "policy", Duration.ofDays(1), 1024, 1024, Long.MAX_VALUE);
+        Path staging = temporary.resolve("inbox/.sync-staging");
+
+        assertThat(factory.reserveLanding(staging, 1)).isEmpty();
+        assertThatThrownBy(() -> factory.open(command("no-headroom"), POLICIES))
+                .hasMessageContaining("SOURCE.PARSER_CAPACITY");
+        assertThat(factory.pressure().leasedWorkspaces()).isZero();
+        try (var files = Files.list(staging)) { assertThat(files).isEmpty(); }
+    }
+
+    @Test
+    void transferCapacityCannotBeReservedThroughAnAliasOfTheLandingDirectory() throws Exception {
+        var factory = factory(limits(1));
+        Path ownDirectory = Files.createDirectory(temporary.resolve("real-staging"));
+        Path alias = Files.createSymbolicLink(temporary.resolve("staging-alias"), ownDirectory);
+
+        assertThatThrownBy(() -> factory.reserveLanding(alias, 1)).hasMessage("Landing directory is a symlink");
+        try (var files = Files.list(ownDirectory)) { assertThat(files).isEmpty(); }
+    }
+
+    @Test
+    void transferReservationIsBoundedByUsableSpaceEvenWithAnUnlimitedApplicationQuota() throws Exception {
+        var limits = new DocumentPreparationLimits(1048576, 64, 4096, 2048, 131072, Long.MAX_VALUE, 1);
+        var factory = factory(limits);
+        long largerThanVolume = Math.incrementExact(Files.getFileStore(temporary).getTotalSpace());
+        Path staging = temporary.resolve("inbox/.sync-staging");
+
+        assertThat(factory.reserveLanding(staging, largerThanVolume)).isEmpty();
+        try (var files = Files.list(staging)) { assertThat(files).isEmpty(); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"relative", "/untrusted/../landing", "oversize"})
+    void unreadableLandingReservationsPreventNewTransfersAndKeepTheirEvidence(String directory) throws Exception {
+        var factory = factory(limits(1));
+        Path staging = temporary.resolve("inbox/.sync-staging");
+        try (var reservation = factory.reserveLanding(staging, 1).orElseThrow()) {
+            assertThat(reservation.stage(staging)).isEmptyFile();
+        }
+        String metadata = "1\n" + (directory.equals("oversize") ? "x".repeat(8193) : directory);
+        Path recorded = Files.writeString(temporary.resolve("workspace/.transfer-123.lease"), metadata);
+
+        assertThatThrownBy(() -> factory.reserveLanding(staging, 1))
+                .isInstanceOf(java.io.IOException.class)
+                .hasMessage(directory.equals("oversize") ? "Invalid landing reservation" : "Invalid recorded landing directory");
+        assertThat(recorded).hasContent(metadata);
+        try (var files = Files.list(staging)) { assertThat(files).isEmpty(); }
     }
 
     @Test
@@ -883,6 +959,219 @@ class JdbcDocumentPreparationWorkspaceIT {
         }
         Files.writeString(command.source(), "changed source");
         assertThatThrownBy(() -> factory.open(command, POLICIES)).hasRootCauseMessage("Document preparation pin identity mismatch");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"absent", "unpinned", "missing-seal"})
+    void reopeningRequiresBothDurableRecoveryMarkers(String state) throws Exception {
+        var command = command("reopen-" + state);
+        var factory = factory(limits(1));
+        if (!state.equals("absent")) {
+            try (var workspace = factory.open(command, POLICIES)) {
+                var plans = workspace.seal(descriptors(), summary(0));
+                if (state.equals("missing-seal")) { workspace.pinForRecovery(command.runId(), plans, summary(0)); }
+            }
+        }
+        if (state.equals("missing-seal")) { Files.delete(pin(command).resolve("seal")); }
+
+        assertThatThrownBy(() -> factory.reopen(command, POLICIES))
+                .hasRootCauseMessage("Pinned document recovery workspace is missing");
+        assertThat(factory.pressure().leasedWorkspaces()).isZero();
+        if (state.equals("missing-seal")) { assertThat(pin(command).resolve("recovery")).exists(); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing-identity", "oversize-identity", "truncated-identity", "broken-digest",
+            "changed-context", "missing-snapshot", "missing-recovery"})
+    void incompleteRecoveryEvidenceIsRejectedWithoutReplacingTheRemainingPin(String defect) throws Exception {
+        var command = command("recovery-" + defect);
+        var factory = factory(limits(1));
+        DocumentPreparationSeal seal;
+        try (var workspace = factory.open(command, POLICIES)) {
+            var plans = workspace.seal(descriptors(), summary(0));
+            seal = workspace.pinForRecovery(command.runId(), plans, summary(0));
+        }
+        Path directory = pin(command);
+        Path identity = directory.resolve("identity");
+        String metadata = Files.readString(identity);
+        int digestStart = metadata.indexOf("\npolicy\n") + "\npolicy\n".length();
+        switch (defect) {
+            case "missing-identity" -> Files.delete(identity);
+            case "oversize-identity" -> Files.writeString(identity, "x".repeat(131073));
+            case "truncated-identity" -> Files.writeString(identity, metadata.substring(0, digestStart));
+            case "broken-digest" -> Files.writeString(identity,
+                    metadata.substring(0, digestStart) + "z" + metadata.substring(digestStart + 1));
+            case "changed-context" -> Files.writeString(identity, metadata + "different");
+            case "missing-snapshot" -> Files.delete(directory.resolve("source.html"));
+            case "missing-recovery" -> Files.delete(directory.resolve("recovery"));
+            default -> throw new AssertionError(defect);
+        }
+
+        assertThatThrownBy(() -> factory.reopen(command, POLICIES)).hasMessage("Cannot open private document workspace");
+        assertThat(directory.resolve("seal")).exists();
+        assertThat(factory.pressure().leasedWorkspaces()).isZero();
+        if (defect.equals("missing-recovery")) {
+            assertThatThrownBy(() -> factory.discardPlan(new ObservationId(command.runId()), seal))
+                    .hasMessageContaining("manifest is missing or invalid");
+            assertThat(directory.resolve("seal")).exists();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void existingSnapshotsUseTheOriginalSuffixWhenRecoveryOwnershipAllowsIt(boolean pinned) throws Exception {
+        Path claim = Files.writeString(temporary.resolve("claimed.csv.sealed"), "type,value\nip,192.0.2.1");
+        var old = new ExtractionCommand("old-snapshot", claim, false);
+        var current = new ExtractionCommand(old.runId(), claim, false, null, null, "original.csv");
+        var factory = factory(limits(1));
+        try (var workspace = factory.open(old, POLICIES)) {
+            var plans = workspace.seal(descriptors(), summary(0));
+            if (pinned) { workspace.pinForRecovery(old.runId(), plans, summary(0)); }
+        }
+
+        try (var workspace = factory.open(current, POLICIES)) {
+            assertThat(workspace.source()).hasFileName(pinned ? "source.sealed" : "source.csv")
+                    .hasContent("type,value\nip,192.0.2.1");
+            if (!pinned) { assertThat(pin(old).resolve("source.sealed")).doesNotExist(); }
+        }
+    }
+
+    @Test
+    void onlyAnIdenticalManifestCanReuseARecoveryPin() throws Exception {
+        var command = command("retry-pin");
+        var factory = factory(limits(1));
+        var summary = summary(0);
+        DocumentPreparationSeal seal;
+        try (var workspace = factory.open(command, POLICIES)) {
+            var plans = workspace.seal(descriptors(), summary);
+            seal = workspace.pinForRecovery(command.runId(), plans, summary);
+
+            assertThat(workspace.pinForRecovery(command.runId(), plans, summary)).isEqualTo(seal);
+            assertThatThrownBy(() -> workspace.pinForRecovery(command.runId(), plans, summary(1)))
+                    .hasMessageContaining("recovery manifest differs");
+        }
+        try (var workspace = factory.reopen(command, POLICIES)) {
+            assertThat(workspace.restore(command.runId(), seal, descriptors()).summary()).isEqualTo(summary);
+        }
+    }
+
+    @Test
+    void restoresTheDiagnosticCountsAlongsideThePinnedPreparation() throws Exception {
+        var command = command("diagnostics-on-recovery");
+        var factory = factory(limits(1));
+        var expected = new DocumentPreparationSummary(4, 3, new DiagnosticSummary(4, 1, Map.of(
+                DiagnosticSeverity.WARN, 3L, DiagnosticSeverity.ERROR, 1L)));
+        DocumentPreparationSeal seal;
+        try (var workspace = factory.open(command, POLICIES)) {
+            seal = workspace.pinForRecovery(command.runId(), workspace.seal(descriptors(), expected), expected);
+        }
+
+        try (var workspace = factory(limits(1)).reopen(command, POLICIES)) {
+            var restored = workspace.restore(command.runId(), seal, descriptors());
+            assertThat(restored.summary()).isEqualTo(expected);
+            assertThat(restored.plans()).extracting(ArtifactWritePlan::artifactName).containsExactly("first", "last");
+        }
+    }
+
+    @Test
+    void oversizedRecoveryManifestCannotSupplyAReplayReference() throws Exception {
+        var command = command("oversized-manifest");
+        var factory = factory(limits(1));
+        try (var workspace = factory.open(command, POLICIES)) {
+            var summary = summary(0);
+            workspace.pinForRecovery(command.runId(), workspace.seal(descriptors(), summary), summary);
+        }
+        Path manifest = Files.writeString(pin(command).resolve("recovery"), "x".repeat(513));
+
+        try (var workspace = factory.reopen(command, POLICIES)) {
+            assertThatThrownBy(() -> workspace.recoverySeal(descriptors()))
+                    .hasMessage("Document recovery manifest is missing or invalid");
+        }
+        assertThat(manifest).hasContent("x".repeat(513));
+        assertThat(factory.pressure().leasedWorkspaces()).isZero();
+    }
+
+    @Test
+    void cleanupWaitsForALiveRecoveryLeaseThenRemovesOnlyThePinnedWorkspace() throws Exception {
+        var command = command("discard-after-lease");
+        var factory = factory(limits(1));
+        DocumentPreparationSeal seal;
+        try (var workspace = factory.open(command, POLICIES)) {
+            var summary = summary(0);
+            seal = workspace.pinForRecovery(command.runId(), workspace.seal(descriptors(), summary), summary);
+        }
+        var observation = new ObservationId(command.runId());
+        Path directory = pin(command);
+        Path other = Files.writeString(temporary.resolve("unrelated"), "keep");
+        try (var workspace = factory.reopen(command, POLICIES)) {
+            assertThat(workspace.recoverySeal(descriptors())).isEqualTo(seal);
+            assertThatThrownBy(() -> factory.discardPlan(observation, seal))
+                    .hasMessage("Cannot discard document recovery workspace while it is leased or invalid");
+            assertThat(directory.resolve("recovery")).exists();
+        }
+
+        factory.discardPlan(observation, seal);
+        factory.discardPlan(observation, seal);
+        assertThat(directory).doesNotExist();
+        Path unexpected = Files.writeString(directory, "manual recovery notes");
+        assertThatThrownBy(() -> factory.discardPlan(observation, seal))
+                .hasMessage("Cannot discard document recovery workspace while it is leased or invalid");
+        assertThat(unexpected).hasContent("manual recovery notes");
+        assertThat(other).hasContent("keep");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing-header", "unknown-version", "different-artifacts", "missing-counter"})
+    void replayRejectsAnInvalidRecoveryManifestEvenWhenItsHashMatches(String defect) throws Exception {
+        var command = command("replay-" + defect);
+        var factory = factory(limits(1));
+        try (var workspace = factory.open(command, POLICIES)) {
+            var summary = summary(0);
+            workspace.pinForRecovery(command.runId(), workspace.seal(descriptors(), summary), summary);
+        }
+        Path manifest = pin(command).resolve("recovery");
+        var lines = new java.util.ArrayList<>(Files.readAllLines(manifest));
+        switch (defect) {
+            case "missing-header" -> lines.subList(1, lines.size()).clear();
+            case "unknown-version" -> lines.set(0, "ioc-document-recovery-v99");
+            case "different-artifacts" -> lines.set(3, ArtifactIdentityDefinition.sha256("other artifacts"));
+            case "missing-counter" -> lines.removeLast();
+            default -> throw new AssertionError(defect);
+        }
+        String contents = String.join("\n", lines) + "\n";
+        Files.writeString(manifest, contents);
+        try (var workspace = factory.reopen(command, POLICIES)) {
+            var reference = workspace.recoverySeal(descriptors());
+
+            assertThatThrownBy(() -> workspace.restore(command.runId(), reference, descriptors()))
+                    .hasMessage(defect.equals("missing-counter")
+                            ? "Invalid document recovery counts" : "Document recovery artifact catalog mismatch");
+        }
+        assertThat(manifest).hasContent(contents);
+        assertThat(factory.pressure().leasedWorkspaces()).isZero();
+    }
+
+    @Test
+    void interruptedDiscardFinishesOnRestartBeforeAnotherWorkspaceIsAdmitted() throws Exception {
+        var command = command("interrupted-discard");
+        var factory = factory(limits(1));
+        DocumentPreparationSeal seal;
+        try (var workspace = factory.open(command, POLICIES)) {
+            var summary = summary(0);
+            seal = workspace.pinForRecovery(command.runId(), workspace.seal(descriptors(), summary), summary);
+        }
+        Path directory = pin(command);
+        Path discarded = directory.resolveSibling(".discarded-" + directory.getFileName());
+        Files.move(directory, discarded, StandardCopyOption.ATOMIC_MOVE);
+
+        var restarted = factory(limits(1));
+        restarted.discardPlan(new ObservationId(command.runId()), seal);
+        assertThat(discarded).doesNotExist();
+        assertThat(directory).doesNotExist();
+        try (var next = restarted.open(command("after-discard"), POLICIES)) {
+            assertThat(next.source()).isRegularFile();
+            next.discard();
+        }
     }
 
     @Test

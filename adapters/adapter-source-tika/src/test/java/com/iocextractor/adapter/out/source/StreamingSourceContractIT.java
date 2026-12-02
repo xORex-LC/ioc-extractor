@@ -151,6 +151,12 @@ class StreamingSourceContractIT {
                         var wrapped = new UncheckedIOException("synthetic wrapper message", failure);
                         assertThat(StreamingHtmlParser.controlledFailureReason(wrapped))
                                 .isEqualTo("HTML region exceeds admitted parser working limit");
+                        Throwable beyondDiagnosticDepth = failure;
+                        for (int i = 0; i < 8; i++) {
+                            beyondDiagnosticDepth = new IllegalStateException("private wrapper details", beyondDiagnosticDepth);
+                        }
+                        assertThat(StreamingHtmlParser.controlledFailureReason(beyondDiagnosticDepth))
+                                .isEqualTo("document parsing or text streaming failed");
                     });
         }
         assertThatThrownBy(source::read).hasMessage("Stream closed");

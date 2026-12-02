@@ -1,12 +1,16 @@
 package com.iocextractor.adapter.out.transport.smb;
 
-import com.iocextractor.application.tck.junit.IntegrationTest;
+import com.iocextractor.application.sync.DownloadBudget;
 import com.iocextractor.application.sync.PublishAtomicallyRequest;
 import com.iocextractor.application.sync.RemoteErrorKind;
 import com.iocextractor.application.sync.RemoteTransportException;
+import com.iocextractor.application.tck.junit.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,8 +33,72 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @IntegrationTest
 class SmbFileTransportIT {
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-06-28T00:00:00Z"), ZoneOffset.UTC);
+
     @TempDir
     Path tempDir;
+
+    @Test
+    void boundedListingRejectsTheEntireBatchAndCanRecoverAfterTheDirectoryShrinks() {
+        var factory = new FakeFactory();
+        factory.precreated.putText("incoming/report.txt", "report");
+        factory.precreated.createDirectories("incoming/subdir");
+        try (var sessions = new SmbSessionPool(List.of(settings()), factory, CLOCK);
+             var transport = new SmbFileTransport(sessions, 1)) {
+            assertThatThrownBy(() -> transport.list("primary", "/incoming/"))
+                    .isInstanceOfSatisfying(RemoteTransportException.class,
+                            failure -> assertThat(failure.kind()).isEqualTo(RemoteErrorKind.RESOURCE_EXHAUSTED));
+            assertThat(factory.precreated.closed).isTrue();
+
+            var available = new FakeSmbShareClient();
+            available.putText("incoming/report.txt", "report");
+            factory.precreated = available;
+            assertThat(transport.list("primary", "/incoming/")).singleElement().satisfies(object -> {
+                assertThat(object.path()).isEqualTo("incoming/report.txt");
+                assertThat(object.size()).isEqualTo(6);
+            });
+            assertThat(factory.openedClients).hasSize(2);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void downloadsTheExactFileWithoutChangingTheRemoteCopy(boolean bounded) {
+        var factory = new FakeFactory();
+        factory.precreated.putText("incoming/report.txt", "report");
+        Path destination = tempDir.resolve("download.part");
+        try (var transport = transport(factory)) {
+            if (bounded) {
+                transport.get("primary", "/incoming/report.txt", destination, budget(6));
+            } else {
+                transport.get("primary", "/incoming/report.txt", destination);
+            }
+
+            assertThat(destination).hasContent("report");
+            assertThat(factory.precreated.readText("incoming/report.txt")).isEqualTo("report");
+        }
+    }
+
+    @Test
+    void sourceByteLimitSurvivesTheSessionBoundaryWithoutDiscardingTheSession() {
+        var factory = new FakeFactory();
+        factory.precreated.putText("incoming/report.txt", "report");
+        Path destination = tempDir.resolve("download.part");
+        try (var transport = transport(factory)) {
+            assertThatThrownBy(() -> transport.get("primary", "/incoming/report.txt", destination, budget(5)))
+                    .isInstanceOfSatisfying(DownloadBudget.Exceeded.class,
+                            failure -> assertThat(failure.limit()).isEqualTo(DownloadBudget.Limit.SOURCE_BYTES));
+            assertThat(destination).isEmptyFile();
+            assertThat(factory.precreated.closed).isFalse();
+            transport.get("primary", "/incoming/report.txt", destination, budget(6));
+            assertThat(destination).hasContent("report");
+            assertThat(factory.openedClients).hasSize(1);
+        }
+    }
+
+    private static DownloadBudget budget(long bytes) {
+        return new DownloadBudget(new DownloadBudget.Limits(bytes, Duration.ofSeconds(5), Duration.ofSeconds(5)));
+    }
 
     @Test
     void publishAtomicallyExposesMarkerOnlyWithCompleteFinalData() throws IOException {
@@ -239,20 +307,13 @@ class SmbFileTransportIT {
     }
 
     private static SmbFileTransport transport(FakeFactory factory) {
-        return new SmbFileTransport(
-                List.of(new SmbEndpointSettings(
-                        "primary",
-                        "files.example.test",
-                        "export",
-                        "",
-                        "sync-user",
-                        "secret".toCharArray(),
-                        SmbEncryptionPolicy.DISABLED,
-                        Duration.ofSeconds(5),
-                        Duration.ofSeconds(30),
-                        Duration.ofMinutes(5))),
-                factory,
-                Clock.fixed(Instant.parse("2026-06-28T00:00:00Z"), ZoneOffset.UTC));
+        return new SmbFileTransport(List.of(settings()), factory, CLOCK);
+    }
+
+    private static SmbEndpointSettings settings() {
+        return new SmbEndpointSettings("primary", "files.example.test", "export", "", "sync-user",
+                "secret".toCharArray(), SmbEncryptionPolicy.DISABLED,
+                Duration.ofSeconds(5), Duration.ofSeconds(30), Duration.ofMinutes(5));
     }
 
     private static int indexOf(List<String> values, String expected) {
@@ -343,6 +404,16 @@ class SmbFileTransportIT {
                 Files.write(localDestination, files.get(remotePath));
             } catch (IOException e) {
                 throw new RuntimeException(e);
+            }
+        }
+
+        @Override
+        public void download(String remotePath, Path localDestination, DownloadBudget budget) {
+            try (var input = new ByteArrayInputStream(files.get(remotePath));
+                 var output = Files.newOutputStream(localDestination)) {
+                budget.copy(input, output);
+            } catch (IOException failure) {
+                throw new java.io.UncheckedIOException(failure);
             }
         }
 

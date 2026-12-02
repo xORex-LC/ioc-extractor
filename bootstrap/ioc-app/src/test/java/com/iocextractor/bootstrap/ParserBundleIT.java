@@ -1,24 +1,39 @@
 package com.iocextractor.bootstrap;
 
+import com.iocextractor.application.ingest.admission.DocumentParserAvailability.Snapshot;
+import com.iocextractor.application.ingest.admission.DocumentParserAvailability.State;
+import com.iocextractor.application.ingest.admission.DocumentParserAvailability;
+import com.iocextractor.application.ingest.admission.ProbeFormat;
 import com.iocextractor.application.tck.junit.IntegrationTest;
+import com.iocextractor.diagnostics.DiagnosticException;
+import com.iocextractor.diagnostics.codes.SourceDiagnosticCodes;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.sourceprotocol.ParserProtocol;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @IntegrationTest
 @Timeout(30)
@@ -97,6 +112,127 @@ class ParserBundleIT {
             })).isTrue();
             assertThat(same.allowsNewWork(() -> false)).isTrue();
             assertThat(calls).hasValue(1);
+        }
+    }
+
+    @Test
+    void aLiveOwnerPublishesRecoveryWithoutStartingAnIndependentProbe() throws IOException {
+        Path workspace = directory.resolve("document-preparation");
+        Path release = directory.resolve("release");
+        try (var owner = new ParserInstallationState(workspace, release);
+             var reader = new ParserInstallationState(workspace, release)) {
+            owner.publish(new Snapshot(State.CHECKING, Instant.EPOCH, null));
+            assertThat(reader.allowsNewWork(ParserBundleIT::unexpectedProbe)).isFalse();
+            owner.publish(new Snapshot(State.AVAILABLE, Instant.EPOCH.plusSeconds(1), Instant.EPOCH));
+            assertThat(reader.allowsNewWork(ParserBundleIT::unexpectedProbe)).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, 24, 1024})
+    void missingOrInvalidAvailabilityDoesNotOpenAdmissions(int size) throws IOException {
+        Path workspace = directory.resolve("document-preparation");
+        Path release = directory.resolve("release");
+        try (var owner = new ParserInstallationState(workspace, release);
+             var reader = new ParserInstallationState(workspace, release)) {
+            owner.publish(new Snapshot(State.CHECKING, Instant.EPOCH, null));
+            Path state = owner.slotDirectory().resolveSibling("availability");
+            if (size <= 0) {
+                Files.delete(state);
+                if (size < 0) { Files.createDirectory(state); }
+            } else {
+                Files.writeString(state, "x".repeat(size));
+            }
+
+            assertThat(reader.allowsNewWork(ParserBundleIT::unexpectedProbe)).isFalse();
+            if (size < 0) { Files.delete(state); }
+            owner.publish(new Snapshot(State.AVAILABLE, Instant.EPOCH, Instant.EPOCH));
+            assertThat(reader.allowsNewWork(ParserBundleIT::unexpectedProbe)).isTrue();
+        }
+    }
+
+    @Test
+    void failedProbeOfAStaleOwnerKeepsNewWorkPausedAndDoesNotProbeAgainImmediately() throws IOException {
+        Path workspace = directory.resolve("document-preparation");
+        Path release = directory.resolve("release");
+        try (var owner = new ParserInstallationState(workspace, release);
+             var reader = new ParserInstallationState(workspace, release)) {
+            owner.publish(new Snapshot(State.UNAVAILABLE, Instant.EPOCH, null));
+            owner.close();
+            var failure = new DiagnosticException(new DiagnosticFactory(Clock.systemUTC())
+                    .create(SourceDiagnosticCodes.PARSER_UNAVAILABLE)
+                    .with("source", "fixture").with("reason", "worker is not ready").build());
+
+            assertThat(reader.allowsNewWork(() -> { throw failure; })).isFalse();
+            assertThat(reader.allowsNewWork(ParserBundleIT::unexpectedProbe)).isFalse();
+        }
+    }
+
+    private static boolean unexpectedProbe() {
+        throw new AssertionError("Reader must not start an independent parser probe");
+    }
+
+    @Test
+    void reportsDegradedParserHealthUntilTheRequiredProbeSucceeds() {
+        var now = Instant.parse("2026-01-02T03:04:05Z");
+        var availability = new DocumentParserAvailability(Clock.fixed(now, java.time.ZoneOffset.UTC),
+                format -> format == ProbeFormat.HTML, Duration.ofSeconds(5), snapshot -> { }, true);
+        var indicator = new AppConfig().documentParserHealthIndicator(availability);
+
+        assertThat(indicator.health().getStatus().getCode()).isEqualTo("DEGRADED");
+        assertThat(indicator.health().getDetails()).containsEntry("state", "CHECKING")
+                .containsEntry("changedAt", now.toString());
+
+        availability.check();
+
+        assertThat(indicator.health().getStatus().getCode()).isEqualTo("UP");
+        assertThat(indicator.health().getDetails()).containsEntry("state", "AVAILABLE");
+    }
+
+    @Test
+    void honorsTheAvailabilityLockOfAnotherProcessBeforeProbing() throws Exception {
+        Path workspace = directory.resolve("document-preparation");
+        Path release = directory.resolve("release");
+        try (var publisher = new ParserInstallationState(workspace, release);
+             var reader = new ParserInstallationState(workspace, release)) {
+            publisher.publish(new Snapshot(State.UNAVAILABLE, Instant.EPOCH, null));
+            publisher.close();
+            Path lock = publisher.slotDirectory().resolveSibling("owner");
+            Process worker = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "-cp", Path.of("target", "test-classes").toAbsolutePath().toString(),
+                    LockOwnerFixture.class.getName(), lock.toString())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            try (var input = worker.getInputStream(); var control = worker.getOutputStream()) {
+                var ready = new FutureTask<>(input::read);
+                Thread receiver = Thread.ofVirtual().start(ready);
+                try {
+                    assertThat(ready.get(5, TimeUnit.SECONDS)).isEqualTo(1);
+                    assertThat(reader.allowsNewWork(ParserBundleIT::unexpectedProbe)).isFalse();
+                    assertThatThrownBy(() -> publisher.publish(new Snapshot(State.AVAILABLE, Instant.EPOCH, null)))
+                            .isInstanceOf(UncheckedIOException.class)
+                            .hasRootCauseMessage("Parser availability is already owned");
+                    control.close();
+                    assertThat(worker.waitFor(5, TimeUnit.SECONDS)).isTrue();
+                    assertThat(worker.exitValue()).isZero();
+                    assertThat(reader.allowsNewWork(() -> true)).isTrue();
+                } finally {
+                    ready.cancel(true);
+                    if (worker.isAlive()) { worker.destroyForcibly(); }
+                    assertThat(worker.waitFor(5, TimeUnit.SECONDS)).isTrue();
+                    assertThat(receiver.join(Duration.ofSeconds(5))).isTrue();
+                }
+            }
+        }
+    }
+
+    public static final class LockOwnerFixture {
+        public static void main(String[] args) throws IOException {
+            try (var channel = FileChannel.open(Path.of(args[0]), StandardOpenOption.WRITE);
+                 var lock = channel.lock()) {
+                System.out.write(1);
+                System.out.flush();
+                System.in.read();
+            }
         }
     }
 

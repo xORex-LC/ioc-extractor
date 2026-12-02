@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +30,37 @@ class DownloadBudgetTest {
                 .isInstanceOfSatisfying(DownloadBudget.Exceeded.class,
                         error -> assertThat(error.limit()).isEqualTo(DownloadBudget.Limit.RETRY_BYTES));
         assertThat(retry.size()).isZero();
+    }
+
+    @Test
+    void aZeroLengthReadDoesNotConsumeTheRemainingByteAllowance() throws Exception {
+        var budget = new DownloadBudget(new DownloadBudget.Limits(2, LONG_ENOUGH, LONG_ENOUGH));
+        var destination = new ByteArrayOutputStream();
+        try (var source = new InputStream() {
+            private int reads;
+
+            @Override
+            public int read(byte[] buffer) {
+                return switch (++reads) {
+                    case 1 -> 0;
+                    case 2 -> {
+                        buffer[0] = 15;
+                        buffer[1] = 16;
+                        yield 2;
+                    }
+                    default -> -1;
+                };
+            }
+
+            @Override
+            public int read() {
+                throw new AssertionError("Expected a bulk read");
+            }
+        }) {
+            budget.copy(source, destination);
+        }
+
+        assertThat(destination.toByteArray()).containsExactly(15, 16);
     }
 
     @Test
@@ -57,6 +89,36 @@ class DownloadBudgetTest {
             throw new AssertionError("Transport owner remained blocked until the test timeout");
         })).isInstanceOfSatisfying(DownloadBudget.Exceeded.class,
                 error -> assertThat(error.limit()).isEqualTo(expected));
+        assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    void distinguishesATransportFailureFromTheDeadlineThatInterruptedIt(boolean stalled) {
+        var allowance = stalled ? Duration.ofMillis(120) : LONG_ENOUGH;
+        var budget = new DownloadBudget(new DownloadBudget.Limits(1024, LONG_ENOUGH, allowance));
+        var transportFailure = new RemoteTransportException(RemoteErrorKind.TRANSIENT, "connection closed");
+        Runnable transport = () -> {
+            if (stalled) {
+                try {
+                    if (!new CountDownLatch(1).await(3, TimeUnit.SECONDS)) {
+                        throw new AssertionError("The watchdog did not stop the transport");
+                    }
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            throw transportFailure;
+        };
+
+        var outcome = org.assertj.core.api.Assertions.catchThrowable(() -> budget.run(transport));
+
+        if (stalled) {
+            assertThat(outcome).isInstanceOfSatisfying(DownloadBudget.Exceeded.class,
+                    failure -> assertThat(failure.limit()).isEqualTo(DownloadBudget.Limit.NO_PROGRESS));
+        } else {
+            assertThat(outcome).isSameAs(transportFailure);
+        }
         assertThat(Thread.currentThread().isInterrupted()).isFalse();
     }
 

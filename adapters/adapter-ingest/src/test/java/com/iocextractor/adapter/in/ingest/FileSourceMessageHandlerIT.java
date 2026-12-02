@@ -436,6 +436,73 @@ class FileSourceMessageHandlerIT {
                 com.iocextractor.application.ingest.admission.ParserAttempt.INITIAL_STARTED);
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "PARSER_LIMIT,SOURCE_TOO_LARGE,SOURCE_BYTES",
+        "PARSER_LIMIT,PARSER_LIMIT,HTML_REGION",
+        "PARSER_LIMIT,PARSER_LIMIT,",
+        "DOCUMENT_PASSWORD_REQUIRED,PASSWORD_REQUIRED,",
+        "DOCUMENT_ARCHIVE_REJECTED,ARCHIVE_COMPRESSION_RATIO,",
+        "PDF_WITHOUT_TEXT,PDF_WITHOUT_TEXT,",
+        "UNSUPPORTED_FORMAT,UNSUPPORTED_DOCUMENT,",
+        "PARSER_RETRY_EXHAUSTED,PARSER_RETRY_EXHAUSTED,"
+    })
+    void persistsTerminalParserRejectionWithItsOriginalEvidence(
+            com.iocextractor.diagnostics.codes.SourceDiagnosticCodes failure,
+            DocumentRejection.Code rejection, DocumentRejection.Resource resource) throws Exception {
+        var fixture = new Fixture(2, 500);
+        var calls = new AtomicInteger();
+        var budget = Optional.ofNullable(resource).map(value -> new DocumentRejection.Budget(value, 16, 20L));
+        Path source = fixture.file("rejected.html", "original document");
+
+        try (var dispatcher = fixture.dispatcher(command -> {
+            calls.incrementAndGet();
+            var diagnostic = new com.iocextractor.platform.diagnostics.DiagnosticFactory(fixture.clock)
+                    .create(failure).with("source", source).with("reason", "controlled parser result");
+            budget.ifPresent(value -> diagnostic.with("budget", value.encode()));
+            throw new com.iocextractor.diagnostics.DiagnosticException(diagnostic.build());
+        })) {
+            dispatcher.start();
+            dispatcher.handle(source.toFile());
+            awaitTerminal(fixture);
+        }
+
+        var admission = fixture.terminal().getFirst();
+        assertThat(admission.terminalOutcome()).contains(DocumentTerminalOutcome.REJECTED);
+        var intent = admission.rejection().orElseThrow();
+        assertThat(intent.code()).isEqualTo(rejection);
+        assertThat(intent.budget()).isEqualTo(budget);
+        assertThat(intent.target()).hasContent("original document");
+        assertThat(intent.target().resolveSibling(intent.target().getFileName() + ".error"))
+                .hasContent(rejection.name() + "\n" + budget.map(DocumentRejection.Budget::render).orElse(""));
+        assertThat(source).doesNotExist();
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void holdsAChangedDocumentPolicyForOperatorReview() throws Exception {
+        var fixture = new Fixture(2, 500);
+        Path source = fixture.file("policy.html", "original document");
+        try (var dispatcher = fixture.dispatcher(command -> {
+            throw new com.iocextractor.diagnostics.DiagnosticException(
+                    new com.iocextractor.platform.diagnostics.DiagnosticFactory(fixture.clock)
+                            .create(com.iocextractor.diagnostics.codes.SourceDiagnosticCodes.DOCUMENT_POLICY_CHANGED)
+                            .with("source", source).with("reason", "different policy").build());
+        })) {
+            dispatcher.start();
+            dispatcher.handle(source.toFile());
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (dispatcher.snapshot().blocked() == 0 && System.nanoTime() < deadline) {
+                new CountDownLatch(1).await(10, TimeUnit.MILLISECONDS);
+            }
+            assertThat(dispatcher.snapshot().blocked()).isOne();
+        }
+        var admission = new FileDocumentAdmissionJournal(fixture.journalPath).findRecoverable(1).getFirst();
+        assertThat(admission.execution().failure()).isEqualTo("DOCUMENT_POLICY_CHANGED");
+        assertThat(admission.terminalOutcome()).isEmpty();
+        assertThat(fixture.terminal()).isEmpty();
+    }
+
     @Test
     void orderedWindowCannotOversubscribeOneWorkspaceLease() throws Exception {
         Fixture fixture = new Fixture(4, 100);
@@ -492,14 +559,21 @@ class FileSourceMessageHandlerIT {
         assertThat(fixture.ledger.find(id)).isEmpty();
     }
 
-    @Test
-    void exhaustedPreparationRejectsOneDurableOccurrenceAndUnblocksTheNext() throws Exception {
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void exhaustedPreparationRejectsOneDurableOccurrenceAndUnblocksTheNext(boolean typedFailure) throws Exception {
         Fixture fixture = new Fixture(4, 100);
         var done = new CountDownLatch(1);
         Path bad = fixture.file("bad.html", "bad");
         Path good = fixture.file("good.html", "good");
+        RuntimeException failure = typedFailure
+                ? new com.iocextractor.diagnostics.DiagnosticException(
+                        new com.iocextractor.platform.diagnostics.DiagnosticFactory(fixture.clock)
+                                .create(com.iocextractor.diagnostics.codes.SourceDiagnosticCodes.READ_FAILED)
+                                .with("source", bad).with("reason", "invalid document").build())
+                : new IllegalStateException("invalid document");
         try (var dispatcher = fixture.dispatcher(command -> {
-            if (command.source().equals(bad)) { throw new IllegalStateException("invalid document"); }
+            if (command.source().equals(bad)) { throw failure; }
             return fixture.prepared(command, done::countDown);
         })) {
             dispatcher.start();

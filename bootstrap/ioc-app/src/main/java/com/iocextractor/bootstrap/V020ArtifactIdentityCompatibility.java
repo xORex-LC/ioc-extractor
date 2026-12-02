@@ -41,15 +41,6 @@ final class V020ArtifactIdentityCompatibility {
         return resolve(artifact).isPresent();
     }
 
-    static boolean isExactLegacySet(List<IocProperties.ArtifactIdentity.Artifact> artifacts) {
-        return artifacts != null
-                && artifacts.size() == SHAPES.size()
-                && artifacts.stream().allMatch(V020ArtifactIdentityCompatibility::appliesTo)
-                && artifacts.stream().map(IocProperties.ArtifactIdentity.Artifact::name)
-                        .collect(java.util.stream.Collectors.toSet())
-                        .equals(Set.of("masks", "ip_list", "address_blacklist", "hashes"));
-    }
-
     static boolean containsCompleteLegacyBase(
             List<IocProperties.ArtifactIdentity.Artifact> artifacts) {
         if (artifacts == null) {
