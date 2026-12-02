@@ -61,37 +61,6 @@ preserves existing typed receipts during upgrade. See [storage](dev/storage.md#n
 ## Sync, status and deployment defects
 
 <a id="7-экспорт--упаковка--ops-exp--ops"></a>
-<a id="exp-7"></a>
-### EXP-7 — Export can miss a revision committed during slice creation
-
-**Fix implemented; target qualification pending · owner: daemon export scheduling.** A canonical write can advance an
-artifact revision after an export reads its snapshot and before that export
-records completion. The scheduler compares the latest canonical change time
-with the latest export checkpoint time. A later checkpoint can make the
-profile appear idle while its durable export progress still trails the
-canonical revision.
-
-The 2026-12-01 stand run `12-B` completed ingestion and successfully published
-an SMB slice that covered `ioc_aggregate` revision 1. SQLite already held
-revision 2. A slice covering revision 2 did not appear during the 55-second
-observation window. Both benchmark builds used the same scheduler logic.
-
-The clean `d60ec8c3` candidate reproduced the race on 2026-12-02. All five
-documents committed, but the latest published slice covered revisions `6/5/5`
-for masks/address/aggregate while canonical storage required `6/6/6`. The lag
-remained for more than five minutes. Four covering deliveries were verified;
-the fifth was not counted as delivered. The fix compares per-artifact revision
-coverage and keeps quiet/interval timing separate; deterministic tests simulate
-a write during formation with its hint absent. Requalify the resulting archive.
-
-Close when the scheduler detects pending work by comparing each artifact's
-canonical revision with the revision covered by the profile's export progress.
-Add a deterministic regression that commits a revision between snapshot read
-and export completion, then verifies that periodic reconciliation forms and
-publishes a covering slice even if the change event is lost.
-See [scheduler](../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/DaemonExportScheduler.java)
-and [export cadence](dev/artifact-export.md#cadence-and-retention).
-
 <a id="ops-10"></a>
 ### OPS-10 — Import status fails on a NULL retry deadline
 
@@ -180,9 +149,15 @@ which operations continue during parser unavailability. Managed CSV import
 uses its own limits and recovery contract.
 
 The release bundle pairs the application and worker. Deployment checks their
-identity and parser readiness before accepting activation. Exact release
-candidate qualification still requires the representative workload, disk and
-scratch headroom, source and security gates, and target upgrade and rollback.
+identity and parser readiness before accepting activation. Clean engineering
+candidate `f661de51` passed source/CI/security, archive smoke, legacy migration/
+rollback, live Windows SMB and the finite five-document workload with complete
+payload verification. Its ordinary JDBC health uses availability metadata;
+full integrity diagnostics remain explicit. The replacement archive's real
+root install/activation/forced-failure rollback rehearsal is still pending;
+the earlier archive's root pass cannot qualify these new bytes. Step 6 remains
+open for that gate. The [dated record](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51)
+identifies the exact archive, accepted profile and final-release obligations.
 [Packaging](../packaging/README.md) · [Capacity](dev/native-capacity.md) ·
 [Threat model](THREAT-MODEL.md).
 
@@ -527,6 +502,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 
 | ID | Disposition | Implemented outcome and evidence |
 |---|---|---|
+| <a id="exp-7"></a>EXP-7 | `closed` | Pending export work compares per-artifact canonical/covered revisions; timestamps control cadence only. Lost-hint/interleaved-write regressions and the clean `f661de51` archive delivered all five workload documents with final 6/1/1/6/6 coverage. [Cadence](dev/artifact-export.md#cadence-and-retention), [dated qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Declarative done/failed retention and delete/archive ports; obsolete partition retention removed. [Retention](dev/ingestion.md) |
 | <a id="ing-2"></a>ING-2 | `out-of-scope` | Tail/offset/rotation mode excluded for discrete documents. A future streaming source needs a new source-mode contract, not a dormant promise. [Processing](dev/processing.md) |
 | <a id="ing-3"></a>ING-3 | `closed` | Daemon-only loopback actuator/health transport; REST use-case adapter remains ING-8. [Daemon operations](guides/daemon-operations.md) |
