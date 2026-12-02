@@ -68,6 +68,43 @@ class IngestFileListFilterIT {
     }
 
     @Test
+    void watchHintRevisitsAModifiedFileBeforeTheBoundedTraversalCanWrap() throws Exception {
+        for (int index = 0; index < 1024; index++) {
+            Files.createFile(tempDir.resolve("existing-" + index + ".txt"));
+        }
+        try (var scanner = new BoundedInboxScanner(2, true)) {
+            File modified = scanner.listEligibleFiles(tempDir.toFile())[0];
+            Files.writeString(modified.toPath(), "changed after watch registration");
+            var observed = new java.util.concurrent.CompletableFuture<File[]>();
+            var scans = new java.util.concurrent.atomic.AtomicInteger();
+            var poller = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+            var polling = poller.scheduleWithFixedDelay(() -> {
+                if (observed.isDone()) { return; }
+                try {
+                    File[] candidates = scanner.listEligibleFiles(tempDir.toFile());
+                    assertThat(candidates).hasSizeLessThanOrEqualTo(2);
+                    if (java.util.Arrays.asList(candidates).contains(modified)) {
+                        observed.complete(candidates);
+                    } else if (scans.incrementAndGet() >= 100) {
+                        observed.completeExceptionally(new AssertionError("No hint within 100 bounded scans"));
+                    }
+                } catch (Throwable failure) {
+                    observed.completeExceptionally(failure);
+                }
+            }, 0, 20, TimeUnit.MILLISECONDS);
+            try {
+                // Polls traverse at most 200 additional entries out of 1024. A revisit
+                // therefore proves hint delivery, independently of native event timing.
+                assertThat(observed.get(5, TimeUnit.SECONDS)).contains(modified);
+            } finally {
+                polling.cancel(true);
+                poller.shutdownNow();
+                assertThat(poller.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+            }
+        }
+    }
+
+    @Test
     void accepts_only_included_non_excluded_files_after_quiet_period() throws Exception {
         var clock = Clock.fixed(Instant.parse("2026-06-22T00:00:10Z"), ZoneOffset.UTC);
         var accepted = Files.writeString(tempDir.resolve("source.html"), "data");
