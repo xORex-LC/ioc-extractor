@@ -205,26 +205,21 @@ See [import operations](guides/dataframe-import.md) and [ADR 0025](ADR/0025-mana
 <a id="tool-6"></a>
 ### TOOL-6 — Automated compatibility comparison of published APIs
 
-**Open · owner: library API/Maven/CI.** Current consumers do not compare the entire
-public/protected API with a released baseline; removing an unused method can pass
-CI and break another service. The scope now includes all six admitted libraries,
-not only concurrency/diagnostics. Activate before their next release, especially
-when APIs change; behavioral review/tests remain separate from source/binary comparison.
+**Qualification · owner: library API/Maven/CI.** [ADR 0050](ADR/0050-library-api-compatibility.md)
+adopts Roseau for all six admitted libraries. The tool compares exact prepared
+JARs with their pinned published baselines and reports source and binary breaks.
+The CI and fresh-publication workflows reject breaking changes and incomplete
+comparisons. The offline Maven gate is independent. Local comparisons with
+0.3.0-rc.1 and positive and negative controls passed.
 
-Completion requires:
+Record the first hosted library CI run with all six reports before marking the
+integration qualified. For the next library release, retain the comparison for
+the exact bundle used by signing. Review intentional breaks under the
+[version policy](RELEASE-PROCESS.md#reusable-library-versions) and retain migration
+notes. The gate currently has no accepted exceptions.
 
-- Explicit published baseline, checked API surface, reproducible command and
-  source/binary compatibility report for each admitted component.
-- CI/release integration that fails on unexpected incompatibility or unavailable
-  baseline; fetching it must not add required network to offline `make verify`.
-- Regressions detecting removed/changed methods even when current consumers do
-  not call them, and accepting a compatible internal change.
-- Reviewed intentional breaks following [version policy](RELEASE-PROCESS.md#reusable-library-versions),
-  including minor/migration notes in 0.x. Do not silently update a baseline to pass.
-  POM/CI versions remain shared until TOOL-9; events retain exact family equality.
-
-[japicmp](https://github.com/siom79/japicmp) is a candidate, not an adopted gate.
-See [development](guides/libraries/development.md) and [publication](guides/library-publication.md).
+See the [local command](guides/library-publication.md#library-api-check)
+and [tool contract](../tools/ci/README.md#library-api-compatibility).
 
 <a id="tool-7"></a>
 ### TOOL-7 — Unexplained historical temporary GPG-key failure

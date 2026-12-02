@@ -50,10 +50,12 @@ reactor parent/placeholders, sources/Javadoc разрешаются, project-own
   прошёл Central/GitHub consumers на исходных signed files без rebuild/resign.
   Реальные логи/хеши/origins и receipt рассмотрены; исходный failed consumer
   остаётся отдельно в component record. Это не новый application/security pass.
-- `TOOL-6/9`: ADR 0048 принял independent library versions и exact events family,
-  но Maven/CI пока используют shared source version. Автоматизированное API
-  comparison и активация новой versioning scheme остаются отдельными задачами в
-  [KNOWN-ISSUES](../../../KNOWN-ISSUES.md).
+- `TOOL-6`: Roseau сравнивает шесть публикационных JAR с выпущенными RC.
+  Локальные сравнения и контрольные сценарии прошли. Для квалификации нужен
+  запуск библиотечного CI на GitHub с отчётами всех шести модулей.
+  [Запись TOOL-6](../../../KNOWN-ISSUES.md#tool-6).
+- `TOOL-9`: ADR 0048 принял independent library versions и exact events family.
+  Maven/CI пока используют shared source version.
 - Applicability для кандидата: TOOL-6 требуется перед следующим library release,
   TOOL-9 — перед первым independently versioned release. Application-only выпуск
   не разрешает автоматически вводить новые automation gates или перепубликовывать

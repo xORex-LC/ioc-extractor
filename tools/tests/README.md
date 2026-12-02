@@ -10,6 +10,7 @@ evidence. Temporary work is owned by the test and cleaned on exit.
 |---|---|
 | [tools-contract-test.sh](tools-contract-test.sh) | Workspace/path refusal, synthetic fixture determinism, ECS queries, context receipts, submission, read-only DB inspection, syntax/help and Make/workflow wiring |
 | [library-publication-test.py](library-publication-test.py) | Bundle/POM/archive admission, hashes/origins, signing, conflict/partial-publication recovery, events core handoff, guide extraction and workflow protections |
+| [library-api-test.py](library-api-test.py) | Real Roseau controls using Java 21 fixtures for compatible implementation, removed method, source-only SPI break and missing baseline, plus a pinned hash check |
 
 Run from the repository root:
 

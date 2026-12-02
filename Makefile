@@ -314,12 +314,13 @@ ci: ## Run the same regular gates as GitHub CI, sequentially
 pre-push: ci ## Local pre-push gate (scheduled NVD scan remains separate)
 
 ##@ Library publication
-.PHONY: library-bundle library-consumer library-publication-test
+.PHONY: library-bundle library-consumer library-publication-test library-api
 LIBRARY_VERSION ?= 0.3.0-SNAPSHOT
 LIBRARY_COMPONENT ?= concurrency
 LIBRARY_BUNDLE ?= .dev/library-bundle
 LIBRARY_REPOSITORY ?= local
 LIBRARY_DEPENDENCY_BUNDLE ?=
+LIBRARY_API_REPORT ?= .dev/library-api/$(LIBRARY_COMPONENT)
 
 library-bundle: ## Build library JAR, consumer POM, sources and Javadoc into a new immutable bundle
 	module=$$(python3 tools/ci/library-publication.py module --component "$(LIBRARY_COMPONENT)") && \
@@ -331,3 +332,6 @@ library-consumer: ## Resolve the bundle with an independent consumer and empty M
 
 library-publication-test: ## Run offline publication and recovery contract tests
 	python3 tools/tests/library-publication-test.py
+
+library-api: ## Compare a prepared library bundle with its published API baseline
+	python3 tools/ci/library-api.py --component "$(LIBRARY_COMPONENT)" --bundle "$(LIBRARY_BUNDLE)" --output "$(LIBRARY_API_REPORT)" $(if $(LIBRARY_DEPENDENCY_BUNDLE),--dependency-bundle "$(LIBRARY_DEPENDENCY_BUNDLE)")

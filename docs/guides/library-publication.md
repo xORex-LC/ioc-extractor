@@ -425,6 +425,33 @@ empty global settings; it imports no developer mirrors or repositories. Proxy
 credentials, if present, remain in the temporary directory and are removed with
 it. A network or plugin-download failure is not a passing consumer result.
 
+<a id="library-api-check"></a>
+
+## Check Java API compatibility
+
+After preparing a publication bundle, run the source and binary comparison.
+For example, to check a prepared concurrency bundle:
+
+```bash
+tools/dev/bootstrap.sh roseau
+make library-api LIBRARY_COMPONENT=concurrency LIBRARY_BUNDLE=.dev/library-bundle
+```
+
+Set `LIBRARY_API_REPORT` to a fresh directory for a repeat run. For
+`events-spring`, also supply the matching core with
+`LIBRARY_DEPENDENCY_BUNDLE`. Open the HTML report for the findings and
+`receipt.json` for the precise input versions and result. The command needs
+Maven Central access to resolve the baseline and classpaths. CI checks the
+six libraries and the release build checks its exact bundle before signing.
+See the [tool reference](../../tools/ci/README.md#library-api-compatibility).
+
+Review a reported break against the affected callers or implementors and the
+[version policy](../RELEASE-PROCESS.md#reusable-library-versions). Keep the
+original report for review. The current gate requires that all findings
+be resolved before a build passes. Intentional changes require a separate
+reviewed disposition and migration notes before a mechanism to accept them
+can be enabled.
+
 ## Account and workflow setup
 
 Signing failures report the operation, exit code or timeout, elapsed time,

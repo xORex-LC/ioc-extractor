@@ -17,6 +17,7 @@ Environment setup is explicit and separate from gate execution.
 | [test-pilots.sh](test-pilots.sh) `mutation\|stability` | Opt-in PIT domain pilot or seeded cohort repetitions |
 | [dependency-security.sh](dependency-security.sh) `update\|scan\|report` | Explicit NVD refresh, scan without data updates, or retained report paths |
 | [library-publication.py](library-publication.py) | Component admission, bundle validation, signing, distribution and consumer execution |
+| [library-api.py](library-api.py) | Compare a prepared library bundle with a pinned published API baseline |
 | [library-publication-groups.txt](library-publication-groups.txt) | Reviewed public group allowlist for standalone consumer repository routes |
 
 Requirements follow the leaf: Java 21+/Maven wrapper for builds; ShellCheck and
@@ -154,3 +155,27 @@ independent version ownership is distinct from the still-shared Maven revision
 ([TOOL-9](../../docs/KNOWN-ISSUES.md#tool-9)). Historical component evidence belongs
 to release records; a local test does not renew remote qualification or close
 [configuration CI recovery](../../docs/KNOWN-ISSUES.md#tool-8).
+
+## Library API compatibility
+
+[ADR 0050](../../docs/ADR/0050-library-api-compatibility.md) records the choice
+of standalone Roseau. Install it explicitly with `tools/dev/bootstrap.sh roseau`.
+The bootstrap checks the release archive's SHA-256 from
+[`tool-versions.env`](../tool-versions.env). The comparator checks the installed
+version and the JAR/POM hashes in [the baseline registry](library-api-baselines.json).
+Each POM resolves its compile classpath through Maven in an isolated cache.
+The events adapter uses its baseline core on the old side and the supplied
+matching core bundle on the new side.
+
+The output directory must be new. It holds JSON, CSV and HTML reports, two
+API models, stdout/stderr and a JSON receipt with the input and dependency
+digests. An unresolved input, Roseau diagnostic on stderr, invalid or missing
+report, or empty public API fails the check. Exit 0 indicates no reported
+breaking changes, exit 1 indicates an incompatibility and exit 2 indicates a
+failed check. Review the report and compatibility policy before changing an
+API baseline. The current gate rejects all reported breaks.
+
+CI checks the six bundles in the consumer jobs and the selected bundle in a
+fresh publication build. Compatibility diagnostics are retained on failure.
+The check resolves published input over the network and runs outside Maven's
+regular offline verification lifecycle.

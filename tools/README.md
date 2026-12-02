@@ -16,7 +16,7 @@ installation and activation belong to [packaging](../packaging/README.md).
 | [ci/](ci/README.md) | Noninteractive quality gates, evidence receipts and library bundle/publication tooling |
 | [fixtures/](fixtures/README.md) | Seven standalone Maven consumers for six reusable libraries; outside the reactor |
 | [tests/](tests/README.md) | Shell-tool and offline publication/recovery contract tests |
-| [tool-versions.env](tool-versions.env) | Download version and architecture-specific SHA-256 pins used by local lychee bootstrap |
+| [tool-versions.env](tool-versions.env) | Version and architecture-specific SHA-256 pins for lychee and Roseau |
 | [eclipse-jdt.prefs](eclipse-jdt.prefs) | Narrow IDE policy for unchecked null conversions at generic/third-party annotation boundaries |
 
 JDT suppresses only `nullUncheckedConversion`; real and potential null-access
@@ -63,6 +63,7 @@ Python 3.11+ and GnuPG 2. See each directory reference for command-specific need
 | `make lint-shell` | ShellCheck plus packaging and tools shell contracts |
 | `make docs` | Offline local-link checking; no external URL availability claim |
 | `make library-publication-test` | Offline Python contracts, including disposable-key signing |
+| `make library-api` | Roseau source/binary comparison of a prepared library bundle |
 | `make dependency-analysis` | Advisory dependency hygiene after main/test compilation; not the security gate |
 | `make spotbugs-baseline-proposal` | Non-accepting diagnostic delta from existing raw reports |
 | `make mutation-pilot`, `make stability-pilot SEED=42 REPEAT=3` | Opt-in diagnostic pilots with their own reports |
