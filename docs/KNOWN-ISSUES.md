@@ -137,30 +137,6 @@ updates, regression/consumer checks and a fresh release security gate. Deploymen
 health is not a security result; an indefinite suppression is not disposition.
 See [security policy](SECURITY-ENGINEERING.md) and [deployment dependencies](guides/deployment.md).
 
-<a id="src-2"></a>
-### SRC-2 — Parser budgets do not cover every supported input path
-
-**Partial · owner: source parsing/bootstrap security.** Ordinary document
-processing uses bounded snapshots, shared parser slots, a separate parser JVM,
-typed outcomes and a durable parser retry. The supported formats and limits are
-listed in [configuration](guides/configuration.md#source-reading). The
-[ingestion lifecycle](dev/ingestion.md#parser-outage-and-rejection) describes
-which operations continue during parser unavailability. Managed CSV import
-uses its own limits and recovery contract.
-
-The release bundle pairs the application and worker. Deployment checks their
-identity and parser readiness before accepting activation. Clean engineering
-candidate `f661de51` passed source/CI/security, archive smoke, legacy migration/
-rollback, live Windows SMB and the finite five-document workload with complete
-payload verification. Its ordinary JDBC health uses availability metadata;
-full integrity diagnostics remain explicit. The replacement archive's real
-root install/activation/forced-failure rollback rehearsal is still pending;
-the earlier archive's root pass cannot qualify these new bytes. Step 6 remains
-open for that gate. The [dated record](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51)
-identifies the exact archive, accepted profile and final-release obligations.
-[Packaging](../packaging/README.md) · [Capacity](dev/native-capacity.md) ·
-[Threat model](THREAT-MODEL.md).
-
 <a id="ing-15"></a>
 ### ING-15 — Large-document end-to-end resource acceptance
 
@@ -502,6 +478,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 
 | ID | Disposition | Implemented outcome and evidence |
 |---|---|---|
+| <a id="src-2"></a>SRC-2 | `closed` | Bounded source admission/snapshots, isolated paired parser JVM, typed budgets/rejection, durable retry and outage recovery. Clean `f661de51` / archive `d8120a01…154e4` passed source/CI/security, full five-document delivery/payload checks, live Windows SMB and real privileged install/upgrade/forced-failure rollback. Scope is the measured finite profile and engineering candidate; final-version/rebuilt archives and other targets require their own applicable gates. [Configuration](guides/configuration.md#source-reading), [rejection/recovery](dev/ingestion.md#parser-outage-and-rejection), [qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Pending export work compares per-artifact canonical/covered revisions; timestamps control cadence only. Lost-hint/interleaved-write regressions and the clean `f661de51` archive delivered all five workload documents with final 6/1/1/6/6 coverage. [Cadence](dev/artifact-export.md#cadence-and-retention), [dated qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Declarative done/failed retention and delete/archive ports; obsolete partition retention removed. [Retention](dev/ingestion.md) |
 | <a id="ing-2"></a>ING-2 | `out-of-scope` | Tail/offset/rotation mode excluded for discrete documents. A future streaming source needs a new source-mode contract, not a dormant promise. [Processing](dev/processing.md) |
