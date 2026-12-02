@@ -7,8 +7,10 @@
 Published to Central and GitHub Packages on 2026-10-24. The original GitHub
 consumer passed. The original Central CI consumer failed despite the workflow's
 green conclusion; corrected local Central consumers passed with unchanged signed
-bytes. PR 19 integrated the routing/pipefail fixes. A protected CI recovery run
-remains pending as [TOOL-8](../../docs/KNOWN-ISSUES.md).
+bytes. PR 19 integrated the routing/pipefail fixes. Protected recovery
+[46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+passed both repository consumers on 2026-12-02, closing
+[TOOL-8](../../docs/KNOWN-ISSUES.md#tool-8).
 
 ## Immutable identity
 
@@ -67,6 +69,43 @@ Recover only with validation run `40087127800`, the original tag/deployment and
 signed files. Skip rebuild/signing and reuse matching bytes. Do not overwrite
 this coordinate or substitute another source commit to repair qualification.
 
+## Protected CI recovery 2026-12-02
+
+[Run 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+completed successfully after owner approval of `LIBRARY PUBLISHING`. Workflow
+source was `41dbf55bba3d280c800a1b3fea18f43851f506f3` on `release-0.3.0`;
+library source remains `68679dd18ed251b71c4c0f4480b440a270dc1e71`. Admission
+downloaded the original signed bundle from validation `40087127800`. Build and
+signing were skipped; the original tag and Central deployment above were reused.
+Central reported that it already contained the exact bundle. Both repository
+steps checked the signed files against the bundle. Downloaded recovery files
+match all 20 original repository files plus `identity.json` byte for byte.
+
+Separate cold Central and GitHub consumers passed the packaged API example and
+closed-input recipe, default and application-BOM dependency graphs, incompatible
+Spring/unavailable Boot negatives, missing-target rejection and an unfiltered
+alternate-repository control. Each consumer verified the four primary hashes
+above and `library-target` origin. These are harness assertions reported in the
+actual logs; temporary Maven caches are not retained as independent artifacts.
+No other Boot baseline or deployed second service was qualified.
+
+Artifact `repository-consumers` (`15587661534`) contains both actual logs and
+`qualification.json`. Its coordinate, library commit, identity digest and
+repository URLs match this release; both retained log digests were recomputed:
+
+| File | SHA-256 |
+|---|---|
+| `central.log` | `a4d92fd46cef5f7bf1e234302a8daf457eeef51462dfd90850be1ad43ebae471` |
+| `github.log` | `c31e14d3b8b2245bdeca265211dd16352668bdf3bfcffcc6f54d429d822974e2` |
+| `qualification.json` | `6327137db4b0def32ad760959e6ff37e7dc4e2206cbdd5373580772e10c1fe83` |
+
+Recovery artifacts `signed-library` (`15585939315`), `central-deployment`
+(`15586716947`) and `repository-consumers` expire `2027-03-02T08:56:01Z`.
+Local copies, job logs, dispatch parameters and the comparison receipt are kept
+in `.dev/state/tool-8-2026-12-02/`. The original failure and local recovery remain
+historical evidence; this protected run closes TOOL-8 independently of them.
+It does not renew current application source, security or target qualification.
+
 ## Retained evidence and historical gates
 
 Signed files, manifests, dispatch/workflow provenance, original consumer logs
@@ -119,4 +158,4 @@ the historical probe was not rerun as current qualification.
 
 Product/library versions remain lockstep. No other Boot baseline, second deployed
 service, generic live reload or complete value/binding model is qualified.
-Open protected CI recovery is tracked independently of publication success.
+Protected CI recovery is recorded separately from the original publication.

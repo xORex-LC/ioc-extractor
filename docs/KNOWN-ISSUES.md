@@ -239,22 +239,6 @@ addressing the cause, and passing the complete suite without retries. A green
 rerun alone is insufficient. See [offline tests](../tools/tests/library-publication-test.py)
 and [retained release evidence](../.github/release-notes/ioc-events-spring-0.3.0-rc.1.md#packaged-consumers-and-retained-evidence).
 
-<a id="tool-8"></a>
-### TOOL-8 — Configuration Central consumer lacks protected CI requalification
-
-**Qualification · owner: publication tooling.** `ioc-config-spring-boot:0.3.0-rc.1`
-is published in both repositories. Run `40088095516` passed GitHub consumption,
-but its Central routing failure was concealed by `tee`. Corrected local Central
-consumption passed; routing/pipefail fixes are integrated. No later protected
-recovery result is recorded; the Actions run-list review on 2026-11-07 found no
-publication run newer than 2026-10-25.
-
-Close with protected recovery using original validation `40087127800`, the same
-tag, signed bytes and deployment `90e22519-418d-4b74-ac5a-cadcc3d2c559`, with no
-rebuild/resign. Review actual logs, hashes and origins from both CI consumers.
-Local success does not close it. See [component record](../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md)
-and [consumer](../tools/fixtures/configuration-consumer/README.md).
-
 <a id="tool-9"></a>
 ### TOOL-9 — Activate independent library versions in Maven and CI
 
@@ -506,6 +490,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 
 | ID | Disposition | Implemented outcome and evidence |
 |---|---|---|
+| <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: protected [recovery 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) reused the original configuration RC tag, signed files, validation `40087127800` and Central deployment, with build/signing skipped and owner environment approval. Both cold repository consumers passed API/recipe, dependency and routing checks; actual log/receipt hashes, four primary hashes/origins and original/recovered bundle equality were reviewed. The original Central failure hidden by `tee` and corrected local recovery remain separate historical evidence. [Component record](../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
 | <a id="src-2"></a>SRC-2 | `closed` | Bounded source admission/snapshots, isolated paired parser JVM, typed budgets/rejection, durable retry and outage recovery. Clean `f661de51` / archive `d8120a01…154e4` passed source/CI/security, full five-document delivery/payload checks, live Windows SMB and real privileged install/upgrade/forced-failure rollback. Scope is the measured finite profile and engineering candidate; final-version/rebuilt archives and other targets require their own applicable gates. [Configuration](guides/configuration.md#source-reading), [rejection/recovery](dev/ingestion.md#parser-outage-and-rejection), [qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Pending export work compares per-artifact canonical/covered revisions; timestamps control cadence only. Lost-hint/interleaved-write regressions and the clean `f661de51` archive delivered all five workload documents with final 6/1/1/6/6 coverage. [Cadence](dev/artifact-export.md#cadence-and-retention), [dated qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Declarative done/failed retention and delete/archive ports; obsolete partition retention removed. [Retention](dev/ingestion.md) |

@@ -35,7 +35,9 @@ for bundle and repository options. No live collector service is started.
 
 The publication tool supplies the guide sources; running this fixture without
 that preparation is unsupported. Protected CI recovery for the published config
-release remains TOOL-8; a local consumer does not close that separate follow-up.
+release passed both repositories on 2026-12-02, closing TOOL-8. The
+[component record](../../../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02)
+retains the original failure separately from the reviewed CI logs and receipt.
 
 ## Source map and ownership
 

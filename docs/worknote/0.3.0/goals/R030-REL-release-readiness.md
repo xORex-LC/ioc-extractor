@@ -32,8 +32,9 @@ SEC-LOG-1, actual repository controls, остальные findings и final qual
 
 До release checks определить application-only либо changed-library scope:
 TOOL-6 нужен до следующего library release, TOOL-9 — до первого independently
-versioned release. TOOL-8 protected CI recovery остаётся незакрытой qualification:
-нужен её результат либо явное принятое изменение scope. TOOL-7 остаётся
+versioned release. TOOL-8 закрыт protected recovery `46845953175` от 2026-12-02:
+оба repository consumers прошли на исходных signed files, логи/хеши/origins
+и receipt рассмотрены; rebuild/resign пропущены. TOOL-7 остаётся
 unexplained fixture finding и требует owner disposition. Local/старый pass
 не становится protected evidence. Все исходные RC immutable.
 

@@ -252,9 +252,12 @@ URLs under a restrictive target filter. The shell also concealed the failure
 behind `tee`, so that workflow's green status is not Central qualification.
 A local recovery consumer passed on 2026-10-24 with corrected routing, the same
 signed bundle and empty caches. The workflow now propagates pipeline failures;
-PR 19 integrated these tooling corrections into `release-0.3.0`. A protected CI
-recovery run remains pending as [TOOL-8](../KNOWN-ISSUES.md). The original failed
-log is retained. Its
+PR 19 integrated these tooling corrections into `release-0.3.0`. Protected recovery
+[46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+passed both cold repository consumers on 2026-12-02 with the original signed
+files and build/signing skipped, closing [TOOL-8](../KNOWN-ISSUES.md#tool-8).
+The original failed log and the new logs, hashes and receipt remain distinct in
+the [component record](../../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). Its
 [consumer guide](libraries/config-spring-boot.md) supplies the released dependency
 and the [restricted-context recipe](libraries/config-spring-boot-check.md) qualifies
 service-owned binding and validation. This evidence covers that version and the

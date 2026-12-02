@@ -45,8 +45,11 @@ reactor parent/placeholders, sources/Javadoc разрешаются, project-own
 
 ## Оставшиеся границы и принятые отсрочки
 
-- Configuration `TOOL-8`: corrected local Central consumer не заменяет отдельную
-  protected CI requalification; исходный failed consumer остаётся в record.
+- Configuration `TOOL-8` закрыт 2026-12-02: protected recovery
+  [46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+  прошёл Central/GitHub consumers на исходных signed files без rebuild/resign.
+  Реальные логи/хеши/origins и receipt рассмотрены; исходный failed consumer
+  остаётся отдельно в component record. Это не новый application/security pass.
 - `TOOL-6/9`: ADR 0048 принял independent library versions и exact events family,
   но Maven/CI пока используют shared source version. Автоматизированное API
   comparison и активация новой versioning scheme остаются отдельными задачами в

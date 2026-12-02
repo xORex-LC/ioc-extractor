@@ -248,23 +248,6 @@ public/protected API с выпущенной версией: удаление н
 недостаточно. См. [offline-тесты](../../tools/tests/library-publication-test.py)
 и [свидетельства релиза](../../.github/release-notes/ioc-events-spring-0.3.0-rc.1.md#packaged-consumers-and-retained-evidence).
 
-<a id="tool-8"></a>
-### TOOL-8 — Нет защищённой CI-переквалификации Central configuration consumer
-
-**Qualification · владелец: publication tooling.** `ioc-config-spring-boot:0.3.0-rc.1`
-опубликован в обоих репозиториях. Запуск `40088095516` прошёл GitHub consumption,
-но ошибка Central routing была скрыта `tee`. Исправленный локальный consumer
-Central прошёл; routing/pipefail fixes интегрированы. Более позднего protected
-recovery result не записано; просмотр списка Actions 2026-11-07 не нашёл
-publication run после 2026-10-25.
-
-Закрытие: protected recovery с исходной validation `40087127800`, теми же тегом,
-подписанными файлами и deployment `90e22519-418d-4b74-ac5a-cadcc3d2c559`, без
-пересборки/переподписи. Рассмотреть реальные логи, хеши и источники обоих
-CI consumers. Локальный успех пункт не закрывает.
-См. [запись компонента](../../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md)
-и [consumer](../../tools/fixtures/configuration-consumer/README.md).
-
 <a id="tool-9"></a>
 ### TOOL-9 — Активация независимых версий в Maven и CI
 
@@ -519,6 +502,7 @@ pilots и рассмотренной политики. Differential analysis р�
 
 | ID | Решение | Выполненный результат и свидетельства |
 |---|---|---|
+| <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: защищённое [восстановление 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) использовало исходные тег configuration RC, подписанные файлы, validation `40087127800` и Central deployment; сборка/подпись пропущены, среда подтверждена владельцем. Оба потребителя с пустыми кешами прошли API/рецепт, зависимости и маршруты; рассмотрены реальные хеши логов/receipt, четыре основных хеша/origins и совпадение исходного/recovered комплектов. Исходный отказ Central, скрытый `tee`, и исправленное локальное восстановление сохраняются отдельно как история. [Запись компонента](../../.github/release-notes/ru/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
 | <a id="src-2"></a>SRC-2 | `closed` | Ограниченный приём/снапшоты, отдельная парная JVM парсера, типизированные бюджеты/отклонение, долговечные повторы и восстановление после паузы. Чистый `f661de51` / архив `d8120a01…154e4` прошёл исходники/CI/security, полную доставку пяти документов и проверку содержимого, живой Windows SMB и настоящие root install/upgrade/откат после отказа. Объём ограничен измеренным конечным профилем и инженерным кандидатом; итоговый/пересобранный архив и другие targets требуют собственных применимых гейтов. [Конфигурация](../guides/ru/configuration.md), [отказ/восстановление](../dev/ru/ingestion.md), [квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Ожидающий экспорт сравнивает канонические/покрытые ревизии каждого артефакта; время управляет только расписанием. Регрессии без события при записи во время среза и чистый архив `f661de51` доставили пять документов с итоговым покрытием 6/1/1/6/6. [Расписание](../dev/ru/artifact-export.md#расписание-и-retention), [датированная квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Декларативная retention done/failed, delete/archive ports; устаревшая partition retention удалена. [retention](../dev/ru/ingestion.md) |
