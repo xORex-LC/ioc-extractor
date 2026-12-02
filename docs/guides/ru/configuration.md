@@ -195,7 +195,7 @@ Dataframe database — канонический источник бизнес-д
 | `ioc.processing.workspace.maximum-field-bytes` | `65536` | Максимальный размер поля в UTF-8. |
 | `ioc.processing.workspace.workspace-bytes` | `2147483648` | Дисковая квота снимка источника, БД и журнала одного запуска. |
 | `ioc.processing.workspace.total-disk-bytes` | `8589934592` | Общая квота каталога, включая удерживаемые данные. |
-| `ioc.processing.workspace.batch-rows` | `128` | Максимум строк группы добавления между commit и проверками квоты (1..4096). |
+| `ioc.processing.workspace.batch-rows` | `1024` | Максимум строк группы добавления между commit (1..4096). Дисковые квоты проверяются независимо каждые 128 candidate rows и при commit/seal. |
 | `ioc.processing.workspace.retention` | `24h` | Просроченные неактивные данные удаляются при следующем допуске; активные аренды защищены. |
 
 

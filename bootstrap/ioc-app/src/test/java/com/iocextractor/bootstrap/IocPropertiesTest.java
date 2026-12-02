@@ -60,6 +60,7 @@ class IocPropertiesTest {
         assertThat(properties.pipeline().failurePolicy()).isEqualTo(PipelineFailurePolicy.FAIL_FAST);
         assertThat(properties.pipeline().maxDiagnosticsPerRun()).isEqualTo(10_000);
         assertThat(properties.ingestion().detect().useWatchService()).isFalse();
+        assertThat(properties.processing().workspace().batchRows()).isEqualTo(1024);
     }
 
     @Test

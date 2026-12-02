@@ -186,7 +186,7 @@ heap, parser allocations or native memory. See the
 | `ioc.processing.workspace.maximum-field-bytes` | `65536` | Maximum UTF-8 field size. |
 | `ioc.processing.workspace.workspace-bytes` | `2147483648` | Per-invocation source/database/journal disk quota. |
 | `ioc.processing.workspace.total-disk-bytes` | `8589934592` | Root-wide disk admission quota, including retained pins. |
-| `ioc.processing.workspace.batch-rows` | `128` | Maximum append group between commits/quota checks (1..4096). |
+| `ioc.processing.workspace.batch-rows` | `1024` | Maximum append group between commits (1..4096). Disk quotas are checked independently every 128 candidate rows and at commit/seal. |
 | `ioc.processing.workspace.retention` | `24h` | Expired inactive pins are pruned on the next admission; live leases are protected. |
 
 Budgets must be consistent: the field limit cannot exceed the row limit, the

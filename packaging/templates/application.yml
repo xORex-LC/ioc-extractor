@@ -67,7 +67,7 @@ ioc:
       maximum-field-bytes: 65536
       workspace-bytes: 2147483648
       total-disk-bytes: 8589934592
-      batch-rows: 128
+      batch-rows: 1024
       retention: 24h
     document-plan: original-document
     plans:

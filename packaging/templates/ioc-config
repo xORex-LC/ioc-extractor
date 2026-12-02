@@ -69,7 +69,8 @@ stage_candidate() {
 
 health_ready() {
   # The CLI reads the aggregate status even when a nested component is UP.
-  "${PREFIX}/bin/ioc" health --host 127.0.0.1 --port "${SERVER_PORT}" --timeout 2 \
+  # Lifecycle counts can require cold-page reads on the supported bulk profile.
+  "${PREFIX}/bin/ioc" health --host 127.0.0.1 --port "${SERVER_PORT}" --timeout 10 \
     >/dev/null 2>&1
 }
 

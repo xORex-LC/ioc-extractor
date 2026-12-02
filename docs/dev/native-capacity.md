@@ -65,6 +65,11 @@ can occur while the host still has free disk. These checks are not a filesystem
 quota or a preallocation guarantee. UTF-8 field/row expansion, source text and
 candidate occurrences matter even when reduction produces few final keys.
 
+Private append transactions default to 1024 rows. Candidate disk checks remain
+independent at 128-row intervals and at commit/seal boundaries, including open
+SQLite journal bytes. Increasing this batch does not split canonical artifact
+transactions or weaken the shared/per-workspace disk allowance.
+
 The document path streams decoded/refanged text and ordered occurrences through
 disk-backed cursors. HTML prunes completed subtrees and DOCX uses SAX, but an
 oversized HTML repair region still fails before promotion. Bootstrap also uses
@@ -106,6 +111,11 @@ The contributor is DOWN for stopped/blocked dispatch or inspection failure.
 Queue growth, quota pressure or long control delay alone need not change UP.
 Use the [sizing guide](../guides/bulk-resource-sizing.md#observe-the-run) to assess
 them over a declared interval. Health is not a per-document completion receipt.
+The aggregate health also invokes lifecycle counts over active/history tables.
+After file-cache reclaim these can exceed a one-second HTTP deadline. Bulk
+monitoring allows ten seconds for the aggregate and samples capacity separately.
+A slow aggregate request is recorded and investigated independently of payload
+completion. See the sizing guide for the accepted finite-burst resource profile.
 
 ## Historical lifecycle-load calibration
 
