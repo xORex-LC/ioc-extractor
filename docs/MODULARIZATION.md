@@ -60,8 +60,8 @@ business responsibility need not introduce another Maven module.
 | [adapter-events-spring](../adapters/adapter-events-spring/README.md) † | Explicit Spring control-event publication; same-version events core, Spring Context and SLF4J. Service owns dispatch configuration and recovery |
 | [adapter-regex-re2j](../adapters/adapter-regex-re2j/README.md) | Domain pattern-engine implementations; RE2/J and JDK regex fallback |
 | [adapter-psl](../adapters/adapter-psl/README.md) | Host classification; Guava Public Suffix List |
-| [source-parser-protocol](../adapters/source-parser-protocol/README.md) | Private JDK-only IPC contract |
-| [adapter-source-process](../adapters/adapter-source-process/README.md) | SourceReader backed by a supervised parser JVM |
+| [source-parser-protocol](../adapters/source-parser-protocol/README.md) | Private, JDK-only framed IPC shared by the same-build parent adapter and worker |
+| [adapter-source-process](../adapters/adapter-source-process/README.md) | Parent-side SourceReader adapter; owns child supervision and installation-wide parser admission |
 | [adapter-source-tika](../adapters/adapter-source-tika/README.md) | Document text extraction; Tika parser family |
 | [adapter-csv](../adapters/adapter-csv/README.md) | Strict CSV import, artifact preparation/projection and slice output; Commons CSV |
 | [adapter-processing-camel](../adapters/adapter-processing-camel/README.md) | Bounded execution of required local processing plans; Camel, without canonical commit authority |
@@ -80,7 +80,7 @@ dependencies; they do not justify putting those dependencies into the core.
 
 | Project/directory | Responsibility |
 |---|---|
-| [ioc-parser-worker](../bootstrap/ioc-parser-worker/README.md) | Private parser executable and worker composition |
+| [ioc-parser-worker](../bootstrap/ioc-parser-worker/README.md) | Private Tika/parser-protocol composition root; separate executable paired with the application |
 | [ioc-app](../bootstrap/ioc-app/README.md) | Product composition root, typed configuration/preflight, runtime lifecycle, health and runnable Boot JAR |
 | [coverage-report](../build-support/coverage-report/README.md) | Build-only JaCoCo aggregation and integrity over production scopes |
 | [spotbugs-report](../build-support/spotbugs-report/README.md) | Build-only raw/filtered SpotBugs aggregate and exact reviewed-finding gate |

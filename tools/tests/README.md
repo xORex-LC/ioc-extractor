@@ -10,6 +10,7 @@ evidence. Temporary work is owned by the test and cleaned on exit.
 |---|---|
 | [tools-contract-test.sh](tools-contract-test.sh) | Workspace/path refusal, synthetic fixture determinism, ECS queries, context receipts, submission, read-only DB inspection, syntax/help and Make/workflow wiring |
 | [library-publication-test.py](library-publication-test.py) | Bundle/POM/archive admission, hashes/origins, signing, conflict/partial-publication recovery, events core handoff, guide extraction and workflow protections |
+| [library-api-test.py](library-api-test.py) | Real Roseau controls using Java 21 fixtures for compatible implementation, removed method, source-only SPI break and missing baseline, plus a pinned hash check |
 
 Run from the repository root:
 
@@ -21,7 +22,7 @@ make library-publication-test
 `lint-shell` runs ShellCheck and both packaging and tools shell suites. It does
 not execute the Python publication suite; regular CI invokes that separately.
 Direct shell execution is `tools/tests/tools-contract-test.sh`. Requirements are
-GNU/Linux shell/Git/Java/Maven-wrapper tooling and Python 3/GnuPG for publication
+GNU/Linux shell/Git/Java/Maven-wrapper tooling and Python 3.11+/GnuPG for publication
 contracts. See [developer tooling](../dev/README.md) and the
 [CI map](../ci/README.md) for setup and owning gates.
 
@@ -43,7 +44,18 @@ No daemon, systemd activation, real SMB operation or load workload is started.
 ## What the publication suite proves
 
 Publication tests use temporary bundles, mocked remote/Maven calls and disposable
-GnuPG keys. Real temporary-key signing exercises subprocess/cleanup behavior;
+GnuPG keys. Fixture and release signer share operation diagnostics and checked
+agent-stop commands. Nonzero exits/timeouts report bounded stderr, elapsed time,
+versions and allowlisted context; stdout and complete stdin/known secret values
+are omitted or masked. Synthetic regressions cover timeout/spawn/probe failures,
+cleanup failure alone or alongside an unchanged primary exception, private-home
+removal, unsigned metadata on cleanup failure and safe CLI rendering. Real
+temporary-key signing exercises all admitted components. A successful stop
+command is checked; the tests do not independently inspect process termination.
+The historical unexplained failure remains [TOOL-7](../../docs/KNOWN-ISSUES.md#tool-7).
+The dated recheck and hardening evidence are retained in
+[release evidence](../../.github/release-evidence/0.3.0.md#tool-7-recheck-2026-12-02).
+These are offline tooling checks;
 network publication, production credentials and the release signing identity are
 not used. Archive/POM checks reject coupling, changed bytes, missing artifacts,
 wrong selectors and symlink/path escapes before effectful work.

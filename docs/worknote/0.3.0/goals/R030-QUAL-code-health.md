@@ -10,12 +10,25 @@ language: "ru"
 
 # R030-QUAL — Аудит качества кода
 
+## Принятое изменение scope — 2026-12-02
+
+По решению владельца оставшееся полное модульное ревью перенесено из 0.3.0
+в один из будущих патчевых релизов, без назначения номера. Основание, риск,
+владельцы и условия возврата — [QUAL-REVIEW-1](../../../KNOWN-ISSUES.md#qual-review-1).
+Из 29 функциональных JAR шесть сохраняют прежний зачёт, 23 имеют `deferred`,
+включая `source-parser-protocol`, `adapter-source-process` и `ioc-parser-worker`.
+Детальные критерии ниже сохраняют будущий intake, а не новый gate полного
+аудита перед 0.3.0. Фактические исправления, поддерживаемая совместимость,
+регрессионные тесты, действующие quality/security/boundary checks и финальная
+source/binary/target квалификация остаются обязательными. Ранее выполненное
+зачитывается в своём исходном scope; перенос не означает успешного review.
+
 ## Результат и состояние
 
 Согласованный production inventory должен пройти конечный review по поведению,
 инвариантам, ресурсам/concurrency, cohesion, dependency/API boundaries и
 дублируемым знаниям. Модульные cells [матрицы](../status-matrix.md) остаются
-открытыми за исключением шести библиотек: их полный scoped review зачтён
+отложенными за исключением шести библиотек: их полный scoped review зачтён
 2026-11-17 после сверки исходников с release sources и текущих tests/boundaries.
 [Основания и границы зачёта](../../../../.github/release-evidence/ru/0.3.0.md#module-hardening-reconciliation-2026-11-17).
 Историческое analyzer triage не закрывает полный review остальных модулей.
@@ -25,7 +38,7 @@ language: "ru"
 [build quality](../../../dev/build-quality.md). Результаты исходного triage —
 [release evidence](../../../../.github/release-evidence/0.3.0.md#build-and-test-adoption).
 
-## Порядок оставшейся работы
+## Порядок после выбора патчевого scope
 
 Для модуля определить supported behavior, critical risks и ownership; прочитать
 owning README/capability/ADR и сверить существующие tests. Findings получают
@@ -39,7 +52,8 @@ refactoring, bug fix получает regression test. Structural и behavioral 
 refactoring исключены из 0.3.0; причины, owners и условия возврата постоянно
 сохранены в [ARCH-6](../../../KNOWN-ISSUES.md#arch-6) и
 [CODE-6](../../../KNOWN-ISSUES.md#code-6). Существующие implementations не
-объявляются исправленными, а module review и final qualification сохраняются.
+объявляются исправленными. Полное module review теперь перенесено отдельным
+решением 2026-12-02; final qualification сохраняется.
 `QUAL-REGEX-1` закрыт `TEST-REGEX-03` и behavioral/composition tests;
 `QUAL-CSV-1` закрыт актуальным description `adapter-csv/pom.xml`. Эти задачи не
 возвращаются в очередь как отсутствующая реализация.
@@ -157,13 +171,14 @@ CPD-05/09/10/13/15, PMD-08/09/12/13/18/20/21/22 и ARCH-LOG-1 сохраняют
 framework-free draft, SQL history transitions, enums и compatibility constructors
 не объединяются только ради меньшего отчёта.
 
-### Закрытие scope
+### Закрытие будущего review scope
 
 Весь согласованный inventory рассмотрен; каждый finding имеет disposition;
 `fix-now` выполнены либо явно изменён scope. Critical duplicated knowledge
 имеет authoritative owner или rationale, changes подтверждены meaningful tests,
 а docs/matrix обновлены. Отложенный 2026-11-18 structural refactoring не входит
-в обязательные изменения 0.3.0; review/disposition и applicable gates остаются.
+в обязательные изменения 0.3.0. Оставшееся полное review/disposition также
+перенесено 2026-12-02; применимые проверки реальных изменений сохраняются.
 Для duplicate review сопоставляются occurrences,
 knowledge/semantics, lifecycle, reason to change, divergence risk и минимальная
 boundary; visibility/API/dependency impact проверяется до extraction.

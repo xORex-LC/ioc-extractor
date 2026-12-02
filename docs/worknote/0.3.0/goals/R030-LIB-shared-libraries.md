@@ -45,19 +45,28 @@ reactor parent/placeholders, sources/Javadoc разрешаются, project-own
 
 ## Оставшиеся границы и принятые отсрочки
 
-- Configuration `TOOL-8`: corrected local Central consumer не заменяет отдельную
-  protected CI requalification; исходный failed consumer остаётся в record.
-- `TOOL-6/9`: ADR 0048 принял independent library versions и exact events family,
-  но Maven/CI пока используют shared source version. Автоматизированное API
-  comparison и активация новой versioning scheme остаются отдельными задачами в
-  [KNOWN-ISSUES](../../../KNOWN-ISSUES.md).
+- Configuration `TOOL-8` закрыт 2026-12-02: protected recovery
+  [46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+  прошёл Central/GitHub consumers на исходных signed files без rebuild/resign.
+  Реальные логи/хеши/origins и receipt рассмотрены; исходный failed consumer
+  остаётся отдельно в component record. Это не новый application/security pass.
+- `TOOL-6`: Roseau сравнивает шесть публикационных JAR с выпущенными RC.
+  Локальные сравнения и контрольные сценарии прошли. Для квалификации нужен
+  запуск библиотечного CI на GitHub с отчётами всех шести модулей.
+  [Запись TOOL-6](../../../KNOWN-ISSUES.md#tool-6).
+- `TOOL-9`: ADR 0048 принял independent library versions и exact events family.
+  Maven/CI пока используют shared source version.
 - Applicability для кандидата: TOOL-6 требуется перед следующим library release,
   TOOL-9 — перед первым independently versioned release. Application-only выпуск
   не разрешает автоматически вводить новые automation gates или перепубликовывать
   исходные RC; выбрать component scope и сохранить соответствующий disposition.
 - `TOOL-7`: unexplained временный signing-key fixture failure остаётся отдельным
   publication-tooling finding; зелёный повтор без root-cause/disposition его не
-  закрывает. Факты и acceptance сохранены в KNOWN-ISSUES.
+  закрывает. Перепроверка 2026-12-02: 231 тест/6 real signing scenarios прошли,
+  исходный отказ не повторился. Затем общая GPG-обвязка fixture/signer исправила
+  timeout stderr и agent cleanup/CLI с регрессиями; 246 тестов прошли без retries.
+  Статус partial: остаётся разбор исторической причины либо явный owner
+  disposition неизвестного остаточного риска. Факты и acceptance — KNOWN-ISSUES.
 - Второй развёрнутый service — отдельная qualification; публикация и consumer
   fixture не доказывают его operational acceptance.
 - ETL остаётся внутренним. Diagnostics/logging bridges, error root, correlation,

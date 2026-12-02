@@ -76,8 +76,9 @@ require waiting for a second deployed service.
 4. Cover supported positive, failure, boundary and recovery behavior. A defect
    gets a regression test. Review source and binary compatibility against the
    chosen published baseline, plus behavior that signatures cannot express.
-   Automated API comparison is still open as TOOL-6; passing existing consumers
-   is not a complete compatibility comparison.
+   The [Roseau check](../library-publication.md#library-api-check) compares
+   the prepared JAR with the pinned published baseline. Keep the tests for
+   observable behavior and dependency mediation.
 5. Update meaningful public Javadoc, the module reference and both language
    guides in the same change. Keep runnable blocks aligned. State differences
    from the published release; do not describe a development-only method as
@@ -159,7 +160,7 @@ instead of reporting it as completed.
   and [packaging checks](../../../tools/ci/library-publication.py): actual
   implementation. They currently enforce the shared version.
 - [Library catalog](README.md): supported tools and their ownership boundaries.
-- [KNOWN-ISSUES](../../KNOWN-ISSUES.md): TOOL-6 compatibility automation and
+- [KNOWN-ISSUES](../../KNOWN-ISSUES.md): TOOL-6 rollout and
   TOOL-9 independent-version implementation.
 
 Update both language versions when ownership, compatibility, development or

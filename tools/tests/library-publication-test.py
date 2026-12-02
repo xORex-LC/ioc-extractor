@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline contract tests for immutable publication and recovery decisions."""
 import importlib.util
+import io
 import json
 import os
 import runpy
@@ -9,6 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 import textwrap
+import traceback
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -36,26 +38,147 @@ def consumer_pom(component, version):
 
 
 def fixture_gpg(env, *args, data=None):
-    """Retain a disposable-key failure's stderr without exposing stdin or exported key bytes."""
-    result = subprocess.run(['gpg', '--batch', '--pinentry-mode', 'loopback', '--passphrase-fd', '0', *args],
-                            input=data or b'test-passphrase', capture_output=True, timeout=30, env=env)
-    if result.returncode:
-        raise AssertionError('temporary GPG fixture failed (' + str(result.returncode) + ') during '
-                             + args[0] + ': ' + result.stderr.decode(errors='replace'))
-    return result.stdout
+    """Use the signer's failure diagnostics with a shorter disposable-key deadline."""
+    return PUB.gpg_command(env, args[0], ['gpg', '--batch', '--pinentry-mode', 'loopback',
+                           '--passphrase-fd', '0', *args],
+                           data=data if data is not None else b'test-passphrase', timeout=30).stdout
 
 
 class GpgFixtureTest(unittest.TestCase):
     def test_failure_retains_stderr_but_never_input_or_exported_private_key(self):
         failure = subprocess.CompletedProcess([], 2, stdout=b'private-key-material', stderr=b'agent unavailable')
         with patch.object(subprocess, 'run', return_value=failure):
-            with self.assertRaisesRegex(AssertionError, 'agent unavailable') as raised:
+            with self.assertRaisesRegex(PUB.GpgCommandError, 'agent unavailable') as raised:
                 fixture_gpg({}, '--export-secret-keys', data=b'private-passphrase')
         self.assertNotIn('private-key-material', str(raised.exception))
         self.assertNotIn('private-passphrase', str(raised.exception))
 
+    def test_timeout_reports_partial_stderr_context_and_versions_without_private_output(self):
+        failure = subprocess.TimeoutExpired(['gpg'], 30, output=b'private-output',
+                                            stderr=b'agent timed out: private-passphrase')
+        version = subprocess.CompletedProcess([], 0, stdout=b'gpg (GnuPG) 2.4.4\n', stderr=b'')
+        env, passphrase = {'GNUPGHOME': '/private/test-home'}, b'private-passphrase'
+        with patch.object(subprocess, 'run', side_effect=[failure, version, version, version]) as run:
+            try:
+                fixture_gpg(env, '--export-secret-keys', data=passphrase)
+            except PUB.GpgCommandError as error:
+                report = json.loads(str(error).split(': ', 1)[1])
+                visible = ''.join(traceback.format_exception(error))
+            else:
+                self.fail('GPG timeout was accepted')
+        self.assertEqual(report['outcome'], 'timeout')
+        self.assertEqual(report['operation'], '--export-secret-keys')
+        self.assertEqual(report['timeout_seconds'], 30)
+        self.assertGreaterEqual(report['elapsed_seconds'], 0)
+        self.assertEqual(report['versions'], dict.fromkeys(('gpg', 'gpg-agent', 'gpgconf'), '2.4.4'))
+        self.assertTrue(report['python'])
+        self.assertTrue(report['platform'])
+        self.assertTrue(report['private_home_configured'])
+        self.assertEqual(report['stderr'], 'agent timed out: [REDACTED]')
+        for secret in ('private-output', 'private-passphrase', '/private/test-home'):
+            self.assertNotIn(secret, visible)
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual([call.args[0] for call in run.call_args_list[1:]],
+                         [[program, '--version'] for program in ('gpg', 'gpg-agent', 'gpgconf')])
+
+    def test_diagnostic_probe_failure_preserves_exit_code_and_bounded_masked_stderr(self):
+        failure = subprocess.CompletedProcess([], 2, stdout=b'private-output',
+                                              stderr=b'agent unavailable private-token ' + b'x' * 5000)
+        for unavailable in (FileNotFoundError(), subprocess.TimeoutExpired(['gpg'], 2)):
+            with self.subTest(diagnostic=type(unavailable).__name__), \
+                    patch.object(subprocess, 'run', side_effect=[failure, unavailable, unavailable, unavailable]), \
+                    self.assertRaises(PUB.GpgCommandError) as raised:
+                fixture_gpg({'GITHUB_TOKEN': 'private-token'}, '--quick-generate-key')
+            report = json.loads(str(raised.exception).split(': ', 1)[1])
+            self.assertEqual(report['outcome'], 'exit:2')
+            self.assertEqual(set(report['versions'].values()), {'unavailable'})
+            self.assertTrue(report['stderr_truncated'])
+            self.assertEqual(len(report['stderr']), 4096)
+            self.assertIn('agent unavailable [REDACTED]', report['stderr'])
+            self.assertNotIn('private-token', str(raised.exception))
+            self.assertNotIn('private-output', str(raised.exception))
+
+    def test_missing_gpg_is_reported_without_echoing_spawn_error(self):
+        with patch.object(subprocess, 'run', side_effect=FileNotFoundError('sensitive-path')), \
+                self.assertRaisesRegex(PUB.GpgCommandError, 'spawn:FileNotFoundError') as raised:
+            fixture_gpg({}, '--quick-generate-key')
+        self.assertNotIn('sensitive-path', str(raised.exception))
+
+    def test_success_returns_output_without_diagnostic_probes(self):
+        result = subprocess.CompletedProcess([], 0, stdout=b'private-export', stderr=b'')
+        with patch.object(subprocess, 'run', return_value=result) as run:
+            self.assertEqual(fixture_gpg({}, '--export-secret-keys'), b'private-export')
+        self.assertEqual(run.call_count, 1)
+
+    def test_cleanup_failure_alone_fails_and_removes_private_home(self):
+        for outcome in ('exit', 'timeout'):
+            failure = (subprocess.CompletedProcess([], 2, stdout=b'', stderr=b'cleanup refused')
+                       if outcome == 'exit' else subprocess.TimeoutExpired(['gpgconf'], 10, stderr=b'cleanup stalled'))
+            version = subprocess.CompletedProcess([], 0, stdout=b'GnuPG 2.4.4', stderr=b'')
+            with self.subTest(outcome=outcome), \
+                    patch.object(subprocess, 'run', side_effect=[failure, version, version, version]) as run, \
+                    self.assertRaises(PUB.GpgCommandError) as raised:
+                with PUB.gpg_home('ioc-test-cleanup-') as env:
+                    home = Path(env['GNUPGHOME'])
+                    self.assertTrue(home.is_dir())
+            self.assertFalse(home.exists())
+            self.assertIn('stop-agent', str(raised.exception))
+            self.assertIn('cleanup refused' if outcome == 'exit' else 'cleanup stalled', str(raised.exception))
+            self.assertEqual(run.call_args_list[0].args[0], ['gpgconf', '--kill', 'gpg-agent'])
+            self.assertEqual(run.call_args_list[0].kwargs['timeout'], 10)
+            self.assertEqual(run.call_count, 4)
+
+    def test_cleanup_keeps_primary_identity_and_adds_visible_secondary_diagnostics(self):
+        for primary in (ValueError('primary failure'), KeyboardInterrupt()):
+            for failure in (subprocess.CompletedProcess([], 2, stdout=b'', stderr=b'cleanup refused'),
+                            subprocess.TimeoutExpired(['gpgconf'], 10, stderr=b'cleanup stalled')):
+                version = subprocess.CompletedProcess([], 0, stdout=b'GnuPG 2.4.4', stderr=b'')
+                with self.subTest(primary=type(primary).__name__, cleanup=type(failure).__name__), \
+                        patch.object(subprocess, 'run', side_effect=[failure, version, version, version]), \
+                        self.assertRaises(type(primary)) as raised:
+                    with PUB.gpg_home('ioc-test-primary-') as env:
+                        home = Path(env['GNUPGHOME'])
+                        raise primary
+                self.assertIs(raised.exception, primary)
+                visible = ''.join(traceback.format_exception(raised.exception))
+                self.assertIn('GPG cleanup failure', visible)
+                self.assertIn('cleanup refused' if isinstance(failure, subprocess.CompletedProcess)
+                              else 'cleanup stalled', visible)
+                self.assertFalse(home.exists())
+
+    def test_private_home_filters_signing_secrets_and_checks_successful_cleanup(self):
+        with patch.dict(os.environ, GPG_PRIVATE_KEY='private-key', GPG_PASSPHRASE='private-passphrase',
+                        MAVEN_CENTRAL_PASSWORD='private-token'), \
+                patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
+            with PUB.gpg_home('ioc-test-success-') as env:
+                home = Path(env['GNUPGHOME'])
+                self.assertFalse(any(key.startswith(('GPG_', 'MAVEN_CENTRAL_')) for key in env))
+            self.assertFalse(home.exists())
+        self.assertEqual(run.call_count, 1)
+
+    def test_cli_retains_cleanup_note_without_exposing_raw_subprocess_output(self):
+        primary = subprocess.CalledProcessError(2, ['private-command'], output=b'private-output',
+                                                stderr=b'private-stderr')
+        primary.add_note('GPG cleanup failure: safe cleanup diagnostic')
+        primary.add_note('unrelated private note')
+        with patch.object(sys, 'stderr', new_callable=io.StringIO) as stderr:
+            PUB.report_failure(primary)
+        self.assertEqual(stderr.getvalue(), 'library-publication: CalledProcessError\n'
+                         'GPG cleanup failure: safe cleanup diagnostic\n')
+
+    def test_cli_reports_owned_gpg_diagnostic(self):
+        with patch.object(sys, 'stderr', new_callable=io.StringIO) as stderr:
+            PUB.report_failure(PUB.GpgCommandError('safe GPG diagnostic'))
+        self.assertEqual(stderr.getvalue(), 'library-publication: safe GPG diagnostic\n')
+
 
 class VersionContractTest(unittest.TestCase):
+    def test_older_python_is_rejected_before_publication_work(self):
+        with patch.object(sys, 'version_info', (3, 10)), \
+                self.assertRaisesRegex(SystemExit, 'Python 3.11 or newer'):
+            runpy.run_path(str(Path(__file__).parents[1] / 'ci/library-publication.py'),
+                           run_name='unsupported_python_probe')
+
     def test_admitted_release_and_development_versions(self):
         for version in ('0.0.0', '0.3.0', '1.20.300', '0.3.0-rc.1', '1.2.3-rc.12'):
             with self.subTest(version=version):
@@ -394,6 +517,17 @@ class PublicationTest(BundleContract, unittest.TestCase):
         PUB.write_identity(self.bundle, metadata)
         with self.assertRaisesRegex(ValueError, 'clean source'):
             PUB.sign(self.bundle)
+
+    def test_signing_cleanup_failure_does_not_mark_the_bundle_signed(self):
+        def command(env, operation, args, **kwargs):
+            if operation == 'stop-agent':
+                raise PUB.GpgCommandError('synthetic cleanup refused')
+            return subprocess.CompletedProcess(args, 0, stdout='fpr:::::::::' + PUB.FINGERPRINT + ':\n')
+        with patch.dict(os.environ, GPG_PRIVATE_KEY='synthetic-key', GPG_PASSPHRASE='synthetic-passphrase'), \
+                patch.object(PUB, 'gpg_command', side_effect=command), \
+                self.assertRaisesRegex(PUB.GpgCommandError, 'cleanup refused'):
+            PUB.sign(self.bundle)
+        self.assertFalse(json.loads((self.bundle / 'identity.json').read_text())['signed'])
 
     def test_remote_conflict_aborts_before_any_upload(self):
         self.signed()

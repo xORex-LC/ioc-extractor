@@ -205,55 +205,51 @@ See [import operations](guides/dataframe-import.md) and [ADR 0025](ADR/0025-mana
 <a id="tool-6"></a>
 ### TOOL-6 — Automated compatibility comparison of published APIs
 
-**Open · owner: library API/Maven/CI.** Current consumers do not compare the entire
-public/protected API with a released baseline; removing an unused method can pass
-CI and break another service. The scope now includes all six admitted libraries,
-not only concurrency/diagnostics. Activate before their next release, especially
-when APIs change; behavioral review/tests remain separate from source/binary comparison.
+**Qualification · owner: library API/Maven/CI.** [ADR 0050](ADR/0050-library-api-compatibility.md)
+adopts Roseau for all six admitted libraries. The tool compares exact prepared
+JARs with their pinned published baselines and reports source and binary breaks.
+The CI and fresh-publication workflows reject breaking changes and incomplete
+comparisons. The offline Maven gate is independent. Local comparisons with
+0.3.0-rc.1 and positive and negative controls passed.
 
-Completion requires:
+Record the first hosted library CI run with all six reports before marking the
+integration qualified. For the next library release, retain the comparison for
+the exact bundle used by signing. Review intentional breaks under the
+[version policy](RELEASE-PROCESS.md#reusable-library-versions) and retain migration
+notes. The gate currently has no accepted exceptions.
 
-- Explicit published baseline, checked API surface, reproducible command and
-  source/binary compatibility report for each admitted component.
-- CI/release integration that fails on unexpected incompatibility or unavailable
-  baseline; fetching it must not add required network to offline `make verify`.
-- Regressions detecting removed/changed methods even when current consumers do
-  not call them, and accepting a compatible internal change.
-- Reviewed intentional breaks following [version policy](RELEASE-PROCESS.md#reusable-library-versions),
-  including minor/migration notes in 0.x. Do not silently update a baseline to pass.
-  POM/CI versions remain shared until TOOL-9; events retain exact family equality.
-
-[japicmp](https://github.com/siom79/japicmp) is a candidate, not an adopted gate.
-See [development](guides/libraries/development.md) and [publication](guides/library-publication.md).
+See the [local command](guides/library-publication.md#library-api-check)
+and [tool contract](../tools/ci/README.md#library-api-compatibility).
 
 <a id="tool-7"></a>
-### TOOL-7 — Unexplained temporary GPG-key fixture failure
+### TOOL-7 — Unexplained historical temporary GPG-key failure
 
-**Open · owner: publication tooling.** During E4 on 2026-10-25, the logging signing
-fixture's `--quick-generate-key` returned 2 and its stderr was lost. The fixture
-now retains safe stderr; separate generation and later full suites passed, but
-the original cause is unknown. No automatic retry was introduced.
+**Partial · owner: publication tooling.** During E4 on 2026-10-25, the logging signing
+fixture's `--quick-generate-key` returned 2 and its stderr was lost. The retained
+176-test failure confirms the operation and exit code, not the cause. The helper
+now reports stderr for nonzero exits and tests omission of stdin/private stdout.
 
-Close by capturing stderr/GnuPG version/conditions on reproduction, finding and
-addressing the cause, and passing the complete suite without retries. A green
-rerun alone is insufficient. See [offline tests](../tools/tests/library-publication-test.py)
-and [retained release evidence](../.github/release-notes/ioc-events-spring-0.3.0-rc.1.md#packaged-consumers-and-retained-evidence).
+Rechecked 2026-12-02 at `1093ffe2`: the unchanged offline suite passed all 231
+tests in 28.789s, including six real disposable-key signing scenarios, on WSL2,
+Python 3.12.3 and GnuPG 2.4.4/libgcrypt 1.10.3. No retry or exclusion was used;
+the original generation failure did not recur. This does not establish its cause
+or show a defect in published signatures.
 
-<a id="tool-8"></a>
-### TOOL-8 — Configuration Central consumer lacks protected CI requalification
+The diagnostic/cleanup gaps found by failure injection were subsequently fixed:
+fixture and release signer share bounded operation reports and checked agent
+cleanup. Timeout stderr, operation/outcome, elapsed time, tool versions and
+allowlisted context are retained without stdout/complete stdin or known secrets.
+Cleanup failure alone fails; alongside a primary failure it adds a visible note
+without replacing that exception. Regressions cover both paths and CLI rendering;
+real disposable-key signing remains in the full offline suite. No retry or release
+artifact change was introduced. See the dated evidence for final counts/hashes.
 
-**Qualification · owner: publication tooling.** `ioc-config-spring-boot:0.3.0-rc.1`
-is published in both repositories. Run `40088095516` passed GitHub consumption,
-but its Central routing failure was concealed by `tee`. Corrected local Central
-consumption passed; routing/pipefail fixes are integrated. No later protected
-recovery result is recorded; the Actions run-list review on 2026-11-07 found no
-publication run newer than 2026-10-25.
+Remaining work is the historical cause, not the now-fixed diagnostic gaps.
+Keep the historical cause open until reproduced and addressed; any alternative
+residual-risk disposition requires an explicit owner decision. A green rerun
+alone is insufficient. See [offline tests](../tools/tests/library-publication-test.py)
+and the [dated recheck](../.github/release-evidence/0.3.0.md#tool-7-recheck-2026-12-02).
 
-Close with protected recovery using original validation `40087127800`, the same
-tag, signed bytes and deployment `90e22519-418d-4b74-ac5a-cadcc3d2c559`, with no
-rebuild/resign. Review actual logs, hashes and origins from both CI consumers.
-Local success does not close it. See [component record](../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md)
-and [consumer](../tools/fixtures/configuration-consumer/README.md).
 
 <a id="tool-9"></a>
 ### TOOL-9 — Activate independent library versions in Maven and CI
@@ -342,6 +338,34 @@ dependency rule and service-owned policies when activating a proposal.
 | <a id="tool-3"></a>TOOL-3 | `partial`: seeded fixtures, isolated runtime, smoke and dedicated lifecycle/import/aggregate load tools exist; no single generic performance report contract | Need for comparable oneshot measurements: input/unique/committed counts, diagnostics, elapsed/memory and binary/config identity. Keep harness behavior and load acceptance separate | Developer tooling; [tools](../tools/dev/README.md) |
 | <a id="tool-4"></a>TOOL-4 | `deferred`: external suites still require operator-provided fixtures; centralized capability/provisioning/evidence control is absent | Before another integration family or required external CI status; meet the acceptance contract below | Integration/test infrastructure; [external tests](TESTING.md#external-and-slow-evidence) |
 | <a id="tool-5"></a>TOOL-5 | `deferred`: PIT pilot is intentionally domain-only; no reviewed adoption matrix for other production scopes | Dedicated test-quality work or a demonstrated critical assertion gap; meet the acceptance contract below | Test quality/module owners; [mutation pilot](TESTING.md#diagnostic-pilots) |
+
+<a id="qual-review-1"></a>
+### QUAL-REVIEW-1 — Complete the remaining module reviews in a patch release
+
+**Deferred by the maintainer on 2026-12-02 · owner: maintainer and module owners.**
+The remaining full QUAL/RETIRE/ARCH/TEST module reviews are excluded from 0.3.0
+and will be selected for one of the later patch releases; no patch number is
+assigned. The inventory is 29 functional JAR modules: six have previously
+credited scoped reviews, while 23 retain deferred review work. Those 23 include
+the new private `source-parser-protocol`, `adapter-source-process` and
+`ioc-parser-worker` modules. Their complete module-documentation audits are
+also deferred; current reference maps and READMEs remain maintained.
+
+The impact is incomplete comprehensive review evidence, not 23 demonstrated
+defects. Preserve prior source, tests, findings and accepted limitations for
+credit when review resumes. This decision does not waive regression tests for
+actual changes, enforced analyzer/coverage/boundary checks, security disposition,
+known release blockers, or final source/binary/target qualification. It does not
+authorize removing supported compatibility or migration/history surfaces.
+Existing ARCH-6/CODE-6 implementation deferrals retain their own boundaries.
+
+Return when the maintainer selects the patch scope. Reconcile the then-current
+POM/README/code/test inventory with retained evidence, review the remaining
+behavior/resource/concurrency/API/dependency/retirement risks, and give every
+finding an owner and fix/accepted/deferred/not-applicable disposition. Close
+each reviewed scope with named evidence and applicable checks; a green build
+or deferred status alone is not review completion.
+See the [module map](MODULARIZATION.md) and [testing policy](TESTING.md).
 
 <a id="arch-5"></a>
 ### ARCH-5 — Review internal ETL contracts before external reuse
@@ -478,6 +502,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 
 | ID | Disposition | Implemented outcome and evidence |
 |---|---|---|
+| <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: protected [recovery 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) reused the original configuration RC tag, signed files, validation `40087127800` and Central deployment, with build/signing skipped and owner environment approval. Both cold repository consumers passed API/recipe, dependency and routing checks; actual log/receipt hashes, four primary hashes/origins and original/recovered bundle equality were reviewed. The original Central failure hidden by `tee` and corrected local recovery remain separate historical evidence. [Component record](../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
 | <a id="src-2"></a>SRC-2 | `closed` | Bounded source admission/snapshots, isolated paired parser JVM, typed budgets/rejection, durable retry and outage recovery. Clean `f661de51` / archive `d8120a01…154e4` passed source/CI/security, full five-document delivery/payload checks, live Windows SMB and real privileged install/upgrade/forced-failure rollback. Scope is the measured finite profile and engineering candidate; final-version/rebuilt archives and other targets require their own applicable gates. [Configuration](guides/configuration.md#source-reading), [rejection/recovery](dev/ingestion.md#parser-outage-and-rejection), [qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Pending export work compares per-artifact canonical/covered revisions; timestamps control cadence only. Lost-hint/interleaved-write regressions and the clean `f661de51` archive delivered all five workload documents with final 6/1/1/6/6 coverage. [Cadence](dev/artifact-export.md#cadence-and-retention), [dated qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Declarative done/failed retention and delete/archive ports; obsolete partition retention removed. [Retention](dev/ingestion.md) |

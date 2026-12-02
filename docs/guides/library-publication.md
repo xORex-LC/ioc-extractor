@@ -252,9 +252,12 @@ URLs under a restrictive target filter. The shell also concealed the failure
 behind `tee`, so that workflow's green status is not Central qualification.
 A local recovery consumer passed on 2026-10-24 with corrected routing, the same
 signed bundle and empty caches. The workflow now propagates pipeline failures;
-PR 19 integrated these tooling corrections into `release-0.3.0`. A protected CI
-recovery run remains pending as [TOOL-8](../KNOWN-ISSUES.md). The original failed
-log is retained. Its
+PR 19 integrated these tooling corrections into `release-0.3.0`. Protected recovery
+[46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+passed both cold repository consumers on 2026-12-02 with the original signed
+files and build/signing skipped, closing [TOOL-8](../KNOWN-ISSUES.md#tool-8).
+The original failed log and the new logs, hashes and receipt remain distinct in
+the [component record](../../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). Its
 [consumer guide](libraries/config-spring-boot.md) supplies the released dependency
 and the [restricted-context recipe](libraries/config-spring-boot-check.md) qualifies
 service-owned binding and validation. This evidence covers that version and the
@@ -318,7 +321,7 @@ existing component versions, signed bundles and tags.
 
 ## Local packaging qualification
 
-Use a complete JDK 21 (including `javadoc`), Python 3, GnuPG 2, the Maven wrapper and
+Use a complete JDK 21 (including `javadoc`), Python 3.11+, GnuPG 2, the Maven wrapper and
 network access for build tools and the empty-cache consumer:
 
 ```sh
@@ -422,7 +425,42 @@ empty global settings; it imports no developer mirrors or repositories. Proxy
 credentials, if present, remain in the temporary directory and are removed with
 it. A network or plugin-download failure is not a passing consumer result.
 
+<a id="library-api-check"></a>
+
+## Check Java API compatibility
+
+After preparing a publication bundle, run the source and binary comparison.
+For example, to check a prepared concurrency bundle:
+
+```bash
+tools/dev/bootstrap.sh roseau
+make library-api LIBRARY_COMPONENT=concurrency LIBRARY_BUNDLE=.dev/library-bundle
+```
+
+Set `LIBRARY_API_REPORT` to a fresh directory for a repeat run. For
+`events-spring`, also supply the matching core with
+`LIBRARY_DEPENDENCY_BUNDLE`. Open the HTML report for the findings and
+`receipt.json` for the precise input versions and result. The command needs
+Maven Central access to resolve the baseline and classpaths. CI checks the
+six libraries and the release build checks its exact bundle before signing.
+See the [tool reference](../../tools/ci/README.md#library-api-compatibility).
+
+Review a reported break against the affected callers or implementors and the
+[version policy](../RELEASE-PROCESS.md#reusable-library-versions). Keep the
+original report for review. The current gate requires that all findings
+be resolved before a build passes. Intentional changes require a separate
+reviewed disposition and migration notes before a mechanism to accept them
+can be enabled.
+
 ## Account and workflow setup
+
+Signing failures report the operation, exit code or timeout, elapsed time,
+GnuPG versions and bounded stderr. Captured stdout is omitted and complete stdin/
+known secrets are masked; this is not general redaction of arbitrary text.
+Agent-stop failure also fails the command; if signing already failed, cleanup
+is reported as a secondary note without replacing the primary error. No automatic
+retry is performed. Keep failed partial unsigned outputs separate from original
+signed recovery bundles; only the latter qualify for immutable recovery.
 
 The owner supplies the verified `io.github.xorex-lc` Central namespace and the
 GitHub Environment **`LIBRARY PUBLISHING`**. Store these environment secrets:

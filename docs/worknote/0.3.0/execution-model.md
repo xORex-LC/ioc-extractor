@@ -35,10 +35,12 @@ language: "ru"
 
 1. Сверить незакрытые cells и intake с текущим кодом/контрактами; не открывать
    заново уже устранённые regex/POM/dependency findings.
-2. Завершить оставшийся module review/dispositions с зачётом прежнего evidence
-   от platform/core к adapters/bootstrap. Реализация ARCH-6/CODE-6 исключена
-   решением 2026-11-18; OPS-10/12/15 — решением 2026-11-17. Конкретные новые
-   gaps получают отдельный disposition, не обязательный общий refactoring.
+2. Учесть [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1): полное ревью
+   оставшихся 23 module scopes перенесено владельцем 2026-12-02 в патчевый
+   релиз без номера. Шесть прежних зачётов и результаты выполненных fixes
+   сохраняются. Реализация ARCH-6/CODE-6 отдельно исключена 2026-11-18;
+   OPS-10/12/15 — 2026-11-17. Новые критичные findings и проверки изменений/
+   кандидата остаются обязательствами своих owners, а не deferred module audit.
 3. Закрыть SEC и применимые publication/tooling obligations; DOC baseline уже
    verified, обновляются только affected contracts/notes. TOOL-6 относится к
    следующему library release, TOOL-9 — к независимому versioning; определить

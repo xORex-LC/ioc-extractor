@@ -10,11 +10,24 @@ language: "ru"
 
 # R030-ARCH — Границы модулей и организация пакетов
 
+## Принятое изменение scope — 2026-12-02
+
+По решению владельца оставшееся полное модульное ревью перенесено из 0.3.0
+в один из будущих патчевых релизов, без назначения номера. Основание, риск,
+владельцы и условия возврата — [QUAL-REVIEW-1](../../../KNOWN-ISSUES.md#qual-review-1).
+Из 29 функциональных JAR шесть сохраняют прежний зачёт, 23 имеют `deferred`,
+включая `source-parser-protocol`, `adapter-source-process` и `ioc-parser-worker`.
+Детальные критерии ниже сохраняют будущий intake, а не новый gate полного
+аудита перед 0.3.0. Фактические исправления, поддерживаемая совместимость,
+регрессионные тесты, действующие quality/security/boundary checks и финальная
+source/binary/target квалификация остаются обязательными. Ранее выполненное
+зачитывается в своём исходном scope; перенос не означает успешного review.
+
 ## Результат и состояние
 
 Каждый модуль должен иметь проверенную ответственность, карту пакетов и
 обоснованные зависимости; принятые проверяемые границы защищены автоматически.
-Модульные cells в [матрице](../status-matrix.md) остаются открытыми: обновление
+Модульные cells в [матрице](../status-matrix.md) отложены по решению выше: обновление
 общих документов и публикация библиотек сами по себе их не закрывают.
 Шесть библиотечных cells зачтены 2026-11-17 по unchanged implementation,
 предыдущему scoped review и проверке текущих boundaries/tests;
@@ -24,7 +37,7 @@ language: "ru"
 [MODULARIZATION](../../../MODULARIZATION.md), [BOUNDARIES](../../../BOUNDARIES.md)
 и [CONVENTIONS](../../../CONVENTIONS.md).
 
-## Оставшаяся работа 0.3.0
+## Отложенная работа по модульному ревью
 
 1. Сверить фактическую карту пакетов, ownership, public/internal surface,
    dependency direction и cycles в оставшихся module scopes.
@@ -55,7 +68,7 @@ relocation нужны compatibility characterization, минимальная vis
 проверка Spring/resource/reflection FQCN и соответствующие lifecycle/recovery
 и analyzer gates. Model identity и algorithms не меняются попутно с moves.
 
-## Критерии закрытия 0.3.0 и граница
+## Критерии будущего полного ревью и граница
 
 Согласованный оставшийся scope review рассмотрен; responsibility/dependencies/
 visibility и отклонения имеют owner/disposition, применимые boundaries защищены
