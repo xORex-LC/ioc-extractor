@@ -30,11 +30,14 @@ distribution; one successful batch cannot establish p95/p99 latency.
 
 ## Reference resource envelope
 
-The supported finite bulk profile uses the following application budget on a
-nominal four-vCPU / eight-GiB host. Qualification covers a five-document burst,
-each containing one million IOC occurrences, including one million distinct
-indicators in TXT and duplicate-heavy CSV, HTML, TXT and DOCX. It does not
-establish a sustained arrival rate or a latency guarantee. The smaller
+The supported finite bulk profile uses the following application budget.
+Qualification covers a five-document burst, each containing one million IOC
+occurrences, including one million distinct indicators in TXT and duplicate-heavy
+CSV, HTML, TXT and DOCX. The measured WSL2 host had 12 logical CPUs and about
+15.48 GiB RAM; the service was limited to four CPU equivalents and six GiB.
+This qualifies the service budget on that host, not an actual eight-GiB host,
+a sustained arrival rate or a latency guarantee. Leave capacity for the OS and
+other processes and account for tighter ancestor limits. The smaller
 installation resource limits remain unchanged.
 
 | Resource | Reference |
@@ -227,8 +230,17 @@ limit and host headroom, require zero OOM events and verify terminal delivery,
 payload contents and both databases after the run. Inspect `memory.stat` before
 raising the heap or cgroup limit. File-backed cache can dominate the charge.
 
+Ordinary JDBC health checks connection availability and policy metadata; it
+does not execute a whole-database `quick_check`. Run integrity diagnostics
+explicitly as described in [daemon operations](daemon-operations.md#backup-and-recovery).
+The earlier full-scan contributor exceeded even ten seconds under this workload;
+those failed requests are not qualified as healthy by increasing the timeout.
+
 Use a ten-second request timeout for aggregate HTTP health on this profile.
 The installed `ioc-config apply` helper uses the same per-request allowance.
+It retains 40 attempts with one-second intervals, so an unresponsive endpoint
+can delay a failed apply and its rollback longer than the former two-second
+allowance. Ten seconds is not the whole operation's deadline.
 The lifecycle contributor counts active/history rows and can read millions of
 records after cache reclaim. A one-second request timeout is too short to
 diagnose service failure on that workload. Sample `dataProcessingCapacity`

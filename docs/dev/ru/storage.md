@@ -10,6 +10,14 @@
 
 ## Поток выполнения
 
+Storage health сообщает доступность соединения, `user_version`, включение
+foreign keys и политику WAL. Он не выполняет SQLite `quick_check` при каждом
+запросе, не сканирует бизнес-таблицы и не подтверждает целостность БД. Bootstrap
+преобразует метаданные адаптера в Actuator; lifecycle/admission и ёмкость
+остаются отдельными компонентами. Диагностика целостности SQLite выполняется
+явно оператором и при квалификации развёртывания на согласованном состоянии;
+см. [эксплуатацию демона](../../guides/ru/daemon-operations.md#резервное-копирование-и-восстановление).
+
 ```text
 owned document workspace / sealed import workspace
   -> validate prepared rows and final keys

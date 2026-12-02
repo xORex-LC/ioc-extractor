@@ -204,6 +204,12 @@ import чтение status/health может упасть на pending head бе
 (`OPS-10` в [известных проблемах](../../KNOWN-ISSUES.md)); это сбой наблюдения,
 а не доказательство отката или исчезновения поступления.
 
+`jdbcStorage` и `dataframeStorage` проверяют доступность соединения, сообщаемую
+версию схемы, включение foreign keys и режим WAL. Они не сканируют всю БД и
+больше не возвращают поле `quickCheck`. Здоровое соединение не подтверждает
+целостность данных; для неё нужны явные проверки из раздела
+[резервного копирования](#резервное-копирование-и-восстановление).
+
 ## Логи и диагностика
 
 С поставляемым профилем `daemon` структурированный ECS JSON записывается в
@@ -294,6 +300,39 @@ slices и recovery inputs должны сохраниться вместе с le
 Сверяйте upgrade/rollback compatibility с [deployment guide](deployment.md);
 одна копия DB directory не образует полноценную точку rollback. Проверьте
 согласованный restore на отдельном host, прежде чем считать recovery проверенным.
+
+Проверяйте целостность явно на согласованной резервной копии или изолированном
+восстановлении, предварительно подтвердив согласованность состояния. Это
+отдельная от обычного health операция, которая может прочитать всю БД.
+Стандартный модуль SQLite в Python позволяет проверить оба настроенных пути
+БД с сохранёнными sidecar-файлами:
+
+```bash
+python3 - /path/to/consistent-backup/var/db/ioc-service.db \
+  /path/to/consistent-backup/var/db/ioc-dataframe.db <<'PYTHON'
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
+
+failed = False
+for value in sys.argv[1:]:
+    path = Path(value).resolve(strict=True)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        quick_ok = db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+        foreign_keys_ok = db.execute("PRAGMA foreign_key_check").fetchone() is None
+    healthy = quick_ok and foreign_keys_ok
+    print(f"{path.name}: {'ok' if healthy else 'failed'}")
+    failed = failed or not healthy
+raise SystemExit(int(failed))
+PYTHON
+```
+
+`ok` относится к указанной проверке, а не доказывает все инварианты приложения.
+SQLite `quick_check` не заменяет более глубокий `integrity_check`; нарушения
+foreign keys требуют отдельной проверки. См.
+[описание PRAGMA в SQLite](https://www.sqlite.org/pragma.html#pragma_quick_check).
+Сохраняйте эти результаты при квалификации установки, обновления и отката.
 
 ## Регулярная проверка
 

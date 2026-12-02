@@ -193,6 +193,12 @@ response bodies for diagnosis; its exit code alone does not validate JSON health
 its details expose queue age/bytes, phase counts and writer/workspace pressure.
 `UP` does not certify a capacity budget or successful processing of every source.
 
+`jdbcStorage` and `dataframeStorage` check connection availability, the reported
+schema version, foreign-key enforcement and WAL mode. They do not run a full
+database integrity scan and no longer return a `quickCheck` detail. A healthy
+connection does not certify stored data; use the explicit checks in
+[backup and recovery](#backup-and-recovery) for that purpose.
+
 An optional sync component can be `UNKNOWN` before its first observation or
 `DEGRADED` during recovery/backlog. Inspect individual components instead of
 interpreting aggregate status as proof of local readiness. The deployment gate
@@ -287,6 +293,38 @@ use a separately qualified SQLite backup procedure for an online backup.
 Generated mutable CSV projections can be rebuilt, whereas pinned immutable slices
 and recovery inputs must survive with their ledgers. Do not mix database files
 or journals from different backup instants.
+
+Run integrity diagnostics explicitly on the coordinated backup or isolated
+restore, after confirming the state is consistent. They are separate from
+ordinary health and may read the entire database. With Python's standard SQLite
+module, check both configured database paths (including any retained sidecars):
+
+```bash
+python3 - /path/to/consistent-backup/var/db/ioc-service.db \
+  /path/to/consistent-backup/var/db/ioc-dataframe.db <<'PYTHON'
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
+
+failed = False
+for value in sys.argv[1:]:
+    path = Path(value).resolve(strict=True)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        quick_ok = db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+        foreign_keys_ok = db.execute("PRAGMA foreign_key_check").fetchone() is None
+    healthy = quick_ok and foreign_keys_ok
+    print(f"{path.name}: {'ok' if healthy else 'failed'}")
+    failed = failed or not healthy
+raise SystemExit(int(failed))
+PYTHON
+```
+
+An `ok` result is the named check's result, not a proof of every application
+invariant. SQLite `quick_check` does not replace the deeper `integrity_check`,
+and foreign-key violations need their separate check. See the
+[SQLite PRAGMA reference](https://www.sqlite.org/pragma.html#pragma_quick_check).
+Retain these results with install, upgrade and rollback qualification.
 
 Follow the [deployment guide](deployment.md) for upgrade/rollback compatibility;
 a copied DB directory alone is not a complete rollback point. Test the coordinated
