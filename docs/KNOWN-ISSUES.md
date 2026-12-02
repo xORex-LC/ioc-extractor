@@ -64,7 +64,7 @@ preserves existing typed receipts during upgrade. See [storage](dev/storage.md#n
 <a id="exp-7"></a>
 ### EXP-7 — Export can miss a revision committed during slice creation
 
-**Open · owner: daemon export scheduling.** A canonical write can advance an
+**Fix implemented; target qualification pending · owner: daemon export scheduling.** A canonical write can advance an
 artifact revision after an export reads its snapshot and before that export
 records completion. The scheduler compares the latest canonical change time
 with the latest export checkpoint time. A later checkpoint can make the
@@ -75,6 +75,14 @@ The 2026-12-01 stand run `12-B` completed ingestion and successfully published
 an SMB slice that covered `ioc_aggregate` revision 1. SQLite already held
 revision 2. A slice covering revision 2 did not appear during the 55-second
 observation window. Both benchmark builds used the same scheduler logic.
+
+The clean `d60ec8c3` candidate reproduced the race on 2026-12-02. All five
+documents committed, but the latest published slice covered revisions `6/5/5`
+for masks/address/aggregate while canonical storage required `6/6/6`. The lag
+remained for more than five minutes. Four covering deliveries were verified;
+the fifth was not counted as delivered. The fix compares per-artifact revision
+coverage and keeps quiet/interval timing separate; deterministic tests simulate
+a write during formation with its hint absent. Requalify the resulting archive.
 
 Close when the scheduler detects pending work by comparing each artifact's
 canonical revision with the revision covered by the profile's export progress.

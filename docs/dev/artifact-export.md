@@ -172,6 +172,19 @@ whole transaction, not one per row. TTL-only confirmation and import no-op do
 not create a new revision. A changed aggregate `name` is a public mutation;
 origin-only metadata with unchanged `name` is not.
 
+Pending work is determined per configured artifact: its canonical revision must
+exceed the revision covered by that profile's progress for the exact plan.
+Checkpoint and completion timestamps do not prove coverage. A write committed
+while a slice is forming remains pending even if its change timestamp precedes
+that slice's completion. Periodic checks recover it without a change hint.
+Missing progress or plan drift still reaches formation independently of cadence.
+
+Cadence owns timing after this coverage decision. Quiet period uses the latest
+uncovered activity; max-cap starts with the first observed pending work and is
+not postponed by newer activity. Interval cadence retains its completion-based
+spacing. Successful attempts clear local timing state; durable revision coverage
+remains the authority across restart and concurrent formation.
+
 Stopping the scheduler cancels new checks and terminates both timer and profile
 workers. Failure stopping one executor does not skip the other; later failures
 are suppressed. Executor references remain until termination is confirmed,
