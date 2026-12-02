@@ -9,7 +9,8 @@ language: "ru"
 # Матрица состояния релиза 0.3.0
 
 Консолидация 2026-11-08; модульный зачёт уточнён 2026-11-17, scope переноса
-рефакторинга — 2026-11-18. Это roadmap, не отчёт fresh gate.
+рефакторинга — 2026-11-18. Полное оставшееся модульное ревью перенесено
+2026-12-02 в патчевый scope QUAL-REVIEW-1. Это roadmap, не отчёт fresh gate.
 Правила переходов: [execution-model](execution-model.md).
 Исторические outcomes и точные identities:
 [qualification record](../../../.github/release-evidence/ru/0.3.0.md) и
@@ -22,18 +23,25 @@ language: "ru"
 | R030-BASE | verified | Исходные compatibility/runtime сравнения сохранены; менять comparison contract только явно |
 | R030-DATA | verified | TTL/import/aggregate repository/package и отдельная live activation квалифицированы; H5 breadth явно deferred в OPS-8, TOOL-10 остаётся открытым |
 | R030-BUILD | verified | Tool adoption и ratchets приняты; required statuses активированы на main/release-0.3.0 и проверены в run 34679847573; fresh candidate gate всё равно обязателен |
-| R030-TEST global controls | verified | Lifecycle, coverage, regex, waits, external shells, pilots, Codecov и standalone consumers внедрены; module cells отдельны |
+| R030-TEST global controls | verified | Lifecycle, coverage, regex, waits, external shells, pilots, Codecov и standalone consumers внедрены; полное ревью 23 module cells deferred по QUAL-REVIEW-1, проверки изменений обязательны |
 | R030-LIB | verified | Шесть 0.3.0-rc.1 библиотек опубликованы и имеют отдельные records/consumers; TOOL-8 recovery, TOOL-6 API comparison и TOOL-9 versions остаются открытыми; ETL внутренний |
-| R030-QUAL | in-progress | Зачтены шесть library scopes; 20 module reviews открыты; structural/technical refactoring отложен решением 2026-11-18 в ARCH-6/CODE-6 |
-| R030-RETIRE | in-progress | Шесть library scopes keep-supported зачтены; RETIRE-APP-11 удалён, DEP-9/10 уже устранены; остальные module surfaces требуют review |
-| R030-ARCH | in-progress | Шесть library scopes зачтены с явным ARCH-LOG-1; QUAL-BOOT-1 deferred в ARCH-6; review фактических maps/boundaries остальных 20 scopes остаётся |
+| R030-QUAL | deferred | Шесть ранее зачтённых library scopes сохранены; полное ревью остальных 23 scopes перенесено владельцем 2026-12-02 в один из патчевых релизов, без номера: [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1). Обязательные проверки изменений/кандидата сохраняются |
+| R030-RETIRE | deferred | Шесть library scopes и выполненные удаления RETIRE-APP-11/DEP-9/10 сохранены; оставшееся полное ревью 23 scopes — QUAL-REVIEW-1. Supported compatibility/history не удаляются этим решением |
+| R030-ARCH | deferred | Шесть library scopes и ARCH-LOG-1 сохранены; оставшееся полное ревью 23 scopes — QUAL-REVIEW-1. Действующие boundaries обязательны; ARCH-6/CODE-6 остаются отдельными отсрочками реализации |
 | R030-SEC | in-progress | Старый dependency repair квалифицирован отдельно; SRC-3 и repository/workflow/publication-security review ещё открыты |
 | R030-DOC | verified | Документационный baseline закрыт:196 in-scope задач verified,2 security docs исключены пользователем (N/A); последующие code/candidate изменения требуют same-change обновлений |
 | R030-REL | planned | Все обязательные prerequisites, fresh security, compatibility/performance, packaging/upgrade/rollback и final release evidence |
 
 ## Module hardening matrix
 
-`planned` означает незакрытый owning DoD, а не доказанный дефект реализации.
+Актуализировано 2026-12-02: 34 Maven-проекта = parent + 29 функциональных
+JAR + 4 report POM; 28 production JAR и один test-support TCK. Карта сверена
+с POM и [MODULARIZATION](../../MODULARIZATION.md). Шесть ранее зачтённых scopes
+сохранены; оставшиеся 23 QUAL/RETIRE/ARCH/TEST scopes — `deferred` по решению
+владельца [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1), не обязательство
+полного аудита до 0.3.0. Номер будущего патча не выбран.
+
+`deferred` означает принятый перенос незавершённого ревью, а не успешный аудит.
 2026-11-17 зачтены 24 cells шести библиотек: именованные scoped reviews,
 unchanged production/POM, проверенные test deltas, package/dependency/API и
 retirement dispositions. [Основания и границы](../../../.github/release-evidence/ru/0.3.0.md#module-hardening-reconciliation-2026-11-17).
@@ -41,36 +49,45 @@ retirement dispositions. [Основания и границы](../../../.github
 
 | Maven module | `R030-QUAL` | `R030-RETIRE` | `R030-ARCH` | `R030-TEST` | affected `R030-DOC` |
 |---|---|---|---|---|---|
-| `platform/platform-errors` | `planned` | `planned` | `planned` | `planned` | `verified` |
+| `platform/platform-errors` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
 | `platform/platform-diagnostics-api` | `verified` | `verified` | `verified` | `verified` | `verified` |
-| `platform/platform-diagnostics` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `platform/platform-etl` | `planned` | `planned` | `planned` | `planned` | `verified` |
+| `platform/platform-diagnostics` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `platform/platform-etl` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
 | `platform/platform-events` | `verified` | `verified` | `verified` | `verified` | `verified` |
 | `platform/platform-concurrency` | `verified` | `verified` | `verified` | `verified` | `verified` |
 | `platform/platform-logging-slf4j` | `verified` | `verified` | `verified` | `verified` | `verified` |
-| `platform/platform-observability` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `platform/platform-diagnostics-logging` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `core/ioc-domain` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `core/ioc-processing` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `core/ioc-application` | `planned` | `in-progress` | `planned` | `planned` | `verified` |
-| `core/ioc-application-tck` | `planned` | `planned` | `planned` | `planned` | `verified` |
+| `platform/platform-observability` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `platform/platform-diagnostics-logging` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `core/ioc-domain` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `core/ioc-processing` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `core/ioc-application` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `core/ioc-application-tck` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
 | `adapters/adapter-config-spring-boot` | `verified` | `verified` | `verified` | `verified` | `verified` |
 | `adapters/adapter-events-spring` | `verified` | `verified` | `verified` | `verified` | `verified` |
-| `adapters/adapter-regex-re2j` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-psl` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-processing-camel` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-source-tika` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-csv` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-manifest-json-jackson` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-store-jdbc` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-transport-smb` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-ingest` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `adapters/adapter-cli-picocli` | `planned` | `planned` | `planned` | `planned` | `verified` |
-| `bootstrap/ioc-app` | `planned` | `planned` | `planned` | `planned` | `verified` |
+| `adapters/adapter-regex-re2j` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-psl` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-processing-camel` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/source-parser-protocol` | `deferred` | `deferred` | `deferred` | `deferred` | `deferred` |
+| `adapters/adapter-source-process` | `deferred` | `deferred` | `deferred` | `deferred` | `deferred` |
+| `adapters/adapter-source-tika` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-csv` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-manifest-json-jackson` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-store-jdbc` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-transport-smb` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-ingest` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `adapters/adapter-cli-picocli` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+| `bootstrap/ioc-parser-worker` | `deferred` | `deferred` | `deferred` | `deferred` | `deferred` |
+| `bootstrap/ioc-app` | `deferred` | `deferred` | `deferred` | `deferred` | `verified` |
+
+Исходные 26 DOC cells сохраняют исторический `verified`. Три новых README
+добавлены в инвентарь со статусом `deferred` для полного семантического аудита;
+их текущие назначения, POM, ссылки и карта поставки сверены. Это не расширяет
+исторический DOC pass на новые модули. SRC-2 source/binary/target qualification
+зачтена отдельно и не объявляется полным модульным ревью.
 
 ## Оставшаяся очередь
 
-Сверено 2026-11-18 с goals и принятыми scope changes. Это остаток проверки/
+Сверено 2026-12-02 с принятым переносом полного модульного ревью. Это остаток проверки/
 квалификации, не список новых обязательных implementations. DOC закрыт,
 ARCH-5/6 и CODE-6 исключены из текущей implementation queue. Детальные
 findings без явного переноса ниже требуют решения о release impact; они не объявляются
@@ -78,14 +95,14 @@ findings без явного переноса ниже требуют решен
 
 | Scope / item | Owner / goal | Следующий проверяемый результат |
 |---|---|---|
-| QUAL/ARCH review и dispositions | QUAL/ARCH/TEST | Подтвердить оставшийся scope review с зачётом evidence; реализация предложенного рефакторинга, включая QUAL-BOOT-1, deferred за 0.3.0 в [ARCH-6/CODE-6](../../KNOWN-ISSUES.md#arch-6) |
+| Полное модульное ревью | QUAL/RETIRE/ARCH/TEST | Deferred в патчевый релиз по [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1): 23 scopes, включая три parser-модуля. При возврате зачесть существующие результаты; не блокирует 0.3.0 и не считается выполненным |
 | Supported/history retirement surfaces | RETIRE / owning modules | Сохранить migrations/ledger replay, engine fallback, SMB, maintenance, publish/TCK до принятого retirement; [контракт](goals/R030-RETIRE-retirement.md) |
 | Repository/workflow/publication security | SEC / repository and CI owners | Проверить фактические branch/review/status/tag/environment protections, CODEOWNERS, Actions pins/permissions/triggers, untrusted-PR isolation, credentials/secrets, suppressions/expiry и immutable provenance. Исторический activation run не доказывает текущие external settings |
 | Security: SRC-3 | SEC / dependency owners | Датированная affected-version матрица сохранена; reachability/owner disposition либо qualified remediation и fresh security evidence ещё нужны |
 | SEC-LOG-1 | SEC / observability | При отложенном аудите SECURITY-ENGINEERING сверить broad redaction statement с formatter-only structured-context contract; free message/Throwable/cause/suppressed требуют producer ownership; это не доказательство новой утечки |
 | TOOL-8 configuration qualification | LIB/SEC/REL | Зафиксировать protected recovery оригинального RC с исходными signed files/tag/deployment и фактическими Central/GitHub consumer logs; local consumer не закрывает obligation; новая публикация/rebuild исходного coordinate не разрешены |
 | Conditional library/tooling obligations | LIB/SEC/REL | Выбрать application-only либо changed-component release scope. TOOL-6 — до следующего library release; TOOL-9 — до первого independently versioned release. TOOL-7 signing-fixture failure требует owner disposition; все три не считаются реализованными и не становятся автоматически новыми app gates |
-| Operational/source dispositions | Owning capabilities / REL | ING-11/13, OUT-3, OPS-11/13/14 не получили defer 2026-11-17/18: определить fix/accepted limitation/explicit scope change по supported scenarios. OPS-10/12/15 уже deferred; не переоткрывать их implementation |
+| Operational/source dispositions | Owning capabilities / REL | ING-11/13, OUT-3, SRC-2, OPS-11/13/14 исправлены в согласованном scope; дополнительные ING-18 и EXP-7 закрыты. Сохранены ограничения старых ING-11 claims и профиль SRC-2. OPS-10/12/15 остаются отдельными deferred defects; перенос ревью не закрывает другие findings |
 | SRC-2 | Source/ingestion / REL | Чистый `f661de51`, архив `d8120a01…`: свежие локальные гейты, CI/security, archive/legacy smoke и три живых SMB fault-сценария прошли. Пять документов по 1 млн вхождений доставлены за 119.10–881.25s; полностью проверены CSV, миллион TXT/10 тыс. DOCX-значений в трёх артефактах и обе БД. EXP-7 закрыт по регрессиям и живому покрытию 6/1/1/6/6. JDBC health отделён от integrity; 15 активных запросов ≤0.657s, итог UP, OOM=0. Профиль 2 workers / batch 1024 / heap 2 GiB / cgroup 5/6 GiB / workspace 8/32 GiB принят для конечной пачки. Шаги 5–6 и SRC-2 verified для этого инженерного кандидата: root install/activation/откат после намеренного отказа на **этом же** архиве прошли, строки/ID и схемы 19/14 сохранены, quick_check/foreign_key_check успешны, unit удалён, основной PID 563 не менялся. Финальная версия/пересборка и другие targets сохраняют собственные гейты. [Квалификация](../../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51) |
 | Resource/harness/provenance gaps | DATA/REL / tooling and operators | ING-15/16 и OUT-4: complete-cycle capacity/clock/budget acceptance. TOOL-10: ожидание архива исправлено, 1 000 строк прошли полный smoke на dev-комплекте. Load имеет свои пороги. TOOL-11: status-only guard не подтверждает source-content identity local deploy. Проверить применимый путь либо явно ограничить claim допустимым disposition |
 | Final comparison and target qualification | REL / operators | Повторить согласованные representative workloads; оценить latency/memory/build/test/startup/FD/DB-output changes. Квалифицировать заявленные OS/SMB families на exact bundle; OPS-8 H5 остаётся target-specific defer, import default disabled |
@@ -93,7 +110,8 @@ findings без явного переноса ниже требуют решен
 
 Ближайший самостоятельный пакет — SEC: actual controls, SRC-3 и SEC-LOG-1,
 без переработки двух исключённых security docs. Затем свести оставшиеся
-module/known-issue/publication dispositions и выбрать candidate scope/targets;
+known-issue/publication dispositions и выбрать candidate scope/targets; полное
+модульное ревью перенесено в QUAL-REVIEW-1;
 после фиксации source/bundle выполнить comparison и финальные gates/stand checks.
 Порядок фиксирует существующие obligations, не принимает новые fixes или defer.
 
@@ -102,16 +120,15 @@ RETIRE-DEP-9 (application→platform-errors) и RETIRE-DEP-10 (CSV→commons-io)
 уже устранены. RETIRE-APP-11 удалён 2026-11-17 с README/notes и clean rebuild.
 Они не остаются кандидатами на повторное исправление.
 
-## Остаток по 20 модулям после зачёта — 2026-11-17
+## Отложенные module review scopes — сверка 2026-12-02
 
-Ниже — конкретные границы следующих срезов после сверки POM, source/test
-inventory и reading maps. Это не требование переписать каждый модуль.
-DATA, глобальные TEST/BUILD, regex и предыдущие fixes используются в исходном
-scope; полный module DoD требует ещё behavior/resource/visibility/retirement
-review. Упоминания CPD/PMD — навигация для review/disposition: реализация
-структурного рефакторинга перенесена в ARCH-6/CODE-6. Findings вне выбранного
-среза сохраняют owner/disposition из реестра; defer конкретного OPS не требует
-его повторного исправления для закрытия этой очереди.
+Ниже сохранён будущий intake для 23 scopes. Полный review перенесён в
+QUAL-REVIEW-1; это не оставшаяся обязательная работа 0.3.0. При возврате сверить
+старые строки с текущим кодом и зачесть DATA, SRC-2, regression/CI/security и
+прочие именованные результаты. Упоминания CPD/PMD — навигация для review;
+реализация structural refactoring остаётся отдельной ARCH-6/CODE-6 отсрочкой.
+Исторические незакрытые формулировки в intake не переоткрывают уже закрытые
+ING-11/13, OUT-3, SRC-2 и OPS-11/13/14. Известные риски и release gates сохраняются.
 
 | Модуль | Что уже учитывается | Недостающий проверяемый результат |
 |---|---|---|
@@ -126,17 +143,20 @@ review. Упоминания CPD/PMD — навигация для review/dispos
 | ioc-application-tck | Shared contract annotations/suites исполняются adapter consumers; вне production denominator | Проверить consumer discovery, oracle independence и поддерживаемые port obligations; отсутствие собственных suites не повод удаления |
 | adapter-regex-re2j | TEST-REGEX-03 закрыл fallback/composition; pattern parity | Проверить flags/offset/error boundaries и direct/runtime fallback consumers; RETIRE-REGEX-4 keep-supported |
 | adapter-psl | Guava boundary и registrable/subdomain tests | Проверить host normalization/invalid-input contracts и layer/API surface; dependency advisories относятся к SEC отдельно |
-| adapter-source-tika | Parser suites, independent PDF/DOCX/XLSX sentinels и boundary faults; README audit | Сверить complete writer/cause/cancellation/embedded-resource contracts; SRC-2/3 и ING-15 не закрыты corpus pass |
+| source-parser-protocol | JDK-only framing/build identity, protocol boundary tests; private same-build contract | Полный review framing/limits/UTF-16/outcomes и public/internal surface — QUAL-REVIEW-1; [README](../../../adapters/source-parser-protocol/README.md) |
+| adapter-source-process | SRC-2 process isolation, watchdog/scratch/shared slots и cleanup/recovery regression | Полный review process/stream/slot/cancellation ownership — QUAL-REVIEW-1; [README](../../../adapters/adapter-source-process/README.md) |
+| ioc-parser-worker | SRC-2 exact paired archive, typed outcomes, worker/parent-exit tests и root deployment | Полный review worker composition/dependency/protocol/shutdown surface — QUAL-REVIEW-1; [README](../../../bootstrap/ioc-parser-worker/README.md) |
+| adapter-source-tika | Parser suites, independent PDF/DOCX/XLSX sentinels и boundary faults; README audit | Сверить complete writer/cause/cancellation/embedded-resource contracts; SRC-2 закрыт своим scope; SRC-3 и ING-15 не закрываются corpus pass |
 | adapter-csv | DATA/aggregate/CSV-format checks; direct commons-io удалён | Import/export reader ownership, invalid/layout bytes и CPD-12; не выдавать CSV projection за canonical authority |
 | adapter-processing-camel | Required selected-plan routing, runtime lifecycle и budget suites | Проверить plan/admission/cancellation/partial result/resource behavior; OUT-4 остаётся отдельной workload qualification |
 | adapter-manifest-json-jackson | Manifest mapping/round-trip и export integration | Проверить independent consumer shape/unsupported versions/parse failures и port visibility; Jackson remediation — отдельный SRC-3 scope |
-| adapter-store-jdbc | DATA TCK, migration/receipt/identity/slots integration; SQL keep-history | Review authorities/transaction/resource evidence; OPS-14 требует release disposition, OPS-10/15 уже deferred; CPD/PMD refactoring — CODE-6, без обязательного package splitting |
+| adapter-store-jdbc | DATA TCK, migration/receipt/identity/slots integration; SQL keep-history | Review authorities/transaction/resource evidence; OPS-14 закрыт, OPS-10/15 уже deferred; CPD/PMD refactoring — CODE-6, без обязательного package splitting |
 | adapter-transport-smb | Encryption/change-notify/protocol suites; auth helper consolidation | Пересмотреть session/stream/cancel/lease ownership, PMD-02/12/18 и external skips; OPS-8 не выдавать за live pass |
 | adapter-ingest | ING-10 ordering/guard, file-ledger and startup tests | Hash/claim/retry/terminal paths, ING-11/13 и PMD-01; RETIRE-INGEST-1 keep-supported до support-window решения |
 | adapter-cli-picocli | Command/exit-code/JSON behavior и ранний CLI help | Review stateful command failures и stream/disclosure evidence; OPS-10 remediation deferred, CPD-02 refactoring — CODE-6 |
 | ioc-app | DATA packaged history, config/E2E/health tests, LIB integration | Review текущих collaborators/boundaries, worker shutdown и recovery evidence; QUAL-BOOT-1, assembly/package moves и предложенный CPD/PMD refactoring deferred в ARCH-6/CODE-6 |
 
-Рекомендуемый порядок: оставшиеся малые platform/core scopes → application
+Порядок после выбора патчевого scope: оставшиеся малые platform/core scopes → application
 capability slices с risk-based JDBC/ingest/sync проверками → adapters/bootstrap.
 OPS-10/12/15 остаются известными рисками, но их исправления по решению пользователя
 2026-11-17 не входят в текущую очередь 0.3.0. Наличие этих дефектов не разрешает

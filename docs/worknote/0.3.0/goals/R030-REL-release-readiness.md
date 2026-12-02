@@ -20,9 +20,12 @@ language: "ru"
 
 ## Оставшаяся работа
 
-Сверка 2026-11-18: DOC baseline и шесть библиотечных module scopes зачтены;
-у остальных 20 scopes остаётся review/disposition, не обязательная реализация
-отложенных refactorings. Принятые исключения baseline — два security docs,
+Сверка 2026-12-02: исходный DOC baseline и шесть библиотечных module scopes
+зачтены. Полное ревью остальных 23 scopes перенесено владельцем в один из
+патчевых релизов по [QUAL-REVIEW-1](../../../KNOWN-ISSUES.md#qual-review-1), без
+назначения номера. Инвентарь включает три новых parser-модуля. Этот аудит
+исключён из обязательств 0.3.0; проверки фактических изменений, security,
+известные блокеры и final source/binary/target qualification сохраняются. Принятые исключения baseline — два security docs,
 OPS-10/12/15, ARCH-6/CODE-6, target-specific H5 и multi-daemon scope — сохраняются
 в [release contract](../engineering-release.md). Они не закрывают SRC-3,
 SEC-LOG-1, actual repository controls, остальные findings и final qualification.
@@ -34,9 +37,10 @@ versioned release. TOOL-8 protected CI recovery остаётся незакры�
 unexplained fixture finding и требует owner disposition. Local/старый pass
 не становится protected evidence. Все исходные RC immutable.
 
-1. Завершить обязательные goals и module cells [матрицы](../status-matrix.md)
-   либо принять явный scope change. Закрытие глобальных BASE/BUILD/TEST/LIB
-   не заменяет QUAL/RETIRE/ARCH/DOC и оставшийся security review.
+1. Завершить применимые обязательные goals [матрицы](../status-matrix.md)
+   с принятым scope change QUAL-REVIEW-1: оставшиеся полные module reviews
+   исключены из 0.3.0 и сохраняют deferred, не verified. Закрытие глобальных
+   BASE/BUILD/TEST/LIB не заменяет фактические regression/security/candidate gates.
 2. Выбрать clean release source, version, toolchain, applicable targets и owners;
    заполнить non-regression/compatibility matrix: CLI/config, diagnostics/logging/
    health, canonical/public IDs, CSV/manifest, lifecycle/import, sync, storage и
