@@ -22,6 +22,25 @@ Rules, condition parameters, mapping and failure policy are declarative. Domain,
 application and `ioc-processing` remain framework-free. Tika/RE2/J/PSL/CSV/Camel
 live in adapters and Spring composition lives in bootstrap.
 
+The application and daemon stream document text through the same
+[process adapter](../../adapters/adapter-source-process/README.md). A private
+[worker](../../bootstrap/ioc-parser-worker/README.md) runs Tika. The parent
+accepts its text only after a terminal success frame, stream completion and
+a successful exit. On failure the workspace owns disposal of partial text. The
+private snapshot uses the original filename suffix for format hints. Recovery
+can reopen older sealed plans using their original private snapshot layout.
+[Architecture decision](../ADR/0049-isolated-document-parser.md).
+
+Tika output-amplification rejection becomes `SOURCE.DOCUMENT_ARCHIVE_REJECTED`,
+worker outcome `ARCHIVE_RATIO_LIMIT` and terminal document reason
+`ARCHIVE_COMPRESSION_RATIO`. It is deterministic for the same bytes and is
+not retried. The adapter recognizes Tika's private ratio exception through a bounded cause
+chain. Tika disables POI's separate inflate-ratio guard when loading its OOXML
+parser. Real highly compressed DOCX fixtures qualify the active Tika guard;
+Tika nesting guards are distinguished from ratio rejection.
+Parser messages, entry names and exception chains are not sent to the parent.
+The operator supplies smaller complete documents without relaxing the guard.
+
 ## Extraction, attribution and classification
 
 Refang applies ordered literal replacements, not regular expressions. A later
@@ -69,6 +88,13 @@ winning row. Sealed `RowSource`/`RowCursor` contracts are repeatable and closeab
 so preparation, reservation, mutation and receipt capture do not require a
 retained document-wide winner list. Oneshot remains synchronous. Daemon splits
 owned `prepare` and ordered `promote`; see [ingestion](ingestion.md).
+
+`ioc.processing.workspace.batch-rows` controls the transaction size for
+candidate writes in the private SQLite database. The workspace checks its
+disk budget and the preparation root budget after every 128 candidates and
+at transaction boundaries. An open transaction's rollback journal counts
+toward both budgets. Sealing also checks the budgets before promotion can
+begin.
 
 Attribution chooses the nearest preceding section marker. Ordered occurrences
 use a linear cursor (`O(N+S)`); arbitrary occurrence order uses binary search

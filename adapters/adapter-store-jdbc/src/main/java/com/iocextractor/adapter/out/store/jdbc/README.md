@@ -32,7 +32,7 @@ Java package, not separate Maven modules or new layer boundaries.
 | [SqliteUserVersionSchemaMigrator.java](SqliteUserVersionSchemaMigrator.java) | Apply explicitly cataloged versions using user_version and rollback before restoring auto-commit |
 | [JdbcSql.java](JdbcSql.java) | Shared, grammar-safe SQL construction primitives for the JDBC adapter |
 | [JdbcStorageHealth.java](JdbcStorageHealth.java) | Snapshot returned by `JdbcStorageHealthProbe`. It is intentionally a storage VO, not an Actuator type, so bootstrap remains the only web/Actuator integration point |
-| [JdbcStorageHealthProbe.java](JdbcStorageHealthProbe.java) | Connectivity, foreign keys, WAL and quick_check observation; returns a VO without Actuator |
+| [JdbcStorageHealthProbe.java](JdbcStorageHealthProbe.java) | Connection availability, foreign keys, WAL and schema-version metadata; no integrity scan or Actuator dependency |
 
 ## Canonical rows, identity, mutation and projection
 
@@ -259,14 +259,16 @@ with its ledger checkpoint. Fetch v15 scopes idempotency by source. Migration
 v17 drops unscoped fetch history and preserves scoped records. Document admission
 v16 records durable rejection
 intent and supports rejected occurrences without a content key.
-Nullable import status handling (OPS-10) and ordered-field whitespace validation
-(OPS-14) remain [open issues](../../../../../../../../../../../docs/KNOWN-ISSUES.md).
+Nullable import status handling (OPS-10) remains an
+[open issue](../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-10).
 
-`JdbcStorageHealthProbe` observes connection access, foreign keys, WAL, quick_check
-and reported user_version. It returns `JdbcStorageHealth`, not an Actuator object.
-Its healthy flag does not verify the expected migration target, every schema
-object, lifecycle clock or all application checkpoint invariants. Bootstrap maps
-that observation alongside separate readiness contributors.
+`JdbcStorageHealthProbe` observes connection access, foreign keys, WAL and
+reported user_version. It returns `JdbcStorageHealth`, not an Actuator object.
+It does not scan table contents or run `quick_check`; its healthy flag does not
+attest database integrity, the expected migration target, every schema object,
+lifecycle clock or all application checkpoint invariants. Bootstrap maps that
+observation alongside separate readiness contributors. Full integrity diagnostics
+are explicit operations on a coordinated backup or during deployment qualification.
 
 See the [test package](../../../../../../../../test/java/com/iocextractor/adapter/out/store/jdbc/README.md) for local coverage and opt-in
 limits. [Storage](../../../../../../../../../../../docs/dev/storage.md),

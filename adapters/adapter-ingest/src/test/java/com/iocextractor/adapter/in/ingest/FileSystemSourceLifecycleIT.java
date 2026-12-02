@@ -747,6 +747,41 @@ class FileSystemSourceLifecycleIT {
     }
 
     @Test
+    void fileJournalRejectsChangedReservationEvidenceAndInvalidVersionTransitions() throws Exception {
+        var fixture = new RejectionFixture();
+        var evidence = fixture.reader.read(fixture.inbox);
+        Path claim = fixture.lifecycle.prehashClaimPath(fixture.inbox, fixture.id);
+        var original = new DocumentAdmissionReservation(fixture.id, fixture.inbox, evidence, claim,
+                fixture.clock.instant());
+        var reserved = fixture.journal.reserve(original);
+
+        Path other = Files.writeString(tempDir.resolve("another.html"), "alternate data");
+        var changedPath = new DocumentAdmissionReservation(fixture.id, other, evidence, claim,
+                fixture.clock.instant());
+        var changedEvidence = new DocumentAdmissionReservation(fixture.id, fixture.inbox,
+                fixture.reader.read(other), claim, fixture.clock.instant());
+        assertThatThrownBy(() -> fixture.journal.reserve(changedPath))
+                .hasMessage("Document occurrence reservation changed on retry");
+        assertThatThrownBy(() -> fixture.journal.reserve(changedEvidence))
+                .hasMessage("Document occurrence reservation changed on retry");
+
+        var otherId = new ObservationId("unrecorded-observation");
+        var unrecorded = DocumentAdmission.reserved(new DocumentAdmissionReservation(otherId, other,
+                fixture.reader.read(other), claim, fixture.clock.instant()));
+        assertThatThrownBy(() -> fixture.journal.replace(reserved, unrecorded))
+                .hasMessage("Document admission replacement must advance one version");
+        assertThatThrownBy(() -> fixture.journal.replace(reserved, reserved))
+                .hasMessage("Document admission replacement must advance one version");
+        assertThat(fixture.journal.replace(unrecorded,
+                unrecorded.execution(unrecorded.execution(), fixture.clock.instant())))
+                .isFalse();
+        assertThat(fixture.journal.find(fixture.id)).contains(reserved);
+        assertThat(fixture.journal.find(otherId)).isEmpty();
+        assertThatThrownBy(() -> fixture.journal.findRecoverable(0))
+                .hasMessage("Document admission query limit must be positive");
+    }
+
+    @Test
     void fileJournalProtectsAnActiveCandidateAndUsesVersionForRetention() throws Exception {
         var fixture = new RejectionFixture();
         var evidence = fixture.reader.read(fixture.inbox);

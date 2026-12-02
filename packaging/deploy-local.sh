@@ -95,11 +95,7 @@ DIRTY_SUFFIX=""
 [[ "${DIRTY}" != "true" ]] || DIRTY_SUFFIX=" (dirty)"
 
 log "verifying ${COMMIT}${DIRTY_SUFFIX}"
-MAVEN_ARGS=(-B -ntp -T 1C clean verify)
-if [[ "${DIRTY}" != "true" ]]; then
-  MAVEN_ARGS+=("-Dbuild.commit=${COMMIT}")
-fi
-./mvnw "${MAVEN_ARGS[@]}"
+./mvnw -B -ntp -T 1C "-Dbuild.commit=${COMMIT}" clean verify
 
 FINAL_WORKTREE_STATUS="$(git status --porcelain --untracked-files=all)"
 [[ "${FINAL_WORKTREE_STATUS}" == "${INITIAL_WORKTREE_STATUS}" ]] \
@@ -110,17 +106,24 @@ mapfile -d '' -t JAR_CANDIDATES < <(find "${REPO_ROOT}/bootstrap/ioc-app/target"
 [[ "${#JAR_CANDIDATES[@]}" -eq 1 ]] \
   || die "clean build must produce exactly one application jar; found ${#JAR_CANDIDATES[@]}"
 JAR="${JAR_CANDIDATES[0]}"
-JAR_SHA256="$(sha256sum "${JAR}" | awk '{print $1}')"
-log "activating release ${RELEASE_ID} (${JAR_SHA256})"
+VERSION="${JAR##*/ioc-app-}"
+VERSION="${VERSION%.jar}"
+BUNDLE_DIR="$(mktemp -d)"
+trap 'rm -rf -- "${BUNDLE_DIR}"' EXIT
+DEVELOPMENT_ARGS=(--development)
+[[ "${DIRTY}" != "true" ]] || DEVELOPMENT_ARGS+=(--dirty)
+"${SCRIPT_DIR}/prepare-release-artifacts.sh" "${DEVELOPMENT_ARGS[@]}" \
+  --project-version "${VERSION}" --commit "${COMMIT}" --jar "${JAR}" \
+  --worker "${JAR%/*}/ioc-parser-worker.jar" --output-dir "${BUNDLE_DIR}"
+BUNDLE="${BUNDLE_DIR}/ioc-extractor-${VERSION}.tar.gz"
+BUNDLE_SHA256="$(sha256sum "${BUNDLE}" | awk '{print $1}')"
+log "activating release ${RELEASE_ID} (${BUNDLE_SHA256})"
 
 sudo "${SCRIPT_DIR}/deploy-local-root.sh" \
   --prefix "${PREFIX}" \
-  --jar "${JAR}" \
-  --jar-sha256 "${JAR_SHA256}" \
+  --bundle "${BUNDLE}" \
+  --bundle-sha256 "${BUNDLE_SHA256}" \
   --release-id "${RELEASE_ID}" \
-  --commit "${COMMIT}" \
-  --dirty "${DIRTY}" \
-  --built-at "${BUILT_AT}" \
   --port "${PORT}" \
   --release-retention "${RELEASE_RETENTION}" \
   --backup-retention "${BACKUP_RETENTION}" \

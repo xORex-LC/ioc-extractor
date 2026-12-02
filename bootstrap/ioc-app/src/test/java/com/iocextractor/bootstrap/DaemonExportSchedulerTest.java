@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -310,16 +311,90 @@ class DaemonExportSchedulerTest {
         AtomicInteger attempts = new AtomicInteger();
         ExportPlan plan = plan("one");
         ExportProgress current = progress(plan, plan.planHash());
-        var scheduler = scheduler(
+        var scheduler = nudgedScheduler(
                 List.of(plan), Map.of("one", neverDue()), profile -> List.of(current),
+                artifacts -> changedRevision(artifacts, START.plusSeconds(1)),
                 () -> 0, command -> {
                     attempts.incrementAndGet();
                     return completed(command.profile());
-                });
+                }, ExportNudgePolicy.disabled(), ManualExecutor::new);
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(attempts).hasValue(0);
+        } finally {
+            scheduler.stop();
+        }
+    }
 
-        scheduler.runOnce();
+    @ParameterizedTest
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    void periodicPollCoversARevisionCommittedDuringThePreviousExport(boolean quiet, boolean nudges) {
+        MutableClock clock = new MutableClock(START);
+        ExportPlan plan = plan("one");
+        long[] canonical = {1};
+        List<ExportProgress> progress = new ArrayList<>();
+        List<Long> snapshots = new ArrayList<>();
+        CadenceSource cadence = quiet
+                ? new QuietPeriodCadenceSource(Duration.ofSeconds(5), Duration.ofSeconds(30), clock)
+                : new IntervalCadenceSource(Duration.ofSeconds(5), clock);
+        ManualExecutor timer = new ManualExecutor();
+        var scheduler = nudgedScheduler(List.of(plan), Map.of("one", cadence),
+                profile -> List.copyOf(progress),
+                artifacts -> List.of(new ArtifactRevision("one", canonical[0], START.plusSeconds(1))),
+                () -> 0, command -> {
+                    long snapshot = canonical[0];
+                    snapshots.add(snapshot);
+                    // A concurrent write is not in this slice; its event is deliberately absent.
+                    if (snapshot == 1) {
+                        canonical[0] = 2;
+                        clock.advance(Duration.ofSeconds(10));
+                    }
+                    progress.clear();
+                    progress.add(new ExportProgress("one", "one", snapshot, "c".repeat(64),
+                            "slice-" + snapshot, plan.planHash(), clock.instant()));
+                    return completed(command.profile());
+                }, new ExportNudgePolicy(nudges, Duration.ofSeconds(1)), () -> timer);
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(progress).singleElement().extracting(ExportProgress::lastRevision).isEqualTo(1L);
+            clock.advance(Duration.ofSeconds(10));
+            // No delayed hint is executed: periodic reconciliation owns correctness.
+            scheduler.runOnce();
+            clock.advance(Duration.ofSeconds(10));
+            scheduler.runOnce();
 
-        assertThat(attempts).hasValue(0);
+            assertThat(snapshots).containsExactly(1L, 2L);
+            assertThat(progress).singleElement().extracting(ExportProgress::lastRevision).isEqualTo(2L);
+        } finally {
+            scheduler.stop();
+        }
+    }
+
+    @Test
+    void oneCoveredArtifactCannotHideAnotherArtifactsRevisionLag() {
+        String hash = "a".repeat(64);
+        ExportPlan plan = new ExportPlan(1,
+                new ExportProfile("one", ExportMode.COMPLETE, List.of("masks", "aggregate")),
+                new ExportFormat("csv", "UTF-8", ";", "\"", "NULL"),
+                List.of(new ExportArtifactSpec("masks", "masks.csv", List.of("id"), 1, hash, hash, hash),
+                        new ExportArtifactSpec("aggregate", "aggregate.csv", List.of("id"), 1, hash, hash, hash)));
+        List<ExportProgress> progress = List.of(
+                new ExportProgress("one", "masks", 6, hash, "slice", plan.planHash(), START.plusSeconds(20)),
+                new ExportProgress("one", "aggregate", 5, hash, "slice", plan.planHash(), START.plusSeconds(20)));
+        AtomicInteger attempts = new AtomicInteger();
+        var scheduler = nudgedScheduler(List.of(plan), Map.of("one", alwaysDue()), profile -> progress,
+                artifacts -> artifacts.stream().map(name -> new ArtifactRevision(name, 6, START)).toList(),
+                () -> 0, command -> { attempts.incrementAndGet(); return completed(command.profile()); },
+                new ExportNudgePolicy(true, Duration.ofSeconds(1)), ManualExecutor::new);
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(attempts).hasValue(1);
+        } finally {
+            scheduler.stop();
+        }
     }
 
     @Test

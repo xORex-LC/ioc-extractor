@@ -88,7 +88,7 @@ class JdbcRunLedgerIT {
         var ledger = new JdbcRunLedger(dataSource, CLOCK);
         var legacy = ledger.startIngest("same-source", List.of("masks"));
         var upgrade = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
-        assertThat(upgrade.appliedVersions()).containsExactly(18);
+        assertThat(upgrade.appliedVersions()).containsExactly(18, 19);
         var id = new ObservationId("new-observation");
         var registration = new RegisteredObservation(id, "dataframe", new ObservationOrder(41),
                 ObservationOrigin.DOCUMENT);

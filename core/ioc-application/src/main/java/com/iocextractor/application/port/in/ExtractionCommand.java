@@ -15,19 +15,32 @@ import java.util.Optional;
  * @param dryRun when {@code true}, extract and report but do not write artifacts
  * @param lifecycleWriteContext accepted-delivery facts for lifecycle-aware writes, or {@code null}
  * @param registration durable delivery precedence, or {@code null} for legacy artifact policies
+ * @param sourceFilename single filename used as a format hint for private snapshots, or empty
  */
 public record ExtractionCommand(String runId,
                                 Path source,
                                 boolean dryRun,
                                 LifecycleWriteContext lifecycleWriteContext,
-                                RegisteredObservation registration) {
+                                RegisteredObservation registration,
+                                String sourceFilename) {
 
     public ExtractionCommand {
         Objects.requireNonNull(runId, "runId");
         Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(sourceFilename, "sourceFilename");
+        if (sourceFilename.indexOf('/') >= 0) {
+            throw new IllegalArgumentException("Expected a source filename");
+        }
         if (runId.isBlank()) {
             throw new IllegalArgumentException("runId must not be blank");
         }
+    }
+
+    /** Uses the input path's filename for ordinary one-shot requests. */
+    public ExtractionCommand(String runId, Path source, boolean dryRun,
+                             LifecycleWriteContext lifecycleWriteContext, RegisteredObservation registration) {
+        this(runId, source, dryRun, lifecycleWriteContext, registration,
+                Objects.toString(source.getFileName(), ""));
     }
 
     public ExtractionCommand(String runId, Path source, boolean dryRun,

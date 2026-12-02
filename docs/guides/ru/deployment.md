@@ -30,7 +30,7 @@ DB backup. Перед production upgrade создайте и проверьте 
 | Хост | GNU/Linux с Bash, GNU coreutils/findutils/tar и systemd как PID 1. Native Windows/macOS и containers без systemd этими scripts не поддерживаются. В WSL нужно включить systemd. |
 | Права и инструменты | Root или `sudo` для активации; `curl`, доверенные CA, `flock` (`util-linux`), account tools (`passwd`), `systemctl`, `systemd-run`, `journalctl`. Установщик проверяет команды, но не устанавливает OS packages. |
 | Java | Проверенная runtime/build baseline — Java 21. Установщик принимает system Java 21+ либо проверенный archive; это не квалифицирует более новый major. Default archives предназначены для Linux x86-64/AArch64; другие CPU/libc требуют проверки. |
-| Приложение | Bootable JAR приложения, доверенный SHA-256, matching packaging files и release notes. Обычные module/library JAR реактора не являются исполняемой поставкой. |
+| Приложение | Архив приложения (основной JAR и парсер), доверенный SHA-256, matching packaging files и release notes. Обычные module/library JAR реактора не являются исполняемой поставкой. |
 | Файловая система | Локальное хранилище с надёжными SQLite locks и atomic rename в одной файловой системе для передачи файлов. Учтите обе DB/WAL, source snapshots/workspaces, exports, backups, JDK и сохраняемые releases. Не размещайте live DB на SMB/NFS. |
 | Необязательный SMB | DNS/routing и outbound TCP к настроенным SMB ports (обычно 445), существующая share, credentials и ACLs. Required encryption требует фактически зашифрованной SMB3 session. Приложение не создаёт shares/ACLs. |
 | Только build host | Git, полный JDK 21, Maven wrapper и доступные repositories либо подготовленный cache. Хосту с готовым JAR не нужны Maven, Git, отдельная установка Spring/Tomcat или настройка публикации библиотек. |
@@ -60,26 +60,30 @@ Prefix должен быть нормализованным выделенным
 
 ## Новая установка
 
-Для установки релиза получите выбранный JAR, checksum и соответствующие packaging
+Для установки релиза получите выбранный архив, checksum и соответствующие packaging
 files из доверенного выпуска; прочитайте upgrade notes. Новый самостоятельно
 вычисленный checksum недоверенного файла не подтверждает его происхождение.
 
 Разработчики собирают свой candidate от обычного пользователя:
 
 ```bash
-./mvnw -B -ntp -T 1C clean verify
+APP_COMMIT="$(git rev-parse HEAD)"
+./mvnw -B -ntp -T 1C "-Dbuild.commit=${APP_COMMIT}" clean verify
 APP_VERSION="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
-APP_JAR="bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar"
-sha256sum "${APP_JAR}" > "${APP_JAR}.sha256"
+packaging/prepare-release-artifacts.sh --development \
+  --project-version "${APP_VERSION}" --commit "${APP_COMMIT}" \
+  --jar "bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar" \
+  --worker bootstrap/ioc-app/target/ioc-parser-worker.jar --output-dir release-dist
+BUNDLE="release-dist/ioc-extractor-${APP_VERSION}.tar.gz"
 ```
 
-Устанавливайте с явными JAR и checksum:
+Укажите архив и файл контрольной суммы.
 
 ```bash
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar "${APP_JAR}" \
-  --checksum "${APP_JAR}.sha256" \
+  --bundle "${BUNDLE}" \
+  --checksum "${BUNDLE}.sha256" \
   --no-start
 ```
 
@@ -87,7 +91,12 @@ sudo packaging/install.sh \
 если не выбран `--system-java`, проверяет archive по pinned SHA-256 до staged
 extraction, размещает immutable release, launcher и unit. Пример оставляет
 сервис остановленным для проверки; без `--no-start` он запускается сразу,
-после чего проверяются три локальных storage-компонента.
+после чего проверяется готовность локальных хранилищ и парсера документов.
+
+Для ручного запуска распакуйте проверенный архив в отдельный каталог для этой
+версии. Запускайте `java -jar /путь/к/релизу/ioc-app.jar`. Парсер загружается из
+того же каталога. При `documentParser=DEGRADED` daemon приостанавливает обработку
+документов. Доставка уже подготовленных выгрузок может продолжаться.
 
 Новая production configuration включает canonical validity на `12h`.
 Перед изменением прочитайте [lifecycle guide](canonical-record-lifecycle.md).
@@ -97,8 +106,8 @@ extraction, размещает immutable release, launcher и unit. Пример
 
 ```bash
 sudo packaging/install.sh \
-  --jar /tmp/ioc-extractor.jar \
-  --checksum /tmp/ioc-extractor.jar.sha256 \
+  --bundle /tmp/ioc-extractor.tar.gz \
+  --checksum /tmp/ioc-extractor.tar.gz.sha256 \
   --jdk-tarball /tmp/temurin-21.tar.gz \
   --jdk-sha256 "REPLACE_WITH_TRUSTED_SHA256" \
   --no-start
@@ -116,7 +125,11 @@ Custom `--jdk-url` также требует `--jdk-sha256` и HTTPS. Default UR
 ```text
 <prefix>/
 ├── current -> releases/<release-id>
-├── releases/<release-id>/ioc-app.jar
+├── releases/<release-id>/
+│   ├── ioc-app.jar
+│   ├── ioc-parser-worker.jar
+│   ├── manifest.properties
+│   └── release.properties
 ├── jdk/                 # unless using system Java
 ├── backups/
 ├── bin/
@@ -199,7 +212,7 @@ CLI не передаётся: используйте `ioc health --port PORT`.
 
 | Проверка | Смысл |
 |---|---|
-| `install.sh` / `deploy-local.sh` | Сервис active, а `jdbcStorage`, `dataframeStorage`, `artifactStorage` по отдельности `UP`; optional remote health не является promotion gate. |
+| `install.sh` / `deploy-local.sh` | Сервис active, а `jdbcStorage`, `dataframeStorage`, `artifactStorage`, `documentParser` по отдельности `UP`; optional remote health не является promotion gate. |
 | `ioc-config apply` | Сервис active и aggregate `/actuator/health` имеет `UP`; сбой другого компонента может отклонить корректный YAML candidate. |
 | `ioc health` | Опрашивает daemon: exit `0` только при `UP`, `1` при другом сообщённом status, `2` при недоступном/некорректном ответе. Не запускает и не чинит сервис. |
 
@@ -237,6 +250,8 @@ layout. `--force` не обходит эту границу, а generated CSV ar
 8. Храните старый prefix и backup unit в течение всего rollback window.
 
 Пример cutover с исторического default prefix:
+
+Используйте установщик из checkout тега `v0.2.0` для этого исторического перехода.
 
 ```bash
 OLD_PREFIX=/opt/ioc-extractor
@@ -282,7 +297,7 @@ binary/commit, YAML/environment, обе DB, lifecycle mode и artifact identitie
 сверьте upgrade/rollback contract выбранного релиза. Startup может мигрировать
 обе схемы ещё до intake. Общего schema downgrade нет.
 
-1. Проверьте новый JAR и checksum на доверенном build host.
+1. Проверьте новый архив и checksum на доверенном build host.
 2. Приостановите producers, optional sync и mutating CLI; остановите сервис.
 3. Создайте внешний защищённый backup prefix и unit: обе DB с sidecars,
    config/secrets, private intake files, exports/projections, helpers и Java/runtime
@@ -304,8 +319,8 @@ sudo install -o root -g root -m 0600 \
 
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar /tmp/ioc-extractor-new.jar \
-  --checksum /tmp/ioc-extractor-new.jar.sha256 \
+  --bundle /tmp/ioc-extractor-new.tar.gz \
+  --checksum /tmp/ioc-extractor-new.tar.gz.sha256 \
   --release-id v0.3.0 \
   --no-start
 ```

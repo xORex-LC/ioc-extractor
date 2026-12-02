@@ -225,7 +225,7 @@ class DocumentPromotionCoordinatorTest {
         var claim = fixture.sources.find(ID);
         when(fixture.sources.find(ID)).thenReturn(Optional.empty()).thenReturn(Optional.empty()).thenReturn(claim);
         var sealed = mock(PreparedExtraction.class);
-        when(fixture.reader.prepare(any())).thenReturn(sealed);
+        when(fixture.reader.prepare(any(), any())).thenReturn(sealed);
         when(sealed.seal()).thenReturn(new DocumentPreparationSeal(WORKSPACE.token(), List.of()));
         var accepted = fixture.documentRun("run", IngestRunStatus.STARTED, emptyPlan, fixture.identity);
         fixture.stored("run", IngestRunStatus.STARTED, null);
@@ -235,7 +235,7 @@ class DocumentPromotionCoordinatorTest {
         verify(fixture.sources).markSourceArchived(ID, DONE);
         verify(fixture.observations).markTerminal(ID, EffectiveTime.at(NOW), RETENTION);
         verify(fixture.extraction).discardPlan(eq(ID), any());
-        verify(fixture.reader).prepare(argThat(command -> command.lifecycleWriteContext() == null));
+        verify(fixture.reader).prepare(argThat(command -> command.lifecycleWriteContext() == null), any());
         verify(fixture.reader, never()).resume(any(), any());
         verify(sealed, never()).promote(any(), any());
         verifyNoInteractions(fixture.writer, fixture.projection);
@@ -328,7 +328,7 @@ class DocumentPromotionCoordinatorTest {
                     new DocumentPromotionCoordinator.Canonical(commits, writer, receipts, observations,
                             () -> EffectiveTime.at(NOW), projectionWork, projection),
                     new DocumentPromotionCoordinator.Processing(preparers, extraction,
-                            new SynchronousKeyedExecutionGuard(), "policy", "policy", support,
+                            new SynchronousKeyedExecutionGuard(), "policy", "policy", "policy", support,
                             event -> { }, NoopDiagnosticSink.INSTANCE, clock), RETENTION);
             when(admissions.resume(ID)).thenReturn(REGISTRATION);
             when(sources.find(ID)).thenReturn(Optional.of(

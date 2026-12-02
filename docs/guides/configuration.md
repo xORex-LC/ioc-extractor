@@ -186,7 +186,7 @@ heap, parser allocations or native memory. See the
 | `ioc.processing.workspace.maximum-field-bytes` | `65536` | Maximum UTF-8 field size. |
 | `ioc.processing.workspace.workspace-bytes` | `2147483648` | Per-invocation source/database/journal disk quota. |
 | `ioc.processing.workspace.total-disk-bytes` | `8589934592` | Root-wide disk admission quota, including retained pins. |
-| `ioc.processing.workspace.batch-rows` | `128` | Maximum append group between commits/quota checks (1..4096). |
+| `ioc.processing.workspace.batch-rows` | `1024` | Maximum append group between commits (1..4096). Disk quotas are checked independently every 128 candidate rows and at commit/seal. |
 | `ioc.processing.workspace.retention` | `24h` | Expired inactive pins are pruned on the next admission; live leases are protected. |
 
 Budgets must be consistent: the field limit cannot exceed the row limit, the
@@ -296,6 +296,28 @@ imports finalize from receipts.
 | `ioc.source.type` | `auto` | `auto` | Detect the document format automatically. |
 | `ioc.source.charset` | `auto` or Java charset name | `auto` | For legacy HTML/text, force values such as `windows-1251` only when detection is wrong. DOCX/PDF ignore this setting. |
 | `ioc.source.section-markers` | list of RE2-compatible regexes | built-in Russian authority markers | A matching heading becomes the source label for following indicators. Order is preserved. |
+
+The ordinary document intake and parser use the following limits.
+
+| Property | Built-in default | Guidance |
+|---|---|---|
+| `ioc.source.parser.html-region-units` | `262144` | UTF-16 code units per retained HTML region. |
+| `ioc.source.parser.decoded-text-units` | `268435456` | UTF-16 code units per document. Workspace storage may impose a smaller limit. |
+| `ioc.source.parser.archive-entries` | `4096` | Maximum ZIP entries checked before Office parsing. |
+| `ioc.source.parser.archive-expanded-bytes` | `536870912` | Maximum declared uncompressed ZIP bytes. |
+| `ioc.source.execution.slots` | `1` | Concurrent workers per installation, shared by daemon and CLI. |
+| `ioc.source.execution.heap-mib` | `256` | Maximum Java heap in MiB per worker. |
+| `ioc.source.execution.startup-timeout` | `15s` | Time to establish the worker protocol. |
+| `ioc.source.execution.read-timeout` | `2m` | Total parsing time after the worker handshake. |
+| `ioc.source.execution.no-progress-timeout` | `30s` | Maximum parsing or spool interval without progress. |
+| `ioc.source.execution.cleanup-timeout` | `5s` | Time to confirm worker termination and clean its workspace. |
+| `ioc.source.execution.probe-interval` | `5s` | Minimum interval between independent recovery probes. |
+| `ioc.source.execution.download-timeout` | `2m` | Total ordinary SMB download time across transport attempts. |
+| `ioc.source.execution.download-no-progress-timeout` | `30s` | Maximum interval without receiving ordinary SMB bytes. |
+| `ioc.source.execution.scratch-bytes` | `134217728` | Scratch byte allowance monitored per worker. |
+| `ioc.source.execution.scratch-files` | `128` | Scratch entry allowance monitored per worker. |
+| `ioc.source.execution.storage-headroom-bytes` | `67108864` | Minimum filesystem space reserved for database and recovery writes, in bytes. |
+| `ioc.source.execution.remote-directory-entries` | `4096` | Maximum entries in an ordinary SMB source listing. Split a larger source into configured directories. |
 
 ## Refang and detection
 

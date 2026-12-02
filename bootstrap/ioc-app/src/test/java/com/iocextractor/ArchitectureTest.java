@@ -39,6 +39,17 @@ class ArchitectureTest {
             .whereLayer("domain").mayOnlyBeAccessedByLayers("application", "adapter", "bootstrap");
 
     @ArchTest
+    static final ArchRule parser_protocol_is_jdk_only = classes()
+            .that().resideInAPackage("com.iocextractor.sourceprotocol..")
+            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", "com.iocextractor.sourceprotocol..");
+
+    @ArchTest
+    static final ArchRule parser_protocol_consumers_are_outer_components = noClasses()
+            .that().resideOutsideOfPackages("com.iocextractor.sourceprotocol..",
+                    "com.iocextractor.adapter.out.source.process..", "com.iocextractor.bootstrap.worker..")
+            .should().dependOnClassesThat().resideInAPackage("com.iocextractor.sourceprotocol..");
+
+    @ArchTest
     static final ArchRule domain_is_framework_free = noClasses()
             .that().resideInAPackage("..domain..")
             .should().dependOnClassesThat().resideInAnyPackage(

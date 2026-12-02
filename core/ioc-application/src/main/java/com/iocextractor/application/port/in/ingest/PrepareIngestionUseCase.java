@@ -12,4 +12,9 @@ public interface PrepareIngestionUseCase {
     default void rejectedBeforePromotion(ObservationId id) { }
 
     PreparedIngestion prepare(IngestSourceCommand command);
+
+    /** Runs the admission callback only when no durable plan or receipt can supply preparation. */
+    default PreparedIngestion prepare(IngestSourceCommand command, Runnable beforeParser) {
+        return prepare(command);
+    }
 }

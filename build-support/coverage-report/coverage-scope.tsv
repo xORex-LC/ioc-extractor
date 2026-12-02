@@ -17,6 +17,9 @@ adapters/adapter-config-spring-boot	ioc-config-spring-boot	covered	required	Reus
 adapters/adapter-events-spring	ioc-events-spring	covered	required	Explicit Spring event adapter with local runtime and real-context contracts.
 adapters/adapter-regex-re2j	ioc-adapter-regex-re2j	covered	required	Production regex adapter with its own shared engine contract execution data.
 adapters/adapter-psl	ioc-adapter-psl	covered	required	Production adapter with its own test execution data.
+adapters/source-parser-protocol	ioc-source-parser-protocol	covered	required	SRC-2 production parser boundary with independent verification.
+adapters/adapter-source-process	ioc-adapter-source-process	covered	required	SRC-2 production parser boundary with independent verification.
+bootstrap/ioc-parser-worker	ioc-parser-worker	covered	required	SRC-2 production parser boundary with independent verification.
 adapters/adapter-source-tika	ioc-adapter-source-tika	covered	required	Production adapter with its own test execution data.
 adapters/adapter-csv	ioc-adapter-csv	covered	required	Production adapter with its own test execution data.
 adapters/adapter-processing-camel	ioc-adapter-processing-camel	covered	required	Production Camel adapter with its own test execution data.

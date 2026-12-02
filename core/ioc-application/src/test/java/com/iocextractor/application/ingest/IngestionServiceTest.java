@@ -1073,6 +1073,35 @@ class IngestionServiceTest {
     }
 
     @Test
+    void promotionOfPreparedWorkThatBecameTerminalDoesNotWriteOrArchiveAgain() {
+        var observation = new ObservationId("already-settled-delivery");
+        var source = new SourceUnit(observation, new SourceKey("ABC123"),
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), Instant.EPOCH);
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var runLedger = new MemoryRunLedger();
+        var projection = new CollectingProjection();
+        var events = new RecordingControlEventPublisher();
+        var service = new IngestionService(ledger, lifecycle,
+                unit -> new SourcePreparers(List.of(new CountingPreparer())), extractionFactory(),
+                runLedger, projection, events, clock);
+
+        try (var prepared = service.prepare(new IngestSourceCommand(source, null))) {
+            ledger.markClaimed(source);
+            ledger.markFailed(observation, source.key(), "another attempt finished the occurrence");
+
+            var result = prepared.promote();
+
+            assertThat(result.status()).isEqualTo(IngestionStatus.FAILED);
+            assertThat(result.extractionResultOptional()).isEmpty();
+        }
+        assertThat(runLedger.status).isEqualTo(IngestRunStatus.FAILED);
+        assertThat(lifecycle.events).isEmpty();
+        assertThat(projection.requests).isEmpty();
+        assertThat(events.events()).isEmpty();
+    }
+
+    @Test
     void cancellingPreparedDocumentClosesRunWithoutClaimingOrWritingCanonicalStorage() {
         var key = new SourceKey("ABC123");
         var observation = new ObservationId("cancelled-delivery");

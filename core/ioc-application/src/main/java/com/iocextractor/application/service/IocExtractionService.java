@@ -143,6 +143,11 @@ public final class IocExtractionService implements ExtractIocsUseCase {
 
     /** Prepares a private sealed workspace without holding canonical source/writer ownership. */
     public PreparedExtraction prepare(ExtractionCommand command) {
+        return prepare(command, () -> { });
+    }
+
+    /** Runs the parser admission callback after obtaining a workspace and checking its recovery seal. */
+    public PreparedExtraction prepare(ExtractionCommand command, Runnable beforeParser) {
         if (workspaces == null) { throw new IllegalStateException("Preparation requires a workspace"); }
         var workspace = workspaces.open(command, writePolicies);
         try {
@@ -150,6 +155,7 @@ public final class IocExtractionService implements ExtractIocsUseCase {
                 var descriptors = artifactDescriptors();
                 return restored(command, workspace, workspace.recoverySeal(descriptors), descriptors);
             }
+            beforeParser.run();
             var pinned = new ExtractionCommand(command.runId(), workspace.source(), command.dryRun(),
                     command.lifecycleWriteContext(), command.registration());
             // The workspace-enabled builder always ends with WriteArtifactsStage.

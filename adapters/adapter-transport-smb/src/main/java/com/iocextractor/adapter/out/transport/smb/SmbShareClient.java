@@ -8,9 +8,24 @@ interface SmbShareClient extends AutoCloseable {
 
     List<SmbRemoteEntry> list(String remotePath);
 
+    default List<SmbRemoteEntry> listForFetch(String remotePath, int maximumEntries) {
+        var entries = list(remotePath);
+        if (entries.size() > maximumEntries) {
+            throw new com.iocextractor.application.sync.RemoteTransportException(
+                    com.iocextractor.application.sync.RemoteErrorKind.RESOURCE_EXHAUSTED,
+                    "Ordinary SMB source exceeds its directory entry allowance");
+        }
+        return entries;
+    }
+
     Optional<SmbRemoteEntry> stat(String remotePath);
 
     void download(String remotePath, Path localDestination);
+
+    default void download(String remotePath, Path localDestination,
+            com.iocextractor.application.sync.DownloadBudget budget) {
+        throw new UnsupportedOperationException("SMB client does not implement bounded download");
+    }
 
     void delete(String remotePath);
 

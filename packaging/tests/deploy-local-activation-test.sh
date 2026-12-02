@@ -16,6 +16,7 @@ fail() {
 
 mkdir "${scratch}/commands"
 ln -s "${PACKAGING_DIR}/install-layout.sh" "${scratch}/install-layout.sh"
+ln -s "${PACKAGING_DIR}/release-bundle.sh" "${scratch}/release-bundle.sh"
 ln -s "${PACKAGING_DIR}/templates" "${scratch}/templates"
 # Redirect host paths and privileges in the disposable copy. The activation
 # fixture must use its own canonical prefix, even inside a checkout under /home.
@@ -93,10 +94,17 @@ case "${0##*/}" in
     exec /usr/bin/tar "$@"
     ;;
   systemd-run)
-    printf '%s\n' preflight >> "${CASE_DIR}/events"
+    if [[ "${*: -1}" == --ioc.check-parser ]]; then
+      printf '%s\n' parser-check >> "${CASE_DIR}/events"
+      if [[ "${FAULT}" == parser-pair ]]; then exit 78; fi
+      sed -n '/^build\.\(version\|commit\|time\)=/p; /^parser\.protocol=/p' "${CASE_DIR}/bundle/manifest.properties"
+      if [[ "${FAULT}" == manifest-identity ]]; then printf '%s\n' 'parser.protocol=3'; fi
+    else
+      printf '%s\n' preflight >> "${CASE_DIR}/events"
+    fi
     cmp "${CASE_DIR}/original/unit" "${CASE_DIR}/systemd/ioc-extractor.service"
     [[ "$(readlink "${TEST_PREFIX}/current")" == releases/previous ]]
-    if [[ "${FAULT}" == preflight ]]; then exit 78; fi
+    if [[ "${FAULT}" == preflight && "${*: -1}" != --ioc.check-parser ]]; then exit 78; fi
     ;;
   systemctl)
     case "$1" in
@@ -134,6 +142,10 @@ case "${0##*/}" in
     if [[ "$(readlink "${TEST_PREFIX}/current")" == releases/candidate ]]; then
       [[ "$*" == *:19091/actuator/health/* ]]
       case "${FAULT}" in health|restore|rollback-stop|inactive) exit 1 ;; esac
+      if [[ "${FAULT}" == parser-health && "$*" == */documentParser* ]]; then
+        printf '%s\n' '{"details":{"state":"UNAVAILABLE"},"status":"DEGRADED"}'
+        exit 0
+      fi
     else
       [[ "$*" == *:19090/actuator/health/* ]]
     fi
@@ -180,15 +192,32 @@ arrange() {
     rm "${TEST_PREFIX}/var/db/"*.db
   fi
   fixture-db init "${TEST_PREFIX}/var/db" original
-  printf '%s\n' candidate > "${CASE_DIR}/candidate.jar"
+  mkdir "${CASE_DIR}/bundle"
+  printf '%s\n' candidate > "${CASE_DIR}/bundle/ioc-app.jar"
+  printf '%s\n' worker > "${CASE_DIR}/bundle/ioc-parser-worker.jar"
+  (
+    cd "${CASE_DIR}/bundle"
+    printf '%s\n' bundle.format=1 bundle.name=ioc-extractor-0.3.0.tar.gz \
+      build.version=0.3.0 build.commit=0123456789012345678901234567890123456789 \
+      build.time=2026-01-01T00:00:00Z build.dirty=false parser.protocol=2 \
+      "ioc-app.jar.sha256=$(sha256sum < ioc-app.jar | cut -d' ' -f1)" \
+      "ioc-parser-worker.jar.sha256=$(sha256sum < ioc-parser-worker.jar | cut -d' ' -f1)" > manifest.properties
+    if [[ "${FAULT}" == worker-checksum ]]; then printf '%s\n' modified >> ioc-parser-worker.jar; fi
+    if [[ "${FAULT}" == worker-link ]]; then
+      mv ioc-parser-worker.jar sibling.jar
+      ln -s sibling.jar ioc-parser-worker.jar
+    fi
+    members=(manifest.properties ioc-app.jar)
+    [[ "${FAULT}" == worker-missing ]] || members+=(ioc-parser-worker.jar)
+    /usr/bin/tar -czf "${CASE_DIR}/candidate.tar.gz" "${members[@]}"
+  )
 }
 
 activate() {
   local expected="$1" sha status=0
-  sha="$(sha256sum "${CASE_DIR}/candidate.jar" | cut -d' ' -f1)"
+  sha="$(sha256sum "${CASE_DIR}/candidate.tar.gz" | cut -d' ' -f1)"
   timeout 20s bash "${scratch}/deploy-local-root.sh" --prefix "${TEST_PREFIX}" \
-    --jar "${CASE_DIR}/candidate.jar" --jar-sha256 "${sha}" --release-id candidate \
-    --commit 0123456789012345678901234567890123456789 --built-at 2026-01-01T00:00:00Z \
+    --bundle "${CASE_DIR}/candidate.tar.gz" --bundle-sha256 "${sha}" --release-id candidate \
     --port 19091 --health-attempts 1 --health-interval 1 --release-retention 1 --backup-retention 1 \
     > "${CASE_DIR}/output" 2>&1 || status=$?
   [[ "${status}" == "${expected}" ]] || fail "expected exit ${expected}, got ${status}"
@@ -219,15 +248,25 @@ grep -q 'a configuration apply is already running' "${CASE_DIR}/output" || fail 
 [[ ! -s "${CASE_DIR}/events" ]] || fail 'concurrent config apply reached systemd'
 assert_previous_files
 
+for fault in worker-missing worker-checksum worker-link manifest-identity parser-pair; do
+  arrange "${fault}"
+  activate 1
+  assert_previous_files
+  fixture-db check "${TEST_PREFIX}/var/db" original
+  if grep -Eq '^(stop|start|reload|preflight)' "${CASE_DIR}/events"; then
+    fail 'invalid parser bundle reached activation'
+  fi
+done
+
 arrange preflight
 activate 1
 grep -q 'rejected the effective installed configuration' "${CASE_DIR}/output" || fail 'wrong preflight failure'
-[[ "$(< "${CASE_DIR}/events")" == preflight ]] || fail 'preflight failure reached service activation'
+[[ "$(< "${CASE_DIR}/events")" == $'parser-check\npreflight' ]] || fail 'preflight failure reached service activation'
 [[ -z "$(find "${TEST_PREFIX}/backups" -mindepth 1 -print -quit)" ]] || fail 'rejected preflight created a rollback set'
 assert_previous_files
 fixture-db check "${TEST_PREFIX}/var/db" original
 
-for scenario in stop:47 backup:44 archive-validation:46 partial-files:43 reload:49 start:50 health:1 signal:143 inactive:1; do
+for scenario in stop:47 backup:44 archive-validation:46 partial-files:43 reload:49 start:50 health:1 parser-health:1 signal:143 inactive:1; do
   arrange "${scenario%:*}"
   activate "${scenario#*:}"
   assert_previous_files
@@ -281,8 +320,10 @@ activate 0
 [[ "$(readlink "${TEST_PREFIX}/current")" == releases/candidate ]] || fail 'candidate not active'
 [[ -d "${TEST_PREFIX}/releases/previous" ]] || fail 'release retention removed rollback binary'
 [[ -d "${TEST_PREFIX}/backups/local-deploy.interrupted.000001" ]] || fail 'retention removed interrupted attempt'
-[[ "$(< "${CASE_DIR}/events")" == $'preflight\nstop\nreload\nstart candidate' ]] || fail 'wrong activation order'
+[[ "$(< "${CASE_DIR}/events")" == $'parser-check\npreflight\nstop\nreload\nstart candidate' ]] || fail 'wrong activation order'
 grep -q -- '--server.port=19091' "${CASE_DIR}/systemd/ioc-extractor.service" || fail 'candidate port missing'
+grep -Fq -- "-jar ${TEST_PREFIX}/releases/candidate/ioc-app.jar" "${CASE_DIR}/systemd/ioc-extractor.service" \
+  || fail 'candidate unit did not pin the immutable release'
 grep -q '^SERVER_PORT="19091"$' "${TEST_PREFIX}/bin/ioc-config" || fail 'candidate helper missing'
 fixture-db check "${TEST_PREFIX}/var/db" candidate
 printf '%s\n' '[local-activation] configuration, activation and rollback contracts passed'

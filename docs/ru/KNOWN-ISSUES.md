@@ -144,23 +144,6 @@ gate. Health развёртывания не является security-резу�
 не заменяет disposition. См. [политику безопасности](../SECURITY-ENGINEERING.md)
 и [зависимости развёртывания](../guides/ru/deployment.md).
 
-<a id="src-2"></a>
-### SRC-2 — Parser budgets покрывают не все поддерживаемые пути входа
-
-**Partial · владелец: source parsing/bootstrap security.** Старое описание
-неограниченного буфера устарело: production document path использует дисковые
-cursors, потоковые HTML/DOCX, ограниченные workspaces и daemon source admission.
-Области HTML repair также ограничены. Однако нет единого операторского контракта
-для ratio/depth распаковки и wall-clock cancellation всех Tika-форматов и путей
-oneshot/daemon. Удобный String-returning API ещё материализует текст;
-ограничения managed CSV import являются отдельным контрактом.
-
-Закрытие: budgets входа/парсера/времени, cancellation и типизированные отказы
-заявленных путей, затем проверки вредоносных/чрезмерных форматов без частичной
-канонической записи. Не обобщайте HTML/DOCX bounds на любой автоматически
-определённый формат. См. [обработку](../dev/ru/processing.md#подготовка-и-ограниченные-данные),
-[ресурсы](../dev/ru/native-capacity.md) и [модель угроз](../THREAT-MODEL.md).
-
 <a id="ing-15"></a>
 ### ING-15 — Ресурсная приёмка полного цикла больших документов
 
@@ -298,17 +281,12 @@ recovery identity, точная версия events family и потреблен
 выпуска. Одной правки политики недостаточно.
 
 <a id="tool-10"></a>
-### TOOL-10 — Lifecycle smoke/load ждёт устаревшее terminal filename
+### TOOL-10 — Lifecycle smoke/load ждал устаревшее имя архива
 
-**Open · владелец: lifecycle developer tooling.** `lifecycle-smoke.sh` ждёт
-`*-initial.html`/`*-reappearance.html`; Native архивирует sealed-вход как
-`.html.sealed`. Smoke 1000 строк 2026-11-04 остановился на первом ожидании при уже
-существующем done-файле; проверки expiry/retention/non-reuse не исполнились.
-`make lifecycle-load` использует тот же harness.
-
-Закрытие: ожидание по terminal delivery без ложного совпадения с другим файлом,
-регрессионный fixture и полный isolated smoke без retries; нагрузка отдельно
-квалифицируется со своими порогами. Точечный JUnit этого не заменяет.
+**Исправлено · владелец: инструментарий lifecycle.** Harness ищет архив
+доставки по имени и SHA-256 исходного файла с учётом запечатанного формата.
+Изолированный smoke на 1000 строк прошёл проверки истечения, хранения истории
+и неповторного выделения канонических ID. У нагрузочного профиля свои пороги.
 См. [harness](../../tools/dev/lifecycle-smoke.sh) и
 [эксплуатацию lifecycle](../guides/ru/canonical-record-lifecycle.md).
 
@@ -368,10 +346,10 @@ recovery identity, точная версия events family и потреблен
 | <a id="ops-4"></a>OPS-4 | `deferred`: Базовая event/reconcile/keyed координация есть; durable outbox/broker и high/low-water hysteresis нет | Реальная межпроцессная доставка или измеренное давление; события остаются подсказками, ledgers/reconcile — источником истины | Sync/events; [координация](../dev/ru/event-coordination.md) |
 | <a id="ops-5"></a>OPS-5 | `deferred`: Retention истории fetch и targeted discovery | Ограничить рост ledger с рассмотренным idempotency retention; оптимизировать listing только по detection-duration evidence | Fetch/storage; [sync](../dev/ru/sync.md) |
 | <a id="ops-6"></a>OPS-6 | `deferred`: Внутри endpoint fetch последовательный; параллельность между endpoint есть | Измеренное нарушение SLO batch одной шары; bounded sessions/admission/health, сначала OPS-12. Полная parallel safety не доказана | SMB/concurrency; [sync](../dev/ru/sync.md) |
-| <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set шире квалифицированных HTML/PDF/DOCX/XLSX | Измеренная польза размера/безопасности оправдывает потерю best-effort форматов; сравнить явные modules и качество extraction | Source/packaging; [чтение источника](../../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaSourceReader.java) |
+| <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set шире квалифицированных HTML/PDF/DOCX/XLSX | Измеренная польза размера/безопасности оправдывает потерю best-effort форматов; сравнить явные modules и качество extraction | Source/packaging; [чтение источника](../../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaDocumentParser.java) |
 | <a id="tool-1"></a>TOOL-1 | `deferred`: Безопасный affected-test accelerator; taxonomy/module targets уже работают | Измеренная цена локального цикла; staged/unstaged/untracked и upstream/downstream closure, полный gate для unknown/shared изменений | Сборка; [тестирование](TESTING.md) |
 | <a id="tool-2"></a>TOOL-2 | `deferred`: Нет детерминированного Java formatter/fmt-check; SpotBugs/CPD/PMD существуют отдельно | Отдельный mechanical-change срез после review formatter/diff; включать check после чистого baseline | Сборка/стиль; [качество сборки](../dev/ru/build-quality.md) |
-| <a id="tool-3"></a>TOOL-3 | `partial`: Seeded fixtures, isolated runtime, smoke и lifecycle/import/aggregate load tools уже есть; нет общего контракта performance report | Сравнимые oneshot measurements: input/unique/committed counts, diagnostics, время/память, binary/config identity. TOOL-10 и load acceptance отдельно | Инструментарий разработки; [инструменты](../../tools/dev/README.md) |
+| <a id="tool-3"></a>TOOL-3 | `partial`: Seeded fixtures, isolated runtime, smoke и lifecycle/import/aggregate load tools уже есть; нет общего контракта performance report | Сравнимые oneshot measurements: input/unique/committed counts, diagnostics, время/память, binary/config identity. поведение harness и приёмка нагрузки отдельно | Инструментарий разработки; [инструменты](../../tools/dev/README.md) |
 | <a id="tool-4"></a>TOOL-4 | `deferred`: External suites ещё требуют fixtures оператора; общего capability/provisioning/evidence control нет | До следующего семейства интеграций или обязательного external CI status; критерии ниже | Инфраструктура интеграционных тестов; [внешние тесты](TESTING.md#внешние-и-медленные-проверки) |
 | <a id="tool-5"></a>TOOL-5 | `deferred`: PIT pilot намеренно domain-only; нет рассмотренной adoption matrix остальных production scopes | Отдельная test-quality работа или доказанный критичный assertion gap; критерии ниже | Качество тестов/владельцы модулей; [mutation pilot](TESTING.md#диагностические-пилоты) |
 
@@ -513,6 +491,8 @@ pilots и рассмотренной политики. Differential analysis р�
 
 | ID | Решение | Выполненный результат и свидетельства |
 |---|---|---|
+| <a id="src-2"></a>SRC-2 | `closed` | Ограниченный приём/снапшоты, отдельная парная JVM парсера, типизированные бюджеты/отклонение, долговечные повторы и восстановление после паузы. Чистый `f661de51` / архив `d8120a01…154e4` прошёл исходники/CI/security, полную доставку пяти документов и проверку содержимого, живой Windows SMB и настоящие root install/upgrade/откат после отказа. Объём ограничен измеренным конечным профилем и инженерным кандидатом; итоговый/пересобранный архив и другие targets требуют собственных применимых гейтов. [Конфигурация](../guides/ru/configuration.md), [отказ/восстановление](../dev/ru/ingestion.md), [квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
+| <a id="exp-7"></a>EXP-7 | `closed` | Ожидающий экспорт сравнивает канонические/покрытые ревизии каждого артефакта; время управляет только расписанием. Регрессии без события при записи во время среза и чистый архив `f661de51` доставили пять документов с итоговым покрытием 6/1/1/6/6. [Расписание](../dev/ru/artifact-export.md#расписание-и-retention), [датированная квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Декларативная retention done/failed, delete/archive ports; устаревшая partition retention удалена. [retention](../dev/ru/ingestion.md) |
 | <a id="ing-2"></a>ING-2 | `out-of-scope` | Tail/offset/rotation исключён для дискретных документов. Будущему streaming source нужен новый контракт режима, не скрытое обещание. [обработка](../dev/ru/processing.md) |
 | <a id="ing-3"></a>ING-3 | `closed` | Actuator/health только в daemon на loopback; REST use-case adapter остаётся ING-8. [эксплуатация демона](../guides/ru/daemon-operations.md) |

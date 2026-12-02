@@ -199,6 +199,7 @@ sed -e "s|@PREFIX@|${RENDER_PREFIX}|g" \
     -e 's|@JAVA_BIN@|/usr/bin/java|g' \
     -e "s|@USER@|$(id -un)|g" \
     -e "s|@GROUP@|$(id -gn)|g" \
+    -e "s|@RELEASE_DIR@|${RENDER_PREFIX}/current|g" \
     -e 's|@SERVER_PORT_ARG@|--server.port=19091|g' \
     "${PACKAGING_DIR}/templates/ioc-extractor.service" > "${RENDERED_UNIT}"
 grep -q -- '--server.port=19091' "${RENDERED_UNIT}" \
@@ -239,6 +240,8 @@ assert_contains "${RENDERED_CONFIG_TOOL}" 'edit a separate candidate' \
   "config tool permits unsafe live-file apply"
 assert_contains "${RENDERED_CONFIG_TOOL}" 'atomic_restore' \
   "config tool lost failed-activation rollback"
+assert_contains "${RENDERED_CONFIG_TOOL}" '/bin/ioc" health --host 127.0.0.1' \
+  "config tool does not evaluate the aggregate health status"
 assert_contains "${RENDERED_CONFIG_TOOL}" '--ioc.validate-config=' \
   "config tool still performs syntax-only validation"
 assert_contains "${RENDERED_CONFIG_TOOL}" 'EnvironmentFile=' \
@@ -253,17 +256,20 @@ assert_contains "${RENDERED_CONFIG_TOOL}" '--property=ProtectSystem=strict' \
   "config tool semantic validation lost its read-only filesystem sandbox"
 
 assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'systemd-run --quiet --wait --pipe --collect' \
+  'ioc_check_installed_config' \
   "local deployment lost isolated effective configuration preflight"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  '--property="EnvironmentFile=${PREFIX}/etc/ioc-extractor.env"' \
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
+  'systemd-run --quiet --wait --pipe --collect' \
+  "bundle/config checks lost systemd execution"
+# shellcheck disable=SC2016 # helper parameters are matched literally
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
+  '--property="EnvironmentFile=${prefix}/etc/ioc-extractor.env"' \
   "local deployment preflight no longer uses the installed service environment"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  '"--ioc.validate-config=${PREFIX}/etc/application.yml"' \
+# shellcheck disable=SC2016 # helper parameters are matched literally
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
+  '"--ioc.validate-config=${prefix}/etc/application.yml"' \
   "local deployment preflight no longer validates the live operator YAML"
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
   '--property=ProtectSystem=strict' \
   "local deployment preflight lost its read-only filesystem sandbox"
 bash -n "${RENDERED_CONFIG_TOOL}"

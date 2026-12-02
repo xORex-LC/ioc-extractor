@@ -179,11 +179,13 @@ wait_for_health_up() {
   dev_die "lifecycle health did not become UP within ${TIMEOUT}s (last=${status:-unavailable})"
 }
 
-wait_for_done() { # source-name
-  local name="$1" deadline=$((SECONDS + TIMEOUT)) found=""
+wait_for_done() { # submitted fixture
+  local source="$1" name digest found deadline=$((SECONDS + TIMEOUT))
+  name="${source##*/}"
+  digest="$(sha256sum < "${source}")"
+  digest="${digest%% *}"
   while (( SECONDS < deadline )); do
-    found="$(find "${WORKSPACE}/var/done" -maxdepth 1 -type f \
-      -name "*-${name}" -print -quit 2>/dev/null || true)"
+    found="$(dev_find_archived_document "${WORKSPACE}/var/done" "${name}" "${digest}")"
     [[ -n "${found}" ]] && return 0
     sleep 1
   done
@@ -277,7 +279,7 @@ java "${SCRIPT_DIR}/GenerateIocFixture.java" \
 
 INGEST_STARTED_MS="$(now_ms)"
 "${SCRIPT_DIR}/submit.sh" --workspace "${WORKSPACE}" "${FIXTURE}" >/dev/null
-wait_for_done "initial.html"
+wait_for_done "${FIXTURE}"
 INGEST_COMPLETED_MS="$(now_ms)"
 INGEST_ELAPSED_MS=$((INGEST_COMPLETED_MS - INGEST_STARTED_MS))
 wait_for_health_up
@@ -439,7 +441,7 @@ java "${SCRIPT_DIR}/GenerateIocFixture.java" \
   --size 60 --seed "$((SEED + 1))" --duplicate-rate 0 --defang-rate 0.35 \
   --output "${REAPPEAR_FIXTURE}" > "${WORKSPACE}/reappearance-fixture.log"
 "${SCRIPT_DIR}/submit.sh" --workspace "${WORKSPACE}" "${REAPPEAR_FIXTURE}" >/dev/null
-wait_for_done "reappearance.html"
+wait_for_done "${REAPPEAR_FIXTURE}"
 for artifact in "${ID_ARTIFACTS[@]}"; do
   NEW_MIN_ID="$(sql "SELECT COALESCE(MIN(id), 0) FROM ${artifact};" | tail -1)"
   (( NEW_MIN_ID > FORMER_MAX_IDS["${artifact}"] )) \

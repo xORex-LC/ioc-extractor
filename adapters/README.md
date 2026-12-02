@@ -27,7 +27,9 @@ Enforcer and ArchUnit own the executable dependency rules; see
 | [adapter-events-spring](adapter-events-spring/README.md) | Explicit Spring event publication; listeners, multicaster and recovery stay service-owned |
 | [adapter-regex-re2j](adapter-regex-re2j/README.md) | RE2/J and JDK implementations of the domain PatternEngine port |
 | [adapter-psl](adapter-psl/README.md) | Guava Public Suffix List host classification |
-| [adapter-source-tika](adapter-source-tika/README.md) | SourceReader document parsing, streaming HTML and parser admission |
+| [source-parser-protocol](source-parser-protocol/README.md) | Internal parser IPC framing and outcome values |
+| [adapter-source-process](adapter-source-process/README.md) | Parent SourceReader and child JVM supervision |
+| [adapter-source-tika](adapter-source-tika/README.md) | Worker format parsing and streaming HTML |
 | [adapter-csv](adapter-csv/README.md) | Strict import parsing, row preparation, mutable projections and immutable CSV exports |
 | [adapter-processing-camel](adapter-processing-camel/README.md) | Embedded bounded plan execution, required by document and processed-import routing through bootstrap |
 | [adapter-manifest-json-jackson](adapter-manifest-json-jackson/README.md) | Deterministic versioned manifest serialization and parsing |

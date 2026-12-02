@@ -176,6 +176,31 @@ Document admission progress timestamps never precede the record's durable
 `updatedAt`. Retry deadlines use absolute UTC. Canonical publication still uses
 its independent safe clock.
 
+### Parser outage and rejection
+
+The parser attempt has its own state and timestamp in the admission journal.
+Service schema v19 adds these fields and optional rejection budget evidence.
+File and JDBC journals decode older rows with an unknown parser attempt.
+A failed worker triggers a bounded independent check. A successful check
+permits one journal-reserved retry in a new worker. Restart and operator resume
+preserve its use. Unavailability and shared capacity defer the observation at
+its original position. Existing intents, sealed plans and pinned receipts keep
+their recovery paths.
+
+Confirmed input limits, unsupported media, password-required documents and
+textless PDFs create a durable rejection before the file moves. A sidecar
+contains the safe reason and any available budget name, unit, limit and measured
+value. The daemon's live parser state is shared with the installed CLI and
+ordinary SMB fetch through a lease and a bounded snapshot. A download already
+admitted can finish. Export, publication and managed CSV import have separate
+admission.
+
+The default inbox reconciliation advances a bounded directory slice per scan.
+Transfers and document preparation share reservations when their storage is on
+the same filesystem. The worker holds its installation slot through parsing.
+The JVM watchdog samples private scratch usage. Host storage quotas offer an
+additional bound between observations.
+
 ## Startup, recovery and shutdown
 
 `CanonicalIntakeStartupCoordinator` is the highest-precedence ApplicationRunner.
@@ -262,10 +287,8 @@ These are smoke timings, not capacity acceptance. There were no terminalization
 CAS conflicts or cleanup errors; the namespace was removed and the private
 process terminated. Raw reports remain local and are not repository artifacts.
 
-This historical smoke does not qualify the current lifecycle harness;
-[TOOL-10](../KNOWN-ISSUES.md) records its archive-name mismatch. Live SMB and
-whole-process capacity still require their own exact-bundle evidence; see
-[native capacity](native-capacity.md).
+Lifecycle smoke verifies the local file path. Live SMB and whole-process
+capacity require their own exact-bundle evidence. See [Native capacity](native-capacity.md).
 
 ## Extension and maintenance
 

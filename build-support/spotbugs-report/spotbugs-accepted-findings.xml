@@ -653,10 +653,10 @@
         </suppression>
         <rationale>Reviewed false positive: the lifecycle deadline query iterates only validated schema-catalog artifact names and quotes the table and metadata column.</rationale>
     </finding>
-    <finding id="DATA-TTL-P3-SB-011" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="21dd192547e2a697ec00af2bac397239" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="DATA-TTL-01" evidence="P3-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcExpiredArtifactStore.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalRecordLifecycleContractIT.java" review="sql-schema-map-binding-change">
+    <finding id="DATA-TTL-P3-SB-011" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="21dd192547e2a697ec00af2bac397239" occurrence="0" priority="2" rank="12" category="SECURITY" disposition="false-positive" owner="DATA-TTL-01" evidence="P3-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcExpiredArtifactStore.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalRecordLifecycleContractIT.java" review="sql-schema-map-binding-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcExpiredArtifactStore" />
         <method name="selectDueRows" signature="(Ljava/sql/Connection;Ljava/lang/String;Lcom/iocextractor/application/artifact/lifecycle/EffectiveTime;I)Ljava/util/List;" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcExpiredArtifactStore.java" startLine="163" bytecode="43" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcExpiredArtifactStore.java" startLine="165" bytecode="50" />
         <suppression>
             <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcExpiredArtifactStore" />
@@ -664,10 +664,10 @@
         </suppression>
         <rationale>Reviewed false positive: table and lifecycle columns are catalog-owned, validated and quoted; deadline and batch limit are bound.</rationale>
     </finding>
-    <finding id="DATA-TTL-P3-SB-012" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="99b2c03ae3b6d9b19de8df6da198b41f" occurrence="0" priority="2" rank="12" category="SECURITY" disposition="false-positive" owner="DATA-TTL-01" evidence="P3-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleArchive.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriterIT.java,adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleRuntimeIT.java" review="sql-schema-map-binding-change">
+    <finding id="DATA-TTL-P3-SB-012" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="4e604bdb0292b29ad5fa12c0b4b5e28a" occurrence="0" priority="2" rank="12" category="SECURITY" disposition="false-positive" owner="DATA-TTL-01" evidence="P3-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleArchive.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriterIT.java,adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleRuntimeIT.java" review="sql-schema-map-binding-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleArchive" />
-        <method name="archiveAndDelete" signature="(Ljava/sql/Connection;Lcom/iocextractor/adapter/out/store/jdbc/DataframeArtifactSchema;JLcom/iocextractor/application/artifact/lifecycle/EffectiveTime;)V" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleArchive.java" startLine="39" bytecode="166" />
+        <method name="archiveAndDelete" signature="(Ljava/sql/Connection;Lcom/iocextractor/adapter/out/store/jdbc/DataframeArtifactSchema;JJLcom/iocextractor/application/artifact/lifecycle/EffectiveTime;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleArchive.java" startLine="40" bytecode="166" />
         <suppression>
             <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleArchive" />
@@ -807,27 +807,27 @@
         </suppression>
         <rationale>Reviewed false positive: legacy archive tables and columns derive solely from the validated schema catalog and are quoted; lifecycle identity and activation time are bound.</rationale>
     </finding>
-    <finding id="DATA-TTL-P5-SB-006" module="bootstrap/ioc-app" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="d1b449412e978faea40fad4dd04309f4" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="LIB-2-D1/P5-FAILURE-CONTRACT; source=bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java; tests=bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/PreparedDocumentPromotionIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LifecycleRuntimeObserverTest.java" review="ingestion-cleanup-propagation-change">
+    <finding id="DATA-TTL-P5-SB-006" module="bootstrap/ioc-app" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="b3ac8c3bb7fd239a7f9a1b49eb1fe01d" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="LIB-2-D1/P5-FAILURE-CONTRACT; source=bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java; tests=bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/PreparedDocumentPromotionIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LifecycleRuntimeObserverTest.java" review="ingestion-cleanup-propagation-change">
         <class name="com.iocextractor.bootstrap.AppConfig" />
-        <method name="lambda$extractIocsUseCase$5" signature="(Lcom/iocextractor/application/port/in/artifact/lifecycle/PrepareLifecycleAdmissionUseCase;Lcom/iocextractor/bootstrap/IocProperties;Lcom/iocextractor/application/port/in/ExtractIocsUseCase;Lcom/iocextractor/bootstrap/ProcessingPolicyIdentity;Ljava/util/List;Lcom/iocextractor/application/port/out/artifact/lifecycle/CanonicalObservationStore;Lcom/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock;Lcom/iocextractor/application/port/in/ExtractionCommand;)Lcom/iocextractor/application/port/in/ExtractionResult;" />
-        <anchor sourcePath="com/iocextractor/bootstrap/AppConfig.java" startLine="453" bytecode="223" />
+        <method name="lambda$extractIocsUseCase$8" signature="(Lcom/iocextractor/application/port/in/artifact/lifecycle/PrepareLifecycleAdmissionUseCase;Lcom/iocextractor/bootstrap/IocProperties;Lcom/iocextractor/application/port/in/ExtractIocsUseCase;Lcom/iocextractor/bootstrap/ProcessingPolicyIdentity;Ljava/util/List;Lcom/iocextractor/application/port/out/artifact/lifecycle/CanonicalObservationStore;Lcom/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock;Lcom/iocextractor/application/port/in/ExtractionCommand;)Lcom/iocextractor/application/port/in/ExtractionResult;" />
+        <anchor sourcePath="com/iocextractor/bootstrap/AppConfig.java" startLine="521" bytecode="250" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.bootstrap.AppConfig" />
-            <Method name="lambda$extractIocsUseCase$5" />
+            <Method name="lambda$extractIocsUseCase$8" />
         </suppression>
-        <rationale>Reviewed policy signal: stateful one-shot extraction marks the observation terminal on every outcome while preserving the exact primary runtime failure and attaching cleanup failure as suppressed. D1 adds the diagnostic-delivery fallback lambda earlier in AppConfig, renumbering this unchanged lifecycle lambda and its exact selector.</rationale>
+        <rationale>Reviewed policy signal: stateful one-shot extraction marks the observation terminal on every outcome while preserving the exact primary runtime failure and attaching cleanup failure as suppressed. SRC-2 adds a bounded pre-extraction hash and renumbers this lambda. Terminal cleanup and exception propagation retain their contract.</rationale>
     </finding>
-    <finding id="DATA-TTL-P4-SB-006" module="bootstrap/ioc-app" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="2cf346b48315edac143589e9fc180a3f" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="LIB-2-D1/P4-FAILURE-CONTRACT; source=bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java; tests=bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/PreparedDocumentPromotionIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LifecycleRuntimeObserverTest.java" review="lifecycle-failure-contract-change">
+    <finding id="DATA-TTL-P4-SB-006" module="bootstrap/ioc-app" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="27e3f17ea2e0d534be6093a39b4ff25" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="LIB-2-D1/P4-FAILURE-CONTRACT; source=bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java; tests=bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/PreparedDocumentPromotionIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LifecycleRuntimeObserverTest.java" review="lifecycle-failure-contract-change">
         <class name="com.iocextractor.bootstrap.AppConfig" />
-        <method name="lambda$prepareLifecycleAdmissionUseCase$9" signature="(Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionService;Lcom/iocextractor/bootstrap/LifecycleRuntimeObserver;)Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionResult;" />
-        <anchor sourcePath="com/iocextractor/bootstrap/AppConfig.java" startLine="937" bytecode="19" />
+        <method name="lambda$prepareLifecycleAdmissionUseCase$12" signature="(Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionService;Lcom/iocextractor/bootstrap/LifecycleRuntimeObserver;)Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionResult;" />
+        <anchor sourcePath="com/iocextractor/bootstrap/AppConfig.java" startLine="1005" bytecode="19" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.bootstrap.AppConfig" />
-            <Method name="lambda$prepareLifecycleAdmissionUseCase$9" />
+            <Method name="lambda$prepareLifecycleAdmissionUseCase$12" />
         </suppression>
-        <rationale>Reviewed policy signal: bootstrap reports admission failure and deliberately rethrows the exact runtime failure so startup and command admission remain fail-closed. The document operator journal supplier renumbers this unchanged lifecycle lambda.</rationale>
+        <rationale>Reviewed policy signal: bootstrap reports admission failure and deliberately rethrows the exact runtime failure so startup and command admission remain fail-closed. SRC-2 parser composition renumbers the unchanged lifecycle admission lambda.</rationale>
     </finding>
     <finding id="DATA-TTL-P4-SB-007" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="a4671c0c8959d51cfacdf4d3f12a5e8" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="P4-FAILURE-CONTRACT; source=core/ioc-application/src/main/java/com/iocextractor/application/artifact/lifecycle/ArtifactProjectionConvergenceService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/artifact/lifecycle/LifecycleRuntimeServicesTest.java" review="lifecycle-failure-contract-change">
         <class name="com.iocextractor.application.artifact.lifecycle.ArtifactProjectionConvergenceService" />
@@ -1216,7 +1216,7 @@
     <finding id="SB04-096" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="2e13b4e0b2d7769c9f835c3caebcc76b" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="R030-BUILD" evidence="C2-EX-B/HARDEN-01/CAP-5-OWNERSHIP; source=core/ioc-application/src/main/java/com/iocextractor/application/ingest/IngestionService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/ingest/IngestionServiceTest.java" review="cleanup-ownership-accounting-change">
         <class name="com.iocextractor.application.ingest.IngestionService" />
         <method name="processClaimed" signature="(Lcom/iocextractor/application/ingest/SourceUnit;Lcom/iocextractor/application/observation/RegisteredObservation;Lcom/iocextractor/application/ingest/IngestionService$PreparedDocument;)Lcom/iocextractor/application/port/in/ingest/IngestSourceResult;" />
-        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="558" bytecode="413" />
+        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="567" bytecode="417" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.application.ingest.IngestionService" />
@@ -1245,17 +1245,6 @@
             <Method name="recoverIncomplete" />
         </suppression>
         <rationale>Reviewed exception-policy signal: the outer recovery scan preserves an already typed ingest diagnostic and otherwise adds the recovery-scan context. The original failure remains its cause, and incomplete recovery prevents a successful startup result.</rationale>
-    </finding>
-    <finding id="SB04-099" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="5b4c8c3522a8c9b5fc449feff65e94e9" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="R030-BUILD" evidence="C2-EX-B; source=core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/sync/RemoteFetchServiceTest.java" review="cleanup-ownership-accounting-change">
-        <class name="com.iocextractor.application.sync.RemoteFetchService" />
-        <method name="fetchOne" signature="(Lcom/iocextractor/application/sync/RemoteFetchSource;Lcom/iocextractor/application/sync/RemoteObject;ZLcom/iocextractor/application/sync/RemoteFetchService$FetchCounters;)V" />
-        <anchor sourcePath="com/iocextractor/application/sync/RemoteFetchService.java" startLine="125" bytecode="351" />
-        <suppression>
-            <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
-            <Class name="com.iocextractor.application.sync.RemoteFetchService" />
-            <Method name="fetchOne" />
-        </suppression>
-        <rationale>Reviewed exception-policy signal: an unexpected runtime failure removes the locally owned staging file and is rethrown unchanged. This differs deliberately from expected transport or I/O failures, which are accounted as failed fetch attempts; cleanup I/O failure is suppressed under the unexpected primary failure.</rationale>
     </finding>
     <finding id="I4-SB-02" module="platform/platform-concurrency" type="VO_VOLATILE_INCREMENT" hash="98bdb7da1779ed395d6afafcc61a1efc" occurrence="0" priority="2" rank="14" category="MT_CORRECTNESS" disposition="false-positive" owner="R030-BUILD" evidence="I4/D-025; source=platform/platform-concurrency/src/main/java/com/iocextractor/platform/concurrent/SynchronousKeyedExecutionGuard.java; tests=platform/platform-concurrency/src/test/java/com/iocextractor/platform/concurrent/SynchronousKeyedExecutionGuardTest.java" review="keyed-accounting-compute-change">
         <class name="com.iocextractor.platform.concurrent.SynchronousKeyedExecutionGuard" />
@@ -1464,18 +1453,18 @@
     <finding id="CAP-5-SB-003" module="adapters/adapter-ingest" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="d1a600edef0fbb334a8095aa0f362a40" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-PROCESSING-CAPACITY" evidence="CAP-5-OWNERSHIP; source=adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/DurableDocumentDispatcher.java; tests=adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/FileSourceMessageHandlerIT.java" review="cleanup-ownership-accounting-change">
         <class name="com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher" />
         <method name="stopWorkers" signature="()V" />
-        <anchor sourcePath="com/iocextractor/adapter/in/ingest/DurableDocumentDispatcher.java" startLine="259" bytecode="75" />
+        <anchor sourcePath="com/iocextractor/adapter/in/ingest/DurableDocumentDispatcher.java" startLine="585" bytecode="79" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher" />
             <Method name="stopWorkers" />
         </suppression>
-        <rationale>Reviewed exception-policy signal: shutdown attempts termination of every owned worker, preserving primary and suppressed failures. Prepared handles are never released after a worker termination failure. Timed integration fixtures qualify bounded cancellation and restart ownership.</rationale>
+        <rationale>Reviewed exception-policy signal: shutdown attempts termination of every owned worker, preserving primary and suppressed failures. Prepared handles are never released after a worker termination failure. Timed integration fixtures qualify bounded cancellation and restart ownership. SRC-2 includes the independent parser probe in the same shutdown loop.</rationale>
     </finding>
     <finding id="CAP-5-SB-004" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="aab1dcb2db3a591de1abaa16a41abdbe" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-PROCESSING-CAPACITY" evidence="CAP-5-OWNERSHIP; source=core/ioc-application/src/main/java/com/iocextractor/application/ingest/IngestionService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/ingest/IngestionServiceTest.java" review="ingestion-cleanup-propagation-change">
         <class name="com.iocextractor.application.ingest.IngestionService" />
         <method name="prepare" signature="(Lcom/iocextractor/application/port/in/ingest/IngestSourceCommand;)Lcom/iocextractor/application/port/in/ingest/PreparedIngestion;" />
-        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="203" bytecode="224" />
+        <anchor sourcePath="com/iocextractor/application/ingest/IngestionService.java" startLine="207" bytecode="228" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.application.ingest.IngestionService" />

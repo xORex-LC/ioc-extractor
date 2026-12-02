@@ -18,7 +18,7 @@ provisioned database server or remote credentials are required by normal suites.
 | [SqliteDataSourceFactoryIT.java](SqliteDataSourceFactoryIT.java) | Physical connection PRAGMAs and pooled SQLite configuration |
 | [SqliteUserVersionSchemaMigratorIT.java](SqliteUserVersionSchemaMigratorIT.java) | Catalog upgrades/current skip, SQL rollback and downgrade rejection |
 | [DataframeSchemaReconcilerIT.java](DataframeSchemaReconcilerIT.java) | Additive configured schemas and destructive/type drift rejection |
-| [JdbcStorageHealthProbeIT.java](JdbcStorageHealthProbeIT.java) | Healthy and degraded local PRAGMA/quick-check observations |
+| [JdbcStorageHealthProbeIT.java](JdbcStorageHealthProbeIT.java) | Connection/policy availability, failed connection and explicit integrity/availability separation |
 | [JdbcArtifactIdentityStoreIT.java](JdbcArtifactIdentityStoreIT.java) | Identity backfill/collision guards and inherited CanonicalIdentityStore TCK |
 | [JdbcArtifactRepositoriesIT.java](JdbcArtifactRepositoriesIT.java) | Canonical repository, provenance, revision and projection-generation behavior |
 | [JdbcCanonicalMatchAndMutationIT.java](JdbcCanonicalMatchAndMutationIT.java) | Indexed complete-key matching and shared mutation-session outcomes |

@@ -195,7 +195,7 @@ Dataframe database — канонический источник бизнес-д
 | `ioc.processing.workspace.maximum-field-bytes` | `65536` | Максимальный размер поля в UTF-8. |
 | `ioc.processing.workspace.workspace-bytes` | `2147483648` | Дисковая квота снимка источника, БД и журнала одного запуска. |
 | `ioc.processing.workspace.total-disk-bytes` | `8589934592` | Общая квота каталога, включая удерживаемые данные. |
-| `ioc.processing.workspace.batch-rows` | `128` | Максимум строк группы добавления между commit и проверками квоты (1..4096). |
+| `ioc.processing.workspace.batch-rows` | `1024` | Максимум строк группы добавления между commit (1..4096). Дисковые квоты проверяются независимо каждые 128 candidate rows и при commit/seal. |
 | `ioc.processing.workspace.retention` | `24h` | Просроченные неактивные данные удаляются при следующем допуске; активные аренды защищены. |
 
 
@@ -307,6 +307,28 @@ Dataframe database — канонический источник бизнес-д
 | `ioc.source.type` | `auto` | `auto` | Автоматическое определение формата документа. |
 | `ioc.source.charset` | `auto` или имя кодировки Java | `auto` | Для старого HTML/текста задавайте, например, `windows-1251`, только при ошибке определения кодировки. DOCX/PDF игнорируют эту настройку. |
 | `ioc.source.section-markers` | список совместимых с RE2 выражений | встроенные русские маркеры источников | Совпавший заголовок становится меткой источника последующих индикаторов. Порядок сохраняется. |
+
+Для обычного приёма и разбора документов действуют следующие лимиты.
+
+| Свойство | По умолчанию | Назначение |
+|---|---|---|
+| `ioc.source.parser.html-region-units` | `262144` | Кодовые единицы UTF-16 на сохраняемую область HTML. |
+| `ioc.source.parser.decoded-text-units` | `268435456` | Кодовые единицы UTF-16 на документ. Бюджет рабочего пространства может уменьшить предел. |
+| `ioc.source.parser.archive-entries` | `4096` | Предельное число записей ZIP перед разбором Office. |
+| `ioc.source.parser.archive-expanded-bytes` | `536870912` | Предельный объявленный размер ZIP после распаковки в байтах. |
+| `ioc.source.execution.slots` | `1` | Число одновременно работающих парсеров на установку, общее для daemon и CLI. |
+| `ioc.source.execution.heap-mib` | `256` | Максимальная Java heap в МиБ на парсер. |
+| `ioc.source.execution.startup-timeout` | `15s` | Время на установление протокола с парсером. |
+| `ioc.source.execution.read-timeout` | `2m` | Полное время разбора после установления протокола. |
+| `ioc.source.execution.no-progress-timeout` | `30s` | Интервал разбора или записи промежуточного результата без прогресса. |
+| `ioc.source.execution.cleanup-timeout` | `5s` | Время на подтверждение остановки парсера и очистку его рабочего пространства. |
+| `ioc.source.execution.probe-interval` | `5s` | Минимальный интервал между независимыми проверками восстановления. |
+| `ioc.source.execution.download-timeout` | `2m` | Полное время обычной загрузки SMB с учётом повторных попыток. |
+| `ioc.source.execution.download-no-progress-timeout` | `30s` | Предельный интервал без получения данных при обычной загрузке SMB. |
+| `ioc.source.execution.scratch-bytes` | `134217728` | Контролируемый предел размера временных данных в байтах на парсер. |
+| `ioc.source.execution.scratch-files` | `128` | Контролируемый предел числа временных файлов и каталогов на парсер. |
+| `ioc.source.execution.storage-headroom-bytes` | `67108864` | Минимальный запас файловой системы в байтах для записи в базы данных и восстановления. |
+| `ioc.source.execution.remote-directory-entries` | `4096` | Предельное число записей в обычном каталоге SMB-источника. Разделите больший каталог на настроенные источники. |
 
 ## Refang и detection
 

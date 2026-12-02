@@ -31,6 +31,10 @@ independent hourly retention scheduler
 checkpoint reconciliation обеспечивают корректность после потери событий или
 restart. Пустой deadline refresh только читает и не создаёт цикл reconciliation.
 
+В каждом пакете истечения выбираются ID канонических записей и их жизненных
+циклов. Транзакция удаляет поисковые псевдонимы по существующему индексу
+`(artifact, lifecycle_id)` перед удалением активной записи.
+
 ## Подтверждение и активация
 
 Поддерживаются режимы `disabled` и `fixed`. Classpath default — `disabled`;
@@ -206,8 +210,8 @@ configuration/fingerprint mapping. Persistence по-прежнему получ�
   [classpath configuration](../../../bootstrap/ioc-app/src/main/resources/application.yml) и
   [production template](../../../packaging/templates/application.yml).
 - Операторское поведение: [гайд lifecycle](../../guides/ru/canonical-record-lifecycle.md).
-- Runtime harness: `tools/dev/lifecycle-smoke.sh`; его текущее ограничение
-  terminal filename записано как [TOOL-10](../../KNOWN-ISSUES.md), а не принятая smoke evidence.
+- Сценарий [lifecycle smoke](../../../tools/dev/lifecycle-smoke.sh) проверяет
+  запечатанную доставку, истечение, хранение истории и неповторное выделение ID.
 
 ## Когда обновлять документ
 

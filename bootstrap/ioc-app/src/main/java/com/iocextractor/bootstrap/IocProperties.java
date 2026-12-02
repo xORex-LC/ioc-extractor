@@ -120,10 +120,43 @@ public record IocProperties(
         }
     }
 
-    public record Source(@NotBlank String type, String charset, @NotNull List<String> sectionMarkers) {
+    public record Source(@NotBlank String type, String charset, @NotNull List<String> sectionMarkers,
+                         @Valid Parser parser, @Valid ParserExecution execution) {
 
+        public Source(String type, String charset, List<String> sectionMarkers) {
+            this(type, charset, sectionMarkers, null, null);
+        }
+
+        @ConstructorBinding
         public Source {
             sectionMarkers = snapshotList(sectionMarkers);
+            parser = parser == null ? new Parser(262_144, 268_435_456, 4096, 536_870_912) : parser;
+            execution = execution == null ? ParserExecution.defaults() : execution;
+        }
+
+        public record Parser(@DefaultValue("262144") @Positive int htmlRegionUnits,
+                             @DefaultValue("268435456") @Positive int decodedTextUnits,
+                             @DefaultValue("4096") @Positive int archiveEntries,
+                             @DefaultValue("536870912") @Positive long archiveExpandedBytes) { }
+
+        public record ParserExecution(@DefaultValue("1") @Min(1) @Max(16) int slots,
+                                      @DefaultValue("256") @Min(64) int heapMib,
+                                      @DefaultValue("15s") Duration startupTimeout,
+                                      @DefaultValue("2m") Duration readTimeout,
+                                      @DefaultValue("30s") Duration noProgressTimeout,
+                                      @DefaultValue("5s") Duration cleanupTimeout,
+                                      @DefaultValue("5s") Duration probeInterval,
+                                      @DefaultValue("2m") Duration downloadTimeout,
+                                      @DefaultValue("30s") Duration downloadNoProgressTimeout,
+                                      @DefaultValue("134217728") @Positive long scratchBytes,
+                                      @DefaultValue("128") @Positive int scratchFiles,
+                                      @DefaultValue("67108864") @Positive long storageHeadroomBytes,
+                                      @DefaultValue("4096") @Min(1) @Max(65536) int remoteDirectoryEntries) {
+            private static ParserExecution defaults() {
+                return new ParserExecution(1, 256, Duration.ofSeconds(15), Duration.ofMinutes(2),
+                        Duration.ofSeconds(30), Duration.ofSeconds(5), Duration.ofSeconds(5),
+                        Duration.ofMinutes(2), Duration.ofSeconds(30), 134_217_728, 128, 67_108_864, 4096);
+            }
         }
     }
 

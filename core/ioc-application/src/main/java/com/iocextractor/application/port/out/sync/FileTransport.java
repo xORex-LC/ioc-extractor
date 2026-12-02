@@ -25,6 +25,12 @@ public interface FileTransport {
     /** Streams a remote regular file into a local path supplied by the caller. */
     void get(String endpoint, String remotePath, Path localDestination);
 
+    /** Streams with an operation-scoped budget. Implementations must enforce it during the copy. */
+    default void get(String endpoint, String remotePath, Path localDestination,
+            com.iocextractor.application.sync.DownloadBudget budget) {
+        throw new UnsupportedOperationException("Transport does not implement bounded download");
+    }
+
     /** Deletes a remote path for opt-in retention/cleanup flows. */
     void delete(String endpoint, String remotePath);
 

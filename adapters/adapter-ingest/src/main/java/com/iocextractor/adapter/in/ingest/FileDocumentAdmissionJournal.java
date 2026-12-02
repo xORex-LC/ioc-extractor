@@ -7,6 +7,7 @@ import com.iocextractor.application.ingest.admission.DocumentAdmissionPhase;
 import com.iocextractor.application.ingest.admission.DocumentAdmissionReservation;
 import com.iocextractor.application.ingest.admission.DocumentCandidateEvidence;
 import com.iocextractor.application.ingest.admission.DocumentExecutionState;
+import com.iocextractor.application.ingest.admission.ParserAttempt;
 import com.iocextractor.application.ingest.admission.DocumentRejection;
 import com.iocextractor.application.ingest.admission.DocumentTerminalOutcome;
 import com.iocextractor.application.observation.ObservationOrder;
@@ -214,13 +215,16 @@ public final class FileDocumentAdmissionJournal implements DocumentAdmissionJour
                 new DocumentExecutionState(
                         Integer.parseInt(values.getProperty("executionAttempts", "0")),
                         Instant.parse(values.getProperty("retryAfter", Instant.EPOCH.toString())),
-                        values.getProperty("executionFailure")),
+                        values.getProperty("executionFailure"),
+                        ParserAttempt.valueOf(values.getProperty("parserAttempt", "UNKNOWN")),
+                        Instant.parse(values.getProperty("parserAttemptAt", Instant.EPOCH.toString()))),
                 optional(values, "rejectionCode").map(code -> new DocumentRejection(
                         Path.of(required(values, "rejectionSource")), Path.of(required(values, "rejectionTarget")),
                         new DocumentCandidateEvidence(optional(values, "rejectionFileKey"),
                                 Long.parseLong(required(values, "rejectionSize")),
                                 Long.parseLong(required(values, "rejectionMtimeNanos"))),
-                        DocumentRejection.Code.valueOf(code))));
+                        DocumentRejection.Code.valueOf(code),
+                        optional(values, "rejectionBudget").map(DocumentRejection.Budget::decode))));
     }
 
     private void write(DocumentAdmission admission) {
@@ -277,12 +281,15 @@ public final class FileDocumentAdmissionJournal implements DocumentAdmissionJour
         values.setProperty("registrationFinalized", Boolean.toString(admission.registrationFinalized()));
         values.setProperty("createdAt", admission.createdAt().toString());
         values.setProperty("updatedAt", admission.updatedAt().toString());
+        values.setProperty("parserAttemptAt", admission.execution().parserAttemptAt().toString());
+        values.setProperty("parserAttempt", admission.execution().parserAttempt().name());
         values.setProperty("executionAttempts", Integer.toString(admission.execution().attempts()));
         values.setProperty("retryAfter", admission.execution().retryAfter().toString());
         if (admission.execution().failure() != null) {
             values.setProperty("executionFailure", admission.execution().failure());
         }
         admission.rejection().ifPresent(value -> {
+            value.budget().ifPresent(budget -> values.setProperty("rejectionBudget", budget.encode()));
             values.setProperty("rejectionCode", value.code().name());
             values.setProperty("rejectionSource", value.source().toString());
             values.setProperty("rejectionTarget", value.target().toString());

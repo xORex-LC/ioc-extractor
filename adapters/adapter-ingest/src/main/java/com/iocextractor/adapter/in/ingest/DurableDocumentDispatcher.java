@@ -3,10 +3,15 @@ package com.iocextractor.adapter.in.ingest;
 import com.iocextractor.application.artifact.lifecycle.ObservationId;
 import com.iocextractor.application.ingest.admission.DocumentAdmission;
 import com.iocextractor.application.ingest.admission.DocumentAdmissionPhase;
+import com.iocextractor.application.ingest.admission.DocumentParserAvailability;
+import com.iocextractor.application.ingest.admission.ParserAttempt;
+import com.iocextractor.diagnostics.DiagnosticException;
+import com.iocextractor.diagnostics.codes.SourceDiagnosticCodes;
 import com.iocextractor.application.ingest.admission.DocumentExecutionState;
 import com.iocextractor.application.ingest.admission.DocumentExecutionState.Failure;
 import com.iocextractor.application.ingest.admission.DocumentRejection;
 import com.iocextractor.application.port.in.ingest.IngestSourceCommand;
+import com.iocextractor.application.ingest.admission.ProbeFormat;
 import com.iocextractor.application.port.in.ingest.PreparedIngestion;
 import com.iocextractor.application.port.in.ingest.PrepareIngestionUseCase;
 import com.iocextractor.platform.diagnostics.DiagnosticFactory;
@@ -51,6 +56,8 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
     private final ThreadPoolExecutor preparers;
     private final ThreadPoolExecutor promoter;
     private final ScheduledExecutorService coordinator;
+    private final ScheduledExecutorService probeExecutor;
+    private final DocumentParserAvailability parser;
     private boolean running;
     private boolean closed;
     private boolean failed;
@@ -69,6 +76,13 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
     public DurableDocumentDispatcher(OrderedDocumentAdmissionHandler admissions,
             PrepareIngestionUseCase preparation,
             IngestAdapterProperties properties, Clock clock, DiagnosticSink diagnostics, int workspaceCapacity) {
+        this(admissions, preparation, properties, clock, diagnostics, workspaceCapacity,
+                new DocumentParserAvailability(clock, () -> true, Duration.ofSeconds(5)));
+    }
+
+    public DurableDocumentDispatcher(OrderedDocumentAdmissionHandler admissions,
+            PrepareIngestionUseCase preparation, IngestAdapterProperties properties, Clock clock,
+            DiagnosticSink diagnostics, int workspaceCapacity, DocumentParserAvailability parser) {
         if (workspaceCapacity < 1) { throw new IllegalArgumentException("Workspace capacity must be positive"); }
         this.admissions = Objects.requireNonNull(admissions, "admissions");
         this.preparation = Objects.requireNonNull(preparation, "preparation");
@@ -79,6 +93,9 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         factory = new DiagnosticFactory(clock);
+        this.parser = Objects.requireNonNull(parser, "parser");
+        probeExecutor = Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().daemon().name("ioc-parser-probe").factory());
         preparers = executor(limits.preparationWorkers(), limits.window(), "ioc-document-prepare-");
         promoter = executor(1, 1, "ioc-document-promote-");
         coordinator = Executors.newSingleThreadScheduledExecutor(
@@ -97,8 +114,10 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             if (closed) { throw new IllegalStateException("Document dispatcher is closed"); }
             if (failed) { throw new IllegalStateException("Document dispatcher requires restart after fatal failure"); }
             if (running) { return; }
+            parser.announce();
             running = true;
             coordinator.scheduleWithFixedDelay(this::reconcileSafely, 0, 1, TimeUnit.SECONDS);
+            probeExecutor.scheduleWithFixedDelay(this::checkParser, 0, 1, TimeUnit.SECONDS);
         }
     }
 
@@ -185,7 +204,8 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             for (var admission : pending.subList(0, Math.min(pending.size(), preparationWindow))) {
                 if (jobs.size() >= preparationWindow) { break; }
                 if (jobs.containsKey(admission.observationId())
-                        || admission.execution().retryAfter().isAfter(clock.instant())) { continue; }
+                        || admission.execution().retryAfter().isAfter(clock.instant())
+                        || pausedForParser(admission)) { continue; }
                 Job job = new Job(admission);
                 jobs.put(admission.observationId(), job);
                 try { preparers.execute(() -> prepare(job)); }
@@ -201,6 +221,19 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
         }
     }
 
+    private boolean pausedForParser(DocumentAdmission admission) {
+        return !parser.snapshot().available()
+                && Failure.PARSER_UNAVAILABLE.name().equals(admission.execution().failure())
+                && admission.rejection().isEmpty() && !preparation.hasPromotionPlan(admission.observationId());
+    }
+
+    private void checkParser() {
+        try { parser.check(); }
+        catch (RuntimeException failure) {
+            report("parser", Failure.PARSER_UNAVAILABLE.name(), IngestDiagnosticCodes.RECOVERY_FAILED);
+        }
+    }
+
     private void prepare(Job job) {
         PreparedIngestion prepared = null;
         try {
@@ -208,6 +241,13 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             if (job.admission.rejection().isEmpty()) {
                 prepared = prepareAdmission(job);
             }
+        } catch (DiagnosticException failure) {
+            if (failure.diagnostic().code() instanceof SourceDiagnosticCodes code) {
+                job.sourceFailure = code;
+                Object budget = failure.diagnostic().context().get("budget");
+                if (budget instanceof String encoded) { job.budget = DocumentRejection.Budget.decode(encoded); }
+            }
+            job.claimFailure = ownershipReason(failure, Failure.CLAIM_UNCONFIRMED);
         } catch (RuntimeException failure) {
             job.claimFailure = ownershipReason(failure, Failure.CLAIM_UNCONFIRMED);
         }
@@ -240,7 +280,37 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             document = admissions.finish(id);
         }
         job.command = new IngestSourceCommand(document.source(), document.registration());
-        return preparation.prepare(job.command);
+        return preparation.prepare(job.command, () -> reserveParser(job));
+    }
+
+    private void reserveParser(Job job) {
+        var current = admissions.required(job.admission.observationId());
+        var execution = current.execution();
+        var state = parser.snapshot();
+        if (!state.available()) {
+            throw parserDeferred(job, SourceDiagnosticCodes.PARSER_UNAVAILABLE);
+        }
+        ParserAttempt attempt = execution.parserAttempt();
+        if (attempt == ParserAttempt.NOT_STARTED || attempt == ParserAttempt.RETRY_READY) {
+            job.admission = admissions.parserAttempt(current, attempt.reserve());
+            job.parserReserved = true;
+            return;
+        }
+        var lastProbe = parser.lastSuccessfulProbe(ProbeFormat.forPath(current.candidatePath()));
+        if (lastProbe == null || lastProbe.isBefore(execution.parserAttemptAt())) {
+            throw parserDeferred(job, SourceDiagnosticCodes.PARSER_CHECK_REQUIRED);
+        }
+        if (attempt == ParserAttempt.RETRY_STARTED) {
+            throw parserDeferred(job, SourceDiagnosticCodes.PARSER_RETRY_EXHAUSTED);
+        }
+        job.admission = admissions.parserAttempt(current, ParserAttempt.RETRY_READY);
+        job.admission = admissions.parserAttempt(job.admission, ParserAttempt.RETRY_STARTED);
+        job.parserReserved = true;
+    }
+
+    private DiagnosticException parserDeferred(Job job, SourceDiagnosticCodes code) {
+        return new DiagnosticException(factory.create(code)
+                .with("source", job.admission.candidatePath()).with("reason", code.name()).build());
     }
 
     private void promote(Job job) {
@@ -328,6 +398,10 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             defer(current, Failure.PROMOTION_OUTCOME_UNKNOWN.name(), true, IngestDiagnosticCodes.RECOVERY_FAILED);
             return;
         }
+        if (handleParserFailure(job, current)) { return; }
+        if (job.parserReserved) {
+            current = admissions.parserAttempt(current, current.execution().parserAttempt().cancelUnstarted());
+        }
         var code = rejectionCode(current, job.command != null);
         boolean exhausted = current.execution().attempts() >= maxAttempts;
         if (current.claimedEvidence().isEmpty()) {
@@ -339,6 +413,41 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
         }
     }
 
+    private boolean handleParserFailure(Job job, DocumentAdmission current) {
+        if (job.sourceFailure == null) { return false; }
+        switch (job.sourceFailure) {
+            case PARSER_LIMIT -> beginRejection(current,
+                    job.budget != null && job.budget.resource() == DocumentRejection.Resource.SOURCE_BYTES
+                            ? DocumentRejection.Code.SOURCE_TOO_LARGE : DocumentRejection.Code.PARSER_LIMIT, job.budget);
+            case DOCUMENT_POLICY_CHANGED -> defer(current, Failure.DOCUMENT_POLICY_CHANGED.name(), true,
+                    IngestDiagnosticCodes.RECOVERY_FAILED);
+            case DOCUMENT_PASSWORD_REQUIRED -> beginRejection(current, DocumentRejection.Code.PASSWORD_REQUIRED);
+            case DOCUMENT_ARCHIVE_REJECTED -> beginRejection(current, DocumentRejection.Code.ARCHIVE_COMPRESSION_RATIO);
+            case PDF_WITHOUT_TEXT -> beginRejection(current, DocumentRejection.Code.PDF_WITHOUT_TEXT);
+            case UNSUPPORTED_FORMAT -> beginRejection(current, DocumentRejection.Code.UNSUPPORTED_DOCUMENT);
+            case PARSER_RETRY_EXHAUSTED -> beginRejection(current, DocumentRejection.Code.PARSER_RETRY_EXHAUSTED);
+            case PARSER_FAILED, PARSER_CHECK_REQUIRED -> deferUntilParserCheck(current);
+            case PARSER_UNAVAILABLE, PARSER_CAPACITY -> deferParserAdmission(job, current);
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    private void deferUntilParserCheck(DocumentAdmission admission) {
+        parser.requestCheck(ProbeFormat.forPath(admission.candidatePath()));
+        defer(admission, Failure.PARSER_CHECK_REQUIRED.name(), false, IngestDiagnosticCodes.RECOVERY_FAILED);
+    }
+
+    private void deferParserAdmission(Job job, DocumentAdmission current) {
+        if (job.parserReserved) {
+            current = admissions.parserAttempt(current, current.execution().parserAttempt().cancelUnstarted());
+        }
+        boolean unavailable = job.sourceFailure == SourceDiagnosticCodes.PARSER_UNAVAILABLE;
+        if (unavailable && job.parserReserved) { parser.requestCheck(ProbeFormat.forPath(current.candidatePath())); }
+        Failure reason = unavailable ? Failure.PARSER_UNAVAILABLE : Failure.PARSER_CAPACITY;
+        defer(current, reason.name(), false, IngestDiagnosticCodes.RECOVERY_FAILED);
+    }
+
     private DocumentRejection.Code rejectionCode(DocumentAdmission admission, boolean preparationReached) {
         if (oversize(admission)) {
             return DocumentRejection.Code.SOURCE_TOO_LARGE;
@@ -348,9 +457,17 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
     }
 
     private void beginRejection(DocumentAdmission current, DocumentRejection.Code code) {
+        var budget = code == DocumentRejection.Code.SOURCE_TOO_LARGE
+                ? new DocumentRejection.Budget(DocumentRejection.Resource.SOURCE_BYTES,
+                        limits.maxSourceBytes(), current.candidateEvidence().size())
+                : null;
+        beginRejection(current, code, budget);
+    }
+
+    private void beginRejection(DocumentAdmission current, DocumentRejection.Code code, DocumentRejection.Budget budget) {
         DocumentAdmission rejecting;
         try {
-            rejecting = admissions.beginRejection(current, code);
+            rejecting = admissions.beginRejection(current, code, java.util.Optional.ofNullable(budget));
         } catch (RuntimeException failure) {
             defer(current, ownershipReason(failure, Failure.REJECTION_OWNERSHIP_UNCONFIRMED), true, IngestDiagnosticCodes.DEAD_LETTER_FAILED);
             return;
@@ -415,6 +532,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             jobs.clear();
         }
         coordinator.shutdownNow();
+        probeExecutor.shutdownNow();
         preparers.shutdownNow();
         promoter.shutdownNow();
         for (var prepared : abandoned) {
@@ -450,6 +568,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             closed = true;
         }
         coordinator.shutdown();
+        probeExecutor.shutdownNow();
         preparers.shutdown();
         promoter.shutdown();
         stopWorkers();
@@ -458,7 +577,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
 
     private void stopWorkers() {
         RuntimeException failure = null;
-        for (var worker : List.of(coordinator, preparers, promoter)) {
+        for (var worker : List.of(coordinator, probeExecutor, preparers, promoter)) {
             try { stop(worker); }
             catch (RuntimeException stopped) {
                 if (failure == null) { failure = stopped; } else { failure.addSuppressed(stopped); }
@@ -509,6 +628,9 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
         private IngestSourceCommand command;
         private PreparedIngestion prepared;
         private String claimFailure = Failure.CLAIM_UNCONFIRMED.name();
+        private SourceDiagnosticCodes sourceFailure;
+        private DocumentRejection.Budget budget;
+        private boolean parserReserved;
         private boolean ready;
         private boolean promoting;
         private boolean promotionStarted;

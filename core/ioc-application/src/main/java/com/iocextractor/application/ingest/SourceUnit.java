@@ -29,6 +29,11 @@ public record SourceUnit(ObservationId observationId,
         Objects.requireNonNull(detectedAt, "detectedAt");
     }
 
+    /** Returns the observed filename for format detection, or empty for a root path. */
+    public String originalFilename() {
+        return Objects.toString(originalPath.getFileName(), "");
+    }
+
     /** Compatibility constructor for pre-P5 callers. */
     public SourceUnit(SourceKey key, Path originalPath, Path processingPath, Instant detectedAt) {
         this(ObservationId.legacy(key.value()), key, originalPath, processingPath, detectedAt);

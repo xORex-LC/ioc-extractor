@@ -65,6 +65,11 @@ can occur while the host still has free disk. These checks are not a filesystem
 quota or a preallocation guarantee. UTF-8 field/row expansion, source text and
 candidate occurrences matter even when reduction produces few final keys.
 
+Private append transactions default to 1024 rows. Candidate disk checks remain
+independent at 128-row intervals and at commit/seal boundaries, including open
+SQLite journal bytes. Increasing this batch does not split canonical artifact
+transactions or weaken the shared/per-workspace disk allowance.
+
 The document path streams decoded/refanged text and ordered occurrences through
 disk-backed cursors. HTML prunes completed subtrees and DOCX uses SAX, but an
 oversized HTML repair region still fails before promotion. Bootstrap also uses
@@ -106,6 +111,11 @@ The contributor is DOWN for stopped/blocked dispatch or inspection failure.
 Queue growth, quota pressure or long control delay alone need not change UP.
 Use the [sizing guide](../guides/bulk-resource-sizing.md#observe-the-run) to assess
 them over a declared interval. Health is not a per-document completion receipt.
+The aggregate health also invokes lifecycle counts over active/history tables.
+After file-cache reclaim these can exceed a one-second HTTP deadline. Bulk
+monitoring allows ten seconds for the aggregate and samples capacity separately.
+A slow aggregate request is recorded and investigated independently of payload
+completion. See the sizing guide for the accepted finite-burst resource profile.
 
 ## Historical lifecycle-load calibration
 
@@ -137,8 +147,7 @@ non-reuse assertion was superseded by P7 stable reusable export slots. Internal
 canonical/lifecycle non-reuse remains a separate contract.
 
 This rootless run does not qualify packaged upgrade/rollback or current source.
-The current terminal-filename mismatch, TOOL-10, still requires harness repair
-and requalification as described below. Retained candidate qualification and
+Retained candidate qualification and
 supersession boundaries are recorded in the
 [0.3.0 release evidence](../../.github/release-evidence/0.3.0.md).
 
@@ -295,13 +304,10 @@ Its exact identity and checks are in [ingestion](ingestion.md#verification-bound
 That smoke belongs to its named binary; offline checks do not create new live
 transport evidence for later source.
 
-The current `make lifecycle-smoke` / `make lifecycle-load` harness has an open
-terminal-filename mismatch (`TOOL-10` in [known issues](../KNOWN-ISSUES.md)):
-it waits for the original `.html` suffix, whereas the archived sealed source can
-end in `.html.sealed`. A timeout at that wait does not exercise later expiry,
-retention or non-reuse assertions. Preserve the failed result; those commands
-need repair and requalification before their results support a current capacity
-claim. The older successful Native smoke remains historical evidence.
+`make lifecycle-smoke` and `make lifecycle-load` match the archived fixture
+by submitted name and content hash. The smoke exercises lifecycle behavior
+with a small dataset. Capacity claims require a load run against its own
+thresholds and the selected bundle.
 
 Known costs remain one SQLite writer, nonpreemptive large atomic promotions,
 full projection/export work, per-occurrence mapping, allocations and file-cache

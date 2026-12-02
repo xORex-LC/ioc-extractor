@@ -10,6 +10,14 @@ processing rules, CSV mapping, transport or scheduling cadence.
 
 ## Runtime flow
 
+Storage health reports connection availability, `user_version`, foreign-key
+enforcement and WAL policy. It does not execute SQLite `quick_check` on each
+request, scan business tables or attest database integrity. Bootstrap maps the
+adapter's metadata result to Actuator; lifecycle/admission and capacity remain
+separate contributors. Full SQLite integrity diagnostics are explicit operator
+and deployment-qualification work on consistent state, described in
+[daemon operations](../guides/daemon-operations.md#backup-and-recovery).
+
 ```text
 owned document workspace / sealed import workspace
   -> validate prepared rows and final keys

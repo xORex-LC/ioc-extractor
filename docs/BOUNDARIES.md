@@ -42,6 +42,7 @@ for the exact package selection and exceptions.
 | The Spring event adapter depends only on its own types, JDK, event contracts, Spring and SLF4J | `events_spring_depends_only_on_contracts_jdk_spring_and_slf4j`; [ADR 0047](ADR/0047-explicit-spring-control-event-adapter.md) |
 | Concurrency excludes events, frameworks and business layers | `platform_concurrency_is_framework_free_and_event_free` |
 | JDBC, HikariCP, SQLite and SMBJ types stay outside inner layers | Storage and transport rules in `ArchitectureTest`; application POM bans |
+| Parser IPC is JDK-only and used by the process adapter and worker bootstrap | `parser_protocol_is_jdk_only`, `parser_protocol_consumers_are_outer_components`, packaged runtime closure in `ParserBundleIT` |
 | Managed-import core excludes CSV, JDBC, SMBJ, Spring and concrete pipeline stages | `dataframe_import_core_is_framework_and_integration_free` |
 | Snapshot readers and slice writers retain streaming boundaries | `streaming_snapshot_reader_does_not_materialize_canonical_artifacts`, `slice_writer_owns_no_jdbc_or_materialized_repository_model` |
 | Jackson manifest mapping stays within its selected adapter, CLI and bootstrap packages | `jackson_manifest_mapping_stays_in_its_adapter` |

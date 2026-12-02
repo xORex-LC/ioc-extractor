@@ -22,6 +22,7 @@ an account or starting the installed daemon.
 | Account | UID 0 rejected |
 | Production preset | Fresh versus classpath lifecycle, import dirs, event/reconcile/stability settings and config preservation declarations |
 | Candidate conflict | Paths, timestamps/digests and review commands without leaking synthetic config contents |
+| Release bundle | Reject absent, symlinked or changed worker and invalid parser receipt before stop. Verify immutable unit path and parser readiness |
 | Preflight and privileged activation | Reject config or a concurrent config apply before reaching stop. Verify staged files, load order and the healthy candidate |
 | Recovery | Fail stop, archive creation and verification, file replacement, reload, start and health. Check signal rollback, prior inactivity, missing helper, both DBs, POSIX file modes and extended attributes |
 | Recovery identity and retention | Retry a release ID after failure, retain the matching previous release and incomplete attempts, report stop/restore faults without starting the previous binary |
@@ -44,10 +45,8 @@ make lint-shell
 For a focused rerun use `packaging/tests/packaging-contract-test.sh` or
 `packaging/tests/deploy-local-activation-test.sh`.
 The Make target calls [tools/ci/packaging.sh](../../tools/ci/packaging.sh): ShellCheck over
-its declared script globs, then both packaging suites and tools-layer contracts. The leaf's
-ShellCheck arguments currently include `templates/ioc`; `templates/ioc-config`
-is rendered and syntax-checked here but is not in that ShellCheck glob. Run an
-explicit ShellCheck on it when changing that helper.
+its declared script globs including both installed CLI templates, then the
+packaging suites and tools-layer contracts.
 
 [ConfigurationDocumentationContractTest](../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/ConfigurationDocumentationContractTest.java)
 checks YAML binding/semantic/registry contracts through Maven. Tools contracts

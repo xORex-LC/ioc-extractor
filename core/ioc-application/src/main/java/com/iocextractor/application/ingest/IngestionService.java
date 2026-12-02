@@ -198,7 +198,8 @@ public final class IngestionService implements IngestSourceUseCase, RecoverInges
             boolean reusable = lifecycleSupport != null && lifecycleSupport.receiptReplay()
                     .hasReusableReceipt(new ConfirmationReceiptReplayCommand(context));
             var extraction = reusable ? null : extractionFactory.create(preparers.preparers(), NoopArtifactProjection.INSTANCE)
-                    .prepare(new ExtractionCommand(run.runId(), unit.processingPath(), false, context, command.registration()));
+                    .prepare(new ExtractionCommand(run.runId(), unit.processingPath(), false, context,
+                            command.registration(), unit.originalFilename()));
             return new PreparedDocument(command, run, extraction);
         } catch (RuntimeException failure) {
             try { runLedger.markFailed(run.runId(), failure.getMessage()); }
@@ -533,7 +534,8 @@ public final class IngestionService implements IngestSourceUseCase, RecoverInges
                 changedArtifacts = replay.orElseThrow().changedArtifacts();
             } else {
                 extraction = extractClaimed(prepared, sourcePreparers, new ExtractionCommand(
-                        run.runId(), unit.processingPath(), false, lifecycleContext, registration));
+                        run.runId(), unit.processingPath(), false, lifecycleContext, registration,
+                        unit.originalFilename()));
                 changedArtifacts = extraction.changedArtifacts();
             }
             runLedger.markDbCommitted(run.runId());

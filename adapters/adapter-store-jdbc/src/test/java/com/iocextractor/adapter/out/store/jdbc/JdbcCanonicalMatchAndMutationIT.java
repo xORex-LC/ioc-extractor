@@ -247,6 +247,28 @@ class JdbcCanonicalMatchAndMutationIT {
     }
 
     @Test
+    void expiryRemovesOnlyTheMatchingLifecycleAliases() throws Exception {
+        var control = new JdbcLifecycleControlStore(dataSource, List.of(schema));
+        var disabled = control.load();
+        var activating = disabled.beginActivation("fixed-1h-v1");
+        assertThat(control.compareAndSet(disabled, activating)).isTrue();
+        assertThat(control.compareAndSet(activating, activating.completeActivation(EffectiveTime.at(START)))).isTrue();
+        var expiry = new JdbcExpiredArtifactStore(dataSource, List.of(schema));
+
+        try (var connection = dataSource.getConnection()) {
+            assertThat(queryLong(connection, "SELECT COUNT(*) FROM canonical_match_alias WHERE lifecycle_id=103"))
+                    .isEqualTo(2);
+            assertThat(expiry.expireDue("masks", EffectiveTime.at(START.plusMillis(500)), 10).expired()).isOne();
+            assertThat(queryLong(connection, "SELECT COUNT(*) FROM canonical_match_alias WHERE lifecycle_id=103"))
+                    .isZero();
+            assertThat(queryLong(connection, "SELECT COUNT(*) FROM canonical_match_alias WHERE lifecycle_id IN (101,102)"))
+                    .isEqualTo(4);
+            assertThat(queryLong(connection, "SELECT COUNT(*) FROM masks_history WHERE _lifecycle_id=103"))
+                    .isOne();
+        }
+    }
+
+    @Test
     void ignores_other_definitions_artifacts_and_stale_lifecycle_aliases() throws Exception {
         var resolver = new CanonicalArtifactKeyResolver(List.of(identity));
         var key = resolver.matchKeysOf("masks", row("one.example", null)).getFirst();

@@ -153,3 +153,14 @@ dev_health_ready() { # port
       <<< "${body}" || return 1
   done
 }
+
+# The isolated harness submits one fixture per name and content hash. Match
+# both the current sealed occurrence and the historical content-key layout.
+dev_find_archived_document() { # done-directory, fixture-name, SHA-256
+  local done_directory="$1" name="$2" digest="$3"
+  [[ -d "${done_directory}" ]] || return 0
+  find "${done_directory}" -maxdepth 1 -type f \
+    \( -name "*__${digest}-*__pending__${name}.sealed" \
+       -o -name "*__${digest}-${name}" -o -name "${digest}-${name}" \) \
+    -print -quit
+}

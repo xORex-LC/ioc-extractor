@@ -120,9 +120,9 @@ public final class JdbcExpiredArtifactStore implements ExpiredArtifactStore {
                     schema.artifactName(),
                     JdbcLifecycleTransactionObserver.Operation.EXPIRE,
                     transactionObserver);
-            List<Long> dueRows = selectDueRows(connection, schema.artifactName(), cycleAsOf, batchSize);
-            for (long rowId : dueRows) {
-                lifecycleArchive.archiveAndDelete(connection, schema, rowId, cycleAsOf);
+            List<DueRow> dueRows = selectDueRows(connection, schema.artifactName(), cycleAsOf, batchSize);
+            for (DueRow row : dueRows) {
+                lifecycleArchive.archiveAndDelete(connection, schema, row.rowId(), row.lifecycleId(), cycleAsOf);
             }
             ProjectionGeneration generation = dueRows.isEmpty()
                     ? currentGeneration(connection, schema.artifactName())
@@ -152,11 +152,13 @@ public final class JdbcExpiredArtifactStore implements ExpiredArtifactStore {
         }
     }
 
-    private List<Long> selectDueRows(Connection connection,
+    private record DueRow(long rowId, long lifecycleId) {}
+
+    private List<DueRow> selectDueRows(Connection connection,
                                      String artifact,
                                      EffectiveTime asOf,
                                      int batchSize) throws SQLException {
-        String sql = "SELECT " + quote("id") + " FROM " + quote(artifact)
+        String sql = "SELECT " + quote("id") + ", " + quote("_lifecycle_id") + " FROM " + quote(artifact)
                 + " WHERE " + quote("_valid_until_epoch_ms") + " <= ?"
                 + " ORDER BY " + quote("_valid_until_epoch_ms") + ", " + quote("_lifecycle_id")
                 + " LIMIT ?";
@@ -164,9 +166,9 @@ public final class JdbcExpiredArtifactStore implements ExpiredArtifactStore {
             statement.setLong(1, asOf.value().toEpochMilli());
             statement.setInt(2, batchSize);
             try (ResultSet resultSet = statement.executeQuery()) {
-                List<Long> rows = new ArrayList<>(batchSize);
+                List<DueRow> rows = new ArrayList<>(batchSize);
                 while (resultSet.next()) {
-                    rows.add(resultSet.getLong(1));
+                    rows.add(new DueRow(resultSet.getLong(1), resultSet.getLong(2)));
                 }
                 return rows;
             }

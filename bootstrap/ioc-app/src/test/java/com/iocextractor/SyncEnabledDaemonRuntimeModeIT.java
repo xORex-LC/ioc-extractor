@@ -73,6 +73,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "ioc.storage.service.url=jdbc:sqlite:target/test-sync-daemon/ioc-service.db",
         "ioc.storage.dataframe.url=jdbc:sqlite:target/test-sync-daemon/ioc-dataframe.db",
         "ioc.ingestion.dirs.inbox=target/test-sync-daemon/inbox",
+        "ioc.processing.workspace.directory=target/test-sync-daemon/document-workspaces",
         "ioc.ingestion.dirs.processing=target/test-sync-daemon/processing",
         "ioc.ingestion.dirs.done=target/test-sync-daemon/done",
         "ioc.ingestion.dirs.failed=target/test-sync-daemon/failed",

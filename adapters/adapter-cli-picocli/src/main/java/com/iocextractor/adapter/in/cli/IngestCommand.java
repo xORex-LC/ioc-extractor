@@ -75,5 +75,10 @@ public final class IngestCommand implements Runnable {
                 value.observationId().value(), value.version(), value.phase(),
                 value.execution().retryAfter().equals(DocumentExecutionState.HELD),
                 value.execution().attempts(), code, value.terminalOutcome().map(Enum::name).orElse("-"));
+        if (value.execution().parserAttempt() != com.iocextractor.application.ingest.admission.ParserAttempt.NOT_STARTED) {
+            spec.commandLine().getOut().printf("Parser attempt: %s%n", value.execution().parserAttempt());
+        }
+        value.rejection().flatMap(com.iocextractor.application.ingest.admission.DocumentRejection::budget)
+                .ifPresent(budget -> spec.commandLine().getOut().print(budget.render()));
     }
 }

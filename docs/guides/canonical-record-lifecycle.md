@@ -180,12 +180,8 @@ remote files and sources moved after the backup require separate reconciliation.
 
 Repository-local validation needs no root privileges.
 
-The current smoke/load harness has a known terminal-filename mismatch
-([TOOL-10](../KNOWN-ISSUES.md)): it waits for a legacy done name while Native
-archives a sealed source. The command below is the intended scenario, but its
-timeout is not evidence of failed TTL and is not a completed qualification.
-Until the harness is repaired and rerun, use focused lifecycle/projection/export
-tests for their stated contracts and retain the missing end-to-end evidence.
+The harness matches the archived fixture by submitted name and content digest.
+It exercises expiry, retention and canonical ID allocation through the daemon.
 
 ```bash
 make lifecycle-smoke

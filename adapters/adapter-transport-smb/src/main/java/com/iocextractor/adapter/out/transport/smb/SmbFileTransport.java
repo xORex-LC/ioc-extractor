@@ -28,21 +28,27 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
 
     private final SmbSessionPool sessions;
     private final boolean ownsSessions;
+    private final int maximumFetchEntries;
 
     public SmbFileTransport(List<SmbEndpointSettings> endpoints) {
-        this(new SmbSessionPool(endpoints), true);
+        this(new SmbSessionPool(endpoints), true, 4096);
     }
 
     SmbFileTransport(List<SmbEndpointSettings> endpoints, SmbShareClientFactory clientFactory, Clock clock) {
-        this(new SmbSessionPool(endpoints, clientFactory, clock), true);
+        this(new SmbSessionPool(endpoints, clientFactory, clock), true, 4096);
     }
 
     /** Creates a stateless sync transport over the application-shared SMB pool. */
     public SmbFileTransport(SmbSessionPool sessions) {
-        this(sessions, false);
+        this(sessions, 4096);
     }
 
-    private SmbFileTransport(SmbSessionPool sessions, boolean ownsSessions) {
+    public SmbFileTransport(SmbSessionPool sessions, int maximumFetchEntries) {
+        this(sessions, false, maximumFetchEntries);
+    }
+
+    private SmbFileTransport(SmbSessionPool sessions, boolean ownsSessions, int maximumFetchEntries) {
+        this.maximumFetchEntries = maximumFetchEntries;
         this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.ownsSessions = ownsSessions;
     }
@@ -50,7 +56,7 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     @Override
     public List<RemoteObject> list(String endpoint, String remotePath) {
         String normalizedPath = normalizeRemotePath(remotePath);
-        return sessions.withClient(endpoint, "list", client -> client.list(normalizedPath).stream()
+        return sessions.withClient(endpoint, "list", client -> client.listForFetch(normalizedPath, maximumFetchEntries).stream()
                 .filter(entry -> !entry.directory())
                 .map(entry -> new RemoteObject(entry.path(), entry.size(), entry.modifiedAt()))
                 .toList());
@@ -70,6 +76,16 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
         String normalizedPath = normalizeRemotePath(remotePath);
         sessions.withClient(endpoint, "get", client -> {
             client.download(normalizedPath, localDestination);
+            return null;
+        });
+    }
+
+    @Override
+    public void get(String endpoint, String remotePath, Path localDestination,
+            com.iocextractor.application.sync.DownloadBudget budget) {
+        String normalizedPath = normalizeRemotePath(remotePath);
+        sessions.withClient(endpoint, "get", client -> {
+            client.download(normalizedPath, localDestination, budget);
             return null;
         });
     }
