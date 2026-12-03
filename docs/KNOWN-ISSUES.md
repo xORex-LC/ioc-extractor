@@ -7,7 +7,7 @@ extension options and completed work. IDs are stable and never reused. Capabilit
 docs own mechanisms, ADRs own decisions, and release records own candidate-specific
 results; this document owns the remaining problem, impact and completion condition.
 
-Last reviewed **2026-11-07** against the `0.3.0-SNAPSHOT` source and retained
+Statuses reviewed **2026-12-03** against the `0.3.0-SNAPSHOT` source and retained
 qualification evidence. A source review, passing focused test or historical load
 result does not establish a fresh full release gate or qualify another deployment.
 
@@ -33,30 +33,6 @@ Address possible lost/skipped input and inconsistent activation first
 alongside the security disposition in [SRC-3](#src-3). Then address retry/status
 failures and outstanding resource/deployment qualification. New enrichment,
 formats and tooling options do not replace this operational work.
-
-## Ingestion and canonical-write defects
-
-<a id="1-демон--ингест-ing"></a>
-<a id="ing-11"></a>
-### ING-11 — Resume after a partial ingest run
-
-**Fixed for observation-linked runs · owner: ingestion/run-ledger.** The daemon
-retains one accepted plan per observation and resumes missing canonical writes,
-projection, archive and terminal acknowledgement using durable evidence.
-Older partial runs without an accepted-plan identity still require drain or
-manual reconciliation during cutover. See
-[ingestion](dev/ingestion.md#receipts-and-retry) and
-[operator procedure](guides/daemon-operations.md#understand-outcomes).
-
-<a id="2-обогащение-вывода-out"></a>
-<a id="out-3"></a>
-### OUT-3 — Legacy mapped-key collisions with fixed lifecycle
-
-**Fixed · owner: processing/canonical writer.** Fixed lifecycle accepts repeated
-mapped keys in retained KEEP_FIRST observations. It confirms one lifecycle per
-key, records all accepted occurrences and replays them in receipt order. A
-conflict with another active match rolls back the artifact. Dataframe v14
-preserves existing typed receipts during upgrade. See [storage](dev/storage.md#native-mutation-and-resource-ownership).
 
 ## Sync, status and deployment defects
 
@@ -85,25 +61,18 @@ and [import operations](guides/dataframe-import.md).
 0.3.0. The defect remains open; coordinate all inbox writers and preserve the
 landing restrictions below. Deferral does not provide no-replace ownership.
 
-**Open · owner: fetch/local landing.** `finalPathFor` checks absence before download;
-`Files.move(ATOMIC_MOVE)` does not guarantee no-replace if a target appears later.
-On Linux, two synchronized endpoint downloads with different identities produced
-two FETCHED records but one inbox file. This is a demonstrated lost-input window.
+**Open · owner: fetch/local landing.** Before OPS-11, two synchronized endpoint
+downloads on Linux produced two FETCHED records but one inbox file. The current
+landing name includes the source ID in its digest, so equal metadata from
+different sources gets separate filenames. The race remains when another writer
+creates the same destination after `finalPathFor` checks absence and before
+`Files.move(ATOMIC_MOVE)`. The move can replace that file.
 
 Use distinct final names and coordinate all inbox writers; a separate CLI does
 not share the daemon lane. Close with atomic ownership/no-replace landing,
 deterministic endpoint/external-writer regressions and preserved crash-window
 idempotency. See [fetch service](../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java)
 and [remote operations](guides/remote-storage-sync.md).
-
-<a id="ops-15"></a>
-### OPS-15 — Unchecked migration failure can commit partial DDL
-
-**Fixed for versioned migrations · owner: SQLite schema migration.** The
-migration used by OUT-3 now rolls back SQL, unchecked and Error exits before
-restoring auto-commit. The version and DDL advance in one transaction.
-Post-commit diagnostics run after the transaction. The original partial-DDL
-incident was observed on 2026-11-12. See [the migrator](../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java).
 
 ## Resource, security and target qualification
 
@@ -140,17 +109,33 @@ See [security policy](SECURITY-ENGINEERING.md) and [deployment dependencies](gui
 <a id="ing-15"></a>
 ### ING-15 — Large-document end-to-end resource acceptance
 
-**Partial · owner: source/ingestion/private reducer/canonical storage.** Streaming
+**Deferred by the maintainer on 2026-12-03 · owner: source/ingestion/private reducer/canonical storage and performance CI tooling.** Streaming
 removed the historical million-IOC source OOM for HTML/DOCX; fatal dispatcher
 failure is visible and recoverable. On the old 512-MiB profile, million-IOC runs
 then exhausted the private SQLite quota before canonical commit; 100k runs
 exceeded time/writer budgets. Later million-DOCX/100-document Native runs completed
 on an explicitly expanded profile (2-GiB heap, 8-GiB workspace, 6-GiB cgroup).
 
-Those are separate measured profiles, not universal acceptance of old defaults
-or all document shapes. Close with agreed complete-cycle resource/SLO envelopes
-and their workload/concurrency qualification. Historical failures stay failures.
+On 2026-12-02 the [SRC-2 engineering candidate](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51)
+delivered all five documents with one million occurrences each to Windows SMB.
+The accepted finite batch used two preparation workers, batches of 1024 rows,
+a 2 GiB heap, cgroup memory limits of 5/6 GiB and workspace quotas of 8/32 GiB.
+Delivery took 119.10–881.25 seconds per document. Broader acceptance still
+requires agreed complete-cycle resource and latency limits and evidence for the
+workloads and concurrency claimed. Historical profile failures retain their
+original results.
 See [capacity measurements](dev/native-capacity.md) and [sizing](guides/bulk-resource-sizing.md).
+
+The owner moved the remaining ING-15 investigation beyond 0.3.0 to a dedicated
+load-testing CI effort under [TOOL-3](#tool-3), with its
+[performance backlog](#performance-ci-backlog). That effort will compare SQLite
+presets under equal conditions and establish minimum and recommended resource
+profiles, sustainable intake and processing and delivery latency. Retained
+SRC-2 results provide its starting measurements. Return when that CI work is
+scheduled. Completion requires reproducible runs tied to binary, configuration,
+corpus and host identities, agreed workload limits, correctness and recovery
+checks, and retained performance reports. The current release retains the
+measured finite-batch scope.
 
 <a id="ing-16"></a>
 ### ING-16 — UTC versus durable high-water discrepancy
@@ -202,25 +187,6 @@ See [import operations](guides/dataframe-import.md) and [ADR 0025](ADR/0025-mana
 ## Active library and developer-tooling work
 
 <a id="9-developer-tooling--build-tool"></a>
-<a id="tool-6"></a>
-### TOOL-6 — Automated compatibility comparison of published APIs
-
-**Qualification · owner: library API/Maven/CI.** [ADR 0050](ADR/0050-library-api-compatibility.md)
-adopts Roseau for all six admitted libraries. The tool compares exact prepared
-JARs with their pinned published baselines and reports source and binary breaks.
-The CI and fresh-publication workflows reject breaking changes and incomplete
-comparisons. The offline Maven gate is independent. Local comparisons with
-0.3.0-rc.1 and positive and negative controls passed.
-
-Record the first hosted library CI run with all six reports before marking the
-integration qualified. For the next library release, retain the comparison for
-the exact bundle used by signing. Review intentional breaks under the
-[version policy](RELEASE-PROCESS.md#reusable-library-versions) and retain migration
-notes. The gate currently has no accepted exceptions.
-
-See the [local command](guides/library-publication.md#library-api-check)
-and [tool contract](../tools/ci/README.md#library-api-compatibility).
-
 <a id="tool-7"></a>
 ### TOOL-7 — Unexplained historical temporary GPG-key failure
 
@@ -244,11 +210,11 @@ without replacing that exception. Regressions cover both paths and CLI rendering
 real disposable-key signing remains in the full offline suite. No retry or release
 artifact change was introduced. See the dated evidence for final counts/hashes.
 
-Remaining work is the historical cause, not the now-fixed diagnostic gaps.
-Keep the historical cause open until reproduced and addressed; any alternative
-residual-risk disposition requires an explicit owner decision. A green rerun
-alone is insufficient. See [offline tests](../tools/tests/library-publication-test.py)
-and the [dated recheck](../.github/release-evidence/0.3.0.md#tool-7-recheck-2026-12-02).
+On 2026-12-03 the owner accepted deferring the investigation for the
+application-only 0.3.0 release. The historical cause stays open and investigation
+resumes when temporary-key generation fails again. See the
+[release disposition](../.github/release-evidence/0.3.0.md#library-tooling-disposition-2026-12-03)
+and [offline tests](../tools/tests/library-publication-test.py).
 
 
 <a id="tool-9"></a>
@@ -265,16 +231,6 @@ separate version sources, product/library-only scenarios, immutable source/tag/
 recovery identity, exact-version events family and service consumption without
 local reactor substitution. Trigger: before the first independently versioned
 release. A policy change alone is insufficient.
-
-<a id="tool-10"></a>
-### TOOL-10 — Lifecycle smoke/load waited for an obsolete terminal filename
-
-**Fixed · owner: lifecycle developer tooling.** The harness selects the archived
-delivery by submitted name and content digest, including the sealed form.
-The 1,000-row isolated smoke passed expiry, retention and canonical ID
-non-reuse after the change. The load profile has its own acceptance thresholds.
-See [harness](../tools/dev/lifecycle-smoke.sh) and
-[lifecycle operations](guides/canonical-record-lifecycle.md).
 
 <a id="tool-11"></a>
 ### TOOL-11 — Local deploy source guard compares status instead of contents
@@ -335,7 +291,7 @@ dependency rule and service-owned policies when activating a proposal.
 | <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set exceeds the qualified HTML/PDF/DOCX/XLSX baseline | Measured size/security benefit justifies loss of best-effort formats; compare explicit modules and extraction quality | Source/packaging; [source reader](../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaDocumentParser.java) |
 | <a id="tool-1"></a>TOOL-1 | `deferred`: safe affected-test accelerator; existing taxonomy/module targets already work | Measured local-cycle cost; include staged/unstaged/untracked paths and upstream/downstream closure, fall back to full gate for unknown/shared changes | Build; [testing](TESTING.md) |
 | <a id="tool-2"></a>TOOL-2 | `deferred`: deterministic Java formatter/fmt-check absent; SpotBugs/CPD/PMD gates already exist separately | Dedicated mechanical-change slice after formatter/diff review; introduce check only after clean baseline | Build/style; [build quality](dev/build-quality.md) |
-| <a id="tool-3"></a>TOOL-3 | `partial`: seeded fixtures, isolated runtime, smoke and dedicated lifecycle/import/aggregate load tools exist; no single generic performance report contract | Need for comparable oneshot measurements: input/unique/committed counts, diagnostics, elapsed/memory and binary/config identity. Keep harness behavior and load acceptance separate | Developer tooling; [tools](../tools/dev/README.md) |
+| <a id="tool-3"></a>TOOL-3 | `partial`: seeded fixtures and isolated smoke/load tools exist. A reproducible load-testing CI process and common performance report remain future work, including the deferred ING-15 investigation | Schedule dedicated CI work with a controlled runner, versioned workloads, SQLite and resource-profile comparisons, correctness and recovery checks, and retained results tied to binary/configuration/corpus/host identity. Choose cadence and regression thresholds during that design | Developer tooling and capability owners; [performance backlog](#performance-ci-backlog), [ING-15](#ing-15), [tools](../tools/dev/README.md) |
 | <a id="tool-4"></a>TOOL-4 | `deferred`: external suites still require operator-provided fixtures; centralized capability/provisioning/evidence control is absent | Before another integration family or required external CI status; meet the acceptance contract below | Integration/test infrastructure; [external tests](TESTING.md#external-and-slow-evidence) |
 | <a id="tool-5"></a>TOOL-5 | `deferred`: PIT pilot is intentionally domain-only; no reviewed adoption matrix for other production scopes | Dedicated test-quality work or a demonstrated critical assertion gap; meet the acceptance contract below | Test quality/module owners; [mutation pilot](TESTING.md#diagnostic-pilots) |
 
@@ -466,6 +422,72 @@ See [storage](dev/storage.md), [lifecycle](dev/canonical-record-lifecycle.md),
 [ingestion](dev/ingestion.md), [observability](dev/observability.md) and
 [testing policy](TESTING.md) for the behavior that future slices must preserve.
 
+<a id="performance-ci-backlog"></a>
+
+### Performance Engineering and Capacity Planning — TOOL-3 backlog
+
+**Planned / Backlog, accepted 2026-12-03 · owner: developer tooling and capability
+maintainers.** Return when a dedicated performance CI iteration is selected.
+The initiative covers the deferred ING-15 investigation. Design the harness for
+local Linux, GitHub-hosted and dedicated/self-hosted runners, with GitHub Actions
+orchestration and runs on demand and before releases. Select the applicable
+pre-release suite, cadence and blocking policy during implementation planning.
+
+The expected outputs are reproducible performance reports and comparisons,
+minimum and recommended resource requirements, sustainable intake limits,
+scaling limits, tuning guidance and documented bottlenecks. Preserve existing
+capacity results with their binary, workload and host boundaries.
+
+| Investigation | Planned scope |
+|---|---|
+| Baseline and regression | Fixed reference configuration and corpus, repeated comparisons with a selected release baseline |
+| Configuration and scaling | SQLite presets, CPU quota, total memory, Java heap and worker concurrency, followed by validation of promising combinations |
+| Load and capacity | Single documents, bursts and controlled continuous arrival rates, including spike and stress scenarios |
+| Stability and resilience | Soak runs, target outage and delivery recovery, queue drainage, TTL, retention and database maintenance |
+
+Use seeded, versioned corpora covering formats, sizes, IOC occurrence counts,
+uniqueness and existing database sizes. Exercise processing, export, maintenance
+and operator commands together. Define exact intake and delivery milestones.
+Count completed, rejected, deferred and unfinished inputs and independently
+verify canonical data, provenance, receipts and delivered artifacts.
+
+Start with a fixed baseline, compare SQLite presets under equal conditions,
+then explore CPU, memory and concurrency in bounded experiments. Determine
+capacity by increasing arrivals and measuring queue growth and delivery latency.
+Validate selected combinations under mixed workloads. Separate startup and
+warmed operation, restore equivalent database state, alternate comparison order
+and retain independent repetitions. Record the workload generator and harness
+versions, exact binaries, configuration, dependencies, runner image and host.
+Capture effective resource controls and SQLite PRAGMAs for each storage role.
+
+Collect throughput, latency distributions, queue age and depth, JVM allocation
+and GC, process and cgroup memory, CPU time and throttling, storage I/O and space,
+SQLite transactions/BUSY/WAL, export and publication outcomes, and failures.
+Candidate tools include Actuator/Micrometer, Prometheus/Grafana, JFR/JMC, NMT,
+cgroups v2/systemd, sysstat, JMH and Python orchestration. Select tools by the
+measurement needed and quantify collection overhead. Account for the parser
+worker and native SQLite memory alongside the parent JVM.
+
+Reuse the packaged application across test jobs and compare baseline/candidate
+executions on the same runner where practical. Independent scenarios may use a
+matrix. Keep scenario definitions and result analysis reusable outside Actions.
+Retain machine-readable results, visual reports and diagnostic artifacts.
+Runner provisioning, cleanup, host variability, disk capacity and job duration
+need explicit treatment. Longer soak and larger configurations require suitable
+dedicated infrastructure. Workflow names and their split remain design options.
+
+Agree workload-specific delivery and resource limits before acceptance runs.
+Select regression thresholds after baseline calibration. Sustainable capacity
+requires correct output, bounded queue growth and memory, timely lifecycle work,
+responsive operator commands and measured burst headroom. Resource requirements
+apply to the tested workloads and hardware classes. Infrastructure failures or
+insufficient evidence need a distinct outcome from accepted performance.
+
+Review current architecture and existing tools before implementation. Keep the
+harness in developer tooling and CI. Explicitly discuss and plan any required
+extension in its owning reusable library. This backlog does not add a gate to
+the current 0.3.0 release.
+
 ### External-harness acceptance for TOOL-4
 
 Require one suite registry with lifecycle, capabilities, expected counts, timeout,
@@ -502,7 +524,9 @@ features or resource budgets are complete. Dated qualification remains dated.
 
 | ID | Disposition | Implemented outcome and evidence |
 |---|---|---|
+| <a id="tool-6"></a>TOOL-6 | `closed` | Library CI and fresh publication builds use Roseau to compare exact prepared JARs with pinned published baselines. [CI 46920546939](https://github.com/xORex-LC/ioc-extractor/actions/runs/46920546939) qualified all six comparisons with zero source or binary breaks. Retain the report for the exact bundle before signing each new library release. [ADR 0050](ADR/0050-library-api-compatibility.md) · [Local command](guides/library-publication.md#library-api-check) |
 | <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: protected [recovery 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) reused the original configuration RC tag, signed files, validation `40087127800` and Central deployment, with build/signing skipped and owner environment approval. Both cold repository consumers passed API/recipe, dependency and routing checks; actual log/receipt hashes, four primary hashes/origins and original/recovered bundle equality were reviewed. The original Central failure hidden by `tee` and corrected local recovery remain separate historical evidence. [Component record](../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
+| <a id="tool-10"></a>TOOL-10 | `closed` | The lifecycle runner finds the delivered archive by submitted filename and SHA-256, including its sealed form. The 1,000-row isolated smoke passed expiry, retention and canonical ID non-reuse checks. The load profile has separate acceptance thresholds. [Harness](../tools/dev/lifecycle-smoke.sh) · [Lifecycle operations](guides/canonical-record-lifecycle.md) |
 | <a id="src-2"></a>SRC-2 | `closed` | Bounded source admission/snapshots, isolated paired parser JVM, typed budgets/rejection, durable retry and outage recovery. Clean `f661de51` / archive `d8120a01…154e4` passed source/CI/security, full five-document delivery/payload checks, live Windows SMB and real privileged install/upgrade/forced-failure rollback. Scope is the measured finite profile and engineering candidate; final-version/rebuilt archives and other targets require their own applicable gates. [Configuration](guides/configuration.md#source-reading), [rejection/recovery](dev/ingestion.md#parser-outage-and-rejection), [qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Pending export work compares per-artifact canonical/covered revisions; timestamps control cadence only. Lost-hint/interleaved-write regressions and the clean `f661de51` archive delivered all five workload documents with final 6/1/1/6/6 coverage. [Cadence](dev/artifact-export.md#cadence-and-retention), [dated qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Declarative done/failed retention and delete/archive ports; obsolete partition retention removed. [Retention](dev/ingestion.md) |
@@ -514,15 +538,18 @@ features or resource budgets are complete. Dated qualification remains dated.
 | <a id="ing-6"></a>ING-6 | `closed` | Partition-wrapper boundary removed; source identity belongs to application/adapters. [Architecture](ARCHITECTURE.md) |
 | <a id="ing-9"></a>ING-9 | `closed` | Retention archive preserves relative target paths using baseDir instead of flattening leaves. [Retention tests](../core/ioc-application/src/test/java/com/iocextractor/application/maintenance/RetentionServiceTest.java) |
 | <a id="ing-10"></a>ING-10 | `closed` | Recovery-before-poller startup, source-key guard and monotonic transitions; single daemon, not distributed fencing. Checkpoints f4f011e/c3a03e2/a44d10f/7ce5f8f; [ingestion](dev/ingestion.md) |
+| <a id="1-демон--ингест-ing"></a><a id="ing-11"></a>ING-11 | `closed` for observation-linked runs | One accepted plan per observation and durable evidence resume missing canonical writes, projection, archive and acknowledgement. Older partial runs without accepted-plan identity still require drain or manual reconciliation during cutover. [Recovery tests](../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/DocumentPromotionRecoveryIT.java) · [Operator procedure](guides/daemon-operations.md#understand-outcomes) |
 | <a id="ing-12"></a>ING-12 | `closed` | Bounded hash retry and typed terminal unreadable-source diagnostic; physical disposition is covered by ING-13. [Ingestion](dev/ingestion.md) |
 | <a id="ing-13"></a>ING-13 | `closed` | Verified pre-hash and oversized files reach failed storage by observation ID. Ambiguous ownership is held for versioned resume. [Ingestion](dev/ingestion.md#receipts-and-retry) |
 | <a id="ing-18"></a>ING-18 | `closed` | Prepared-document rejection reconciles the sealed file, sidecar and ledger from durable intent. [Ingestion](dev/ingestion.md#receipts-and-retry) |
 | <a id="ing-14"></a>ING-14 | `closed` | Quiet-period discards re-enter the WatchService retry set; default full polling remains correctness path. [Filter integration test](../adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/IngestFileListFilterIT.java) |
 | <a id="ing-17"></a>ING-17 | `closed` | Equivalent terminal CAS accepts only unchanged authority/evidence and verifies registration even on finalized retry. Completion regressions and the recorded corrected 100-DOCX run support closure; failed load windows remain failed. [Completion tests](../core/ioc-application/src/test/java/com/iocextractor/application/ingest/admission/DocumentAdmissionCompletionTest.java), [history](dev/native-capacity.md) |
+| <a id="2-обогащение-вывода-out"></a><a id="out-3"></a>OUT-3 | `closed` | Fixed lifecycle confirms one lifecycle per mapped key, retains all accepted KEEP_FIRST observations and replays them in receipt order. Conflicts with another active match roll back the artifact. Dataframe v14 preserves existing typed receipts. [Storage](dev/storage.md#native-mutation-and-resource-ownership) |
 | <a id="ops-1"></a>OPS-1 | `closed` | Original multi-file/new-file verification is covered by recorded 100-DOCX intake; deterministic running-daemon/watch tests were freshly rechecked 2026-11-07. Full polling is the default; watcher is an accelerator. This does not qualify multi-endpoint identity/landing (OPS-12). [Daemon tests](../bootstrap/ioc-app/src/test/java/com/iocextractor/DaemonIngestE2EIT.java), [batch history](dev/native-capacity.md) |
 | <a id="ops-11"></a>OPS-11 | `closed` | Stable source ID scopes listing deduplication, in-flight work and the JDBC ledger. Equal metadata from parallel endpoints lands separate files. Schema v17 removes unscoped history and keeps records with a source ID. [Restart regression](../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) · [Cutover](guides/remote-storage-sync.md#cut-over-the-legacy-fetch-ledger) |
 | <a id="ops-13"></a>OPS-13 | `closed` | Local deployment stages the unit and both CLI helpers through preflight. A failed activation recovers their prior versions, the active link and, after a start attempt, the stopped database snapshot for that attempt. [Activation regression](../packaging/tests/deploy-local-activation-test.sh) · [Rollback procedure](guides/deployment.md#manual-application-rollback) |
 | <a id="ops-14"></a>OPS-14 | `closed` | Ordered fields preserve active values and origins on absent, NULL or whitespace-only input. Document and CSV preparation use the same whitespace rule for `last-nonempty`. Sealed v2/v3 imports retain their selected rows. [SQLite contract](../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java) · [Import semantics](dev/dataframe-import.md#cell-presence-merge-and-identity) |
+| <a id="ops-15"></a>OPS-15 | `closed` for versioned migrations | The migrator rolls back DDL and schema version on SQL and unchecked failures, including `Error`, before restoring auto-commit. Success diagnostics follow commit. This fixes the partial-DDL incident observed on 2026-11-12. [Migration regression](../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/DataframeSchemaReconcilerIT.java) |
 | <a id="obs-d1"></a>OBS-D1 | `closed` | ADR-0017 diagnostics, bounded outcomes, exactly-once runner delivery and prepare→checkpoint→commit; empty producer ratchet. [Observability](dev/observability.md) |
 | <a id="obs-d3"></a>OBS-D3 | `closed` | Event-local scalar fields use typed SLF4J key/value; MDC owns ambient correlation. Current Boot 4 encoder preserves the contract. [Observability](dev/observability.md) |
 | <a id="obs-1"></a>OBS-1 | `closed` | Six-level severity→log-level mapping documented/tested, including FATAL/ERROR→error. [Observability](dev/observability.md) |

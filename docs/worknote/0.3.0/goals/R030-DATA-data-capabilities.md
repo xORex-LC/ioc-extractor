@@ -36,11 +36,12 @@ export slots; canonical lifecycle IDs остаются non-reusable.
   конкретном source/server family перед включением. Неисполненная family — skip.
   Default import disabled; Samba/Windows отдельные результаты не дают общего
   support claim.
-- [TOOL-10](../../../KNOWN-ISSUES.md#tool-10): текущий lifecycle smoke/load runner
-  не принят; историческая P6 калибровка не закрывает поломанный harness.
-- [OPS-10](../../../KNOWN-ISSUES.md#ops-10), [OPS-14](../../../KNOWN-ISSUES.md#ops-14)
-  и другие текущие Known Issues сохраняются отдельными задачами. Удаление
-  проектных записок не означает исправление source defects.
+- Для нагрузочного прогона lifecycle сохраняются собственные пороги приёмки.
+  Поиск архива исправлен в [TOOL-10](../../../KNOWN-ISSUES.md#tool-10) и
+  проверен smoke на 1000 строк.
+- [OPS-10](../../../KNOWN-ISSUES.md#ops-10) остаётся открытой задачей по
+  чтению статуса импорта. Исправление семантики пустых полей завершено
+  по [OPS-14](../../../KNOWN-ISSUES.md#ops-14).
 - Новая candidate identity требует fresh gates и applicable deployment evidence;
   подготовка нового релиза не разрешает включать import на неквалифицированном
   target либо применять binary-only downgrade к изменённой schema.
