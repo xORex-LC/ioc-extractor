@@ -5,6 +5,7 @@ import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.LifecycleClockPolicy;
 import com.iocextractor.application.artifact.lifecycle.LifecycleClockStatus;
 import com.iocextractor.application.artifact.lifecycle.LifecycleClockUnsafeException;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import com.iocextractor.application.artifact.lifecycle.ProjectionGeneration;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +22,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -315,6 +319,222 @@ class JdbcLifecycleRuntimeIT {
                 .isEqualTo(beforeHighWater);
         assertThat(queryNullableLong("SELECT clamp_started_at_ms FROM canonical_lifecycle_control"))
                 .isEqualTo(beforeClamp);
+    }
+
+    @Test
+    void trustedClockRejectsMissingRevokedAndBehindFloorEvidenceAndResumesWithNewProof() throws Exception {
+        initialize("trusted-clock.db");
+        var wall = new MutableClock(NOW.plus(Duration.ofDays(30)));
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        var evidence = new AtomicReference<Optional<TrustedLifecycleObservation>>(Optional.empty());
+        var clock = new JdbcLifecycleClock(dataSource, wall,
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission, evidence::get);
+        UUID firstProof = UUID.randomUUID();
+        evidence.set(Optional.of(new TrustedLifecycleObservation(firstProof, NOW, NOW.minusMillis(2), NOW.plusMillis(2))));
+
+        assertThatThrownBy(clock::now).isInstanceOf(LifecycleTimeDeferredException.class);
+        assertThat(clock.inspect().status()).isEqualTo(LifecycleClockStatus.UNSAFE);
+        assertThat(clock.conservativeNow()).isEmpty();
+        assertThat(queryNullableLong("SELECT safe_time_high_water_ms FROM canonical_lifecycle_control")).isNull();
+
+        checkpoint.save(new byte[] {1}, Optional.of(firstProof));
+        assertThat(checkpoint.load().orElseThrow()).containsExactly(1);
+        assertThat(clock.now().value()).isEqualTo(NOW);
+        assertThat(clock.conservativeNow()).contains(NOW.minusMillis(2));
+
+        checkpoint.save(new byte[] {2}, Optional.empty());
+        assertThatThrownBy(clock::now).isInstanceOf(LifecycleTimeDeferredException.class);
+        UUID secondProof = UUID.randomUUID();
+        checkpoint.save(new byte[] {3}, Optional.of(secondProof));
+        evidence.set(Optional.of(new TrustedLifecycleObservation(
+                secondProof, NOW.minusSeconds(1), NOW.minusSeconds(2), NOW.minusMillis(1))));
+        assertThatThrownBy(clock::now).isInstanceOf(LifecycleTimeDeferredException.class)
+                .hasMessageContaining("durable lifecycle floor");
+        assertThat(queryNullableLong("SELECT safe_time_high_water_ms FROM canonical_lifecycle_control"))
+                .isEqualTo(NOW.toEpochMilli());
+
+        evidence.set(Optional.of(new TrustedLifecycleObservation(secondProof, NOW.plusMillis(1),
+                NOW.minusMillis(1), NOW.plusMillis(3))));
+        wall.set(NOW.minus(Duration.ofDays(30)));
+        assertThat(clock.now().value()).isEqualTo(NOW.plusMillis(1));
+    }
+
+    @Test
+    void historyPurgeUsesCurrentConservativeBoundAfterWriterAdmission() throws Exception {
+        initialize("trusted-history.db");
+        var admission = new JdbcWriterAdmission();
+        var proof = UUID.randomUUID();
+        var sample = new AtomicReference<>(Optional.of(new TrustedLifecycleObservation(
+                proof, NOW, NOW.minusMillis(10), NOW.plusMillis(10))));
+        var clock = new JdbcLifecycleClock(dataSource, Clock.systemUTC(),
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission, sample::get);
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        Duration retention = Duration.ofDays(1);
+        var store = new JdbcLifecycleHistoryStore(dataSource, List.of(masksSchema()), admission, clock, retention);
+        EffectiveTime requested = EffectiveTime.at(NOW.minus(retention));
+        insertHistory(1, requested.value().minusMillis(10).toEpochMilli());
+        insertHistory(2, requested.value().minusMillis(9).toEpochMilli());
+
+        assertThatThrownBy(() -> store.purge("masks", requested, 10))
+                .isInstanceOf(LifecycleTimeDeferredException.class);
+        checkpoint.save(new byte[] {1}, Optional.of(proof));
+        assertThat(store.purge("masks", requested, 10).purged()).isOne();
+        assertThat(queryNullableLong("SELECT _lifecycle_id FROM masks_history")).isEqualTo(2);
+    }
+
+    @Test
+    void ambiguousReadAndRevokedExpiryKeepRowsUntilFreshProof() throws Exception {
+        initialize("trusted-expiry.db");
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        UUID initialProof = UUID.randomUUID();
+        var sample = new AtomicReference<>(Optional.of(new TrustedLifecycleObservation(
+                initialProof, NOW, NOW.minusMillis(1), NOW.plusMillis(1))));
+        var wall = new MutableClock(NOW.plus(Duration.ofDays(30)));
+        var clock = new JdbcLifecycleClock(dataSource, wall,
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission, sample::get);
+        var control = new JdbcLifecycleControlStore(dataSource, List.of(masksSchema()));
+        var pending = control.load();
+        var activating = pending.beginActivation("fixed-v1");
+        assertThat(control.compareAndSet(pending, activating)).isTrue();
+        assertThat(control.compareAndSet(activating, activating.completeActivation(EffectiveTime.at(NOW)))).isTrue();
+        insertActive(1, NOW.minusMillis(2));
+        insertActive(2, NOW);
+        checkpoint.save(new byte[] {1}, Optional.of(initialProof));
+        var expiry = new JdbcExpiredArtifactStore(dataSource, List.of(masksSchema()), admission, clock);
+        var rows = new JdbcCanonicalArtifactRepository(dataSource, List.of(masksSchema()),
+                (artifact, row) -> Optional.empty(), wall, clock, admission);
+        var cutoff = EffectiveTime.at(NOW.plusSeconds(5));
+
+        assertThatThrownBy(() -> rows.load("masks")).isInstanceOf(LifecycleTimeDeferredException.class);
+        assertThat(expiry.expireDue("masks", cutoff, 1).expired()).isOne();
+        checkpoint.save(new byte[] {2}, Optional.empty());
+        assertThatThrownBy(() -> expiry.expireDue("masks", cutoff, 1))
+                .isInstanceOf(LifecycleTimeDeferredException.class);
+        assertThat(queryNullableLong("SELECT id FROM masks")).isEqualTo(2);
+
+        UUID resumed = UUID.randomUUID();
+        checkpoint.save(new byte[] {3}, Optional.of(resumed));
+        sample.set(Optional.of(new TrustedLifecycleObservation(resumed, NOW.plusMillis(3),
+                NOW.plusMillis(2), NOW.plusMillis(4))));
+        assertThat(expiry.expireDue("masks", cutoff, 1).expired()).isOne();
+        Instant exact = NOW.plusMillis(5);
+        sample.set(Optional.of(new TrustedLifecycleObservation(resumed, exact, exact, exact)));
+        assertThat(rows.load("masks").rows()).isEmpty();
+        var status = new JdbcLifecycleStatusReader(dataSource, List.of(masksSchema()), clock).read();
+        assertThat(status.nearestDeadline()).isEmpty();
+        assertThat(status.oldestDueAt()).isEmpty();
+    }
+
+    @Test
+    void readLeaseRejectsAnOlderFloorAndAProofRotatedAfterAdmission() throws Exception {
+        initialize("stale-read-proof.db");
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        assertThat(checkpoint.load()).isEmpty();
+        UUID firstProof = UUID.randomUUID();
+        var sample = new AtomicReference<>(Optional.of(new TrustedLifecycleObservation(
+                firstProof, NOW, NOW.minusNanos(10), NOW.plusNanos(10))));
+        var clock = new JdbcLifecycleClock(dataSource, Clock.systemUTC(),
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission, sample::get);
+        checkpoint.save(new byte[] {1}, Optional.of(firstProof));
+        var admitted = clock.authorizeNow();
+        try (var connection = dataSource.getConnection()) {
+            clock.validateRead(connection, admitted);
+        }
+
+        Instant later = NOW.plusSeconds(5);
+        sample.set(Optional.of(new TrustedLifecycleObservation(firstProof, later, later, later)));
+        var newer = clock.authorizeNow();
+        try (var connection = dataSource.getConnection()) {
+            assertThatThrownBy(() -> clock.validateRead(connection, admitted))
+                    .isInstanceOf(LifecycleTimeDeferredException.class);
+        }
+        UUID secondProof = UUID.randomUUID();
+        checkpoint.save(new byte[] {2}, Optional.of(secondProof));
+        sample.set(Optional.of(new TrustedLifecycleObservation(secondProof, later, later, later)));
+        try (var connection = dataSource.getConnection()) {
+            assertThatThrownBy(() -> clock.validateProof(connection, newer))
+                    .isInstanceOf(LifecycleTimeDeferredException.class);
+        }
+
+        sample.set(Optional.empty());
+        var status = new JdbcLifecycleStatusReader(dataSource, List.of(masksSchema()), clock).read();
+        assertThat(status.clock().status()).isEqualTo(LifecycleClockStatus.UNSAFE);
+        assertThat(status.oldestDueAt()).isEmpty();
+
+        var inspector = clock.inspect();
+        var reader = new JdbcLifecycleStatusReader(dataSource, List.of(masksSchema()), () -> inspector);
+        var absent = new DataframeArtifactSchema("missing", masksSchema().columns());
+        assertThatThrownBy(() -> new JdbcLifecycleStatusReader(dataSource, List.of(absent), () -> inspector).read())
+                .hasMessage("Failed to read aggregate lifecycle status");
+        execute("DELETE FROM lifecycle_reconcile_state WHERE singleton_id=1");
+        assertThatThrownBy(reader::read).hasMessage("Lifecycle reconciliation state row is missing");
+        execute("DELETE FROM canonical_lifecycle_control WHERE singleton_id=1");
+        assertThatThrownBy(reader::read).hasMessage("Lifecycle control row is missing");
+    }
+
+    @Test
+    void compatibilityReadRemainsAvailableWhileFixedActivationIsWaiting() throws Exception {
+        initialize("legacy-read-while-waiting.db");
+        var wall = new MutableClock(NOW);
+        var admission = new JdbcWriterAdmission();
+        var clock = new JdbcLifecycleClock(dataSource, wall,
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission, Optional::empty);
+        execute("""
+                INSERT INTO masks(id, mask, row_key, _created_at)
+                VALUES (1, 'legacy.example', 'legacy', '2026-08-16T00:00:00Z')
+                """);
+        var rows = new JdbcCanonicalArtifactRepository(dataSource, List.of(masksSchema()),
+                (artifact, row) -> Optional.empty(), wall, clock, admission);
+        assertThat(rows.load("masks").rows()).hasSize(1);
+
+        var control = new JdbcLifecycleControlStore(dataSource, List.of(masksSchema()));
+        var pending = control.load();
+        assertThat(control.compareAndSet(pending, pending.beginActivation("fixed-v1"))).isTrue();
+        assertThatThrownBy(() -> rows.load("masks")).isInstanceOf(LifecycleTimeDeferredException.class);
+    }
+
+    @Test
+    void legacyActivationCanResumeAtTheSameCutoffAfterEvidenceIsRestored() throws Exception {
+        initialize("trusted-activation.db");
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        UUID proof = UUID.randomUUID();
+        var clock = new JdbcLifecycleClock(dataSource, Clock.systemUTC(),
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> Optional.of(new TrustedLifecycleObservation(proof, NOW, NOW.minusMillis(1), NOW.plusMillis(1))));
+        var schemas = List.of(masksSchema());
+        var control = new JdbcLifecycleControlStore(dataSource, schemas);
+        var before = control.load();
+        assertThat(control.compareAndSet(before, before.beginActivation("fixed-v1"))).isTrue();
+        execute("""
+                INSERT INTO masks(id, mask, row_key, _created_at)
+                VALUES (1, 'legacy.example', 'legacy-1', '2026-08-16T00:00:00Z'),
+                       (2, 'legacy.example', 'legacy-2', '2026-08-16T00:00:00Z')
+                """);
+        var store = new JdbcLifecycleActivationStore(dataSource, schemas, Clock.systemUTC(), clock);
+        var cutoff = EffectiveTime.at(NOW);
+        checkpoint.save(new byte[] {1}, Optional.of(proof));
+        assertThat(store.expireLegacyBatch("masks", cutoff, 1).moreLegacyRows()).isTrue();
+
+        checkpoint.save(new byte[] {2}, Optional.empty());
+        assertThatThrownBy(() -> store.expireLegacyBatch("masks", cutoff, 1))
+                .isInstanceOf(LifecycleTimeDeferredException.class);
+        assertThat(queryLong("SELECT COUNT(*) FROM masks")).isOne();
+
+        checkpoint.save(new byte[] {3}, Optional.of(proof));
+        assertThat(store.expireLegacyBatch("masks", cutoff, 1).moreLegacyRows()).isFalse();
+        assertThat(queryLong("SELECT COUNT(*) FROM masks_history")).isEqualTo(2);
+    }
+
+    private void insertActive(long id, Instant deadline) throws SQLException {
+        execute("""
+                INSERT INTO masks(id, mask, row_key, _created_at, _lifecycle_id,
+                    _first_confirmed_at_epoch_ms, _last_confirmed_at_epoch_ms, _valid_until_epoch_ms)
+                VALUES (%1$d, 'trusted.example', 'trusted-%1$d', '%2$s', %1$d, 10, 20, %3$d)
+                """.formatted(id, NOW, deadline.toEpochMilli()));
     }
 
     private void initialize(String fileName) {

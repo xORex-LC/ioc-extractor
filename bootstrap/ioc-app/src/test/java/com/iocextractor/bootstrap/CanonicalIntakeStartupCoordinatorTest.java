@@ -19,6 +19,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -112,6 +115,40 @@ class CanonicalIntakeStartupCoordinatorTest {
         assertThat(events).endsWith("intake-stop", "import-close", "recovery-failed");
         assertThat(intake.isRunning()).isFalse();
         assertThat(state.snapshot().phase()).isEqualTo(IngestionLifecycleState.Phase.FAILED);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Timeout(15)
+    void startupPausesWithIntakeClosedAndResumesOnBackstop() throws InterruptedException {
+        var events = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var intake = new RecordingLifecycle(events);
+        var admitted = new AtomicBoolean();
+        var recovered = new CountDownLatch(1);
+        var state = new IngestionLifecycleState();
+        var observer = mock(IngestionStartupObserver.class);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            recovered.countDown();
+            return null;
+        }).when(observer).recoveryCompleted(NOW, NOW, 0, 0);
+        var runner = new CanonicalIntakeStartupCoordinator(
+                new IngestRunRecoveryService(new EmptyRunLedger(events),
+                        ignored -> { throw new AssertionError("no projection expected"); }, ignored -> { }),
+                () -> List.of(),
+                () -> {
+                    if (!admitted.get()) {
+                        throw new com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException("waiting");
+                    }
+                    return new LifecycleAdmissionResult(LifecycleActivationState.ACTIVE, EffectiveTime.at(NOW), 0, 0);
+                }, intake, null, state, observer, CLOCK);
+        try (runner) {
+            runner.run(null);
+            assertThat(intake.isRunning()).isFalse();
+            assertThat(state.snapshot().phase()).isEqualTo(IngestionLifecycleState.Phase.RECOVERING);
+            admitted.set(true);
+            assertThat(recovered.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(intake.isRunning()).isTrue();
+            assertThat(state.snapshot().phase()).isEqualTo(IngestionLifecycleState.Phase.RUNNING);
+        }
     }
 
     @Test

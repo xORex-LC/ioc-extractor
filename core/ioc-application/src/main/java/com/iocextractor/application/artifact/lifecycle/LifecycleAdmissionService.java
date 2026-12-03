@@ -58,6 +58,9 @@ public final class LifecycleAdmissionService implements PrepareLifecycleAdmissio
                     lifecycle.activationState(), effectiveTime, expired, projected);
             admissionState.admitted(result);
             return result;
+        } catch (LifecycleTimeDeferredException deferred) {
+            admissionState.waitingForTime();
+            throw deferred;
         } catch (RuntimeException failure) {
             admissionState.failed(failure);
             throw failure;

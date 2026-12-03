@@ -22,6 +22,7 @@ import java.util.Objects;
 public final class JdbcLifecycleActivationStore implements LifecycleActivationStore {
 
     private final DataSource dataSource;
+    private final JdbcLifecycleClock clock;
     private final Map<String, DataframeArtifactSchema> schemas;
     private final JdbcLifecycleMetadataInspector metadataInspector;
     private final JdbcLifecycleIdAllocator lifecycleIds;
@@ -30,6 +31,13 @@ public final class JdbcLifecycleActivationStore implements LifecycleActivationSt
     public JdbcLifecycleActivationStore(DataSource dataSource,
                                         List<DataframeArtifactSchema> schemas,
                                         Clock allocatorClock) {
+        this(dataSource, schemas, allocatorClock, null);
+    }
+
+    /** Creates an activation store that checks time admission for each legacy batch. */
+    public JdbcLifecycleActivationStore(DataSource dataSource, List<DataframeArtifactSchema> schemas,
+                                        Clock allocatorClock, JdbcLifecycleClock clock) {
+        this.clock = clock;
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.metadataInspector = new JdbcLifecycleMetadataInspector(dataSource);
         this.lifecycleIds = new JdbcLifecycleIdAllocator(
@@ -117,6 +125,8 @@ public final class JdbcLifecycleActivationStore implements LifecycleActivationSt
         try {
             JdbcLifecycleTransactions.acquireActivatingWriteOwnership(
                     connection, schema.artifactName());
+            var window = clock != null && clock.trustedTimeEnabled()
+                    ? clock.authorize(connection) : LifecycleTimeWindow.exact(activationAsOf);
             ActivationProgress progress = loadOrCreateProgress(
                     connection, schema.artifactName(), activationAsOf);
             if (progress.completed()) {
@@ -136,6 +146,9 @@ public final class JdbcLifecycleActivationStore implements LifecycleActivationSt
                 requestProjection(connection, schema.artifactName(), activationAsOf);
             }
             updateProgress(connection, schema.artifactName(), afterRowId, expiredTotal, !more, activationAsOf);
+            if (clock != null) {
+                clock.validateProof(connection, window);
+            }
             connection.commit();
             return new LifecycleActivationBatchResult(schema.artifactName(), rows.size(), more);
         } catch (SQLException | RuntimeException | Error e) {

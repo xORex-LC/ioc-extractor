@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -18,6 +19,8 @@ import java.util.Set;
 public final class JdbcLifecycleHistoryStore implements LifecycleHistoryStore {
 
     private final DataSource dataSource;
+    private final JdbcLifecycleClock clock;
+    private final Duration retention;
     private final JdbcWriterAdmission writerAdmission;
     private final Set<String> artifacts;
 
@@ -27,6 +30,14 @@ public final class JdbcLifecycleHistoryStore implements LifecycleHistoryStore {
 
     public JdbcLifecycleHistoryStore(DataSource dataSource, List<DataframeArtifactSchema> schemas,
             JdbcWriterAdmission writerAdmission) {
+        this(dataSource, schemas, writerAdmission, null, Duration.ZERO);
+    }
+
+    /** Creates a retention store that reauthorizes each destructive batch. */
+    public JdbcLifecycleHistoryStore(DataSource dataSource, List<DataframeArtifactSchema> schemas,
+            JdbcWriterAdmission writerAdmission, JdbcLifecycleClock clock, Duration retention) {
+        this.clock = clock;
+        this.retention = Objects.requireNonNull(retention, "retention");
         this.writerAdmission = Objects.requireNonNull(writerAdmission, "writerAdmission");
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         Objects.requireNonNull(schemas, "schemas");
@@ -57,9 +68,14 @@ public final class JdbcLifecycleHistoryStore implements LifecycleHistoryStore {
             connection.setAutoCommit(false);
             Throwable failure = null;
             try {
-                deleteFieldOrigins(connection, artifact, cutoff, batchSize);
-                int purged = deleteBatch(connection, artifact, cutoff, batchSize);
-                boolean moreEligible = hasEligible(connection, artifact, cutoff);
+                var admitted = clock == null ? JdbcLifecycleClock.AuthorizedCutoff.legacy(cutoff)
+                        : clock.authorizeCutoff(connection, cutoff, retention);
+                deleteFieldOrigins(connection, artifact, admitted.value(), batchSize);
+                int purged = deleteBatch(connection, artifact, admitted.value(), batchSize);
+                boolean moreEligible = hasEligible(connection, artifact, admitted.value());
+                if (clock != null) {
+                    clock.validateProof(connection, admitted.window());
+                }
                 connection.commit();
                 return new HistoryPurgeResult(artifact, purged, moreEligible);
             } catch (SQLException | RuntimeException | Error e) {

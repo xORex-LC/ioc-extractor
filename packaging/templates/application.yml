@@ -539,6 +539,29 @@ ioc:
       max-backward-skew: 2s
       max-clamp-duration: 30s
 
+  # Trusted Time requires fixed lifecycle and a qualified Linux time policy.
+  # The values below are an illustration. Select budgets and sources for the installation.
+  trusted-time:
+    enabled: false
+    # fresh-for: 30s
+    # holdover-for: 5m
+    # maximum-uncertainty: 100ms
+    # maximum-correction: 1s
+    # drift-ppm: 50
+    # slew-ppm: 500
+    # ntp:
+    #   endpoints:
+    #     - host: time.example.
+    #       port: 123
+    #       source-group: installation-clock
+    #   resolver: 192.0.2.53
+    #   quorum: 1
+    #   probe-timeout: 500ms
+    #   cycle-timeout: 2s
+    #   refresh-interval: 15s
+    #   max-backoff: 1m
+    #   max-source-error: 50ms
+
   # ---- Leaf-file retention --------------------------------------------------
   maintenance:
     retention:

@@ -66,6 +66,71 @@ class IocConfigPreflightTest {
                 .noneMatch(field -> field.startsWith("source.execution."));
     }
 
+    @Test
+    void trustedTimeValidatesClockPolicyAndModeWithoutRequiringItWhenDisabled() {
+        var disabled = new TrustedTimeProperties(false, null, null, null, null, 0, 0, null);
+        var incomplete = new TrustedTimeProperties(true, null, null, null, null, 0, 0, null);
+        assertThat(fields(validate(withTrustedTime(disabled, LifecycleValidityMode.DISABLED)))).isEmpty();
+        assertThat(fields(validate(withTrustedTime(incomplete, LifecycleValidityMode.FIXED))))
+                .contains("trustedTime");
+        assertThat(fields(validate(withTrustedTime(trustedTime(null), LifecycleValidityMode.DISABLED))))
+                .contains("trustedTime.enabled");
+        assertThat(fields(validate(withTrustedTime(trustedTime(null), LifecycleValidityMode.FIXED)))).isEmpty();
+    }
+
+    @Test
+    void trustedTimeRequiresApprovedPeersAndAnExplicitNumericResolverForNames() {
+        var peer = new TrustedTimeProperties.Endpoint("time.example.", 123, "test-source");
+        var loopback = new TrustedTimeProperties.Endpoint("127.0.0.1", 123, "test-source");
+        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(null, null)), LifecycleValidityMode.FIXED))))
+                .contains("trustedTime");
+        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(List.of(peer), "resolver.example.")),
+                LifecycleValidityMode.FIXED)))).contains("trustedTime");
+        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(List.of(peer), "bad:resolver")),
+                LifecycleValidityMode.FIXED)))).contains("trustedTime");
+        assertThat(trustedTime(ntp(List.of(peer), "127.0.0.1")).synchronization().orElseThrow().nameServer())
+                .hasValueSatisfying(resolver -> assertThat(resolver.getAddress().isLoopbackAddress()).isTrue());
+        assertThat(trustedTime(ntp(List.of(peer), "::1")).synchronization().orElseThrow().nameServer())
+                .hasValueSatisfying(resolver -> assertThat(resolver.getAddress().isLoopbackAddress()).isTrue());
+        assertThat(trustedTime(ntp(List.of(loopback), null)).synchronization().orElseThrow().nameServer()).isEmpty();
+    }
+
+    @Test
+    void trustedTimeKeepsAConfigurationSnapshotAndRejectsAnIncompletePeer() {
+        var peers = new java.util.ArrayList<TrustedTimeProperties.Endpoint>();
+        peers.add(new TrustedTimeProperties.Endpoint("127.0.0.1", 123, "test-source"));
+        var policy = ntp(peers, null);
+        peers.clear();
+        assertThat(policy.endpoints()).hasSize(1);
+        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(java.util.Collections.singletonList(null), null)),
+                LifecycleValidityMode.FIXED)))).contains("trustedTime");
+        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(
+                List.of(new TrustedTimeProperties.Endpoint(null, 123, "test-source")), null)),
+                LifecycleValidityMode.FIXED)))).contains("trustedTime");
+    }
+
+    private TrustedTimeProperties trustedTime(TrustedTimeProperties.Ntp ntp) {
+        return new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, ntp);
+    }
+
+    private TrustedTimeProperties.Ntp ntp(List<TrustedTimeProperties.Endpoint> peers, String resolver) {
+        return new TrustedTimeProperties.Ntp(peers, resolver, 1, Duration.ofMillis(500),
+                Duration.ofSeconds(2), Duration.ofSeconds(15), Duration.ofMinutes(1), Duration.ofMillis(50));
+    }
+
+    private IocProperties withTrustedTime(TrustedTimeProperties time, LifecycleValidityMode mode) {
+        var defaults = defaults();
+        var lifecycle = defaults.lifecycle();
+        var validity = new IocProperties.Lifecycle.Validity(mode, Duration.ofHours(12), ExistingRecordsPolicy.REJECT);
+        return new IocProperties(defaults.engine(), defaults.runtime(), defaults.storage(), defaults.source(),
+                defaults.refang(), defaults.patterns(), defaults.classify(), defaults.sink(), defaults.pipeline(),
+                defaults.ingestion(), defaults.artifactIdentity(), defaults.dataframeImport(), defaults.export(),
+                defaults.sync(), defaults.maintenance(), new IocProperties.Lifecycle(validity,
+                        lifecycle.historyRetention(), lifecycle.historyCleanupInterval(), lifecycle.receiptRetention(),
+                        lifecycle.reconcile(), lifecycle.clock()), defaults.observability(), defaults.processing(), time);
+    }
+
     private IocProperties withParserExecution(IocProperties.Source.ParserExecution execution) {
         var properties = defaults();
         var source = properties.source();
@@ -79,7 +144,7 @@ class IocConfigPreflightTest {
                 properties.refang(), properties.patterns(), properties.classify(), properties.sink(),
                 properties.pipeline(), properties.ingestion(), properties.artifactIdentity(),
                 properties.dataframeImport(), properties.export(), properties.sync(), properties.maintenance(),
-                properties.lifecycle(), properties.observability(), properties.processing());
+                properties.lifecycle(), properties.observability(), properties.processing(), properties.trustedTime());
     }
 
     @Test
@@ -303,7 +368,7 @@ class IocConfigPreflightTest {
                         source.sync().enabled(), source.sync().retry(), null,
                         new IocProperties.Sync.Fetch(false, Duration.ofMinutes(1), null),
                         new IocProperties.Sync.Publish(false, Duration.ofMinutes(1), null)),
-                source.maintenance(), source.lifecycle(), source.observability(), source.processing());
+                source.maintenance(), source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
 
         var errors = validate(properties);
 
@@ -493,6 +558,6 @@ class IocConfigPreflightTest {
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), sink, source.pipeline(), ingestion,
                 artifactIdentity, dataframeImport, source.export(), sync, source.maintenance(),
-                lifecycle, source.observability(), source.processing());
+                lifecycle, source.observability(), source.processing(), source.trustedTime());
     }
 }

@@ -194,6 +194,22 @@ class CsvArtifactSliceWriterIT {
     }
 
     @Test
+    void revokedTimeAdmissionLeavesVerifiedSliceInStaging() {
+        ExportPlan plan = plan();
+        ExportRun run = started(plan);
+        var writer = new CsvArtifactSliceWriter(tempDir, new TestManifestCodec());
+        var staged = writer.stage(run, new SnapshotRequest(plan), reader(plan, 1));
+        var pending = withStatus(run, ExportRunStatus.STAGED, staged.manifestSha256());
+
+        assertThatThrownBy(() -> writer.makeAvailable(pending, () -> {
+            throw new com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException("UTC revoked");
+        })).isInstanceOf(com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+        assertThat(writer.inspect(pending).state()).isEqualTo(SliceInspectionState.STAGED);
+        writer.discardStaging(pending);
+        assertThat(writer.inspect(pending).state()).isEqualTo(SliceInspectionState.MISSING);
+    }
+
+    @Test
     void failsFastWhenFilesystemCannotProvideAtomicMove() {
         ExportPlan plan = plan();
         ExportRun run = started(plan);

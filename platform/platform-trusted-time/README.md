@@ -2,8 +2,8 @@
 
 Trusted Time provides a UTC estimate advanced by Linux elapsed time. The
 consumer receives trust, provenance and uncertainty together with the estimate.
-This module is a development library in the reactor. IOC lifecycle integration
-and the library publication process are separate stages.
+This module is a development library in the reactor. The application uses it
+for optional [canonical lifecycle admission](../../docs/dev/canonical-record-lifecycle.md#trusted-time-admission).
 
 ## Entry points
 
@@ -21,6 +21,9 @@ Call `observe()` when the operation needs provenance or accuracy. The strict
 wall-clock estimate is provisional. Unverified time is never saved as external
 evidence. `inspect()` also reports the offset from wall UTC. Frequent reads
 do no network or checkpoint work. Close a started NTP poller before its clock.
+Consumers sharing a transactional store can persist the optional proof identifier
+with the checkpoint bytes. An empty identifier means the checkpoint supplies
+no usable proof. The file adapter uses the opaque record alone.
 
 The library does not open a network socket until the caller starts an NTP
 poller. Configure numeric peers or absolute DNS names with an explicitly

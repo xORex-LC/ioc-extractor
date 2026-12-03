@@ -122,7 +122,7 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
             JdbcWriterAdmission writerAdmission,
             Map<String, ArtifactWritePolicy> writePolicies) {
         this(dataSource, schemas, publicIdDefinitions, identityDefinitions, workspaceRoot,
-                Objects.requireNonNull(timeSource, "timeSource")::now,
+                ConnectionTimeSource.trusted(timeSource),
                 validityPolicy, allocatorClock, writerAdmission,
                 JdbcCanonicalImportObserver.NOOP, DEFAULT_RECEIPT_RETENTION, writePolicies);
     }
@@ -185,6 +185,7 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
         if (committed.isPresent()) {
             return replayed(committed.orElseThrow());
         }
+        timeSource.requireAvailable();
         VerifiedStage stage = verifyStage(command);
         ReservedIds reservations = writerAdmission.execute(JdbcWriterAdmission.OperationClass.CONTROL,
                 () -> reserveWorstCase(stage));
@@ -219,7 +220,8 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
                 connection.commit();
                 return replayed(raced.orElseThrow());
             }
-            EffectiveTime asOf = Objects.requireNonNull(timeSource.now(connection), "import effective time");
+            LifecycleTimeWindow window = timeSource.window(connection);
+            EffectiveTime asOf = window.asOf();
             ValidityDecision validity = validityPolicy.decide(asOf).requireValidAt(asOf);
             attachSealedStage(connection, stage.path());
             stageAttached = true;
@@ -227,7 +229,7 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
             observer.after(JdbcCanonicalImportObserver.Phase.STAGE_ATTACHED);
 
             createPlanningTables(connection);
-            planActiveMatches(connection, asOf);
+            planActiveMatches(connection, window);
             observer.after(JdbcCanonicalImportObserver.Phase.ACTIVE_MATCHES_PLANNED);
             planMerges(connection, stage.header(), asOf);
             rejectCrossRowConflicts(connection);
@@ -256,6 +258,7 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
             persistArtifactEvidence(connection, command, result);
             observer.after(JdbcCanonicalImportObserver.Phase.RECEIPT_WRITTEN);
             observer.after(JdbcCanonicalImportObserver.Phase.BEFORE_COMMIT);
+            timeSource.recheck(connection, window);
             connection.commit();
             observer.after(JdbcCanonicalImportObserver.Phase.AFTER_COMMIT);
             return result;
@@ -495,7 +498,8 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
         }
     }
 
-    private void planActiveMatches(Connection connection, EffectiveTime asOf) throws SQLException {
+    private void planActiveMatches(Connection connection, LifecycleTimeWindow window) throws SQLException {
+        var asOf = EffectiveTime.at(java.time.Instant.ofEpochMilli(window.lowerMs()));
         for (DataframeArtifactSchema schema : schemas.values()) {
             String artifact = schema.artifactName();
             // Keep staged keys outside the alias/canonical loops; an artifact-only
@@ -544,6 +548,29 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
                     .replace("${rowKey}", quote("row_key"))
                     .replace("${validUntil}", quote("_valid_until_epoch_ms"));
             executeArtifactTime(connection, recordKey, artifact, asOf);
+            if (window.proof() != null && window.lowerMs() != window.upperMs()) {
+                requireUnambiguousImportMatches(connection, artifact, window.upperMs());
+            }
+        }
+    }
+
+    private static void requireUnambiguousImportMatches(Connection connection, String artifact, long upper)
+            throws SQLException {
+        // temp_import_match already contains only staged aliases and record keys above the lower bound.
+        String sql = "SELECT 1 FROM temp_import_match match"
+                + " CROSS JOIN import_stage.stage_branch branch ON branch.branch_id = match.branch_id"
+                + " CROSS JOIN " + quote(artifact) + " active ON active.id = match.canonical_row_id"
+                + " AND active._lifecycle_id = match.lifecycle_id"
+                + " WHERE branch.artifact = ? AND active._valid_until_epoch_ms <= ? LIMIT 1";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, artifact);
+            statement.setLong(2, upper);
+            try (var row = statement.executeQuery()) {
+                if (row.next()) {
+                    throw new com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException(
+                            "An import match is within the UTC uncertainty window");
+                }
+            }
         }
     }
 
@@ -1519,8 +1546,4 @@ public final class JdbcCanonicalImportWriter implements CanonicalImportWriter {
             Set<String> observedArtifacts) {
     }
 
-    @FunctionalInterface
-    interface ConnectionTimeSource {
-        EffectiveTime now(Connection connection) throws SQLException;
-    }
 }

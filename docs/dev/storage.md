@@ -193,7 +193,7 @@ See [artifact export](artifact-export.md) and
 ## Schema and recovery
 
 Versioned migrations use `user_version`, followed by configured artifact-schema
-reconciliation. Native dataframe format 14 and service format 18 are the
+reconciliation. Native dataframe format 15 and service format 18 are the
 supported current formats. The normal migrator rejects newer/experimental
 formats; it does not reinterpret or lower their version.
 
@@ -203,6 +203,7 @@ reconciliation checkpoint, v7 named match identities, v9 import receipts,
 v10 ordered registrations and field origins, v11 ordered receipt positions and
 origin history, v12 accepted import warnings, v13 document commit proof and
 receipt pins, and v14 ordered typed receipts that may contain repeated keys.
+Dataframe v15 stores the optional Trusted Time checkpoint and its usable proof beside the lifecycle floor.
 The v14 migration copies installed typed receipt tables, including those of
 disabled artifacts, retaining ordinals, column data and foreign keys. Earlier
 rows retain their unique-key replay contract. The previous binary rejects the

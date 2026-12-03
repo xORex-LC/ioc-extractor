@@ -242,7 +242,7 @@ class IocPropertiesBindingIT {
         return new IocProperties(source.engine(), source.runtime(), source.storage(), source.source(),
                 source.refang(), source.patterns(), source.classify(), source.sink(), source.pipeline(),
                 source.ingestion(), source.artifactIdentity(), source.dataframeImport(), source.export(),
-                source.sync(), source.maintenance(), source.lifecycle(), source.observability(), processing);
+                source.sync(), source.maintenance(), source.lifecycle(), source.observability(), processing, null);
     }
 
     @Test
@@ -293,7 +293,7 @@ class IocPropertiesBindingIT {
                     source.engine(), source.runtime(), source.storage(), source.source(), source.refang(), patterns,
                     source.classify(), source.sink(), source.pipeline(), source.ingestion(),
                     source.artifactIdentity(), source.dataframeImport(), source.export(), source.sync(), source.maintenance(),
-                    source.lifecycle(), source.observability(), source.processing());
+                    source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
 
             patterns.clear();
 

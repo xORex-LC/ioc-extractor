@@ -130,8 +130,9 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
     }
 
     private Optional<ConfirmationReceiptSnapshot> pinReceipt(SourceUnit unit, DocumentRun.Identity identity) {
-        return identity.lifecycleActive() ? canonical.receipts().pin(unit.observationId(), unit.key().value(),
-                processing.policy(), canonical.time().now()) : Optional.empty();
+        return identity.lifecycleActive() ? canonical.receipts().pinned(unit.observationId(), unit.key().value(),
+                processing.policy()).or(() -> canonical.receipts().pin(unit.observationId(), unit.key().value(),
+                processing.policy(), canonical.time().now())) : Optional.empty();
     }
 
     private static Plan receiptPlan(ConfirmationReceiptSnapshot receipt) {
@@ -206,8 +207,8 @@ public final class DocumentPromotionCoordinator implements PrepareIngestionUseCa
             result = completePromotion(command, run, plan, source, prepared);
         }
         journals.admissions().complete(id, DocumentTerminalOutcome.SUCCEEDED, () -> {
-            releasePlan(command, plan, prepared);
             canonical.observations().markTerminal(id, canonical.time().now(), retention);
+            releasePlan(command, plan, prepared);
         });
         return new IngestSourceResult(unit.key(), IngestionStatus.SOURCE_ARCHIVED, plan.kind() == Plan.Kind.RECEIPT, result);
     }

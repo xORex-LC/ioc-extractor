@@ -2,6 +2,7 @@ package com.iocextractor.bootstrap;
 
 import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.port.in.artifact.lifecycle.ConvergeArtifactProjectionsUseCase;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import org.springframework.context.SmartLifecycle;
 
 import java.time.Duration;
@@ -80,6 +81,9 @@ public final class LifecycleProjectionScheduler implements SmartLifecycle {
         }
         try {
             observer.projectionCompleted(convergence.convergePending());
+        } catch (LifecycleTimeDeferredException deferred) {
+            // Resume on the next scheduled check or hint.
+            return;
         } catch (RuntimeException failure) {
             observer.projectionFailed(failure);
         } finally {

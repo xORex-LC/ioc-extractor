@@ -179,7 +179,7 @@ public final class TrustedTime implements AutoCloseable {
 
     private void store(TimeAnchor next) throws IOException {
         try {
-            store.save(CheckpointCodec.encode(next));
+            store.save(CheckpointCodec.encode(next), next.revoked() ? Optional.empty() : Optional.of(next.proof()));
         } catch (IOException failure) {
             synchronized (observations) {
                 issue = Issue.CHECKPOINT_WRITE_FAILED;

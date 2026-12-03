@@ -62,7 +62,8 @@ public record IocProperties(
         @Valid Maintenance maintenance,
         @Valid Lifecycle lifecycle,
         @NotNull @Valid Observability observability,
-        @Valid IocProcessingProperties processing) {
+        @Valid IocProcessingProperties processing,
+        @Valid TrustedTimeProperties trustedTime) {
 
     @ConstructorBinding
     public IocProperties {

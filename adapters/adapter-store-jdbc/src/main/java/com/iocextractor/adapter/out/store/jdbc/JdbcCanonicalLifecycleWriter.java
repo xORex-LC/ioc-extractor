@@ -86,7 +86,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
                                         RecordValidityPolicy validityPolicy,
                                         java.time.Clock allocatorClock) {
         this(dataSource, schemas, publicIdDefinitions,
-                (ConnectionTimeSource) Objects.requireNonNull(timeSource, "timeSource")::now,
+                ConnectionTimeSource.trusted(timeSource),
                 validityPolicy, allocatorClock, JdbcLifecycleTransactionObserver.NOOP, List.of(),
                 new JdbcWriterAdmission());
     }
@@ -100,7 +100,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
                                         java.time.Clock allocatorClock,
                                         List<ArtifactIdentityDefinition> identityDefinitions) {
         this(dataSource, schemas, publicIdDefinitions,
-                (ConnectionTimeSource) Objects.requireNonNull(timeSource, "timeSource")::now,
+                ConnectionTimeSource.trusted(timeSource),
                 validityPolicy, allocatorClock, JdbcLifecycleTransactionObserver.NOOP,
                 identityDefinitions, new JdbcWriterAdmission());
     }
@@ -115,7 +115,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
                                         List<ArtifactIdentityDefinition> identityDefinitions,
                                         JdbcWriterAdmission writerAdmission) {
         this(dataSource, schemas, publicIdDefinitions,
-                (ConnectionTimeSource) Objects.requireNonNull(timeSource, "timeSource")::now,
+                ConnectionTimeSource.trusted(timeSource),
                 validityPolicy, allocatorClock, JdbcLifecycleTransactionObserver.NOOP,
                 identityDefinitions, writerAdmission);
     }
@@ -162,6 +162,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
         if (prior.isPresent()) {
             return prior.orElseThrow();
         }
+        timeSource.requireAvailable();
         boolean repeatedKeys = validateRows(confirmation, schema);
         ReservedIds ids = reserveWorstCase(schema, confirmation.records());
         return writerAdmission.execute(() -> confirmAdmitted(schema, confirmation, ids, repeatedKeys));
@@ -211,8 +212,8 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
                 return raced.orElseThrow();
             }
 
-            EffectiveTime asOf = Objects.requireNonNull(
-                    timeSource.now(connection), "lifecycle effective time");
+            LifecycleTimeWindow window = timeSource.window(connection);
+            EffectiveTime asOf = window.asOf();
             ValidityDecision validity = validityPolicy.decide(asOf).requireValidAt(asOf);
             var document = confirmation.documentWrite();
             JdbcDocumentCommitMarkers.ensureWritableObservation(connection,
@@ -225,7 +226,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
                                 "ordered confirmation registration"));
             }
 
-            var counts = applyRows(connection, schema, confirmation, ids, records, asOf, validity, repeatedKeys);
+            var counts = applyRows(connection, schema, confirmation, ids, records, window, validity, repeatedKeys);
             int changedPublicRows = Math.addExact(Math.addExact(counts.created, counts.restarted), counts.updated);
             long revision = changedPublicRows == 0
                     ? currentRevision(connection, schema.artifactName())
@@ -236,6 +237,7 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
             insertCommitMarker(connection, confirmation, asOf, counts.created, counts.renewed, counts.restarted,
                     counts.updated, counts.metadataOnly, revision, generation);
             receiptWriter.stageAndPublishIfComplete(connection, schema, confirmation, asOf);
+            timeSource.recheck(connection, window);
             connection.commit();
             return new LifecycleWriteResult(
                     confirmation.observationId(), confirmation.artifactName(), asOf,
@@ -252,12 +254,12 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
 
     private ConfirmationCounts applyRows(Connection connection, DataframeArtifactSchema schema,
             CanonicalArtifactConfirmation confirmation, ReservedIds ids, RowSource<CanonicalRecordConfirmation> records,
-            EffectiveTime asOf, ValidityDecision validity, boolean repeatedKeys) throws SQLException {
+            LifecycleTimeWindow window, ValidityDecision validity, boolean repeatedKeys) throws SQLException {
         var counts = new ConfirmationCounts();
         int publicOffset = 0;
         int lifecycleOffset = 0;
         try (var groups = repeatedKeys ? new JdbcRetainedConfirmationGroups(connection) : null;
-             var session = mutationEngine.openSession(connection, schema, asOf, validity);
+             var session = mutationEngine.openSession(connection, schema, window, validity);
              var cursor = records.open()) {
             while (cursor.next()) {
                 var record = cursor.value();
@@ -585,10 +587,6 @@ public final class JdbcCanonicalLifecycleWriter implements CanonicalArtifactWrit
         return time.value().toEpochMilli();
     }
 
-    @FunctionalInterface
-    interface ConnectionTimeSource {
-        EffectiveTime now(Connection connection) throws SQLException;
-    }
 
     private record ReservedIds(ArtifactIdReservation publicIds, LifecycleIdReservation lifecycleIds) {
 

@@ -39,6 +39,9 @@ public final class DataframeFormatMigrations {
     private static final String V14 =
             "com/iocextractor/adapter/out/store/jdbc/dataframe/v14__retained_confirmation_rows.sql";
 
+    private static final String V15 =
+            "com/iocextractor/adapter/out/store/jdbc/dataframe/v15__trusted_time_checkpoint.sql";
+
     private DataframeFormatMigrations() {
     }
 
@@ -58,7 +61,8 @@ public final class DataframeFormatMigrations {
                 new SqliteSchemaMigration(12, "accepted import warnings", resource(V12)),
                 new SqliteSchemaMigration(13, "document commit proof", resource(V13)),
                 new SqliteSchemaMigration(14, "retained confirmation rows", resource(V14),
-                        JdbcReceiptRowMigration::apply));
+                        JdbcReceiptRowMigration::apply),
+                new SqliteSchemaMigration(15, "trusted time checkpoint", resource(V15)));
     }
 
     private static String resource(String name) {

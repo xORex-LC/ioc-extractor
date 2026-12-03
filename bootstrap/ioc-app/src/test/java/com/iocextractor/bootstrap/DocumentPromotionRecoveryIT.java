@@ -3,13 +3,24 @@ package com.iocextractor.bootstrap;
 import com.iocextractor.IocExtractorApplication;
 import com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher;
 import com.iocextractor.adapter.out.store.jdbc.JdbcConfirmationReceiptStore;
+import com.iocextractor.adapter.out.store.jdbc.JdbcTrustedTimeCheckpoint;
+import com.iocextractor.adapter.out.store.jdbc.JdbcWriterAdmission;
+import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.ObservationId;
+import com.iocextractor.application.export.ExportRunStatus;
 import com.iocextractor.application.ingest.admission.DocumentAdmission;
 import com.iocextractor.application.ingest.admission.DocumentAdmissionService;
 import com.iocextractor.application.ingest.admission.DocumentExecutionState;
 import com.iocextractor.application.ingest.admission.DocumentTerminalOutcome;
+import com.iocextractor.application.port.in.export.ExportArtifactsCommand;
+import com.iocextractor.application.port.in.export.ExportArtifactsUseCase;
 import com.iocextractor.application.tck.junit.EndToEndTest;
+import com.iocextractor.platform.events.ControlEventPublisher;
+import com.iocextractor.platform.time.CheckpointStore;
+import com.iocextractor.platform.time.LinuxElapsedClock;
+import com.iocextractor.platform.time.TimeEvidence;
+import com.iocextractor.platform.time.TrustedTime;
 import org.awaitility.core.ThrowingRunnable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -19,6 +30,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.MapPropertySource;
 
@@ -28,11 +40,14 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -42,6 +57,91 @@ import static org.awaitility.Awaitility.await;
 class DocumentPromotionRecoveryIT {
 
     @TempDir Path root;
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.LINUX)
+    void daemonKeepsInboxWhileWaitingThenRecoversFromDurableProof() throws Exception {
+        var inbox = Files.createDirectories(root.resolve("inbox"));
+        var source = Files.writeString(inbox.resolve("pending.txt"), "pending.example");
+        String[] timePolicy = {
+                "--ioc.trusted-time.enabled=true",
+                "--ioc.trusted-time.fresh-for=30s",
+                "--ioc.trusted-time.holdover-for=5m",
+                "--ioc.trusted-time.maximum-uncertainty=100ms",
+                "--ioc.trusted-time.maximum-correction=1s",
+                "--ioc.trusted-time.drift-ppm=50",
+                "--ioc.trusted-time.slew-ppm=500",
+                "--ioc.export.enabled=true",
+                "--ioc.export.trigger.interval=1d",
+                "--ioc.export.root=" + root.resolve("exports")};
+        try (var app = start("fixed", "jdbc", false, timePolicy)) {
+            assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
+                    .isEqualTo(CanonicalDataAdmissionState.Phase.WAITING_FOR_TIME);
+            assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcTrust", "UNAVAILABLE").containsEntry("clock", "UNSAFE")
+                    .doesNotContainKeys("dueRecords", "dueBacklogAgeMs");
+            app.getBean(DurableDocumentDispatcher.class).handle(source.toFile());
+            assertThat(source).exists();
+        }
+
+        confirmTestTime();
+        try (var app = start("fixed", "jdbc", false, timePolicy)) {
+            assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
+                    .isEqualTo(CanonicalDataAdmissionState.Phase.ADMITTED);
+            assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcSource", "CONFIRMED_EVIDENCE").containsEntry("clock", "SAFE")
+                    .containsKeys("utcAgeMs", "utcIntervalWidthMs", "dueRecords");
+            app.getBean(DurableDocumentDispatcher.class).handle(source.toFile());
+            observe(() -> assertThat(value(url("dataframe.db"), "SELECT COUNT(*) FROM masks")).isEqualTo("1"));
+
+            var export = app.getBean(ExportArtifactsUseCase.class);
+            var result = export.export(new ExportArtifactsCommand("reputation-lists"));
+            assertThat(result.status()).isEqualTo(ExportRunStatus.COMPLETED);
+            var csv = root.resolve("exports/reputation-lists").resolve(result.sliceName()).resolve("projection-0.csv");
+            assertThat(Files.readString(csv)).contains("pending.example");
+            assertThat(export.export(new ExportArtifactsCommand("reputation-lists")).status())
+                    .isEqualTo(ExportRunStatus.SKIPPED);
+        }
+    }
+
+    private void confirmTestTime() throws IOException {
+        var source = new org.sqlite.SQLiteDataSource();
+        source.setUrl(url("dataframe.db"));
+        var checkpoint = new JdbcTrustedTimeCheckpoint(source, new JdbcWriterAdmission());
+        var elapsed = new LinuxElapsedClock();
+        var policy = new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, null).policy();
+        try (var time = new TrustedTime(elapsed, Clock.systemUTC(), policy, new CheckpointStore() {
+            @Override
+            public Optional<byte[]> load() throws IOException {
+                try {
+                    return checkpoint.load();
+                } catch (SQLException failure) {
+                    throw new IOException(failure);
+                }
+            }
+
+            @Override
+            public void save(byte[] contents) {
+                checkpoint.save(contents, Optional.empty());
+            }
+
+            @Override
+            public void save(byte[] contents, Optional<UUID> proof) {
+                checkpoint.save(contents, proof);
+            }
+
+            @Override
+            public void close() {
+                // The fixture datasource opens and closes one connection per call.
+            }
+        }, false)) {
+            Instant now = Instant.now();
+            var evidence = new TimeEvidence(elapsed.basis(), elapsed.readNanos(),
+                    now.minusMillis(2), now.plusMillis(2), "controlled-integration-fixture");
+            assertThat(time.confirm(evidence)).isTrue();
+        }
+    }
 
     @ParameterizedTest
     @CsvSource({"disabled,jdbc", "fixed,file"})
@@ -241,9 +341,14 @@ class DocumentPromotionRecoveryIT {
     }
 
     private ConfigurableApplicationContext start(String lifecycle, String ledger, String... overrides) {
+        return start(lifecycle, ledger, true, overrides);
+    }
+
+    private ConfigurableApplicationContext start(String lifecycle, String ledger, boolean deliverHints,
+                                                 String... overrides) {
         var args = new ArrayList<>(List.of(
                 "--spring.main.banner-mode=off", "--server.port=0", "--logging.level.root=WARN",
-                "--ioc.runtime.mode=daemon", "--ioc.export.enabled=false",
+                "--ioc.runtime.mode=daemon",
                 "--ioc.ingestion.ledger.type=" + ledger, "--ioc.ingestion.ledger.path=" + root.resolve("ledger"),
                 "--ioc.storage.service.url=" + url("service.db"),
                 "--ioc.storage.dataframe.url=" + url("dataframe.db"),
@@ -254,11 +359,19 @@ class DocumentPromotionRecoveryIT {
                 "--ioc.ingestion.retry.max-attempts=50", "--ioc.ingestion.retry.backoff=100ms",
                 "--ioc.lifecycle.validity.mode=" + lifecycle, "--ioc.processing.workspace.directory="
                         + root.resolve("workspace")));
+        if (java.util.Arrays.stream(overrides).noneMatch(value -> value.startsWith("--ioc.export.enabled="))) {
+            args.add("--ioc.export.enabled=false");
+        }
         args.addAll(List.of(overrides));
         // Override the five projection paths while retaining the complete packaged artifact catalog.
         return new SpringApplicationBuilder(IocExtractorApplication.class)
                 .web(WebApplicationType.NONE)
                 .initializers(context -> {
+                    if (!deliverHints) {
+                        ((GenericApplicationContext) context).registerBean(
+                                "discardedControlEvents", ControlEventPublisher.class, () -> ignored -> { },
+                                definition -> definition.setPrimary(true));
+                    }
                     var environment = context.getEnvironment();
                     var properties = new LinkedHashMap<String, Object>();
                     environment.getPropertySources().forEach(source -> {

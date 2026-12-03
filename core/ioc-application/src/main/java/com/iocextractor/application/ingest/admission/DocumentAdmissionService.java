@@ -106,6 +106,17 @@ public final class DocumentAdmissionService {
                 current.execution().parserAttempt(), current.execution().parserAttemptAt()), clock.instant()));
     }
 
+    /** Releases a charged execution attempt after a reversible time pause. */
+    public void releaseExecutionAttempt(ObservationId id) {
+        DocumentAdmission current = required(id);
+        var execution = current.execution();
+        if (execution.attempts() > 0) {
+            advance(current, current.execution(new DocumentExecutionState(
+                    execution.attempts() - 1, Instant.EPOCH, null,
+                    execution.parserAttempt(), execution.parserAttemptAt()), clock.instant()));
+        }
+    }
+
     public DocumentAdmission retryExecution(ObservationId id, Instant retryAfter, String failure) {
         DocumentAdmission current = required(id);
         return advance(current, current.execution(new DocumentExecutionState(

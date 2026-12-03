@@ -166,6 +166,41 @@ Receipt reuse requires compatible source/policy pins and an unexpired complete
 receipt. Cleanup never resets canonical or lifecycle ID allocators. Historical
 immutable slices have a separate retention policy and delivery guard.
 
+### Trusted Time admission
+
+Trusted Time is an opt-in Linux runtime policy for fixed lifecycle. Enable
+`ioc.trusted-time.enabled` and specify `fresh-for`, `holdover-for`,
+`maximum-uncertainty`, `maximum-correction`, `drift-ppm` and `slew-ppm`
+under that prefix. No NTP peers are configured implicitly. To acquire evidence
+over ordinary NTP, configure the `ntp` policy with approved `endpoints` (each
+with `host`, `port` and `source-group`), `quorum`, `probe-timeout`,
+`cycle-timeout`, `refresh-interval`, `max-backoff` and `max-source-error`.
+The optional `resolver` is a numeric DNS address. Offline operation needs a
+usable checkpoint for the same Linux boot and time namespace.
+
+The SQLite checkpoint and proof identifier live together in dataframe format
+15. A process using Trusted Time holds an exclusive cooperative lease on the
+canonical database path. Run deployment and rollback with a single canonical
+writer and restore compatible database snapshots. Existing lifecycle high-water
+is a floor. A trusted interval wholly behind it blocks admission until the
+source catches up or the operator restores a compatible state.
+
+New lifecycle writes check proof after acquiring SQLite write ownership.
+A deadline through the lower UTC bound is safe to expire. A touched deadline
+above the lower bound and at or below the upper bound defers promotion and
+materialization. Receipt reuse needs eligibility through the upper bound.
+Committed proof remains available for recovery, and a time defer retains input
+and the existing plan. Mutable projection leaves the previous complete file
+available until a new snapshot can be materialized. An unfinished export with
+unverified staging can be discarded and regenerated. Previously completed
+slices retain their delivery identity.
+
+The daemon waits with intake closed if no canonical time is available at
+startup, then retries recovery before opening intake. After startup, each
+time-sensitive operation continues to check authorization. Lifecycle health
+reports admission, UTC trust, uncertainty and evidence age where available.
+Due estimates are omitted while admission is unsafe.
+
 ### Native reservation authority
 
 Row and lifecycle ID ranges are committed independently in the authoritative

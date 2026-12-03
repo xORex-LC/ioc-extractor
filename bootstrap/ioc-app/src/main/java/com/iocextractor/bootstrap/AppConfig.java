@@ -29,6 +29,7 @@ import com.iocextractor.adapter.out.store.jdbc.JdbcConfirmationReceiptStore;
 import com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalDocumentCommits;
 import com.iocextractor.adapter.out.store.jdbc.JdbcExpiredArtifactStore;
 import com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleClock;
+import com.iocextractor.adapter.out.store.jdbc.JdbcTrustedTimeCheckpoint;
 import com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleControlStore;
 import com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleActivationStore;
 import com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleHistoryStore;
@@ -410,7 +411,7 @@ public class AppConfig {
     // One singleton owns this workspace root; multiple factories in one JVM are unsupported.
     @Bean
     public com.iocextractor.adapter.out.store.jdbc.JdbcDocumentPreparationWorkspaceFactory documentPreparationWorkspaces(
-            IocProperties props, ArtifactIdentityResolver artifactIdentityResolver) {
+            IocProperties props, ArtifactIdentityResolver artifactIdentityResolver, JdbcLifecycleClock lifecycleClock) {
         var workspace = props.processing().workspace();
         return new com.iocextractor.adapter.out.store.jdbc.JdbcDocumentPreparationWorkspaceFactory(
                 java.nio.file.Path.of(workspace.directory()),
@@ -420,7 +421,7 @@ public class AppConfig {
                 artifactIdentityResolver, ProcessingPolicyFingerprint.from(props), workspace.retention(),
                 props.ingestion().execution().maxSourceBytes(),
                 effectiveScratchBytes(props) * props.source().execution().slots(),
-                props.source().execution().storageHeadroomBytes());
+                props.source().execution().storageHeadroomBytes(), lifecycleClock::conservativeNow);
     }
 
     @Bean
@@ -714,12 +715,12 @@ public class AppConfig {
             ObjectProvider<DocumentAdmissionService> documents,
             ObjectProvider<ManagedImportObservationAdmission> imports,
             IocProperties props,
-            Clock clock) {
+            Clock clock, JdbcLifecycleClock lifecycleClock) {
         return new ObservationRegistrationRetentionScheduler(
                 registrations,
                 documents.getIfAvailable(),
                 imports.getIfAvailable(),
-                clock,
+                new LifecycleRetentionClock(clock, lifecycleClock),
                 props.lifecycle().receiptRetention(),
                 props.lifecycle().historyCleanupInterval());
     }
@@ -769,20 +770,34 @@ public class AppConfig {
 
     // ---- canonical record lifecycle ---------------------------------------
 
+    @Bean(destroyMethod = "close")
+    @ConditionalOnProperty(prefix = "ioc.trusted-time", name = "enabled", havingValue = "true")
+    TrustedTimeRuntime trustedTimeRuntime(
+            @Qualifier("dataframeStorageDataSource") HikariDataSource dataSource,
+            DataframeSchemaPlan dataframeSchemaReconciliation,
+            JdbcWriterAdmission admission,
+            IocProperties props,
+            Clock clock) throws java.sql.SQLException, java.io.IOException {
+        return new TrustedTimeRuntime(dataSource, new JdbcTrustedTimeCheckpoint(dataSource, admission),
+                props.trustedTime(), clock);
+    }
+
     @Bean
     public JdbcLifecycleClock lifecycleClock(
             @Qualifier("dataframeStorageDataSource") HikariDataSource dataframeStorageDataSource,
             DataframeSchemaPlan dataframeSchemaReconciliation,
             IocProperties props,
             Clock clock,
-            JdbcWriterAdmission jdbcWriterAdmission) {
+            JdbcWriterAdmission jdbcWriterAdmission,
+            ObjectProvider<TrustedTimeRuntime> trustedTime) {
+        TrustedTimeRuntime runtime = trustedTime.getIfAvailable();
         return new JdbcLifecycleClock(
                 dataframeStorageDataSource,
                 clock,
                 new LifecycleClockPolicy(
                         props.lifecycle().clock().maxBackwardSkew(),
                         props.lifecycle().clock().maxClampDuration()),
-                jdbcWriterAdmission);
+                jdbcWriterAdmission, runtime == null ? null : runtime::observe);
     }
 
     @Bean
@@ -798,20 +813,20 @@ public class AppConfig {
             @Qualifier("dataframeStorageDataSource") HikariDataSource dataframeStorageDataSource,
             DataframeSchemaPlan dataframeSchemaReconciliation,
             IocProperties props,
-            Clock clock) {
+            Clock clock, JdbcLifecycleClock lifecycleClock) {
         return new JdbcLifecycleActivationStore(
-                dataframeStorageDataSource, dataframeSchemas(props), clock);
+                dataframeStorageDataSource, dataframeSchemas(props), clock, lifecycleClock);
     }
 
     @Bean
     public JdbcConfirmationReceiptStore confirmationReceiptStore(
             @Qualifier("dataframeStorageDataSource") HikariDataSource dataframeStorageDataSource,
             DataframeSchemaPlan dataframeSchemaReconciliation,
-            IocProperties props, JdbcWriterAdmission jdbcWriterAdmission) {
+            IocProperties props, JdbcWriterAdmission jdbcWriterAdmission, JdbcLifecycleClock lifecycleClock) {
         return new JdbcConfirmationReceiptStore(
                 dataframeStorageDataSource,
                 dataframeSchemas(props),
-                props.lifecycle().receiptRetention(), jdbcWriterAdmission);
+                props.lifecycle().receiptRetention(), jdbcWriterAdmission, lifecycleClock);
     }
 
     @Bean
@@ -857,9 +872,9 @@ public class AppConfig {
             @Qualifier("dataframeStorageDataSource") HikariDataSource dataframeStorageDataSource,
             DataframeSchemaPlan dataframeSchemaReconciliation,
             JdbcWriterAdmission jdbcWriterAdmission,
-            IocProperties props) {
+            IocProperties props, JdbcLifecycleClock lifecycleClock) {
         return new JdbcExpiredArtifactStore(
-                dataframeStorageDataSource, dataframeSchemas(props), jdbcWriterAdmission);
+                dataframeStorageDataSource, dataframeSchemas(props), jdbcWriterAdmission, lifecycleClock);
     }
 
     @Bean
@@ -883,8 +898,9 @@ public class AppConfig {
     public LifecycleHistoryStore lifecycleHistoryStore(
             @Qualifier("dataframeStorageDataSource") HikariDataSource dataframeStorageDataSource,
             DataframeSchemaPlan dataframeSchemaReconciliation,
-            IocProperties props, JdbcWriterAdmission jdbcWriterAdmission) {
-        return new JdbcLifecycleHistoryStore(dataframeStorageDataSource, dataframeSchemas(props), jdbcWriterAdmission);
+            IocProperties props, JdbcWriterAdmission jdbcWriterAdmission, JdbcLifecycleClock lifecycleClock) {
+        return new JdbcLifecycleHistoryStore(dataframeStorageDataSource, dataframeSchemas(props), jdbcWriterAdmission,
+                lifecycleClock, props.lifecycle().historyRetention());
     }
 
     @Bean
@@ -936,7 +952,8 @@ public class AppConfig {
         return new LifecycleHistoryRetentionService(
                 fixed ? dataframeArtifactNames(props) : List.of(),
                 lifecycleHistoryStore,
-                documentRecoveryTime(fixed, lifecycleClock, clock),
+                lifecycleClock.trustedTimeEnabled() ? lifecycleClock::conservativeTime
+                        : documentRecoveryTime(fixed, lifecycleClock, clock),
                 props.lifecycle().historyRetention(),
                 props.lifecycle().reconcile().batchSize(),
                 confirmationReceiptStore);
@@ -989,7 +1006,9 @@ public class AppConfig {
                 observer.admissionCompleted(result);
                 return result;
             } catch (RuntimeException failure) {
-                observer.admissionFailed(failure);
+                if (!(failure instanceof com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException)) {
+                    observer.admissionFailed(failure);
+                }
                 throw failure;
             }
         };
@@ -1121,11 +1140,11 @@ public class AppConfig {
             ExportObserver exportObserver,
             DiagnosticSink diagnosticSink,
             ControlEventPublisher controlEventPublisher,
-            Clock clock) {
+            Clock clock, JdbcLifecycleClock lifecycleClock) {
         return new ExportRunRecoveryService(
                 exportRunLedger, artifactSliceWriter, exportProgressStore,
                 new ExportChangeDetector(), exportObserver,
-                diagnosticSink, new DiagnosticFactory(clock), clock, controlEventPublisher);
+                diagnosticSink, new DiagnosticFactory(clock), clock, controlEventPublisher, lifecycleClock.trustedTimeEnabled());
     }
 
     @Bean
@@ -1217,14 +1236,14 @@ public class AppConfig {
             ExpiredArtifactStore expiredArtifactStore,
             ReconcileExpiredRecordsUseCase reconcileExpiredRecordsUseCase,
             IocProperties props,
-            Clock clock,
+            JdbcLifecycleClock lifecycleClock,
             LifecycleRuntimeObserver observer) {
         return new LifecycleDeadlineScheduler(
                 canonicalDataAdmissionState,
                 expiredArtifactStore,
                 reconcileExpiredRecordsUseCase,
                 props.lifecycle().reconcile().backstopInterval(),
-                clock,
+                lifecycleClock::conservativeNow,
                 observer);
     }
 
@@ -1306,13 +1325,13 @@ public class AppConfig {
             SliceRetentionGuard guard,
             ExportPlanCatalog catalog,
             IocProperties props,
-            Clock clock) {
+            Clock clock, JdbcLifecycleClock lifecycleClock) {
         IocProperties.Export.Retention retention = props.export().retention();
         List<String> profiles = catalog.plans().stream()
                 .map(plan -> plan.profile().name())
                 .toList();
         return new SliceRetentionService(
-                store, guard, profiles, retention.maxAge(), retention.maxCount(), clock);
+                store, guard, profiles, retention.maxAge(), retention.maxCount(), new LifecycleRetentionClock(clock, lifecycleClock));
     }
 
     @Bean
@@ -1524,11 +1543,11 @@ public class AppConfig {
     public LifecycleHealthIndicator lifecycleHealthIndicator(
             LifecycleStatusReader lifecycleStatusReader,
             CanonicalDataAdmissionState canonicalDataAdmissionState,
-            IocProperties props) {
+            IocProperties props, ObjectProvider<TrustedTimeRuntime> trustedTime) {
         return new LifecycleHealthIndicator(
                 lifecycleStatusReader,
                 canonicalDataAdmissionState,
-                props.lifecycle().reconcile().backstopInterval());
+                props.lifecycle().reconcile().backstopInterval(), trustedTime.getIfAvailable());
     }
 
     @Bean
@@ -1551,11 +1570,11 @@ public class AppConfig {
             + "'${ioc.maintenance.retention.enabled:false}' == 'true'")
     public RunRetentionUseCase runRetentionUseCase(RetentionStore store,
                                                    IocProperties props,
-                                                   Clock clock) {
+                                                   Clock clock, JdbcLifecycleClock lifecycleClock) {
         return new RetentionService(
                 store,
                 retentionTargets(props),
-                clock);
+                new LifecycleRetentionClock(clock, lifecycleClock));
     }
 
     @Bean

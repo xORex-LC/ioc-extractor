@@ -27,6 +27,9 @@ import com.iocextractor.application.port.out.dataframeimport.PublishImportReport
 import com.iocextractor.application.observation.ManagedImportObservationAdmission;
 import com.iocextractor.diagnostics.codes.ImportDiagnosticCodes;
 
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeSource;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +56,7 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
     private final Duration retryDelay;
     private final DataframeImportObserver observer;
     private final ManagedImportObservationAdmission observationAdmission;
+    private final LifecycleTimeSource terminalTime;
 
     /** Creates one framework-free global-head processor. */
     public DataframeImportProcessingService(
@@ -98,6 +102,17 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
             Duration retryDelay,
             DataframeImportObserver observer,
             ManagedImportObservationAdmission observationAdmission) {
+        this(ledger, staging, promotion, workspace, commits, reports, sources, clock, retryDelay, observer,
+                observationAdmission, null);
+    }
+
+    /** Uses admitted UTC when a new terminal record establishes retention eligibility. */
+    public DataframeImportProcessingService(
+            ImportDeliveryLedger ledger, DataframeImportStager staging, ProcessNextDataframeImportUseCase promotion,
+            ImportWorkspace workspace, ImportCommitEvidenceStore commits, ImportReportStore reports,
+            ManagedImportSourceLifecycle sources, Clock clock, Duration retryDelay, DataframeImportObserver observer,
+            ManagedImportObservationAdmission observationAdmission, LifecycleTimeSource terminalTime) {
+        this.terminalTime = terminalTime;
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.staging = Objects.requireNonNull(staging, "staging");
         this.promotion = Objects.requireNonNull(promotion, "promotion");
@@ -188,6 +203,8 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
         try {
             ProcessNextDataframeImportResult result = promotion.processNext();
             return result.workPerformed() ? result : idle();
+        } catch (LifecycleTimeDeferredException deferred) {
+            return idle();
         } catch (RuntimeException failure) {
             ImportDelivery current = required(delivery);
             return switch (current.state()) {
@@ -207,6 +224,7 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
     private ProcessNextDataframeImportResult finalizeCommitted(ImportDelivery initial) {
         Instant startedAt = clock.instant();
         try {
+            Instant completedAt = terminalTime == null ? null : terminalTime.now().value();
             ImportDelivery current = initial;
             if (current.state() == ImportDeliveryState.CANONICAL_COMMITTED) {
                 current = transition(current, ImportDeliveryState.FINALIZING,
@@ -221,11 +239,11 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
                     evidence.issues(), evidence.warnings());
             reports.publish(report);
             dispositionForwardSource(current, outcome);
-            completeObservation(current, outcome);
-            current = transition(
-                    current, ImportDeliveryState.TERMINAL, ImportDeliveryCheckpoint.none(), outcome);
+            current = completeTerminal(current, outcome, completedAt);
             observer.deliveryCompleted(current, report, elapsedSince(startedAt));
             return performed(initial);
+        } catch (LifecycleTimeDeferredException deferred) {
+            return idle();
         } catch (DataframeImportConsistencyException contradiction) {
             throw contradiction;
         } catch (RuntimeException failure) {
@@ -247,16 +265,17 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
     private ProcessNextDataframeImportResult reject(
             ImportDelivery initial, List<String> codes, Instant startedAt) {
         try {
+            Instant completedAt = terminalTime == null ? null : terminalTime.now().value();
             ImportDelivery current = required(initial);
             PublishImportReportCommand report = report(current, ImportTerminalOutcome.REJECTED,
                     0, 0, 0, Set.of(), codes, List.of());
             reports.publish(report);
             dispositionForwardSource(current, ImportTerminalOutcome.REJECTED);
-            completeObservation(current, ImportTerminalOutcome.REJECTED);
-            current = transition(current, ImportDeliveryState.TERMINAL,
-                    ImportDeliveryCheckpoint.none(), ImportTerminalOutcome.REJECTED);
+            current = completeTerminal(current, ImportTerminalOutcome.REJECTED, completedAt);
             observer.deliveryCompleted(current, report, elapsedSince(startedAt));
             return performed(initial);
+        } catch (LifecycleTimeDeferredException deferred) {
+            return idle();
         } catch (DataframeImportConsistencyException contradiction) {
             throw contradiction;
         } catch (RuntimeException failure) {
@@ -290,10 +309,16 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
         };
     }
 
-    private void completeObservation(ImportDelivery delivery, ImportTerminalOutcome outcome) {
+    private ImportDelivery completeTerminal(ImportDelivery delivery, ImportTerminalOutcome outcome, Instant completedAt) {
         if (observationAdmission != null) {
-            observationAdmission.complete(delivery.id(), outcome.name());
+            if (completedAt == null) {
+                observationAdmission.complete(delivery.id(), outcome.name());
+            } else {
+                observationAdmission.complete(delivery.id(), outcome.name(), completedAt);
+            }
         }
+        Instant terminalAt = completedAt == null ? clock.instant() : completedAt;
+        return transition(delivery, ImportDeliveryState.TERMINAL, ImportDeliveryCheckpoint.none(), outcome, terminalAt);
     }
 
     private ImportStagingCommand stagingCommand(ImportDelivery delivery) {
@@ -345,16 +370,16 @@ public final class DataframeImportProcessingService implements ProcessNextDatafr
     private ImportDelivery transition(ImportDelivery current,
                                       ImportDeliveryState next,
                                       ImportDeliveryCheckpoint checkpoint) {
-        return transition(current, next, checkpoint, null);
+        return transition(current, next, checkpoint, null, clock.instant());
     }
 
     private ImportDelivery transition(ImportDelivery current,
                                       ImportDeliveryState next,
                                       ImportDeliveryCheckpoint checkpoint,
-                                      ImportTerminalOutcome outcome) {
+                                      ImportTerminalOutcome outcome, Instant occurredAt) {
         ImportDeliveryTransition request = new ImportDeliveryTransition(
                 current.id(), current.state(), current.version(), next,
-                Optional.ofNullable(outcome), checkpoint, Optional.empty(), clock.instant());
+                Optional.ofNullable(outcome), checkpoint, Optional.empty(), occurredAt);
         ImportLedgerTransitionResult result = ledger.transition(request);
         if (result != ImportLedgerTransitionResult.APPLIED
                 && result != ImportLedgerTransitionResult.ALREADY_APPLIED) {

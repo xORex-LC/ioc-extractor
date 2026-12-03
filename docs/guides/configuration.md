@@ -641,6 +641,37 @@ positive.
 | `ioc.lifecycle.clock.max-backward-skew` | positive duration | `2s` | Maximum system UTC rollback that may be clamped to the durable high-water and reported `DEGRADED`. |
 | `ioc.lifecycle.clock.max-clamp-duration` | positive duration | `30s` | Maximum continuous clamp window before lifecycle time becomes unsafe and health reports `DOWN`. |
 
+## Trusted Time
+
+Trusted Time is disabled by default. Enable it with a fixed lifecycle and a
+file-backed canonical SQLite database on Linux. All six clock-policy values
+are required when the feature is enabled. Configure the NTP section only for
+approved sources. Ordinary NTP is unauthenticated. With no NTP section,
+admission requires a usable checkpoint from the same boot and time namespace.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `ioc.trusted-time.enabled` | boolean | Enables time evidence admission for fixed lifecycle on Linux. |
+| `ioc.trusted-time.fresh-for` | duration | Maximum age of evidence reported as confirmed. |
+| `ioc.trusted-time.holdover-for` | duration | Maximum total age of one confirmation. |
+| `ioc.trusted-time.maximum-uncertainty` | duration | Maximum UTC uncertainty accepted for new work. |
+| `ioc.trusted-time.maximum-correction` | duration | Largest correction eligible for automatic slew. |
+| `ioc.trusted-time.drift-ppm` | integer | Upper bound on elapsed clock frequency error. |
+| `ioc.trusted-time.slew-ppm` | integer | Maximum rate of gradual correction. |
+| `ioc.trusted-time.ntp.endpoints` | list | Approved NTP peers used for confirmation. |
+| `ioc.trusted-time.ntp.endpoints[].host` | string | Numeric address or absolute DNS name. |
+| `ioc.trusted-time.ntp.endpoints[].port` | integer | UDP port for that peer. |
+| `ioc.trusted-time.ntp.endpoints[].source-group` | string | Peer group counted once toward quorum. |
+| `ioc.trusted-time.ntp.resolver` | string | Optional numeric resolver address for DNS peers. |
+| `ioc.trusted-time.ntp.quorum` | integer | Minimum number of agreeing independent sources. |
+| `ioc.trusted-time.ntp.probe-timeout` | duration | Maximum duration of one peer probe. |
+| `ioc.trusted-time.ntp.cycle-timeout` | duration | Time budget for one synchronization cycle. |
+| `ioc.trusted-time.ntp.refresh-interval` | duration | Delay between successful refresh cycles. |
+| `ioc.trusted-time.ntp.max-backoff` | duration | Maximum delay between failed cycles. |
+| `ioc.trusted-time.ntp.max-source-error` | duration | Maximum allowed error from each source. |
+
+During a pause, inspect lifecycle health and confirm the configured sources and the stored UTC floor. [Runtime behavior](../dev/canonical-record-lifecycle.md#trusted-time-admission).
+
 ## Maintenance retention
 
 Leaf-file retention applies to configured directories such as `done` and

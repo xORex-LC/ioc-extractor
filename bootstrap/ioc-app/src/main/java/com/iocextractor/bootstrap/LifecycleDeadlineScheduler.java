@@ -2,12 +2,14 @@ package com.iocextractor.bootstrap;
 
 import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.artifact.lifecycle.LifecycleDeadline;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import com.iocextractor.application.port.in.artifact.lifecycle.ReconcileExpiredRecordsUseCase;
 import com.iocextractor.application.port.out.artifact.lifecycle.ExpiredArtifactStore;
 import org.springframework.context.SmartLifecycle;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -27,7 +29,7 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
     private final ExpiredArtifactStore expiredArtifacts;
     private final ReconcileExpiredRecordsUseCase reconciliation;
     private final Duration backstopInterval;
-    private final Clock clock;
+    private final Supplier<Optional<Instant>> cutoff;
     private final LifecycleRuntimeObserver observer;
     private final Supplier<ScheduledExecutorService> executorFactory;
     private final AtomicBoolean reconciling = new AtomicBoolean();
@@ -43,7 +45,17 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
                                       Clock clock,
                                       LifecycleRuntimeObserver observer) {
         this(admission, expiredArtifacts, reconciliation,
-                backstopInterval, clock, observer, LifecycleDeadlineScheduler::newExecutor);
+                backstopInterval, () -> Optional.of(clock.instant()), observer, LifecycleDeadlineScheduler::newExecutor);
+    }
+
+    LifecycleDeadlineScheduler(CanonicalDataAdmissionState admission,
+                               ExpiredArtifactStore expiredArtifacts,
+                               ReconcileExpiredRecordsUseCase reconciliation,
+                               Duration backstopInterval,
+                               Supplier<Optional<Instant>> cutoff,
+                               LifecycleRuntimeObserver observer) {
+        this(admission, expiredArtifacts, reconciliation,
+                backstopInterval, cutoff, observer, LifecycleDeadlineScheduler::newExecutor);
     }
 
     LifecycleDeadlineScheduler(CanonicalDataAdmissionState admission,
@@ -53,11 +65,22 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
                                Clock clock,
                                LifecycleRuntimeObserver observer,
                                Supplier<ScheduledExecutorService> executorFactory) {
+        this(admission, expiredArtifacts, reconciliation, backstopInterval,
+                () -> Optional.of(clock.instant()), observer, executorFactory);
+    }
+
+    LifecycleDeadlineScheduler(CanonicalDataAdmissionState admission,
+                               ExpiredArtifactStore expiredArtifacts,
+                               ReconcileExpiredRecordsUseCase reconciliation,
+                               Duration backstopInterval,
+                               Supplier<Optional<Instant>> cutoff,
+                               LifecycleRuntimeObserver observer,
+                               Supplier<ScheduledExecutorService> executorFactory) {
         this.admission = Objects.requireNonNull(admission, "admission");
         this.expiredArtifacts = Objects.requireNonNull(expiredArtifacts, "expiredArtifacts");
         this.reconciliation = Objects.requireNonNull(reconciliation, "reconciliation");
         this.backstopInterval = requirePositive(backstopInterval);
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.cutoff = Objects.requireNonNull(cutoff, "cutoff");
         this.observer = Objects.requireNonNull(observer, "observer");
         this.executorFactory = Objects.requireNonNull(executorFactory, "executorFactory");
     }
@@ -85,6 +108,9 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
         try {
             observer.reconciliationCompleted(reconciliation.reconcile());
             completed = true;
+        } catch (LifecycleTimeDeferredException deferred) {
+            // Periodic refresh or a new proof will rearm the deadline.
+            return;
         } catch (RuntimeException failure) {
             observer.reconciliationFailed(failure);
         } finally {
@@ -114,24 +140,31 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
         if (!active || current == null || current.isShutdown()) {
             return;
         }
+        if (deadlineTask != null) {
+            deadlineTask.cancel(false);
+            deadlineTask = null;
+        }
         Optional<LifecycleDeadline> nearest;
+        Optional<Instant> now;
         try {
+            now = cutoff.get();
+            if (now.isEmpty()) {
+                return;
+            }
             nearest = expiredArtifacts.nearestDeadline();
         } catch (RuntimeException failure) {
             observer.deadlineLookupFailed(failure);
             return;
         }
-        if (deadlineTask != null) {
-            deadlineTask.cancel(false);
-            deadlineTask = null;
-        }
         if (nearest.isEmpty()) {
             return;
         }
-        long delayMillis = Math.max(0L,
-                Duration.between(clock.instant(), nearest.orElseThrow().validUntil()).toMillis());
+        Duration remaining = Duration.between(now.orElseThrow(), nearest.orElseThrow().validUntil());
+        if (remaining.compareTo(backstopInterval) > 0) {
+            return;
+        }
         try {
-            deadlineTask = current.schedule(this::runOnce, delayMillis, TimeUnit.MILLISECONDS);
+            deadlineTask = current.schedule(this::runOnce, Math.max(0L, remaining.toNanos()), TimeUnit.NANOSECONDS);
         } catch (RejectedExecutionException ignored) {
             // Stop won the race; the durable deadline remains discoverable on restart.
         }

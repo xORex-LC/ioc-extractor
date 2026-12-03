@@ -1403,6 +1403,89 @@ class JdbcCanonicalLifecycleWriterIT {
         assertThat(registrations.purgeTerminal(first)).isTrue();
     }
 
+    @Test
+    void committedReceiptIsReplayableDuringPauseButNewObservationWaits() throws Exception {
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        var proof = java.util.UUID.randomUUID();
+        checkpoint.save(new byte[] {1}, java.util.Optional.of(proof));
+        var clock = new JdbcLifecycleClock(dataSource, ALLOCATOR_CLOCK,
+                new com.iocextractor.application.artifact.lifecycle.LifecycleClockPolicy(
+                        Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> java.util.Optional.of(new TrustedLifecycleObservation(
+                        proof, START, START.minusMillis(1), START.plusMillis(1))));
+        var writer = new JdbcCanonicalLifecycleWriter(dataSource, schemas,
+                List.of(new ArtifactIdAllocatorDefinition("masks", ArtifactIdStrategy.ASCENDING, 1, 1)),
+                clock, new FixedRecordValidityPolicy(TTL), ALLOCATOR_CLOCK, List.of(), admission);
+        var committed = command("trusted-first", "masks", receipt("trusted-first-receipt", 1),
+                row("trusted", "trusted.example"));
+        var next = command("trusted-next", "masks", receipt("trusted-next-receipt", 1),
+                row("trusted", "trusted.example"));
+
+        assertThat(writer.confirm(committed).publicRowsChanged()).isOne();
+        checkpoint.save(new byte[] {2}, java.util.Optional.empty());
+        assertThat(writer.confirm(committed).replayed()).isTrue();
+        assertThatThrownBy(() -> writer.confirm(next)).isInstanceOf(
+                com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+        assertThat(queryLong("SELECT COUNT(*) FROM canonical_observation_commit")).isOne();
+
+        checkpoint.save(new byte[] {3}, java.util.Optional.of(proof));
+        assertThat(writer.confirm(next).renewed()).isOne();
+        assertThat(queryLong("SELECT COUNT(*) FROM canonical_observation_commit")).isEqualTo(2);
+    }
+
+    @Test
+    void receiptReuseChecksUpperBoundAndAnExistingPinSurvivesRevocation() throws Exception {
+        writer(JdbcLifecycleTransactionObserver.NOOP).confirm(
+                command("confirm-for-pin", "masks", receipt("pin-receipt", 1), row("pinned", "pinned.example")));
+        long expiryMillis = queryLong("SELECT purge_after_ms FROM confirmation_receipt WHERE receipt_id='pin-receipt'");
+        Instant expiry = Instant.ofEpochMilli(expiryMillis);
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        var proof = java.util.UUID.randomUUID();
+        var sample = new AtomicReference<>(new TrustedLifecycleObservation(
+                proof, expiry.minusMillis(2), expiry.minusMillis(5), expiry));
+        checkpoint.save(new byte[] {1}, java.util.Optional.of(proof));
+        var clock = new JdbcLifecycleClock(dataSource, ALLOCATOR_CLOCK,
+                new com.iocextractor.application.artifact.lifecycle.LifecycleClockPolicy(
+                        Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> java.util.Optional.of(sample.get()));
+        var store = new JdbcConfirmationReceiptStore(dataSource, schemas, Duration.ofDays(30), admission, clock);
+        var id = new ObservationId("reuse-pinned");
+        new JdbcObservationRegistrationStore(dataSource, ALLOCATOR_CLOCK).registerNew(id, ObservationOrigin.DOCUMENT);
+        var requested = EffectiveTime.at(expiry.minusMillis(4));
+
+        assertThat(store.findComplete("source-key", "policy-v1", requested)).isEmpty();
+        assertThat(store.pin(id, "source-key", "policy-v1", requested)).isEmpty();
+
+        sample.set(new TrustedLifecycleObservation(proof, expiry.minusMillis(1),
+                expiry.minusMillis(2), expiry.minusNanos(1_000_000)));
+        var pinned = store.pin(id, "source-key", "policy-v1", requested);
+        assertThat(pinned).isPresent();
+        var legacy = new JdbcConfirmationReceiptStore(dataSource, schemas);
+        assertThat(legacy.pin(id, "source-key", "policy-v1", requested)).isPresent();
+
+        execute("UPDATE confirmation_receipt SET payload_version=1 WHERE receipt_id='pin-receipt'");
+        assertThatThrownBy(() -> store.pinned(id, "source-key", "policy-v1"))
+                .hasMessage("Pinned document receipt identity conflict");
+        execute("UPDATE confirmation_receipt SET payload_version=2, state='STAGING', "
+                + "completed_at_ms=NULL, purge_after_ms=NULL WHERE receipt_id='pin-receipt'");
+        assertThatThrownBy(() -> store.pinned(id, "source-key", "policy-v1"))
+                .hasMessage("Pinned document receipt identity conflict");
+        execute("UPDATE confirmation_receipt SET state='COMPLETE', completed_at_ms="
+                + START.toEpochMilli() + ", purge_after_ms=" + expiryMillis + " WHERE receipt_id='pin-receipt'");
+        assertThatThrownBy(() -> store.pinned(id, "other-source", "policy-v1"))
+                .hasMessage("Pinned document receipt identity conflict");
+        assertThatThrownBy(() -> store.pinned(id, "source-key", "other-policy"))
+                .hasMessage("Pinned document receipt identity conflict");
+
+        checkpoint.save(new byte[] {2}, java.util.Optional.empty());
+        assertThat(store.pinned(id, "source-key", "policy-v1"))
+                .hasValueSatisfying(snapshot -> assertThat(snapshot.id()).isEqualTo(pinned.orElseThrow().id()));
+        assertThatThrownBy(() -> store.findComplete("source-key", "policy-v1", requested))
+                .isInstanceOf(com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+    }
+
     private JdbcCanonicalLifecycleWriter writer(JdbcLifecycleTransactionObserver observer) {
         return new JdbcCanonicalLifecycleWriter(
                 dataSource,

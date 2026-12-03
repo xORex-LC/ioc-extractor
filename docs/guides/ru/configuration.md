@@ -662,6 +662,37 @@ Health `dataProcessingCapacity` показывает насыщение, заб�
 | `ioc.lifecycle.clock.max-backward-skew` | положительная длительность | `2s` | Максимальный откат системного UTC, допускающий удержание по сохранённой верхней границе с состоянием `DEGRADED`. |
 | `ioc.lifecycle.clock.max-clamp-duration` | положительная длительность | `30s` | Максимальная непрерывная длительность удержания до признания времени небезопасным и состояния health `DOWN`. |
 
+## Доверенное время
+
+По умолчанию Trusted Time отключён. Включайте его на Linux в режиме fixed
+с канонической SQLite в файле. Для включения требуются все шесть настроек
+политики времени. Секцию NTP задавайте для разрешённых источников.
+Обычный NTP не аутентифицирует источник. Без секции NTP допуск требует
+пригодной контрольной точки из той же загрузки и пространства имён времени.
+
+| Поле | Тип | Значение |
+|---|---|---|
+| `ioc.trusted-time.enabled` | boolean | Включает допуск по доверенному времени для fixed lifecycle на Linux. |
+| `ioc.trusted-time.fresh-for` | duration | Максимальный возраст подтверждения для состояния CONFIRMED. |
+| `ioc.trusted-time.holdover-for` | duration | Максимальный общий возраст одного подтверждения. |
+| `ioc.trusted-time.maximum-uncertainty` | duration | Предельная неопределённость UTC для допуска новой работы. |
+| `ioc.trusted-time.maximum-correction` | duration | Максимальная поправка, допустимая для плавной коррекции. |
+| `ioc.trusted-time.drift-ppm` | integer | Верхняя граница погрешности частоты локального счётчика. |
+| `ioc.trusted-time.slew-ppm` | integer | Максимальная скорость плавной коррекции. |
+| `ioc.trusted-time.ntp.endpoints` | list | Разрешённые NTP-серверы для подтверждения. |
+| `ioc.trusted-time.ntp.endpoints[].host` | string | Числовой адрес или абсолютное DNS-имя. |
+| `ioc.trusted-time.ntp.endpoints[].port` | integer | UDP-порт сервера. |
+| `ioc.trusted-time.ntp.endpoints[].source-group` | string | Группа источника, учитываемая в кворуме один раз. |
+| `ioc.trusted-time.ntp.resolver` | string | Необязательный числовой адрес DNS-резолвера. |
+| `ioc.trusted-time.ntp.quorum` | integer | Минимальное число согласующихся независимых источников. |
+| `ioc.trusted-time.ntp.probe-timeout` | duration | Максимальное время запроса к одному серверу. |
+| `ioc.trusted-time.ntp.cycle-timeout` | duration | Временной бюджет цикла синхронизации. |
+| `ioc.trusted-time.ntp.refresh-interval` | duration | Интервал между успешными обновлениями. |
+| `ioc.trusted-time.ntp.max-backoff` | duration | Максимальная задержка между неуспешными циклами. |
+| `ioc.trusted-time.ntp.max-source-error` | duration | Максимальная допустимая погрешность источника. |
+
+При паузе проверьте состояние health, настроенные источники и сохранённый порог UTC. [Поведение сервиса](../../dev/ru/canonical-record-lifecycle.md#допуск-по-доверенному-времени).
+
 ## Обслуживание и хранение
 
 Очистка отдельных файлов применяется к настроенным каталогам, например `done`

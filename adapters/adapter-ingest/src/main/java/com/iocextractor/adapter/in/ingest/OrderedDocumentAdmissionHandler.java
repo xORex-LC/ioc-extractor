@@ -154,6 +154,9 @@ public final class OrderedDocumentAdmissionHandler {
 
     public DocumentAdmission beginExecution(ObservationId id) { return admissions.beginExecution(id); }
 
+    /** Releases a charged attempt for an operation deferred by clock admission. */
+    public void releaseExecutionAttempt(ObservationId id) { admissions.releaseExecutionAttempt(id); }
+
     public void retryExecution(ObservationId id, Instant retryAfter, String failure) {
         admissions.retryExecution(id, retryAfter, failure);
     }

@@ -12,6 +12,8 @@ import com.iocextractor.diagnostics.codes.ImportDiagnosticCodes;
 import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 import com.iocextractor.platform.concurrent.KeyedSerialExecutor;
 
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -163,6 +165,9 @@ final class ManagedDataframeImportRuntime implements DataframeImportRuntimeLifec
         try {
             int retained = retention.retain(retentionBatchSize);
             observer.retentionCompleted(retained, elapsedSince(startedAt));
+        } catch (LifecycleTimeDeferredException deferred) {
+            // Terminal cleanup resumes with the next admitted maintenance cycle.
+            return;
         } catch (RuntimeException failure) {
             ImportDiagnosticCodes code = failure instanceof DataframeImportConsistencyException
                     ? ImportDiagnosticCodes.RETENTION_CONTRADICTION

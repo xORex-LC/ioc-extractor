@@ -183,7 +183,7 @@ class DataframeSchemaReconcilerIT {
                 """)).isInstanceOf(SQLException.class);
 
         assertThat(new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate().appliedVersions())
-                .containsExactly(14);
+                .containsExactly(14, 15);
 
         assertThat(columnNames("current_receipt_rows")).contains("value");
         assertThat(queryString("SELECT former_column FROM former_receipt_rows WHERE ordinal=0")).isEqualTo("kept");
@@ -204,7 +204,7 @@ class DataframeSchemaReconcilerIT {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"sql", "runtime", "error"})
     void rolls_back_receipt_table_rebuild_and_version_if_migration_is_interrupted(String failureType) throws Exception {
-        var migrations = new java.util.ArrayList<>(legacyReceiptTables());
+        var migrations = new java.util.ArrayList<>(legacyReceiptTables().subList(0, 14));
         var migration = migrations.removeLast();
         migrations.add(new SqliteSchemaMigration(migration.version(), migration.name(), migration.sql(), connection -> {
             migration.catalogStep().apply(connection);
@@ -277,7 +277,7 @@ class DataframeSchemaReconcilerIT {
                 dataSource,
                 DataframeFormatMigrations.sqlite()).migrate();
 
-        assertThat(result.currentVersion()).isEqualTo(14);
+        assertThat(result.currentVersion()).isEqualTo(15);
         assertThat(tableExists("dataframe_schema_format")).isTrue();
         assertThat(tableExists("artifact_identity")).isTrue();
         assertThat(tableExists("artifact_revision")).isTrue();
@@ -328,8 +328,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(2);
-        assertThat(result.currentVersion()).isEqualTo(14);
-        assertThat(result.appliedVersions()).containsExactly(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(tableExists("artifact_revision")).isTrue();
         assertThat(tableExists("canonical_lifecycle_control")).isTrue();
         try (Connection connection = dataSource.getConnection();
@@ -349,8 +349,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(4);
-        assertThat(result.currentVersion()).isEqualTo(14);
-        assertThat(result.appliedVersions()).containsExactly(5, 6, 7, 8, 9, 10, 11, 12, 13, 14);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(tableExists("export_slot_assignment")).isTrue();
         assertThat(tableExists("export_slot_free_range")).isTrue();
         assertThat(tableExists("export_slot_free")).isFalse();
@@ -377,8 +377,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(5);
-        assertThat(result.currentVersion()).isEqualTo(14);
-        assertThat(result.appliedVersions()).containsExactly(6, 7, 8, 9, 10, 11, 12, 13, 14);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(queryString("""
                 SELECT state FROM lifecycle_reconcile_state WHERE singleton_id = 1
                 """)).isEqualTo("COMPLETED");
@@ -420,8 +420,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(7);
-        assertThat(result.currentVersion()).isEqualTo(14);
-        assertThat(result.appliedVersions()).containsExactly(8, 9, 10, 11, 12, 13, 14);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(tableExists("export_slot_free")).isFalse();
         assertThat(queryString("""
                 SELECT group_concat(range_start || '-' || range_end, ',')

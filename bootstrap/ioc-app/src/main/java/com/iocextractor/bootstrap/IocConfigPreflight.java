@@ -37,6 +37,7 @@ final class IocConfigPreflight implements Validator {
         validateIngestion(props, errors);
         validateCsv(props, errors);
         validateLifecycle(props.lifecycle(), errors);
+        validateTrustedTime(props, errors);
         validateArtifactIdentityReferences(props, errors);
         validateSync(props, errors);
         validateDataframeImport(props, errors);
@@ -101,6 +102,22 @@ final class IocConfigPreflight implements Validator {
                 "dataframeImport",
                 null,
                 "ioc.dataframe-import.%s: %s".formatted(violation.path(), violation.message())));
+    }
+
+    private void validateTrustedTime(IocProperties props, Errors errors) {
+        var trusted = props.trustedTime();
+        if (trusted == null || !trusted.enabled()) {
+            return;
+        }
+        if (props.lifecycle().validity() == null || props.lifecycle().validity().mode() != LifecycleValidityMode.FIXED) {
+            reject(errors, "trustedTime.enabled", true, "Trusted Time requires fixed canonical lifecycle");
+        }
+        try {
+            trusted.policy();
+            trusted.synchronization();
+        } catch (IllegalArgumentException invalid) {
+            reject(errors, "trustedTime", null, "Invalid or incomplete Trusted Time policy");
+        }
     }
 
     private void validateLifecycle(IocProperties.Lifecycle lifecycle, Errors errors) {

@@ -2,6 +2,7 @@ package com.iocextractor.platform.time;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Dedicated single-writer storage for an opaque, versioned Trusted Time record.
@@ -27,6 +28,18 @@ public interface CheckpointStore extends AutoCloseable {
      * @throws IOException if publication or durability fails
      */
     void save(byte[] contents) throws IOException;
+
+    /**
+     * Atomically publishes a record together with its proof identity when the store supports
+     * independent transaction admission. A revoked record carries no usable proof.
+     *
+     * @param contents complete opaque record
+     * @param usableProof identity to persist with the record, empty on revocation
+     * @throws IOException if publication or durability fails
+     */
+    default void save(byte[] contents, Optional<UUID> usableProof) throws IOException {
+        save(contents);
+    }
 
     /** Releases any lock and resources owned by the store. */
     @Override

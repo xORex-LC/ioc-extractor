@@ -52,6 +52,11 @@ public final class CanonicalDataAdmissionState {
         }
     }
 
+    /** Records a reversible time admission pause. */
+    public void waitingForTime() {
+        snapshot = new Snapshot(Phase.WAITING_FOR_TIME, null, null);
+    }
+
     /** Publishes a fail-closed admission outcome without retaining sensitive messages. */
     public void failed(RuntimeException failure) {
         Objects.requireNonNull(failure, "failure");
@@ -81,6 +86,7 @@ public final class CanonicalDataAdmissionState {
     public enum Phase {
         PENDING,
         PREPARING,
+        WAITING_FOR_TIME,
         ADMITTED,
         FAILED
     }
