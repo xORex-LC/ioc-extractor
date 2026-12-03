@@ -146,6 +146,17 @@ class GpgFixtureTest(unittest.TestCase):
                               else 'cleanup stalled', visible)
                 self.assertFalse(home.exists())
 
+    def test_disposable_key_fixture_retains_generation_failure_and_cleanup_diagnostic(self):
+        primary = PUB.GpgCommandError('test key generation failed')
+        cleanup = PUB.GpgCommandError('agent stop timed out')
+        fixture = LoggingPublicationTest('test_real_gpg_signing_with_disposable_test_key')
+        with patch.object(PUB, 'gpg_command', side_effect=[primary, cleanup]), \
+                self.assertRaises(PUB.GpgCommandError) as raised:
+            fixture.test_real_gpg_signing_with_disposable_test_key()
+        self.assertIs(raised.exception, primary)
+        self.assertIn('GPG cleanup failure: agent stop timed out',
+                      ''.join(traceback.format_exception(raised.exception)))
+
     def test_private_home_filters_signing_secrets_and_checks_successful_cleanup(self):
         with patch.dict(os.environ, GPG_PRIVATE_KEY='private-key', GPG_PASSPHRASE='private-passphrase',
                         MAVEN_CENTRAL_PASSWORD='private-token'), \
@@ -490,26 +501,22 @@ class BundleContract:
 
 class PublicationTest(BundleContract, unittest.TestCase):
     def test_real_gpg_signing_with_disposable_test_key(self):
-        with tempfile.TemporaryDirectory(prefix='ioc-test-key-') as home:
-            env = {**os.environ, 'GNUPGHOME': home}
-            def gpg(*args, data=None):
-                return fixture_gpg(env, *args, data=data)
-            try:
-                gpg('--quick-generate-key', 'Publication contract test', 'ed25519', 'sign', '1d')
-                listing = gpg('--with-colons', '--list-secret-keys', '--fingerprint').decode()
-                fingerprint = next(line.split(':')[9] for line in listing.splitlines() if line.startswith('fpr:'))
-                private_key = gpg('--armor', '--export-secret-keys', fingerprint).decode()
-                with patch.object(PUB, 'FINGERPRINT', fingerprint), patch.dict(os.environ, {
-                        'GPG_PRIVATE_KEY': private_key, 'GPG_PASSPHRASE': 'test-passphrase'}):
-                    PUB.sign(self.bundle)
-                    metadata = PUB.read_bundle(self.bundle, signed=True)
-                    self.assertEqual(len(metadata['files']), 20)
-                    for name in metadata['files']:
-                        if name.endswith('.asc'):
-                            gpg('--verify', str(self.bundle / 'repository' / name),
-                                str(self.bundle / 'repository' / name.removesuffix('.asc')))
-            finally:
-                subprocess.run(['gpgconf', '--kill', 'gpg-agent'], capture_output=True, env=env, timeout=10)
+        with PUB.gpg_home('ioc-test-key-') as env:
+            def gpg(*args):
+                return fixture_gpg(env, *args)
+            gpg('--quick-generate-key', 'Publication contract test', 'ed25519', 'sign', '1d')
+            listing = gpg('--with-colons', '--list-secret-keys', '--fingerprint').decode()
+            fingerprint = next(line.split(':')[9] for line in listing.splitlines() if line.startswith('fpr:'))
+            private_key = gpg('--armor', '--export-secret-keys', fingerprint).decode()
+            with patch.object(PUB, 'FINGERPRINT', fingerprint), patch.dict(os.environ, {
+                    'GPG_PRIVATE_KEY': private_key, 'GPG_PASSPHRASE': 'test-passphrase'}):
+                PUB.sign(self.bundle)
+                metadata = PUB.read_bundle(self.bundle, signed=True)
+                self.assertEqual(len(metadata['files']), 20)
+                for name in metadata['files']:
+                    if name.endswith('.asc'):
+                        gpg('--verify', str(self.bundle / 'repository' / name),
+                            str(self.bundle / 'repository' / name.removesuffix('.asc')))
 
     def test_dirty_checkout_cannot_be_signed(self):
         metadata = PUB.read_bundle(self.bundle)
