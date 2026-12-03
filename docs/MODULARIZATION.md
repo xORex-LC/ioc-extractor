@@ -10,8 +10,8 @@ technical contracts, technology integrations and runtime composition.
 
 ## Reactor topology
 
-The root [pom.xml](../pom.xml) declares 34 projects: one parent/aggregator,
-29 functional JARs and four build-only report POMs. Of the JARs, 28 contain
+The root [pom.xml](../pom.xml) declares 35 projects: one parent/aggregator,
+30 functional JARs and four build-only report POMs. Of the JARs, 29 contain
 production code and one is reusable test support. The
 [Boot application](../bootstrap/ioc-app/README.md) and its private
 [parser worker](../bootstrap/ioc-parser-worker/README.md) have separate executables.
@@ -30,6 +30,7 @@ A dagger (†) identifies one of the six separately published reusable artifacts
 | [platform-etl](../platform/platform-etl/README.md) | Framework-free Pipes-and-Filters runner; diagnostics/error contracts, without domain/application coupling |
 | [platform-events](../platform/platform-events/README.md) † | Local publish-only control-event contracts and recording fixture; JDK only |
 | [platform-concurrency](../platform/platform-concurrency/README.md) † | Keyed asynchronous serialization and synchronous exclusion; JDK only |
+| [platform-trusted-time](../platform/platform-trusted-time/README.md) | Recoverable UTC estimates, explicit trust and optional NTP. Development library pending publication |
 | [platform-logging-slf4j](../platform/platform-logging-slf4j/README.md) † | Typed logs, restoring MDC, scalar ECS profile and explicit masks; SLF4J API, with the provider selected by the consumer |
 | [platform-observability](../platform/platform-observability/README.md) | IOC logging catalogs/facades and ETL observer; shared logging, ETL and SLF4J |
 | [platform-diagnostics-logging](../platform/platform-diagnostics-logging/README.md) | Service diagnostic-to-logging bridge; IOC diagnostics and observability |

@@ -62,6 +62,7 @@
         <module>platform/platform-etl</module>
         <module>platform/platform-events</module>
         <module>platform/platform-concurrency</module>
+        <module>platform/platform-trusted-time</module>
         <module>platform/platform-logging-slf4j</module>
         <module>platform/platform-observability</module>
         <module>platform/platform-diagnostics-logging</module>
@@ -505,6 +506,26 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>net.java.dev.jna</groupId>
+                <artifactId>jna</artifactId>
+                <version>5.19.1</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-net</groupId>
+                <artifactId>commons-net</artifactId>
+                <version>3.13.0</version>
+            </dependency>
+            <dependency>
+                <groupId>dnsjava</groupId>
+                <artifactId>dnsjava</artifactId>
+                <version>3.6.5</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.xorex-lc</groupId>
+                <artifactId>ioc-platform-trusted-time</artifactId>
+                <version>${revision}</version>
+            </dependency>
             <dependency>
                 <groupId>io.github.xorex-lc</groupId>
                 <artifactId>ioc-events-spring</artifactId>

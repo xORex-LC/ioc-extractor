@@ -1,11 +1,12 @@
 # scope	line-covered	line-missed	branch-covered	branch-missed	instruction-missed	absolute-instructions	rationale
-reactor	19860	2541	6480	1861	12617	observed	Regex contract and bootstrap selection evidence over the conservative independent aggregate minima; fixed release floors remain separate.
+reactor	20525	2626	6902	1982	12617	observed	Aggregate ratio minima preserved while adding the measured Trusted Time module to the missed-count scope. Fixed floors remain separate.
 ioc-platform-errors	4	0	0	0	0	enforced	Small branchless production module; downstream coverage is complete.
 ioc-platform-diagnostics-api	314	4	124	2	27	enforced	D1 measured API baseline: consumer-owned codes, batch value semantics, overflow/marker boundaries and resilient callbacks; existing scope ratchets and release floors preserved.
 ioc-platform-diagnostics	481	10	56	20	63	enforced	Small branch denominator requires ratio and absolute missed context.
 ioc-platform-etl	165	16	16	8	75	enforced	Small branch denominator requires ratio and absolute missed context.
 ioc-platform-events	41	0	12	2	0	enforced	Small line and branch denominators require absolute missed context.
 ioc-platform-concurrency	197	21	48	18	67	enforced	Small branch denominator requires ratio and absolute missed context.
+ioc-platform-trusted-time	497	85	229	121	355	enforced	Initial measured Trusted Time unit, native recovery and loopback transport coverage.
 ioc-platform-logging-slf4j	140	0	67	0	0	enforced	L3-1 measured public-API baseline: scalar/null/type contracts, provider failures, nested MDC, asynchronous snapshot and compiled consumer-guide examples.
 ioc-platform-observability	327	14	69	2	42	enforced	Small branch denominator requires ratio and absolute missed context.
 ioc-platform-diagnostics-logging	56	4	20	1	9	enforced	Small line and branch denominators require absolute missed context.

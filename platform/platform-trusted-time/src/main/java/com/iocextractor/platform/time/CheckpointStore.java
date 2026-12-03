@@ -1,0 +1,34 @@
+package com.iocextractor.platform.time;
+
+import java.io.IOException;
+import java.util.Optional;
+
+/**
+ * Dedicated single-writer storage for an opaque, versioned Trusted Time record.
+ * Implementations own exclusion and storage durability. The clock owns this resource after
+ * successful construction. Calls are serialized and never made by observation readers.
+ */
+public interface CheckpointStore extends AutoCloseable {
+    /** Largest checkpoint payload supported by the clock. */
+    int MAX_BYTES = 4096;
+
+    /**
+     * Reads the current complete record or reports an empty store.
+     *
+     * @throws IOException if the current record cannot be read safely
+     */
+    Optional<byte[]> load() throws IOException;
+
+    /**
+     * Atomically publishes a complete record. An error after publication is permitted if
+     * durability cannot be confirmed. Implementations must never expose partial records.
+     *
+     * @param contents complete record of at most {@link #MAX_BYTES} bytes
+     * @throws IOException if publication or durability fails
+     */
+    void save(byte[] contents) throws IOException;
+
+    /** Releases any lock and resources owned by the store. */
+    @Override
+    void close() throws IOException;
+}
