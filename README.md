@@ -1,273 +1,245 @@
 # ioc-extractor
 
-*An ETL pipeline that turns messy documents into durable, ready-to-deliver IOC reputation lists.*
+*Extract Indicators of Compromise from documents and deliver canonical CSV reputation lists.*
 
 [![CI](https://github.com/xORex-LC/ioc-extractor/actions/workflows/ci.yml/badge.svg)](https://github.com/xORex-LC/ioc-extractor/actions/workflows/ci.yml)
 [![Codecov](https://codecov.io/gh/xORex-LC/ioc-extractor/branch/release-0.3.0/graph/badge.svg?precision=2)](https://app.codecov.io/gh/xORex-LC/ioc-extractor/tree/release-0.3.0)
-[![Quality Tooling](https://img.shields.io/badge/Quality%20Tooling-SpotBugs%20%7C%20PMD%20%7C%20CPD-informational)](docs/dev/build-quality.md)
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0-6DB33F)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-**ioc-extractor** reads documents that contain Indicators of Compromise, refangs
-obfuscated values such as `hxxp[:]//` and `[.]`, detects and normalizes IOCs,
-classifies network masks, attributes their source from document section headers,
-and stores the result in canonical SQLite storage. From that durable truth it
-maintains reputation-list CSV projections and can produce immutable delivery
-slices for remote publication.
+**ioc-extractor** is an ETL service for turning document-based threat intelligence
+into reputation lists. It restores defanged values such as `hxxp[:]//` and `[.]`,
+extracts indicators, attributes them to document section headers and prepares
+configured output artifacts. Mapping and identity policies control normalization
+and deduplication for each artifact. SQLite stores the canonical records and
+their provenance. CSV files provide the output for downstream systems.
+
+Run it as a CLI for individual jobs or as a daemon that watches an inbox and
+fetches or publishes files over SMB. The repository also contains reusable Java
+libraries for diagnostics, logging, configuration inspection, concurrency,
+control events and trusted time.
+
+This README describes the active `0.3.0` development line. For a released
+installation, use the documentation and packaging files from its matching tag.
+[Releases](https://github.com/xORex-LC/ioc-extractor/releases) ·
+[Documentation](docs/README.md) · [Operator guides in Russian](docs/guides/ru/README.md) ·
+[Library catalog](docs/guides/libraries/README.md)
 
 ```text
-messy document
-      │
-      ▼
- refang → detect → attribute → deduplicate → classify → prepare → policy checkpoint
-      │
-      ▼
-canonical SQLite truth → mutable CSV projections
-                      └→ immutable export slices → optional SMB publish
+local document or SMB source
+          │
+          ▼
+text extraction → refang → detect → attribute → classify and map
+          │
+          ▼
+canonical SQLite records → generated CSV projections
+                         └→ immutable export slices → optional SMB delivery
 ```
 
-## Features
+## What it does
 
-- **Document input through Apache Tika**: HTML, PDF, DOCX and XLSX are covered
-  by release contract tests; other configured parser formats are best effort.
-- **Safe IOC extraction** with RE2/J by default and an optional JDK regex engine;
-  all configured patterns remain RE2-compatible.
-- **Configurable refang and classification** with ordered replacement rules,
-  Public Suffix List awareness and a declarative four-variant mask policy.
-- **Canonical SQLite storage** with stable cross-run artifact identity,
-  configurable per-artifact field mutation, source provenance and
-  crash-recoverable ledgers. Legacy artifacts retain keep-first behavior.
-- **Config-driven CSV artifacts** with independent schemas, filters, ID spaces,
-  providers and transforms. A genuinely new sink or wire format remains an
-  adapter-level extension.
-- **One-shot and daemon operation**: run a command and exit, or continuously
-  ingest stable files from an inbox with retry, recovery and retention.
-- **Canonical validity** with active-only reads, explicit existing-DB activation,
-  retained history and stable sparse reusable IDs for immutable exports.
-- **Bounded preparation** through required document/processed-import routing plans,
-  owned source workspaces and configurable independent execution budgets.
-- **Managed dataframe import**: validate and ingest recognized export-shaped
-  CSV deliveries from dedicated local or SMB inboxes through durable recovery.
-- **Immutable exports and remote synchronization**: export complete profile
-  slices, fetch source documents over SMB and publish completed slices using
-  durable ledgers plus periodic reconciliation.
-- **Operational visibility** through typed diagnostics, ECS JSON logs, a CLI
-  health view and a loopback actuator endpoint in daemon mode.
-- **Enforced architecture**: ArchUnit, Maven Enforcer and contract tests verify
-  module boundaries, configuration and documentation during `verify`.
+- **Extracts IPv4 addresses, domains, URLs, MD5, SHA-1 and SHA-256 hashes.**
+  Ordered refang rules, RE2/J patterns and source section markers are configurable.
+- **Reads document text.** The parser admits HTML/HTM, TXT, CSV, DOC, DOCX, XLS,
+  XLSX and text-bearing PDF. Automated parser tests cover these formats.
+  Image-only PDFs, encrypted documents and unsupported media types are rejected.
+  Embedded documents are skipped and OCR is disabled.
+- **Prepares independent CSV artifacts.** Configure schemas, filters, field
+  transforms and processing routes for network masks, IP lists, address
+  blacklists, hashes and an aggregate IOC feed. Network classification uses
+  the Public Suffix List to distinguish domains and subdomains.
+- **Accumulates durable data.** Canonical identity, per-field update policies,
+  source provenance and recovery ledgers govern repeated and interrupted work.
+- **Runs unattended.** File stability checks, retry/backoff, recovery and
+  retention support daemon ingestion. A supervised parser JVM and configurable
+  source, execution and workspace budgets bound document processing.
+- **Supports fixed record validity.** Optional TTL, renewal, expiry and retained
+  history control active records. Immutable exports use reusable delivery IDs
+  scoped to a profile and artifact.
+- **Imports structured CSV deliveries.** Opt-in managed import validates declared
+  contracts from local or SMB inboxes and recovers interrupted deliveries.
+- **Exports and synchronizes files.** Create complete immutable profile snapshots,
+  fetch documents over SMB and publish completed slices with durable ledgers and
+  periodic reconciliation. Remote sync is disabled by default.
+- **Exposes operational status.** Typed diagnostics, ECS JSON logs, CLI health and
+  loopback HTTP health/info endpoints support troubleshooting.
 
-## Quick start
+The default inbox filename filter includes the formats listed above. Configure
+the filter for the documents you intend to ingest. Document limits and measured
+bulk profiles are described in
+[resource sizing](docs/guides/bulk-resource-sizing.md).
 
-JDK 21 and GNU Make are required. Maven itself is not required because the
-repository includes the Maven Wrapper.
+## Quick start from source
+
+Use GNU/Linux or WSL with Git, Bash, GNU Make and a full JDK 21. The committed
+Maven Wrapper downloads Maven and dependencies on the first build. See
+[developer prerequisites](tools/README.md#environment-and-first-checks).
 
 ```bash
-git clone https://github.com/xORex-LC/ioc-extractor.git
+git clone --branch release-0.3.0 https://github.com/xORex-LC/ioc-extractor.git
 cd ioc-extractor
-
-# Discover the supported developer commands and run the release-quality gate.
-make help
 make doctor-core
-make verify
+make package
 
-APP_VERSION="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
-APP_JAR="bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar"
-
-java -jar "${APP_JAR}" --version
-# Synthetic input is available in a clean checkout; private source documents are not.
+# Generate a small synthetic document, extract its IOCs and export a profile.
 make fixture SIZE=1000 SEED=42
-# Both commands share isolated storage under .dev/oneshot.
 make extract SOURCE=.dev/fixtures/ioc-1000-seed-42.html
 make export PROFILE=reputation-lists
 ```
 
-An `extract` run adds new rows to the existing canonical database; it does not
-replace the accumulated dataset. Use `--dry-run` to execute extraction without a
-durable write. Exit code `3` means the run completed with error diagnostics and
-may still have committed valid rows under `collect-and-continue` policy.
-Local builds stage `ioc-parser-worker.jar` next to the application JAR. Keep
-the pair together for document extraction.
+`make package` builds the application and its parser without running tests.
+`make verify` runs the full deterministic Maven quality gate.
 
-Run `java -jar "${APP_JAR}" --help` or `<prefix>/bin/ioc --help` after installation for the
-current command surface. Main commands are `extract`, `export`, `sync`, `import`
-and `health`.
+The extraction and export examples share an isolated workspace under
+`.dev/oneshot`. Inspect its `dataframe/` directory for generated CSV projections,
+`var/db/` for the databases and `var/export/` for immutable profile slices.
+The default `reputation-lists` profile exports masks, IPv4 addresses and hashes.
+Separate `address-blacklist` and `ioc-aggregate` profiles export the other artifacts.
 
-## Run modes
+Repeated extraction accumulates data in the workspace. To use another document
+or a separate dataset, pass `SOURCE=/absolute/path/to/document.docx` and
+`ONESHOT_WORKSPACE=.dev/my-dataset` to the relevant Make commands. Use another
+fixture output path or `FORCE=1` to regenerate an existing synthetic fixture.
 
-### One-shot CLI
-
-`oneshot` is the default. The requested command runs and the process exits. It is
-suited to manual extraction, export and synchronization jobs.
-
-### Daemon
-
-Daemon mode polls `./var/inbox`, waits until a file is stable, claims it into
-`./var/processing`, writes valid data to canonical storage and moves the source
-to `./var/done` or `./var/failed`. Export and remote-sync schedulers run in the
-same long-lived process; the actuator health endpoint binds to loopback. Full
-polling scans are the production default; filesystem watch notifications are
-optional latency hints. This direct invocation uses the current working directory;
-use `make runtime-up` for an isolated developer daemon.
+For direct CLI use after building:
 
 ```bash
-java -jar "${APP_JAR}" --ioc.runtime.mode=daemon
+APP_VERSION="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
+APP_JAR="bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar"
+java -jar "${APP_JAR}" --version
+java -jar "${APP_JAR}" --help
+java -jar "${APP_JAR}" extract --help
 ```
 
-For production, use the packaged systemd deployment rather than starting the
-daemon manually. See the [deployment guide](docs/guides/deployment.md) and
-[daemon operations guide](docs/guides/daemon-operations.md).
+Keep `ioc-parser-worker.jar` beside the application JAR. Direct CLI commands use
+the current directory for runtime files. `extract --dry-run` prepares results
+without committing canonical rows. Exit code `3` means completion with error
+diagnostics; the configured failure policy determines which valid rows can commit.
 
-## Data and delivery model
+## Continuous ingestion
 
-SQLite is the business-data source of truth. Files under `dataframe/` are
-regenerated mutable projections and must not be edited as input. One-shot and
-daemon ingestion both accumulate into the same canonical model.
+For an isolated development daemon, use the same synthetic document:
 
-| Layer | Purpose |
+```bash
+make runtime-up
+make submit SOURCE=.dev/fixtures/ioc-1000-seed-42.html
+make runtime-status
+make runtime-down
+```
+
+The helper uses `.dev/runtime` and loopback port `18081` by default. The daemon
+claims stable files from its inbox, processes them and archives them under
+`var/done` or `var/failed`. Full polling is the default detection mechanism.
+Export scheduling and configured remote sync run in the same service.
+See [daemon operations](docs/guides/daemon-operations.md) for health, failed work,
+retention and recovery.
+
+## Data, configuration and integration
+
+SQLite holds the canonical records. Generated files under `dataframe/` are
+projections of those records. Each artifact has its own schema, identity and
+mapping. Immutable export slices contain a consistent profile snapshot with a
+manifest and completion marker for delivery consumers.
+
+| Task | Guide |
 |---|---|
-| Canonical dataframe DB | Durable rows, non-reusable canonical IDs, lifecycle, deduplication and provenance |
-| CSV projections | Current mutable view of configured reputation artifacts |
-| Immutable export slice | Consistent profile snapshot, manifest/marker and profile/artifact-scoped reusable export slots |
-| Remote publication | Idempotent delivery of completed slices through a publish ledger |
+| Configure output schemas, processing routes and field policies | [IOC processing routes](docs/guides/ioc-processing-routes.md) |
+| Consume the aggregate feed | [IOC aggregate](docs/guides/ioc-aggregate.md) |
+| Import recognized CSV deliveries | [Managed dataframe import](docs/guides/dataframe-import.md) |
+| Set up SMB document intake and export delivery | [Remote storage synchronization](docs/guides/remote-storage-sync.md) |
+| Activate record validity on an existing database | [Canonical record lifecycle](docs/guides/canonical-record-lifecycle.md) |
+| Choose resource limits for bulk input | [Resource sizing](docs/guides/bulk-resource-sizing.md) |
 
-Default projections include masks, bare IPv4 addresses, an address blacklist,
-file hashes, and the standalone `IOC_aggregate_generated.csv` carrier artifact.
-Its immutable output belongs to the separate `ioc-aggregate` profile. Schemas
-are configured in the packaged defaults and explained in
-[processing](docs/dev/processing.md). The external delivery contract is described
-in [artifact export](docs/dev/artifact-export.md).
+Embedded defaults can be overridden with `./configs/application.yml`, environment
+variables, JVM properties and CLI properties. Installed deployments use
+`<prefix>/etc/application.yml`. Unknown `ioc.*` keys fail validation. List
+overrides replace the whole list, so supply every required element and field.
+The [configuration guide](docs/guides/configuration.md) owns the complete reference;
+[application.yml](packaging/templates/application.yml) is the production template.
 
-## Configuration
+Classpath defaults disable record validity. Fresh production templates select
+fixed 12-hour validity. Enabling it on an existing database requires an explicit
+cutover. Managed import and SMB sync each require their own configuration.
 
-The packaged defaults are embedded in the runnable jar. Repository-local
-overrides may be placed in `./configs/application.yml`; installed deployments
-load `<prefix>/etc/application.yml`. CLI options, system properties and
-environment variables have higher precedence.
+## Installation and upgrades
 
-The complete operator-facing property reference, accepted values and selection
-guidance live in the [configuration guide](docs/guides/configuration.md). A full
-production override template is available at
-[packaging/templates/application.yml](packaging/templates/application.yml).
+The production scripts target GNU/Linux hosts with systemd. Debian 11 and 12 are
+the documented installer baselines; additional hosts need target qualification.
+The installation uses a dedicated account, Java 21, immutable release directories
+and operator-owned configuration.
 
-List overrides replace the whole list; supply all required elements/fields.
-Classpath validity defaults to disabled; fresh production templates enable fixed
-12-hour validity. Existing databases require the explicit
-[lifecycle activation](docs/guides/canonical-record-lifecycle.md) procedure.
+Obtain the application archive, its trusted checksum and the matching packaging
+files from the selected [release](https://github.com/xORex-LC/ioc-extractor/releases).
+The archive contains both executables and the release license materials.
+Follow [deployment](docs/guides/deployment.md) for checksum verification,
+installation, configuration review, startup and coordinated backup/rollback.
 
-The `ioc.*` boundary is strict: unknown YAML keys, CLI properties, system
-properties and `IOC_*` environment variables fail startup instead of being
-silently ignored.
-
-## Deployment
-
-The supported deployment tooling targets systemd hosts and provisions a
-dedicated account, JDK 21, immutable releases, operator-owned configuration and
-runtime directories. Debian 11 and 12 are the tested installer baselines; other
-compatible distributions are best effort.
-
-```bash
-sha256sum "${APP_JAR}" > "${APP_JAR}.sha256"
-sudo packaging/install.sh --prefix /srv/ioc-extractor \
-  --jar "${APP_JAR}" --checksum "${APP_JAR}.sha256" --no-start
-```
-
-The example installs a locally built candidate and leaves it stopped for
-configuration review. Use a dedicated prefix outside the source checkout. For a
-released JAR, obtain its trusted checksum and matching packaging files from the
-release; a checksum calculated locally does not authenticate downloaded content.
-
-For repeatable deployment of the current checkout to a local Debian/WSL test
-runtime, including `verify`, database backup, health gating and rollback:
+For deployment from a local checkout to a Debian/WSL test host, run as an
+ordinary user:
 
 ```bash
 ./packaging/deploy-local.sh --prefix /srv/ioc-extractor
 ```
 
-See [packaging/README.md](packaging/README.md) for the script reference and the
-[deployment guide](docs/guides/deployment.md) for installation, upgrade,
-configuration reconciliation, rollback and uninstall procedures.
+This runs a full Maven verification on a private source copy, then requests
+`sudo` for installation or upgrade with a health gate and rollback.
+[Packaging reference](packaging/README.md)
 
-## Repository layout
+## Reusable Java libraries
 
-The project is a multi-module Maven reactor. Dependencies point inward. Adapter
-modules isolate a coherent technology or integration boundary behind domain or
-application ports; one boundary may use several cooperating libraries when they
-belong to the same integration family.
+Libraries are published under the Maven group `io.github.xorex-lc` and require
+Java 21. The [catalog](docs/guides/libraries/README.md) links to the dependency
+coordinates, published versions, examples and qualification limits for each
+library. They cover keyed concurrency, structured diagnostics, typed SLF4J logging,
+Spring Boot property inspection, local control events and recoverable UTC estimates.
 
-```text
-platform/   generic cross-cutting libraries plus IOC-specific support
-core/       pure IOC domain/processing, application use cases, ports and test support
-adapters/   Tika, RE2/J, CSV, JDBC/SQLite, SMB, ingest and CLI boundaries
-bootstrap/  Spring Boot application and its private document parser executable
-build-support/ build-only aggregate reports; never a runtime dependency
-packaging/  host installer, deployment scripts and systemd templates
-tools/      reproducible developer, smoke, security and CI leaf commands
-docs/       project maps, capability guides, ADRs and operator guides
-```
+## Development and contribution
 
-## Documentation
-
-- [Engineering principles](docs/PRINCIPLES.md), [architecture](docs/ARCHITECTURE.md)
-  and [module map](docs/MODULARIZATION.md) — system maps with paired Russian
-  versions linked from each document; [boundaries](docs/BOUNDARIES.md) describes
-  their executable enforcement.
-- [Processing](docs/dev/processing.md), [storage](docs/dev/storage.md),
-  [ingestion](docs/dev/ingestion.md), [artifact export](docs/dev/artifact-export.md),
-  [sync](docs/dev/sync.md), [configuration](docs/dev/configuration.md) and
-  [observability](docs/dev/observability.md) — runtime capability maps for developers.
-- [Build quality](docs/dev/build-quality.md) — Maven gates, analyzer scope,
-  reports and the strict SpotBugs exact-finding ratchet.
-- [Operator guides](docs/guides/README.md) — deployment, complete configuration,
-  daemon operation and remote storage synchronization.
-- [Security engineering](docs/SECURITY-ENGINEERING.md) and
-  [release process](docs/RELEASE-PROCESS.md) — project-wide operational policy.
-- [ADRs](docs/ADR/README.md) — historical decisions with English/Russian pairs and
-  preserved original provenance.
-- [Known issues](docs/KNOWN-ISSUES.md) — open debt and deliberate seams.
-
-## Development
-
-The complete test lifecycle, taxonomy, focused commands and report contract are
-documented in [Testing](docs/TESTING.md).
+Start with [Contributing](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+Use issues for bug reports and feature proposals. Submit suspected vulnerabilities
+through the [Security policy](.github/SECURITY.md).
 
 ```bash
 make test
 make test-integration
-make verify
-
-# Focus one module and build its upstream dependencies.
 make test-module MODULE=core/ioc-domain
-
-# Run one class or method.
 make test-one MODULE=core/ioc-domain TEST=DefaultIndicatorNormalizerTest#strips_trailing_semicolon
+make bootstrap  # install the pinned local link checker
+make pre-push
 ```
 
-Reproducible helper commands for fixtures, isolated daemon runtime, smoke tests,
-ECS log queries and local CI leaves are documented in
-[tools/README.md](tools/README.md). Fixtures and isolated runtime commands keep their state under gitignored
-`.dev/`; invoking the application without a workspace uses its working directory:
+`make pre-push` runs PMD, reactor verification, license inventories, shell contracts
+and local documentation links. GitHub CI also qualifies independent library
+consumers; security scans have a separate workflow. See [Testing](docs/TESTING.md),
+[build quality](docs/dev/build-quality.md) and [developer commands](tools/README.md).
 
-```bash
-make doctor-dev
-make fixture SIZE=1000 SEED=42
-make smoke
-make bootstrap  # installs the pinned repo-local lychee binary without sudo
-make pre-push   # reactor, PMD, packaging and local-link CI leaves
-```
+## Project and documentation map
 
-Additional CI jobs qualify packaged library consumers and advisory reporting;
-`make pre-push` is not the entire workflow matrix. CI runs the complete reactor
-gate, packaging safety contracts and documentation
-link check on pushes and pull requests. Contribution rules are documented in
-[CONVENTIONS.md](docs/CONVENTIONS.md).
+The Maven reactor follows Clean Hexagonal architecture with dependencies pointing
+inward. Framework integrations live in adapters and bootstrap.
 
-## Technology stack
+| Directory | Responsibility |
+|---|---|
+| [core/](core/README.md) | IOC domain, processing, use cases, ports and contract tests |
+| [platform/](platform/README.md) | Reusable libraries and IOC support components |
+| [adapters/](adapters/README.md) | Parsing, routing, CSV, SQLite, SMB, ingestion and CLI integrations |
+| [bootstrap/](bootstrap/README.md) | Spring Boot application and private parser executable |
+| [packaging/](packaging/README.md) | Installation, deployment and systemd templates |
+| [tools/](tools/README.md) | Development, smoke, security and CI commands |
+| [build-support/](build-support/README.md) | Build verification and aggregate quality reports |
+| [docs/](docs/README.md) | Architecture, capability docs, decisions and operator guides |
 
-Java 21 · Spring Boot 4 · Spring Integration · Spring JDBC · SQLite JDBC ·
-HikariCP · picocli · Apache Tika · RE2/J · Apache Commons CSV · Guava PSL · SMBJ ·
-Jackson · SLF4J 2 / Logback ECS · JUnit 5 · AssertJ · ArchUnit
+Read the [architecture](docs/ARCHITECTURE.md) and [module map](docs/MODULARIZATION.md)
+for system boundaries, [ADRs](docs/ADR/README.md) for decisions and
+[release process](docs/RELEASE-PROCESS.md) for release rules. Open defects and
+qualification limits are tracked in [Known issues](docs/KNOWN-ISSUES.md).
+English guides link to their Russian counterparts.
 
 ## License
 
-[MIT](LICENSE) © 2026 Misyurkeev Denis
+[MIT](LICENSE) © 2026 Misyurkeev Denis.
+
+[Third-party notices](THIRD-PARTY-NOTICES.txt) records Maven dependencies and their
+declared licenses, including test dependencies. Application releases include a
+separate inventory of packaged components, license texts and upstream notices.
+[Release license materials](packaging/licenses/README.md)

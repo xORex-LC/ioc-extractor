@@ -111,18 +111,26 @@ it is not the local-deployment DB rollback transaction.
 Run from a separate checkout as an ordinary user. It rejects a build JVM older
 than 21, holds a per-user local deployment lock and always runs Maven `clean verify`.
 There is no skip-tests deployment mode. The verified build produces a main JAR
-and one separate worker. The script assembles the same archive layout as CI. `--allow-dirty` permits a dirty checkout with a visible timestamped identity;
+and one separate worker. The script assembles the same archive layout as CI.
+`--allow-dirty` permits a dirty checkout with a visible timestamped identity;
 otherwise the initial checkout must be clean. Defaults retain five releases and
 five DB/unit backup sets; health polling defaults to 15 attempts at two-second
 intervals, plus request execution time.
 
-The before/after source check compares porcelain status, not content fingerprints
-or final `HEAD`. It can miss edits to an already-dirty file or a commit during the
-build. Freeze the checkout throughout build/activation; `--allow-dirty` does not
-provide source provenance. See [TOOL-11](../docs/KNOWN-ISSUES.md#tool-11).
-The privileged phase verifies the supplied archive digest, internal executable
-digests and the staged pair’s embedded build and protocol identity. Local
-archives carry the base commit and dirty flag.
+Maven, archive assembly and activation helpers use a private source copy outside
+the checkout. The copy contains Git-indexed and nonignored untracked paths as
+they exist on disk, including unstaged edits and excluding deleted paths. Ignored
+untracked files and `.git` are left out. Source symlinks must resolve within
+the copy. Use an executable `TMPDIR` outside the checkout with space for a full
+reactor build. Build outputs are temporary.
+
+Before Maven and again before activation, the script checks the original `HEAD`,
+index and working-tree contents against the capture. It also checks that Maven
+left the captured inputs intact. A mismatch stops deployment. The local bundle
+manifest stores the base commit, dirty flag and `build.source.sha256`, the
+SHA-256 of the captured paths, modes, symlinks and bytes. The privileged phase
+checks the supplied archive digest, executable digests and embedded build and
+protocol identity. [TOOL-11](../docs/KNOWN-ISSUES.md#tool-11)
 
 For an existing installation, the root phase holds the deployment lock and the
 `ioc-config apply` lock. It stages the immutable pair, unit and both CLI helpers. It runs the bounded
@@ -198,16 +206,24 @@ non-SNAPSHOT project version. Validate-only mode checks that pair. Preparation
 checks the packaged version, full commit and UTC build time, verifies lightweight
 `--version` and exercises a bounded HTML parser probe through the internal
 protocol. It writes `ioc-extractor-VERSION.tar.gz` and its SHA-256 sidecar.
-Key/value metadata goes to stdout and diagnostics go to stderr. Local builds
-use `--development`, with `--dirty` when appropriate.
+Key/value metadata goes to stdout and diagnostics go to stderr. Local deployment
+uses `--development --source-sha256`, with `--dirty` when appropriate.
 
-The archive contains three regular files at its root. `ioc-app.jar` and
+The archive keeps all members at its root. `ioc-app.jar` and
 `ioc-parser-worker.jar` run from the same directory. `manifest.properties`
 records format version, archive name, build version/full commit/UTC time/dirty
-flag, parser protocol and both SHA-256 digests. The installation records its
+flag, parser protocol and both executable SHA-256 digests. Tagged releases use
+format 2 and also carry `THIRD-PARTY-RELEASE.txt`, `THIRD-PARTY-LICENSES.zip` and
+their SHA-256 digests in the manifest. Format 1 remains readable for older and
+local development archives. A source build can also supply `build.source.sha256`.
+The installation records its
 release ID and archive digest in `release.properties` beside the manifest.
 Activation repeats the bounded parser check as the service account. Help,
 version and configuration-only validation work independently of the parser.
+
+Tagged archive preparation uses Python 3.11+ and the worker license inputs
+produced by the same clean Maven build. See [release licenses](licenses/README.md)
+for the inventory, text collection and review rules.
 
 `publish-release-draft.sh` checks names, supplied notes and checksum before GitHub
 operations. `--dry-run` stops after local checks and does not verify a remote tag or

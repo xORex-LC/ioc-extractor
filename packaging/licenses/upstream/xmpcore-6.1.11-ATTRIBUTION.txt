@@ -1,0 +1,4 @@
+Bundle-License: https://opensource.org/licenses/BSD-3-Clause
+Bundle-Name: Adobe XMPCore
+Bundle-Vendor: Adobe Systems Incorporated
+Bundle-Version: 6.1.11

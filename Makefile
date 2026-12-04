@@ -50,7 +50,7 @@ GITHUB ?= 0
 	fixture fixture-1k fixture-5k fixture-100k smoke smoke-cli smoke-oneshot smoke-daemon \
 	lifecycle-smoke lifecycle-load dataframe-import-smoke dataframe-import-load dataframe-import-load-100k dataframe-import-load-1m ioc-aggregate-load \
 	db logs logs-errors release-notes-context \
-	lint-shell docs security-update security-scan security-report \
+	lint-shell docs security-update security-scan security-report third-party-notices third-party-notices-check release-licenses \
 	ci-build ci-pmd ci-packaging ci-docs ci pre-push
 
 help: ## Show this command reference
@@ -292,6 +292,15 @@ security-scan: ## Scan offline using existing NVD data; fail at CVSS 7+
 security-report: ## Print existing Dependency-Check report paths
 	@tools/ci/dependency-security.sh report
 
+third-party-notices: ## Regenerate the Maven third-party notice inventory
+	@tools/ci/third-party-notices.sh update
+
+third-party-notices-check: ## Check that the committed notices match resolved dependencies
+	@tools/ci/third-party-notices.sh check
+
+release-licenses: ## Check and collect licenses from the packaged application and parser
+	@python3 -B tools/ci/release-licenses.py
+
 ##@ CI parity
 ci-build: ## CI leaf: Maven verify
 	@tools/ci/build.sh
@@ -308,6 +317,8 @@ ci-docs: ## CI leaf: offline documentation links
 ci: ## Run the same regular gates as GitHub CI, sequentially
 	@$(MAKE) --no-print-directory ci-pmd
 	@$(MAKE) --no-print-directory ci-build
+	@$(MAKE) --no-print-directory third-party-notices-check
+	@$(MAKE) --no-print-directory release-licenses
 	@$(MAKE) --no-print-directory ci-packaging
 	@$(MAKE) --no-print-directory ci-docs
 

@@ -5,6 +5,8 @@ TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 PACKAGING_DIR="$(cd -- "${TEST_DIR}/.." >/dev/null 2>&1 && pwd)"
 # shellcheck source=packaging/install-layout.sh
 . "${PACKAGING_DIR}/install-layout.sh"
+# shellcheck source=packaging/release-bundle.sh
+. "${PACKAGING_DIR}/release-bundle.sh"
 
 fail() {
   printf '[packaging-contract] FAIL: %s\n' "$*" >&2
@@ -282,5 +284,32 @@ bash -n \
   "${PACKAGING_DIR}/uninstall.sh" \
   "${PACKAGING_DIR}/templates/ioc" \
   "${PACKAGING_DIR}/templates/ioc-config"
+
+(
+  cd "${TEMP_ROOT}"
+  printf 'application\n' > ioc-app.jar
+  printf 'worker\n' > ioc-parser-worker.jar
+  printf 'release inventory\n' > THIRD-PARTY-RELEASE.txt
+  printf 'license collection\n' > THIRD-PARTY-LICENSES.zip
+  printf '%s\n' bundle.format=2 bundle.name=ioc-extractor-0.3.0.tar.gz \
+    build.version=0.3.0 build.commit=0123456789012345678901234567890123456789 \
+    build.time=2026-01-01T00:00:00Z build.dirty=false parser.protocol=2 \
+    "ioc-app.jar.sha256=$(ioc_sha256 ioc-app.jar)" \
+    "ioc-parser-worker.jar.sha256=$(ioc_sha256 ioc-parser-worker.jar)" \
+    "THIRD-PARTY-RELEASE.txt.sha256=$(ioc_sha256 THIRD-PARTY-RELEASE.txt)" \
+    "THIRD-PARTY-LICENSES.zip.sha256=$(ioc_sha256 THIRD-PARTY-LICENSES.zip)" > manifest.properties
+  members=(manifest.properties ioc-app.jar ioc-parser-worker.jar THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip)
+  mkdir bundle-good bundle-bad
+  tar -czf release.tar.gz "${members[@]}"
+  ioc_unpack_bundle release.tar.gz "$(ioc_sha256 release.tar.gz)" bundle-good \
+    || fail 'version 2 archive with notices was rejected'
+  cmp -s THIRD-PARTY-RELEASE.txt bundle-good/THIRD-PARTY-RELEASE.txt \
+    || fail 'release notice was not retained'
+  printf 'altered license collection\n' > THIRD-PARTY-LICENSES.zip
+  tar -czf release.tar.gz "${members[@]}"
+  if ioc_unpack_bundle release.tar.gz "$(ioc_sha256 release.tar.gz)" bundle-bad; then
+    fail 'version 2 archive accepted altered license bytes'
+  fi
+)
 
 printf '[packaging-contract] PASS\n'

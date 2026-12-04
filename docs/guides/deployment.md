@@ -387,9 +387,10 @@ Run this command as an ordinary user:
 ./packaging/deploy-local.sh --prefix /srv/ioc-extractor
 ```
 
-It rejects a dirty checkout unless `--allow-dirty` is explicit, runs the full
-Maven gate, verifies that the build did not change the checkout, creates a
-release identified by commit and build time, then checks the effective installed
+It rejects a dirty checkout unless `--allow-dirty` is explicit. It runs the full
+Maven gate on a private copy and rejects a changed source commit, index or
+working-tree input before activation. The archive records the source snapshot
+digest. It then checks the effective installed
 configuration with the candidate JAR as the service account. The running service,
 `current`, unit, CLI helpers and databases keep their original state through
 this check. After validation, deployment stops the service, saves both databases

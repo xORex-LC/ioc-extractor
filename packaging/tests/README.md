@@ -5,6 +5,9 @@
 [packaging-contract-test.sh](packaging-contract-test.sh) checks installation-layout
 helpers, source declarations and rendered host templates using temporary fixtures.
 It sources `install-layout.sh`, not the privileged installer/activation entry points.
+[deploy-local-build-test.sh](deploy-local-build-test.sh) runs the local build
+entry point in a temporary Git repository. It replaces Maven, Java and `sudo`
+with fixtures, and uses the actual bundle writer and digest verification.
 [deploy-local-activation-test.sh](deploy-local-activation-test.sh) executes the
 local activation script with its host paths redirected to a disposable fixture.
 The copied script accepts only that fixture's canonical prefix, including in a
@@ -26,6 +29,7 @@ clock steps during capture and atomic replacement.
 | Production preset | Fresh versus classpath lifecycle, import dirs, event/reconcile/stability settings and config preservation declarations |
 | Candidate conflict | Paths, timestamps/digests and review commands without leaking synthetic config contents |
 | Release bundle | Reject absent, symlinked or changed worker and invalid parser receipt before stop. Verify immutable unit path and parser readiness |
+| Local build identity | Clean and dirty snapshots, staged/unstaged/untracked drift, unchanged-status edits, clean HEAD movement, restored edits isolated from Maven, external symlink rejection and the exact archive digest passed to activation |
 | Preflight and privileged activation | Reject config or a concurrent config apply before reaching stop. Verify staged files, load order and the healthy candidate |
 | Recovery | Fail stop, archive creation and verification, file replacement, reload, start and health. Check signal rollback, prior inactivity, missing helper, both DBs, POSIX file modes and extended attributes |
 | Recovery identity and retention | Retry a release ID after failure, retain the matching previous release and incomplete attempts, report stop/restore faults without starting the previous binary |
@@ -46,7 +50,7 @@ make lint-shell
 ```
 
 For a focused rerun use `packaging/tests/packaging-contract-test.sh`,
-`packaging/tests/deploy-local-activation-test.sh` or
+`packaging/tests/deploy-local-build-test.sh`, `packaging/tests/deploy-local-activation-test.sh` or
 `python3 -B packaging/tests/trusted-time-chrony-test.py`.
 The Make target calls [tools/ci/packaging.sh](../../tools/ci/packaging.sh): ShellCheck over
 its declared script globs including both installed CLI templates, then the
@@ -60,6 +64,6 @@ publication. A valid local helper dry-run is not remote-tag/asset qualification.
 Qualify the installed account, real systemd activation, permissions, sandbox,
 native loading and live transport on a designated target. The shell suites prove
 the local activation and failure contract for
-[OPS-13](../../docs/KNOWN-ISSUES.md#ops-13). Build provenance has a separate open
-[TOOL-11](../../docs/KNOWN-ISSUES.md#tool-11) limitation. See the
+[OPS-13](../../docs/KNOWN-ISSUES.md#ops-13) and local source identity for
+[TOOL-11](../../docs/KNOWN-ISSUES.md#tool-11). See the
 [packaging reference](../README.md) and [deployment guide](../../docs/guides/deployment.md).
