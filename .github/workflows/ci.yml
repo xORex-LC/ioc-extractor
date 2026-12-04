@@ -31,6 +31,12 @@ jobs:
       - name: Build, test & verify boundaries
         run: tools/ci/build.sh
 
+      - name: Verify the third-party notice inventory
+        run: tools/ci/third-party-notices.sh check
+
+      - name: Check licenses in the packaged application and parser
+        run: python3 -B tools/ci/release-licenses.py
+
       # The blocking project-owned gate is deliberately separate from the
       # best-effort external upload below.
       - name: Verify Codecov input

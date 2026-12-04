@@ -13,6 +13,8 @@ Environment setup is explicit and separate from gate execution.
 | [pmd.sh](pmd.sh) `policy\|watchlist` | Adopted PMD policy or separate deferred-rule review |
 | [packaging.sh](packaging.sh) | ShellCheck across packaging/tools, then packaging and tools shell contracts |
 | [docs.sh](docs.sh) | Offline lychee links for published docs, tools, release records and listed root/module READMEs |
+| [third-party-notices.sh](third-party-notices.sh) `check\|update` | Generate the Maven dependency license inventory and check it against the committed file or replace that file |
+| [release-licenses.py](release-licenses.py) | Verify and assemble licensing materials for the packaged application and parser |
 | [codecov.sh](codecov.sh) `verify-input\|require-report` | Project-owned coverage revalidation or presence check of downloaded aggregate XML |
 | [test-pilots.sh](test-pilots.sh) `mutation\|stability` | Opt-in PIT domain pilot or seeded cohort repetitions |
 | [dependency-security.sh](dependency-security.sh) `update\|scan\|report` | Explicit NVD refresh, scan without data updates, or retained report paths |
@@ -29,9 +31,20 @@ platform support. Analyzer internals and registries belong to
 ## Local parity and receipt semantics
 
 `make ci-build`, `make ci-pmd`, `make ci-packaging` and `make ci-docs` select the
-matching leaf. `make ci`/`make pre-push` run PMD → verify → packaging → docs
+matching leaf. `make ci`/`make pre-push` run PMD → verify → notices → packaging → docs
 sequentially. Separate CI library-consumer jobs, reporting jobs, security refresh
 and pilots are not part of that chain.
+
+The notice check uses the License Maven Plugin version and scope configured in
+the [root POM](../../pom.xml). It resolves external project dependencies across
+the default reactor, including transitive and test dependencies.
+`make third-party-notices` refreshes the [committed inventory](../../THIRD-PARTY-NOTICES.txt).
+CI regenerates it in a temporary directory and fails on a diff. The generator
+also fails when a license is missing. For missing or incorrect upstream metadata,
+add a version-specific correction with upstream evidence in
+[third-party-licenses.properties](third-party-licenses.properties).
+The [release license check](../../packaging/licenses/README.md) runs after the
+Maven build and separately checks the actual pair produced by the reactor.
 
 `build.sh` executes `./mvnw -B -ntp -T 1C verify`. `pmd.sh policy` selects
 `build-support/pmd-report` with upstreams and skipped tests/JaCoCo/SpotBugs;

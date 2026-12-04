@@ -209,14 +209,21 @@ protocol. It writes `ioc-extractor-VERSION.tar.gz` and its SHA-256 sidecar.
 Key/value metadata goes to stdout and diagnostics go to stderr. Local deployment
 uses `--development --source-sha256`, with `--dirty` when appropriate.
 
-The archive contains three regular files at its root. `ioc-app.jar` and
+The archive keeps all members at its root. `ioc-app.jar` and
 `ioc-parser-worker.jar` run from the same directory. `manifest.properties`
 records format version, archive name, build version/full commit/UTC time/dirty
-flag, parser protocol and both executable SHA-256 digests. A source build can
-also supply `build.source.sha256`. The installation records its
+flag, parser protocol and both executable SHA-256 digests. Tagged releases use
+format 2 and also carry `THIRD-PARTY-RELEASE.txt`, `THIRD-PARTY-LICENSES.zip` and
+their SHA-256 digests in the manifest. Format 1 remains readable for older and
+local development archives. A source build can also supply `build.source.sha256`.
+The installation records its
 release ID and archive digest in `release.properties` beside the manifest.
 Activation repeats the bounded parser check as the service account. Help,
 version and configuration-only validation work independently of the parser.
+
+Tagged archive preparation uses Python 3.11+ and the worker license inputs
+produced by the same clean Maven build. See [release licenses](licenses/README.md)
+for the inventory, text collection and review rules.
 
 `publish-release-draft.sh` checks names, supplied notes and checksum before GitHub
 operations. `--dry-run` stops after local checks and does not verify a remote tag or

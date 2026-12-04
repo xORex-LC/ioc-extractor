@@ -67,7 +67,9 @@ Python 3.11+ and GnuPG 2. See each directory reference for command-specific need
 | `make dependency-analysis` | Advisory dependency hygiene after main/test compilation; not the security gate |
 | `make spotbugs-baseline-proposal` | Non-accepting diagnostic delta from existing raw reports |
 | `make mutation-pilot`, `make stability-pilot SEED=42 REPEAT=3` | Opt-in diagnostic pilots with their own reports |
-| `make pre-push` | Sequential PMD, verify, shell contracts and docs leaves |
+| `make third-party-notices`, `make third-party-notices-check` | Regenerate or check the committed Maven dependency license inventory |
+| `make release-licenses` | Verify licenses and collect notices from the already packaged application and parser |
+| `make pre-push` | Sequential PMD, verify, notice inventory, shell contracts and docs leaves |
 
 `pre-push` does not run the separate library-consumer CI jobs, Codecov reporting,
 scheduled Dependency-Check or opt-in pilots. Consult the

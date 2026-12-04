@@ -185,15 +185,30 @@ expected_output=$(printf 'ioc-extractor %s\ncommit: %s\nbuilt: %s' \
 [[ "${version_output}" == "${expected_output}" ]] \
   || die 'lightweight --version output does not match embedded build identity'
 
-printf '%s\n' bundle.format=1 "bundle.name=${asset_name}" "build.version=${embedded_version}" \
+bundle_format=1
+members=(manifest.properties ioc-app.jar ioc-parser-worker.jar)
+if [[ "${development}" == false ]]; then
+  # Shipping notices are derived from the exact executable pair staged above.
+  python3 -B "${script_dir}/../tools/ci/release-licenses.py" \
+    --jar "${pair}/ioc-app.jar" --worker "${pair}/ioc-parser-worker.jar" --output "${pair}" >&2
+  bundle_format=2
+  members+=(THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip)
+fi
+
+printf '%s\n' "bundle.format=${bundle_format}" "bundle.name=${asset_name}" "build.version=${embedded_version}" \
   "build.commit=${embedded_commit}" "build.time=${embedded_time}" "build.dirty=${dirty}" "parser.protocol=${protocol}" \
   "ioc-app.jar.sha256=$(ioc_sha256 "${pair}/ioc-app.jar")" \
   "ioc-parser-worker.jar.sha256=$(ioc_sha256 "${pair}/ioc-parser-worker.jar")" > "${pair}/manifest.properties"
 if [[ -n "${source_sha256}" ]]; then
   printf 'build.source.sha256=%s\n' "${source_sha256}" >> "${pair}/manifest.properties"
 fi
+if [[ "${bundle_format}" == 2 ]]; then
+  for file in THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip; do
+    printf '%s.sha256=%s\n' "${file}" "$(ioc_sha256 "${pair}/${file}")" >> "${pair}/manifest.properties"
+  done
+fi
 ioc_verify_bundle_files "${pair}" || die 'invalid executable manifest'
-tar -czf "${metadata_dir}/${asset_name}" -C "${pair}" manifest.properties ioc-app.jar ioc-parser-worker.jar
+tar -czf "${metadata_dir}/${asset_name}" -C "${pair}" "${members[@]}"
 asset_sha256=$(ioc_sha256 "${metadata_dir}/${asset_name}")
 printf '%s  %s\n' "${asset_sha256}" "${asset_name}" > "${metadata_dir}/${checksum_name}"
 # Hard links publish complete files without overwriting an existing asset.

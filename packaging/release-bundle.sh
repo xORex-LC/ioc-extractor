@@ -28,12 +28,27 @@ ioc_manifest_value() {
 }
 
 ioc_verify_bundle_files() {
-  local dir="$1" manifest archive_name version commit time protocol dirty app worker file source_digest
+  local dir="$1" manifest archive_name version commit time protocol dirty app worker file source_digest format digest
   manifest="${dir}/manifest.properties"
   for file in manifest.properties ioc-app.jar ioc-parser-worker.jar; do
     [[ -s "${dir}/${file}" && -f "${dir}/${file}" && ! -L "${dir}/${file}" ]] || return 1
   done
-  [[ "$(ioc_manifest_value "${manifest}" bundle.format)" == 1 ]] || return 1
+  format="$(ioc_manifest_value "${manifest}" bundle.format)" || return 1
+  case "${format}" in
+    1)
+      for file in THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip; do
+        [[ ! -e "${dir}/${file}" && ! -L "${dir}/${file}" ]] || return 1
+      done
+      ;;
+    2)
+      for file in THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip; do
+        [[ -s "${dir}/${file}" && -f "${dir}/${file}" && ! -L "${dir}/${file}" ]] || return 1
+        digest="$(ioc_manifest_value "${manifest}" "${file}.sha256")" || return 1
+        [[ "$(ioc_sha256 "${dir}/${file}")" == "${digest}" ]] || return 1
+      done
+      ;;
+    *) return 1 ;;
+  esac
   archive_name="$(ioc_manifest_value "${manifest}" bundle.name)" || return 1
   version="$(ioc_manifest_value "${manifest}" build.version)" || return 1
   commit="$(ioc_manifest_value "${manifest}" build.commit)" || return 1
@@ -58,13 +73,17 @@ ioc_verify_bundle_files() {
 }
 
 ioc_unpack_bundle() {
-  local archive="$1" digest="$2" dir="$3"
+  local archive="$1" digest="$2" dir="$3" listing
   local -a members=(manifest.properties ioc-app.jar ioc-parser-worker.jar)
   # Snapshot the external file before interpreting it or installing any member.
   # GNU tar's verbose listing identifies links and other special entries.
   install -m 0600 -- "${archive}" "${dir}/.archive" || return 1
   ioc_verify_archive "${dir}/.archive" "${digest}" || return 1
-  tar -tzf "${dir}/.archive" | cmp -s - <(printf '%s\n' "${members[@]}") || return 1
+  listing="$(tar -tzf "${dir}/.archive")" || return 1
+  if [[ "${listing}" != "$(printf '%s\n' "${members[@]}")" ]]; then
+    members+=(THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip)
+    [[ "${listing}" == "$(printf '%s\n' "${members[@]}")" ]] || return 1
+  fi
   tar -tvzf "${dir}/.archive" | awk 'substr($0,1,1) != "-" { exit 1 }' || return 1
   tar -xzf "${dir}/.archive" -C "${dir}" --no-same-owner --no-same-permissions -- "${members[@]}" || return 1
   rm -- "${dir}/.archive" || return 1
@@ -73,12 +92,17 @@ ioc_unpack_bundle() {
 
 ioc_stage_bundle() {
   local archive="$1" digest="$2" dir="$3" work="$4" group="$5" release="$6"
-  local staged="${work}/release"
+  local staged="${work}/release" file
   install -d -o root -g "${group}" -m 0750 "${staged}" || return 1
   ioc_unpack_bundle "${archive}" "${digest}" "${staged}" || return 1
   printf 'release.id=%s\narchive.sha256=%s\n' "${release}" "${digest}" > "${staged}/release.properties" || return 1
   chown root:"${group}" "${staged}/release.properties" || return 1
   chmod 0644 "${staged}/"{manifest.properties,ioc-app.jar,ioc-parser-worker.jar,release.properties} || return 1
+  for file in THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip; do
+    if [[ -f "${staged}/${file}" ]]; then
+      chmod 0644 "${staged}/${file}" || return 1
+    fi
+  done
   if [[ -e "${dir}" || -L "${dir}" ]]; then
     [[ -d "${dir}" && ! -L "${dir}" ]] && ioc_verify_bundle_files "${dir}" &&
       cmp -s "${staged}/manifest.properties" "${dir}/manifest.properties" &&

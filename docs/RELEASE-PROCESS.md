@@ -370,6 +370,8 @@ Use the complete adopted controls, not a selected fast suite:
 ```bash
 make verify
 make pmd-analysis
+make third-party-notices-check
+make release-licenses
 make docs
 make lint-shell
 git diff --check
@@ -404,9 +406,11 @@ Preserve tag/source identity throughout publication and recovery.
 The [application workflow](../.github/workflows/release.yml) resolves exact
 source/tag/version, verifies annotation and commit selection for draft creation,
 injects source identity, runs one `clean verify`, rejects source-tree changes,
-and verifies packaged build metadata plus lightweight version output. A bounded parser smoke qualifies the pair before the build job produces
-the archive and sidecar. A separate write-enabled job checks the expected digest
-and uses those bytes without another Maven build.
+and verifies packaged build metadata plus lightweight version output. The build
+job uses the paired executables to run a bounded parser smoke check and assemble
+their [third-party license materials](../packaging/licenses/README.md). A separate
+write-enabled job checks the archive digest and uses those bytes without another
+Maven build.
 
 A manual build-only dispatch validates/builds the selected ref and retains
 workflow artifacts; it does not create a release. Draft mode requires the

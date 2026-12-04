@@ -134,6 +134,20 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <!-- Invoked explicitly by the repository notice check. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <version>2.10.0</version>
+                <inherited>false</inherited>
+                <configuration>
+                    <acceptPomPackaging>true</acceptPomPackaging>
+                    <failOnMissing>true</failOnMissing>
+                    <force>true</force>
+                    <useRepositoryMissingFiles>false</useRepositoryMissingFiles>
+                    <overrideFile>${maven.multiModuleProjectDirectory}/tools/ci/third-party-licenses.properties</overrideFile>
+                </configuration>
+            </plugin>
             <!-- Naming owns lifecycle selection; JUnit tags remain descriptive metadata. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

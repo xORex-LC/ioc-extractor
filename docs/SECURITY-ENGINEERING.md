@@ -10,9 +10,8 @@ evidence подтверждает их выполнение и как разви
 Задача политики — сделать security-решения явными, проверяемыми и
 воспроизводимыми для разработчиков, операторов и автоматизации.
 
-Это не vulnerability disclosure policy. Если проекту понадобится публичный
-канал конфиденциального сообщения об уязвимостях, поддерживаемые версии и
-правила раскрытия будут описаны отдельно в `.github/SECURITY.md`.
+Поддерживаемые версии, канал конфиденциальных сообщений и порядок раскрытия
+описаны в [политике сообщения об уязвимостях](../.github/SECURITY.md).
 
 Организация документа опирается на четыре outcome-группы
 [NIST SSDF](https://csrc.nist.gov/projects/ssdf): подготовить процесс, защитить
@@ -501,8 +500,8 @@ Roadmap определяет порядок и triggers, но не выдаёт 
 - активировать DAST после появления поддерживаемой внешней network attack
   surface;
 - определить incident ownership, containment и communication runbook;
-- создать `.github/SECURITY.md` и private reporting path до появления внешней
-  пользовательской аудитории;
+- поддерживать [политику сообщения об уязвимостях](../.github/SECURITY.md) и
+  закрытый канал GitHub Private Vulnerability Reporting;
 - добавить runtime alerting/use cases только вместе с supported log consumer.
 
 ## 13. Правила изменения security-контура

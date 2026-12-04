@@ -113,6 +113,7 @@ jobs:
       - name: Inspect identity and prepare public assets
         id: prepare
         run: |
+          tools/ci/third-party-notices.sh check
           packaging/prepare-release-artifacts.sh \
             --tag "${{ steps.identity.outputs.release_tag }}" \
             --project-version "${{ steps.identity.outputs.project_version }}" \

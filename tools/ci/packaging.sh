@@ -16,3 +16,4 @@ packaging/tests/deploy-local-build-test.sh
 packaging/tests/deploy-local-activation-test.sh
 tools/tests/tools-contract-test.sh
 python3 -B packaging/tests/trusted-time-chrony-test.py
+python3 -B tools/tests/release-licenses-test.py
