@@ -1,20 +1,19 @@
 package com.iocextractor.bootstrap;
 
 import com.iocextractor.application.artifact.ArtifactIdentityDefinition;
+import com.iocextractor.application.artifact.FingerprintFraming;
 import com.iocextractor.application.export.ArtifactSchemaFingerprint;
 import com.iocextractor.application.export.ExportArtifactSpec;
 import com.iocextractor.application.export.ExportFormat;
 import com.iocextractor.application.export.ExportMode;
 import com.iocextractor.application.export.ExportPlan;
 import com.iocextractor.application.export.ExportProfile;
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.diagnostics.codes.ExportDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 
-import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -78,7 +77,7 @@ public final class ExportPlanCatalog {
         Map<String, IocProperties.Sink.Artifact> sinkArtifacts = sinkArtifacts(properties);
         Map<String, ArtifactIdentityDefinition> identities = identities(properties);
         IocProperties.Sink.Csv csv = properties.sink().csv();
-        ExportFormat format = format(csv);
+        ExportFormat format = CsvFormatConfiguration.resolve(csv);
         List<ExportPlan> result = new ArrayList<>();
         HashSet<String> profileNames = new HashSet<>();
         for (IocProperties.Export.Profile configured : properties.export().profiles()) {
@@ -98,7 +97,7 @@ public final class ExportPlanCatalog {
                 throw new IllegalArgumentException("Export profile uses a reserved slice file name: "
                         + configured.name());
             }
-            result.add(new ExportPlan(1,
+            result.add(new ExportPlan(format.requiredManifestVersion(),
                     new ExportProfile(configured.name(), mode, configured.artifacts()),
                     format, artifacts));
         }
@@ -118,10 +117,7 @@ public final class ExportPlanCatalog {
     private Map<String, ArtifactIdentityDefinition> identities(IocProperties properties) {
         Map<String, ArtifactIdentityDefinition> result = new LinkedHashMap<>();
         for (IocProperties.ArtifactIdentity.Artifact configured : properties.artifactIdentity().artifacts()) {
-            ArtifactIdentityDefinition definition = new ArtifactIdentityDefinition(
-                    configured.name(), configured.keyColumns(),
-                    configured.keyMode() == ArtifactKeyMode.FIRST_NON_EMPTY,
-                    configured.epoch() == null ? 1 : configured.epoch());
+            ArtifactIdentityDefinition definition = ArtifactIdentityConfigurationResolver.resolve(configured);
             if (result.put(configured.name(), definition) != null) {
                 throw new IllegalArgumentException("Duplicate artifact identity: " + configured.name());
             }
@@ -178,29 +174,6 @@ public final class ExportPlanCatalog {
         return new DiagnosticException(diagnostic);
     }
 
-    private String charset(IocProperties.Sink.Csv csv) {
-        return csv.charset() == null || csv.charset().isBlank() ? "UTF-8" : csv.charset();
-    }
-
-    private ExportFormat format(IocProperties.Sink.Csv csv) {
-        String charset = charset(csv);
-        try {
-            Charset.forName(charset);
-        } catch (IllegalArgumentException invalidCharset) {
-            throw new IllegalArgumentException("Unsupported export charset: " + charset, invalidCharset);
-        }
-        if (csv.delimiter().length() != 1 || csv.quote().length() != 1) {
-            throw new IllegalArgumentException("Export CSV delimiter and quote must be one character");
-        }
-        char delimiter = csv.delimiter().charAt(0);
-        char quote = csv.quote().charAt(0);
-        if (delimiter == quote || delimiter == '\r' || delimiter == '\n'
-                || quote == '\r' || quote == '\n') {
-            throw new IllegalArgumentException("Export CSV delimiter and quote must be distinct non-line-breaks");
-        }
-        return new ExportFormat("csv", charset, csv.delimiter(), csv.quote(), csv.nullLiteral());
-    }
-
     /** Fingerprints every configured mapping input that can alter future canonical bytes. */
     private String mappingHash(IocProperties.Sink.Artifact artifact) {
         try {
@@ -217,7 +190,23 @@ public final class ExportPlanCatalog {
                 add(digest, column.from());
                 add(digest, column.value());
                 add(digest, column.type());
-                add(digest, column.whenType() == null ? null : column.whenType().name());
+                if (column.whenTypes() == null) {
+                    add(digest, column.whenType() == null ? null : column.whenType().name());
+                } else if (column.whenTypes().size() == 1) {
+                    add(digest, column.whenTypes().getFirst().name());
+                } else {
+                    var types = new java.util.ArrayList<String>();
+                    column.whenTypes().forEach(type -> types.add(type.name()));
+                    types.sort(String::compareTo);
+                    add(digest, "when-types");
+                    addAll(digest, types);
+                }
+                if (column.when() != null) {
+                    var conditions = new java.util.ArrayList<>(column.when());
+                    conditions.sort(String::compareTo);
+                    add(digest, "when");
+                    addAll(digest, conditions);
+                }
                 addAll(digest, column.transform());
             }
             return HexFormat.of().formatHex(digest.digest());
@@ -236,15 +225,6 @@ public final class ExportPlanCatalog {
     }
 
     private void add(MessageDigest digest, String value) {
-        if (value == null) {
-            digest.update((byte) 0);
-            return;
-        }
-        digest.update((byte) 1);
-        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        digest.update(Integer.toString(bytes.length).getBytes(StandardCharsets.US_ASCII));
-        digest.update((byte) ':');
-        digest.update(bytes);
-        digest.update((byte) ';');
+        FingerprintFraming.addNullable(digest, value);
     }
 }

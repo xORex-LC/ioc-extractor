@@ -82,7 +82,8 @@ class SyncSelectionCatalogTest {
         IocProperties properties = new IocProperties(
                 defaults.engine(), defaults.runtime(), defaults.storage(), defaults.source(), defaults.refang(),
                 defaults.patterns(), defaults.classify(), defaults.sink(), defaults.pipeline(), defaults.ingestion(),
-                defaults.artifactIdentity(), defaults.export(), sync, defaults.maintenance(), defaults.observability());
+                defaults.artifactIdentity(), defaults.dataframeImport(), defaults.export(), sync, defaults.maintenance(),
+                defaults.lifecycle(), defaults.observability(), defaults.processing(), defaults.trustedTime());
         return new SyncSelectionCatalog(properties);
     }
 
@@ -103,8 +104,8 @@ class SyncSelectionCatalogTest {
     private IocProperties.Sync.Endpoint endpoint(String name) {
         return new IocProperties.Sync.Endpoint(name, SyncTransport.SMB,
                 new IocProperties.Sync.Endpoint.Smb(
-                        "server", "share", null, "user", "secret", true,
-                        null, null, null));
+                        "server", null, "share", null, "user", "secret", SmbEncryptionMode.REQUIRED,
+                        null, null, null, null));
     }
 
     private IocProperties defaults() throws Exception {

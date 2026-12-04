@@ -1,10 +1,12 @@
 package com.iocextractor.diagnostics.catalog;
 
-import com.iocextractor.diagnostics.DiagnosticCode;
+import com.iocextractor.diagnostics.IocDiagnosticCode;
 import com.iocextractor.diagnostics.codes.ClassificationDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.ExtractionDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.ExportDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.IngestDiagnosticCodes;
+import com.iocextractor.diagnostics.codes.ImportDiagnosticCodes;
+import com.iocextractor.diagnostics.codes.LifecycleDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.PipelineDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.SchemaDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.SinkDiagnosticCodes;
@@ -20,16 +22,18 @@ import java.util.List;
  */
 public final class DiagnosticCatalogs {
 
-    private static final List<DiagnosticCode> ALL = List.copyOf(concat(
+    private static final List<IocDiagnosticCode> ALL = List.copyOf(concat(
             SourceDiagnosticCodes.values(),
             ExtractionDiagnosticCodes.values(),
             ClassificationDiagnosticCodes.values(),
             SinkDiagnosticCodes.values(),
             IngestDiagnosticCodes.values(),
+            ImportDiagnosticCodes.values(),
             StorageDiagnosticCodes.values(),
             SchemaDiagnosticCodes.values(),
             ExportDiagnosticCodes.values(),
             SyncDiagnosticCodes.values(),
+            LifecycleDiagnosticCodes.values(),
             PipelineDiagnosticCodes.values()));
 
     private DiagnosticCatalogs() {
@@ -40,7 +44,7 @@ public final class DiagnosticCatalogs {
      *
      * @return registered diagnostic codes
      */
-    public static List<DiagnosticCode> all() {
+    public static List<IocDiagnosticCode> all() {
         return ALL;
     }
 
@@ -55,7 +59,7 @@ public final class DiagnosticCatalogs {
                 .toList();
     }
 
-    private static List<DiagnosticCode> concat(DiagnosticCode[]... groups) {
+    private static List<IocDiagnosticCode> concat(IocDiagnosticCode[]... groups) {
         return Arrays.stream(groups)
                 .flatMap(Arrays::stream)
                 .toList();

@@ -1,41 +1,41 @@
-# src/main/java/com/iocextractor/diagnostics
+# com.iocextractor.diagnostics
 
-## Назначение
+## Responsibility and source map
 
-Пакет содержит framework-free ядро диагностики обработки данных: value object
-`Diagnostic`, стабильные коды, severity/category, result/notification/policy
-контракты и порты renderer/sink.
+IOC-owned metadata and exception types over the reusable diagnostics API.
+[package-info.java](package-info.java) describes this ownership boundary.
 
-**Правило слоя:** пакет не импортирует Spring, SLF4J/Logback, adapter или
-bootstrap. Producer-код может создавать диагностики, но не должен форматировать
-сообщения или решать, куда они будут доставлены.
-
-## Структура
-
-| Подпапка / файл | Назначение |
+| Source / package | Responsibility |
 |---|---|
-| `Diagnostic.java` | Неизменяемые диагностические данные |
-| `DiagnosticContextKeys.java` | Общие context keys на границе producer/renderer |
-| `DiagnosticBuilder.java` | Builder с управляемым `Clock` |
-| `DiagnosticFactory.java` | Фабрика builders с инжектируемым `Clock` |
-| `DiagnosticCode.java` | Контракт стабильного кода диагностики |
-| `DiagnosticException.java` | Исключение, переносящее stopping diagnostic |
-| `DiagnosticSeverity.java` | Уровни severity |
-| `DiagnosticCategory.java` | Категории диагностики, включая formation-only `EXPORT` и delivery `SYNC` |
-| `codes/` | Стартовые enum-каталоги кодов |
-| `catalog/` | Агрегация и проверяемые entries каталога |
-| `result/` | `Result`, `Notification`, `FailurePolicy` |
-| `render/` | Рендеринг диагностик в текст + strategy форматирования context |
-| `sink/` | Порты и базовые sinks |
+| [IocDiagnosticCode](IocDiagnosticCode.java) | Shared code contract plus IOC category, message key and English fallback template |
+| [DiagnosticCategory](DiagnosticCategory.java) | Product subsystem vocabulary |
+| [DiagnosticContextKeys](DiagnosticContextKeys.java) | Context names shared by producers and formatters |
+| [DiagnosticException](DiagnosticException.java) | Shared diagnostic carried through the product's unchecked root exception |
+| [codes](codes/README.md) | Concrete subsystem enums |
+| [catalog](catalog/README.md) | Explicit code registration and flat reference entries |
+| [render](render/README.md) | Text rendering without logging or policy enforcement |
 
-## Зависимости
+Dependencies point to JDK, `platform-diagnostics-api` and `platform-errors`.
+The generic `DiagnosticCode` has only ID, default severity and impact; IOC message
+metadata is available through `IocDiagnosticCode`. Consumers distinguish ownership
+by type, not by guessing from an ID prefix. A generic code has no invented IOC
+category and is not automatically included in the product catalog.
 
-**Зависит от:** JDK и `common` для `IocExtractorException`.
+## Context and exception contracts
 
-**Не импортируется:** adapter/bootstrap реализациями напрямую в обход портов
-там, где нужна доставка диагностик; logging bridge будет отдельным модулем.
+`DiagnosticContextKeys` is a shared vocabulary, not an exhaustive context schema,
+allowlist or sanitizer. Code templates can require other contextual names.
+Producers supply safe values and own their lifetime under the shared API contract.
 
-## Заметки
+`DiagnosticException` requires a non-null diagnostic, retains that same object and
+passes its optional cause to `IocExtractorException`. Its message is the literal
+code ID, with the diagnostic context map appended when nonempty. Construction
+does not evaluate severity/failure policy or invoke a renderer, formatter or sink.
+It does not require the supplied code to implement IOC metadata. The caller owns
+whether throwing is appropriate at that boundary and whether message/cause output
+is safe; formatter-only redaction does not rewrite this exception.
 
-`LoggingDiagnosticSink`, ECS/MDC и привязка к фоновой observability-подсистеме
-не живут здесь и реализуются отдельным этапом.
+See [exception tests](../../../../../test/java/com/iocextractor/diagnostics/DiagnosticExceptionTest.java)
+and [observability](../../../../../../../../docs/dev/observability.md) for evidence and channel ownership.
+The [module README](../../../../../../README.md) owns dependencies,
+build commands and capability navigation.

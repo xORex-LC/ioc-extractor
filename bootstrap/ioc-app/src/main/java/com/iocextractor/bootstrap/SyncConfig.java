@@ -5,7 +5,10 @@ import com.iocextractor.adapter.out.store.jdbc.JdbcPublishLedger;
 import com.iocextractor.adapter.out.store.jdbc.JdbcRemoteFetchLedger;
 import com.iocextractor.adapter.out.transport.smb.SmbChangeNotifyWatcher;
 import com.iocextractor.adapter.out.transport.smb.SmbEndpointSettings;
+import com.iocextractor.adapter.out.transport.smb.SmbEncryptionPolicy;
 import com.iocextractor.adapter.out.transport.smb.SmbFileTransport;
+import com.iocextractor.adapter.out.transport.smb.SmbSessionPool;
+import com.iocextractor.adapter.out.transport.smb.SmbTransportTelemetry;
 import com.iocextractor.application.port.in.sync.ArtifactPublishUseCase;
 import com.iocextractor.application.port.in.sync.RemoteFetchUseCase;
 import com.iocextractor.application.port.in.sync.ValidateSyncSelectionUseCase;
@@ -24,13 +27,15 @@ import com.iocextractor.application.sync.RemoteSourceMonitor;
 import com.iocextractor.application.sync.Retrier;
 import com.iocextractor.application.sync.RetryPolicy;
 import com.iocextractor.application.sync.SyncDiagnosticReporter;
-import com.iocextractor.diagnostics.DiagnosticFactory;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 import com.iocextractor.platform.concurrent.BoundedKeyedSerialExecutor;
 import com.iocextractor.platform.concurrent.KeyedSerialExecutor;
 import com.iocextractor.platform.events.ControlEventObserver;
 import com.iocextractor.platform.events.ControlEventPublisher;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -67,21 +72,80 @@ public class SyncConfig {
     @Bean
     @Lazy
     @ConditionalOnProperty(prefix = "ioc.sync", name = "enabled", havingValue = "true")
-    public TransportRegistry transportRegistry(IocProperties props) {
+    public TransportRegistry transportRegistry(IocProperties props,
+                                               SmbFileTransport smb,
+                                               SmbChangeNotifyWatcher smbWatcher) {
         List<IocProperties.Sync.Endpoint> smbEndpoints = props.sync().endpoints().stream()
                 .filter(endpoint -> endpoint.transport() == SyncTransport.SMB)
                 .toList();
-
-        List<SmbEndpointSettings> smbSettings = smbEndpoints.stream()
-                .map(this::smbSettings)
-                .toList();
-        SmbFileTransport smb = new SmbFileTransport(smbSettings);
-        SmbChangeNotifyWatcher smbWatcher = new SmbChangeNotifyWatcher(smbSettings, syncRetryPolicy(props));
         List<TransportRegistry.Binding> bindings = smbEndpoints.stream()
                 .map(endpoint -> new TransportRegistry.Binding(
                         endpoint.name(), smb, smb::closeIdle, smb, smbWatcher))
                 .toList();
         return new TransportRegistry(bindings);
+    }
+
+    @Bean(destroyMethod = "close")
+    @ConditionalOnExpression("'${ioc.sync.enabled:false}' == 'true' || "
+            + "'${ioc.dataframe-import.enabled:false}' == 'true'")
+    public SmbSessionPool smbSessionPool(
+            IocProperties props,
+            SmbTransportTelemetry telemetry) {
+        List<SmbEndpointSettings> settings = props.sync().endpoints().stream()
+                .filter(endpoint -> endpoint.transport() == SyncTransport.SMB)
+                .map(this::smbSettings)
+                .toList();
+        return new SmbSessionPool(settings, telemetry);
+    }
+
+    @Bean
+    @ConditionalOnExpression("'${ioc.sync.enabled:false}' == 'true' || "
+            + "'${ioc.dataframe-import.enabled:false}' == 'true'")
+    public SmbTransportTelemetry smbTransportTelemetry(Clock clock) {
+        return new SmbTransportTelemetry(clock);
+    }
+
+    @Bean
+    @ConditionalOnExpression("'${ioc.sync.enabled:false}' == 'true' || "
+            + "'${ioc.dataframe-import.enabled:false}' == 'true'")
+    public SmbFileTransport smbFileTransport(SmbSessionPool pool, IocProperties props) {
+        return new SmbFileTransport(pool, props.source().execution().remoteDirectoryEntries());
+    }
+
+    @Bean
+    @ConditionalOnExpression("'${ioc.sync.enabled:false}' == 'true' || "
+            + "'${ioc.dataframe-import.enabled:false}' == 'true'")
+    public SmbChangeNotifyWatcher smbChangeNotifyWatcher(
+            IocProperties props,
+            SmbTransportTelemetry telemetry) {
+        List<SmbEndpointSettings> settings = props.sync().endpoints().stream()
+                .filter(endpoint -> endpoint.transport() == SyncTransport.SMB)
+                .map(this::smbSettings)
+                .toList();
+        return new SmbChangeNotifyWatcher(settings, syncRetryPolicy(props), telemetry);
+    }
+
+    @Bean("smbTransportHealthIndicator")
+    @ConditionalOnExpression("'${ioc.runtime.mode}' == 'daemon' && ("
+            + "'${ioc.sync.enabled:false}' == 'true' || "
+            + "'${ioc.dataframe-import.enabled:false}' == 'true')")
+    public HealthIndicator smbTransportHealthIndicator(
+            SmbTransportTelemetry telemetry,
+            IocProperties properties) {
+        return new SmbTransportHealthIndicator(
+                telemetry, SmbSessionDemandPlanner.plan(properties));
+    }
+
+    @Bean
+    @ConditionalOnExpression("'${ioc.runtime.mode}' == 'daemon' && ("
+            + "'${ioc.sync.enabled:false}' == 'true' || "
+            + "'${ioc.dataframe-import.enabled:false}' == 'true')")
+    SmbTransportMetrics smbTransportMetrics(
+            MeterRegistry registry,
+            SmbTransportTelemetry telemetry,
+            IocProperties properties) {
+        return new SmbTransportMetrics(
+                registry, telemetry, SmbSessionDemandPlanner.plan(properties));
     }
 
     @Bean
@@ -135,10 +199,20 @@ public class SyncConfig {
             Retrier syncRetrier,
             SyncDiagnosticReporter diagnosticReporter,
             IocProperties props,
-            Clock clock) {
+            Clock clock,
+            com.iocextractor.application.ingest.admission.DocumentParserAvailability parser,
+            ParserInstallationState installation,
+            com.iocextractor.application.port.out.SourceReader reader,
+            com.iocextractor.adapter.out.store.jdbc.JdbcDocumentPreparationWorkspaceFactory workspaces) {
         return new RemoteFetchService(
                 transports, ledger, fetchSources(props), Path.of(props.ingestion().dirs().inbox()),
-                syncRetrier, clock, diagnosticReporter);
+                syncRetrier, clock, diagnosticReporter, () -> props.runtime().mode() == RuntimeMode.DAEMON
+                        ? parser.snapshot().available() : installation.allowsNewWork(reader::checkAvailability),
+                new com.iocextractor.application.sync.DownloadBudget.Limits(
+                        Math.min(props.ingestion().execution().maxSourceBytes(),
+                                props.processing().workspace().workspaceBytes() / 4),
+                        props.source().execution().downloadTimeout(), props.source().execution().downloadNoProgressTimeout()),
+                workspaces::reserveLanding);
     }
 
     @Bean
@@ -246,7 +320,7 @@ public class SyncConfig {
             ArtifactPublishUseCase useCase,
             TransportRegistry transports,
             SyncHealthState healthState,
-            KeyedSerialExecutor syncPublishKeyedExecutor,
+            @Qualifier("syncKeyedExecutor") KeyedSerialExecutor syncPublishKeyedExecutor,
             IocProperties props) {
         return new DaemonPublishScheduler(
                 publishTargets(props), useCase, transports, healthState,
@@ -286,7 +360,7 @@ public class SyncConfig {
             + "'${ioc.storage.service.type:disabled}' == 'jdbc'")
     public SliceCompletedPublishListener sliceCompletedPublishListener(
             ArtifactPublishUseCase useCase,
-            KeyedSerialExecutor syncKeyedExecutor,
+            @Qualifier("syncKeyedExecutor") KeyedSerialExecutor syncKeyedExecutor,
             ControlEventObserver observer,
             IocProperties props) {
         return new SliceCompletedPublishListener(
@@ -300,7 +374,7 @@ public class SyncConfig {
             + "'${ioc.storage.service.type:disabled}' == 'jdbc'")
     public RemoteChangeFetchListener remoteChangeFetchListener(
             RemoteFetchUseCase useCase,
-            KeyedSerialExecutor syncKeyedExecutor,
+            @Qualifier("syncKeyedExecutor") KeyedSerialExecutor syncKeyedExecutor,
             ControlEventObserver observer,
             SyncHealthState healthState,
             RemoteFetchInFlightRegistry inFlight) {
@@ -318,7 +392,7 @@ public class SyncConfig {
             SyncHealthState state,
             PublishLedger ledger,
             CompletedSliceCatalog catalog,
-            KeyedSerialExecutor syncKeyedExecutor,
+            @Qualifier("syncKeyedExecutor") KeyedSerialExecutor syncKeyedExecutor,
             ObjectProvider<SliceRetentionGuard> retentionGuard,
             IocProperties props) {
         return new SyncHealthIndicator(
@@ -332,13 +406,23 @@ public class SyncConfig {
         char[] password = smb.password().toCharArray();
         try {
             return new SmbEndpointSettings(
-                    endpoint.name(), smb.host(), smb.share(), smb.domain(), smb.username(), password,
-                    smb.encrypt(), defaultDuration(smb.connectTimeout(), Duration.ofSeconds(10)),
+                    endpoint.name(), smb.host(), smb.resolvedPort(), smb.share(), smb.domain(),
+                    smb.username(), password,
+                    encryptionPolicy(smb.resolvedEncryption()),
+                    defaultDuration(smb.connectTimeout(), Duration.ofSeconds(10)),
                     defaultDuration(smb.requestTimeout(), Duration.ofSeconds(30)),
                     defaultDuration(smb.idleTimeout(), Duration.ofMinutes(5)));
         } finally {
             Arrays.fill(password, '\0');
         }
+    }
+
+    private SmbEncryptionPolicy encryptionPolicy(SmbEncryptionMode mode) {
+        return switch (mode) {
+            case DISABLED -> SmbEncryptionPolicy.DISABLED;
+            case PREFERRED -> SmbEncryptionPolicy.PREFERRED;
+            case REQUIRED -> SmbEncryptionPolicy.REQUIRED;
+        };
     }
 
     private RetryPolicy syncRetryPolicy(IocProperties props) {

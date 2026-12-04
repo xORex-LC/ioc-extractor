@@ -62,6 +62,12 @@ public final class TransportRegistry implements FileTransport, AutoCloseable {
     }
 
     @Override
+    public void get(String endpoint, String remotePath, Path localDestination,
+            com.iocextractor.application.sync.DownloadBudget budget) {
+        resolve(endpoint).transport().get(endpoint, remotePath, localDestination, budget);
+    }
+
+    @Override
     public void delete(String endpoint, String remotePath) {
         resolve(endpoint).transport().delete(endpoint, remotePath);
     }

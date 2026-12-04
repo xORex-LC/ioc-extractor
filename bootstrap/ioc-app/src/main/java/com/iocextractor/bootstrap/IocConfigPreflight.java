@@ -1,8 +1,12 @@
 package com.iocextractor.bootstrap;
 
+import com.iocextractor.application.dataframeimport.contract.DataframeImportCatalogCompilation;
+import com.iocextractor.application.dataframeimport.contract.DataframeImportCatalogCompiler;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -14,6 +18,8 @@ import java.util.Set;
  * Semantic startup preflight for the bound {@code ioc.*} configuration tree.
  */
 final class IocConfigPreflight implements Validator {
+    private static final int MAXIMUM_PENDING_DOCUMENTS = 256;
+
 
     private static final String ERROR_CODE = "ioc.config.invalid";
 
@@ -27,8 +33,150 @@ final class IocConfigPreflight implements Validator {
         if (!(target instanceof IocProperties props)) {
             return;
         }
+        validateParser(props.source(), errors);
+        validateIngestion(props, errors);
+        validateCsv(props, errors);
+        validateLifecycle(props.lifecycle(), errors);
+        validateTrustedTime(props, errors);
         validateArtifactIdentityReferences(props, errors);
         validateSync(props, errors);
+        validateDataframeImport(props, errors);
+    }
+
+    private void validateParser(IocProperties.Source source, Errors errors) {
+        if (source == null) { return; }
+        var execution = source.execution();
+        Map<String, Duration> durations = new LinkedHashMap<>();
+        durations.put("startupTimeout", execution.startupTimeout());
+        durations.put("readTimeout", execution.readTimeout());
+        durations.put("noProgressTimeout", execution.noProgressTimeout());
+        durations.put("cleanupTimeout", execution.cleanupTimeout());
+        durations.put("probeInterval", execution.probeInterval());
+        durations.put("downloadTimeout", execution.downloadTimeout());
+        durations.put("downloadNoProgressTimeout", execution.downloadNoProgressTimeout());
+        durations.forEach((field, value) -> {
+            if (!isPositive(value) || value.compareTo(Duration.ofDays(1)) > 0) {
+                reject(errors, "source.execution." + field, value,
+                        "Parser time budgets must be positive and at most one day");
+            }
+        });
+        if (isPositive(execution.noProgressTimeout()) && isPositive(execution.readTimeout())
+                && execution.noProgressTimeout().compareTo(execution.readTimeout()) > 0) {
+            reject(errors, "source.execution.noProgressTimeout", execution.noProgressTimeout(),
+                    "Parser no-progress timeout must not exceed read timeout");
+        }
+        if (isPositive(execution.downloadNoProgressTimeout()) && isPositive(execution.downloadTimeout())
+                && execution.downloadNoProgressTimeout().compareTo(execution.downloadTimeout()) > 0) {
+            reject(errors, "source.execution.downloadNoProgressTimeout", execution.downloadNoProgressTimeout(),
+                    "Download no-progress timeout must not exceed download timeout");
+        }
+    }
+
+    private void validateCsv(IocProperties props, Errors errors) {
+        if (props.sink() == null || props.sink().csv() == null) {
+            return;
+        }
+        var csv = props.sink().csv();
+        if (csv.delimiter() == null || csv.quote() == null || csv.nullLiteral() == null) {
+            return; // Bean Validation owns missing required values.
+        }
+        try {
+            CsvFormatConfiguration.resolve(csv);
+        } catch (IllegalArgumentException failure) {
+            reject(errors, "sink.csv", null, failure.getMessage());
+        }
+    }
+
+    private void validateDataframeImport(IocProperties props, Errors errors) {
+        if (props.dataframeImport() != null && props.dataframeImport().enabled()
+                && (props.lifecycle() == null || props.lifecycle().validity() == null
+                || props.lifecycle().validity().mode() != LifecycleValidityMode.FIXED)) {
+            reject(errors, "dataframeImport.enabled", true,
+                    "ioc.dataframe-import.enabled=true requires ioc.lifecycle.validity.mode=fixed");
+        }
+        DataframeImportCatalogCompilation compilation = new DataframeImportCatalogCompiler().compile(
+                DataframeImportPropertyMapper.draft(props.dataframeImport()),
+                DataframeImportPropertyMapper.environment(props));
+        compilation.violations().forEach(violation -> reject(
+                errors,
+                "dataframeImport",
+                null,
+                "ioc.dataframe-import.%s: %s".formatted(violation.path(), violation.message())));
+    }
+
+    private void validateTrustedTime(IocProperties props, Errors errors) {
+        var trusted = props.trustedTime();
+        if (trusted == null || !trusted.enabled()) {
+            return;
+        }
+        if (props.lifecycle().validity() == null || props.lifecycle().validity().mode() != LifecycleValidityMode.FIXED) {
+            reject(errors, "trustedTime.enabled", true, "Trusted Time requires fixed canonical lifecycle");
+        }
+        try {
+            trusted.policy();
+            trusted.restartPolicy();
+        } catch (IllegalArgumentException invalid) {
+            reject(errors, "trustedTime", null, "Invalid or incomplete Trusted Time policy");
+        }
+    }
+
+    private void validateLifecycle(IocProperties.Lifecycle lifecycle, Errors errors) {
+        if (lifecycle == null) {
+            return;
+        }
+        rejectIfNotPositive(errors, "lifecycle.historyRetention", lifecycle.historyRetention(),
+                "ioc.lifecycle.history-retention");
+        rejectIfNotPositive(errors, "lifecycle.historyCleanupInterval", lifecycle.historyCleanupInterval(),
+                "ioc.lifecycle.history-cleanup-interval");
+        rejectIfNotPositive(errors, "lifecycle.receiptRetention", lifecycle.receiptRetention(),
+                "ioc.lifecycle.receipt-retention");
+        if (lifecycle.validity() != null
+                && lifecycle.validity().mode() == LifecycleValidityMode.FIXED) {
+            Duration fixedTtl = lifecycle.validity().fixedTtl();
+            if (!isPositive(fixedTtl)) {
+                reject(errors, "lifecycle.validity.fixedTtl", fixedTtl,
+                        "ioc.lifecycle.validity.fixed-ttl is required in fixed mode and must be positive");
+            }
+        }
+        if (lifecycle.reconcile() != null) {
+            rejectIfNotPositive(errors, "lifecycle.reconcile.backstopInterval",
+                    lifecycle.reconcile().backstopInterval(),
+                    "ioc.lifecycle.reconcile.backstop-interval");
+        }
+        if (lifecycle.clock() != null) {
+            rejectIfNotPositive(errors, "lifecycle.clock.maxBackwardSkew",
+                    lifecycle.clock().maxBackwardSkew(),
+                    "ioc.lifecycle.clock.max-backward-skew");
+            rejectIfNotPositive(errors, "lifecycle.clock.maxClampDuration",
+                    lifecycle.clock().maxClampDuration(),
+                    "ioc.lifecycle.clock.max-clamp-duration");
+        }
+    }
+
+    private void validateIngestion(IocProperties props, Errors errors) {
+        var ingestion = props.ingestion();
+        if (ingestion != null && ingestion.concurrency() != 1) {
+            reject(errors, "ingestion.concurrency", ingestion.concurrency(),
+                    "ioc.ingestion.concurrency=%d is invalid; keep it at 1 because canonical promotion remains serial"
+                            .formatted(ingestion.concurrency()));
+        }
+        if (ingestion != null && ingestion.execution() != null) {
+            var execution = ingestion.execution();
+            if (execution.preparationWorkers() < 1 || execution.preparationWorkers() > 2
+                    || execution.window() < execution.preparationWorkers()
+                    || execution.window() > execution.maxPendingDocuments()
+                    || execution.maxPendingDocuments() > MAXIMUM_PENDING_DOCUMENTS
+                    || execution.maxSourceBytes() < 1
+                    || execution.maxPendingSourceBytes() < execution.maxSourceBytes()) {
+                reject(errors, "ingestion.execution", execution,
+                        "Execution requires 1..2 workers, workers <= window <= pending <= 256 and positive source byte budgets");
+            }
+            if (props.processing() != null && props.processing().workspace() != null
+                    && execution.maxSourceBytes() > props.processing().workspace().workspaceBytes() / 4) {
+                reject(errors, "ingestion.execution.maxSourceBytes", execution.maxSourceBytes(),
+                        "Per-source admission must fit the preparation workspace source pin budget (workspace-bytes / 4)");
+            }
+        }
     }
 
     private void validateSync(IocProperties props, Errors errors) {
@@ -45,6 +193,12 @@ final class IocConfigPreflight implements Validator {
     private void validateArtifactIdentityReferences(IocProperties props, Errors errors) {
         Map<String, SinkArtifactRef> sinkArtifacts = validateSinkArtifacts(props.sink(), errors);
         Set<String> identityArtifacts = validateIdentityDefinitions(props.artifactIdentity(), sinkArtifacts, errors);
+        if (sinkArtifacts.containsKey("ioc_aggregate")
+                && props.artifactIdentity() != null
+                && V020ArtifactIdentityCompatibility.containsCompleteLegacyBase(
+                        props.artifactIdentity().artifacts())) {
+            identityArtifacts.add("ioc_aggregate");
+        }
         for (SinkArtifactRef sinkArtifact : sinkArtifacts.values()) {
             IocProperties.Sink.Artifact artifact = sinkArtifact.artifact();
             if (artifact.enabled() && hasText(artifact.name()) && !identityArtifacts.contains(artifact.name())) {
@@ -70,6 +224,7 @@ final class IocConfigPreflight implements Validator {
                 continue;
             }
             Set<String> columnNames = validateSinkArtifactColumns(artifact, i, errors);
+            validateSinkArtifactPath(artifact, i, errors);
             validateArtifactIdStart(artifact, i, columnNames, errors);
             if (!hasText(artifact.name())) {
                 continue;
@@ -83,6 +238,25 @@ final class IocConfigPreflight implements Validator {
             }
         }
         return result;
+    }
+
+    private void validateSinkArtifactPath(IocProperties.Sink.Artifact artifact,
+                                          int artifactIndex,
+                                          Errors errors) {
+        if (!hasText(artifact.path())) {
+            return;
+        }
+        try {
+            if (Path.of(artifact.path()).getFileName() == null) {
+                reject(errors, "sink.artifacts[%d].path".formatted(artifactIndex), artifact.path(),
+                        "ioc.sink.artifacts[%d].path='%s' names a filesystem root; configure a CSV file path"
+                                .formatted(artifactIndex, artifact.path()));
+            }
+        } catch (InvalidPathException exception) {
+            reject(errors, "sink.artifacts[%d].path".formatted(artifactIndex), artifact.path(),
+                    "ioc.sink.artifacts[%d].path is not a valid filesystem path: %s"
+                            .formatted(artifactIndex, exception.getReason()));
+        }
     }
 
     private Set<String> validateSinkArtifactColumns(IocProperties.Sink.Artifact artifact,
@@ -158,8 +332,64 @@ final class IocConfigPreflight implements Validator {
                 }
             }
             validateIdentityKeyColumns(artifact, i, sinkArtifact, errors);
+            validateIdentityMatchKeys(artifact, i, sinkArtifact, errors);
+            validateIdentityDefinition(artifact, i, errors);
         }
         return identityNames;
+    }
+
+    private void validateIdentityDefinition(IocProperties.ArtifactIdentity.Artifact artifact,
+                                            int identityIndex,
+                                            Errors errors) {
+        if (hasText(artifact.recordKey())
+                || V020ArtifactIdentityCompatibility.appliesTo(artifact)) {
+            return;
+        }
+        reject(errors,
+                "artifactIdentity.artifacts[%d].recordKey".formatted(identityIndex),
+                artifact.recordKey(),
+                "ioc.artifact-identity.artifacts[%d].record-key is required; only the exact v0.2.0 built-in artifact shape is accepted without it during the rollback compatibility window"
+                        .formatted(identityIndex));
+    }
+
+    private void validateIdentityMatchKeys(IocProperties.ArtifactIdentity.Artifact artifact,
+                                           int identityIndex,
+                                           SinkArtifactRef sinkArtifact,
+                                           Errors errors) {
+        if (artifact.matchKeys() == null) {
+            return;
+        }
+        Set<String> names = new HashSet<>();
+        for (int matchIndex = 0; matchIndex < artifact.matchKeys().size(); matchIndex++) {
+            IocProperties.ArtifactIdentity.Artifact.MatchKey matchKey = artifact.matchKeys().get(matchIndex);
+            String path = "artifactIdentity.artifacts[%d].matchKeys[%d]".formatted(identityIndex, matchIndex);
+            String configKey = "ioc.artifact-identity.artifacts[%d].match-keys[%d]"
+                    .formatted(identityIndex, matchIndex);
+            if (matchKey == null) {
+                reject(errors, path, null, "%s is invalid; configure a match-key object".formatted(configKey));
+                continue;
+            }
+            rejectDuplicate(errors, names, matchKey.name(), path + ".name", configKey + ".name", "match key");
+            if (matchKey.keyColumns() == null || matchKey.keyColumns().isEmpty()) {
+                reject(errors, path + ".keyColumns", matchKey.keyColumns(),
+                        "%s.key-columns must contain at least one artifact column".formatted(configKey));
+                continue;
+            }
+            Set<String> columns = new HashSet<>();
+            for (int columnIndex = 0; columnIndex < matchKey.keyColumns().size(); columnIndex++) {
+                String column = matchKey.keyColumns().get(columnIndex);
+                String field = path + ".keyColumns[%d]".formatted(columnIndex);
+                String columnKey = configKey + ".key-columns[%d]".formatted(columnIndex);
+                if (!hasText(column)) {
+                    reject(errors, field, column, "%s is blank; reference an artifact column".formatted(columnKey));
+                } else if (!columns.add(column)) {
+                    reject(errors, field, column, "%s duplicates a column in the same match key".formatted(columnKey));
+                } else if (sinkArtifact != null && !sinkArtifact.columnNames().contains(column)) {
+                    reject(errors, field, column,
+                            "%s is unknown for the referenced artifact".formatted(columnKey));
+                }
+            }
+        }
     }
 
     private void validateIdentityKeyColumns(IocProperties.ArtifactIdentity.Artifact artifact,
@@ -243,6 +473,12 @@ final class IocConfigPreflight implements Validator {
             return;
         }
         String prefix = "sync.endpoints[%d].smb.".formatted(endpointIndex);
+        if (smb.encryption() != null && smb.encrypt() != null) {
+            reject(errors, prefix + "encryption", null,
+                    ("ioc.sync.endpoints[%d].smb.encryption and the compatibility alias "
+                            + "ioc.sync.endpoints[%d].smb.encrypt cannot be configured together; "
+                            + "keep only encryption").formatted(endpointIndex, endpointIndex));
+        }
         rejectIfNotPositive(errors, prefix + "connectTimeout", smb.connectTimeout(),
                 "ioc.sync.endpoints[%d].smb.connect-timeout".formatted(endpointIndex));
         rejectIfNotPositive(errors, prefix + "requestTimeout", smb.requestTimeout(),

@@ -8,9 +8,10 @@ import java.util.Objects;
 /**
  * Debounces durable activity while enforcing an upper bound on pending-work latency.
  *
- * <p>{@code pendingSince} is set only for the first activity newer than the checkpoint. A newer
+ * <p>{@code pendingSince} is set only for the first pending activity. A newer
  * activity moves the quiet deadline but not the max-cap deadline; observing the same activity
- * again therefore cannot postpone either deadline.
+ * again therefore cannot postpone either deadline. The caller establishes pending work from
+ * durable coverage: checkpoint/completion timestamps cannot discard an uncovered revision.
  */
 public final class QuietPeriodCadenceSource implements CadenceSource {
 
@@ -20,7 +21,6 @@ public final class QuietPeriodCadenceSource implements CadenceSource {
 
     private Instant pendingSince;
     private Instant observedActivity;
-    private Instant completedAt;
 
     /** Creates a quiet-period source; {@code maxCap} is mandatory to prevent starvation. */
     public QuietPeriodCadenceSource(Duration quietPeriod, Duration maxCap, Clock clock) {
@@ -31,8 +31,7 @@ public final class QuietPeriodCadenceSource implements CadenceSource {
 
     @Override
     public synchronized boolean isDue(Instant lastActivity, Instant lastCheckpoint) {
-        Instant checkpoint = IntervalCadenceSource.latest(lastCheckpoint, completedAt);
-        if (lastActivity == null || (checkpoint != null && !lastActivity.isAfter(checkpoint))) {
+        if (lastActivity == null) {
             clearPending();
             return false;
         }
@@ -50,7 +49,6 @@ public final class QuietPeriodCadenceSource implements CadenceSource {
 
     @Override
     public synchronized void completed() {
-        completedAt = clock.instant();
         clearPending();
     }
 

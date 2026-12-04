@@ -4,10 +4,9 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.iocextractor.diagnostics.Diagnostic;
-import com.iocextractor.diagnostics.DiagnosticSeverity;
+import com.iocextractor.platform.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
 import com.iocextractor.diagnostics.codes.PipelineDiagnosticCodes;
-import com.iocextractor.diagnostics.codes.SinkDiagnosticCodes;
 import com.iocextractor.diagnostics.render.TemplateDiagnosticRenderer;
 import com.iocextractor.observability.EventAction;
 import com.iocextractor.observability.EventOutcome;
@@ -37,6 +36,29 @@ class LoggingDiagnosticSinkTest {
     @AfterEach
     void detachAppenders() {
         logger.detachAndStopAllAppenders();
+    }
+
+    @Test
+    void generic_code_omits_ambient_category_and_restores_mdc() {
+        var appender = appender();
+        var code = new com.iocextractor.platform.diagnostics.DiagnosticCode() {
+            public String id() { return "consumer-condition"; }
+            public DiagnosticSeverity defaultSeverity() { return DiagnosticSeverity.WARN; }
+            public com.iocextractor.platform.diagnostics.DiagnosticImpact impact() {
+                return com.iocextractor.platform.diagnostics.DiagnosticImpact.RUN;
+            }
+        };
+        try (var scope = com.iocextractor.observability.MdcScope.open()
+                .put(LogField.IOC_DIAGNOSTIC_CATEGORY, "INGEST")) {
+            new LoggingDiagnosticSink(logger, new TemplateDiagnosticRenderer())
+                    .emit(Diagnostic.builder(code, CLOCK).build());
+            assertThat(org.slf4j.MDC.get(LogField.IOC_DIAGNOSTIC_CATEGORY.key())).isEqualTo("INGEST");
+        }
+        assertThat(appender.list).singleElement().satisfies(event -> {
+            assertThat(eventFields(event)).doesNotContainKey(LogField.IOC_DIAGNOSTIC_CATEGORY.key());
+            assertThat(event.getMDCPropertyMap()).doesNotContainKey(LogField.IOC_DIAGNOSTIC_CATEGORY.key());
+            assertThat(event.getFormattedMessage()).isEqualTo("consumer-condition");
+        });
     }
 
     @Test
@@ -77,8 +99,8 @@ class LoggingDiagnosticSinkTest {
     void redacts_raw_indicator_from_error_message_without_mutating_policy_context() {
         var appender = appender();
         String rawIndicator = "https://example.test/path?token=secret";
-        var diagnostic = Diagnostic.builder(SinkDiagnosticCodes.ROW_MAPPING_FAILED, CLOCK)
-                .with("sink", "masks")
+        var diagnostic = Diagnostic.builder(PipelineDiagnosticCodes.STAGE_FAILED, CLOCK)
+                .with("stage", "map")
                 .with("indicator", rawIndicator)
                 .with("reason", "invalid row for " + rawIndicator)
                 .build();
@@ -98,11 +120,11 @@ class LoggingDiagnosticSinkTest {
     @Test
     void keeps_raw_indicator_for_explicit_debug_diagnostic() {
         String rawIndicator = "example.test";
-        var diagnostic = Diagnostic.builder(SinkDiagnosticCodes.ROW_MAPPING_FAILED, CLOCK)
+        var diagnostic = Diagnostic.builder(PipelineDiagnosticCodes.STAGE_FAILED, CLOCK)
                 .severity(DiagnosticSeverity.DEBUG)
-                .with("sink", "masks")
+                .with("stage", "map")
                 .with("indicator", rawIndicator)
-                .with("reason", "traceable")
+                .with("reason", "traceable " + rawIndicator)
                 .build();
         var renderer = new TemplateDiagnosticRenderer(new RedactingDiagnosticContextFormatter());
 
@@ -113,9 +135,9 @@ class LoggingDiagnosticSinkTest {
     @MethodSource("allSeverities")
     void hides_query_and_credentials_at_every_severity(DiagnosticSeverity severity) {
         String rawIndicator = "http://user:secret@evil.example/path?token=abc#frag";
-        var diagnostic = Diagnostic.builder(SinkDiagnosticCodes.ROW_MAPPING_FAILED, CLOCK)
+        var diagnostic = Diagnostic.builder(PipelineDiagnosticCodes.STAGE_FAILED, CLOCK)
                 .severity(severity)
-                .with("sink", "masks")
+                .with("stage", "map")
                 .with("indicator", rawIndicator)
                 .with("reason", "rejected " + rawIndicator)
                 .build();

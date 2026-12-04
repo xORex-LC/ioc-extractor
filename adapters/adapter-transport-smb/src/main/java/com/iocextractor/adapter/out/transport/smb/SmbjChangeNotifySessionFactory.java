@@ -10,14 +10,13 @@ import com.hierynomus.mssmb2.SMB2ShareAccess;
 import com.hierynomus.mssmb2.SMBApiException;
 import com.hierynomus.mssmb2.messages.SMB2ChangeNotifyResponse;
 import com.hierynomus.smbj.SMBClient;
-import com.hierynomus.smbj.auth.AuthenticationContext;
 import com.hierynomus.smbj.connection.Connection;
 import com.hierynomus.smbj.share.Directory;
 import com.hierynomus.smbj.share.DiskShare;
+import com.hierynomus.smbj.share.Share;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -48,15 +47,10 @@ final class SmbjChangeNotifySessionFactory implements SmbChangeNotifySessionFact
         String normalizedPath = SmbFileTransport.normalizeRemotePath(remotePath);
         SMBClient client = new SMBClient(SmbjShareClientFactory.config(settings));
         try {
-            Connection connection = client.connect(settings.host());
-            char[] password = settings.password();
-            AuthenticationContext authentication;
-            try {
-                authentication = new AuthenticationContext(settings.username(), password, settings.domain());
-            } finally {
-                Arrays.fill(password, '\0');
-            }
-            DiskShare share = (DiskShare) connection.authenticate(authentication).connectShare(settings.share());
+            Connection connection = SmbjShareClientFactory.connect(client, settings);
+            Share connectedShare = SmbjShareClientFactory.authenticate(connection, settings)
+                    .connectShare(settings.share());
+            DiskShare share = SmbjShareClientFactory.requireDiskShare(connectedShare, settings);
             Directory directory = share.openDirectory(
                     toSmbPath(normalizedPath),
                     DIRECTORY_ACCESS,
@@ -66,8 +60,9 @@ final class SmbjChangeNotifySessionFactory implements SmbChangeNotifySessionFact
                     DIRECTORY_OPTIONS);
             return new SmbjChangeNotifySession(settings.name(), client, share, directory);
         } catch (RuntimeException | IOException failure) {
-            client.close();
-            throw SmbExceptionMapper.map(failure, "watch", settings.name());
+            var mapped = SmbExceptionMapper.map(failure, "watch", settings.name());
+            SmbjShareClientFactory.closeAfterFailure(client, mapped, settings.name());
+            throw mapped;
         }
     }
 
@@ -103,6 +98,14 @@ final class SmbjChangeNotifySessionFactory implements SmbChangeNotifySessionFact
 
         @Override
         public void close() {
+            try {
+                closeResources();
+            } catch (RuntimeException failure) {
+                throw SmbExceptionMapper.map(failure, "close watch", endpoint);
+            }
+        }
+
+        private void closeResources() {
             try {
                 directory.close();
             } catch (RuntimeException ignored) {
@@ -154,7 +157,11 @@ final class SmbjChangeNotifySessionFactory implements SmbChangeNotifySessionFact
 
         @Override
         public boolean cancel() {
-            return future.cancel(true);
+            try {
+                return future.cancel(true);
+            } catch (RuntimeException failure) {
+                throw SmbExceptionMapper.map(failure, "cancel watch", endpoint);
+            }
         }
     }
 }

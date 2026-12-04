@@ -34,6 +34,11 @@ class ConfigPreflightConfiguration {
         return new ConfigRegistryPreflight(props);
     }
 
+    @Bean
+    static ProcessingPlanBindings processingPlanBindings(ConfigRegistryPreflight preflight) {
+        return preflight.processingPlanBindings();
+    }
+
     // Converters below are anonymous classes on purpose: a lambda erases the
     // Converter's generic parameters and the binder cannot resolve its
     // source/target types at runtime. Do not rewrite them to lambdas.
@@ -149,11 +154,44 @@ class ConfigPreflightConfiguration {
 
     @Bean
     @ConfigurationPropertiesBinding
+    static Converter<String, SmbEncryptionMode> smbEncryptionModeConverter() {
+        return new Converter<String, SmbEncryptionMode>() {
+            @Override
+            public SmbEncryptionMode convert(String source) {
+                return SmbEncryptionMode.parse(source);
+            }
+        };
+    }
+
+    @Bean
+    @ConfigurationPropertiesBinding
     static Converter<String, RetentionActionType> retentionActionTypeConverter() {
         return new Converter<String, RetentionActionType>() {
             @Override
             public RetentionActionType convert(String source) {
                 return RetentionActionType.parse(source);
+            }
+        };
+    }
+
+    @Bean
+    @ConfigurationPropertiesBinding
+    static Converter<String, LifecycleValidityMode> lifecycleValidityModeConverter() {
+        return new Converter<String, LifecycleValidityMode>() {
+            @Override
+            public LifecycleValidityMode convert(String source) {
+                return LifecycleValidityMode.parse(source);
+            }
+        };
+    }
+
+    @Bean
+    @ConfigurationPropertiesBinding
+    static Converter<String, ExistingRecordsPolicy> existingRecordsPolicyConverter() {
+        return new Converter<String, ExistingRecordsPolicy>() {
+            @Override
+            public ExistingRecordsPolicy convert(String source) {
+                return ExistingRecordsPolicy.parse(source);
             }
         };
     }

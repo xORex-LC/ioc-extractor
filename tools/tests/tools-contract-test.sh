@@ -87,6 +87,12 @@ printf '%s\n' \
   "fingerprint=${CURRENT_FINGERPRINT}" \
   'finished_at=2026-01-01T00:00:00Z' \
   > "${CONTEXT_STATE}/last-verify.env"
+printf '%s\n' \
+  'result=passed' \
+  "commit=$(git -C "${REPO_ROOT}" rev-parse --verify HEAD)" \
+  "fingerprint=${CURRENT_FINGERPRINT}" \
+  'finished_at=2026-01-01T00:01:00Z' \
+  > "${CONTEXT_STATE}/last-pmd.env"
 CONTEXT_OUTPUT="$(NO_COLOR=1 DEV_STATE_ROOT="${CONTEXT_STATE}" \
   "${REPO_ROOT}/tools/dev/context.sh" --workspace "${LOG_WORKSPACE}")"
 grep -Eq '^project\.version=[^[:space:]]+$' <<< "${CONTEXT_OUTPUT}" \
@@ -97,6 +103,10 @@ grep -Fqx 'verify.result=passed' <<< "${CONTEXT_OUTPUT}" \
   || fail "developer context did not read verify evidence"
 grep -Fqx 'verify.fresh=true' <<< "${CONTEXT_OUTPUT}" \
   || fail "developer context did not recognize current verify evidence"
+grep -Fqx 'pmd.result=passed' <<< "${CONTEXT_OUTPUT}" \
+  || fail "developer context did not read PMD policy evidence"
+grep -Fqx 'pmd.fresh=true' <<< "${CONTEXT_OUTPUT}" \
+  || fail "developer context did not recognize current PMD policy evidence"
 [[ "${CONTEXT_OUTPUT}" != *$'\033'* ]] \
   || fail "developer context contains ANSI escapes"
 
@@ -119,6 +129,25 @@ if command -v sqlite3 >/dev/null 2>&1; then
     | grep -q contract_row || fail "read-only database helper did not expose tables"
 fi
 
+ARCHIVE_DIR="${WORKSPACE}/archive"
+ARCHIVE_HASH="$(printf 'lifecycle fixture' | sha256sum)"
+ARCHIVE_HASH="${ARCHIVE_HASH%% *}"
+[[ -z "$(dev_find_archived_document "${ARCHIVE_DIR}" initial.html "${ARCHIVE_HASH}")" ]] \
+  || fail 'archived fixture lookup requires a pre-created done directory'
+mkdir "${ARCHIVE_DIR}"
+touch "${ARCHIVE_DIR}/observed__${ARCHIVE_HASH}-claimed__pending__not-initial.html.sealed" \
+  "${ARCHIVE_DIR}/observed__wrong-hash-claimed__pending__initial.html.sealed"
+[[ -z "$(dev_find_archived_document "${ARCHIVE_DIR}" initial.html "${ARCHIVE_HASH}")" ]] \
+  || fail 'archived fixture lookup accepted another name or digest'
+SEALED_ARCHIVE="${ARCHIVE_DIR}/observed__${ARCHIVE_HASH}-claimed__pending__initial.html.sealed"
+touch "${SEALED_ARCHIVE}"
+[[ "$(dev_find_archived_document "${ARCHIVE_DIR}" initial.html "${ARCHIVE_HASH}")" == "${SEALED_ARCHIVE}" ]] \
+  || fail 'archived fixture lookup missed the sealed delivery'
+LEGACY_ARCHIVE="${ARCHIVE_DIR}/observed__${ARCHIVE_HASH}-reappearance.html"
+touch "${LEGACY_ARCHIVE}"
+[[ "$(dev_find_archived_document "${ARCHIVE_DIR}" reappearance.html "${ARCHIVE_HASH}")" == "${LEGACY_ARCHIVE}" ]] \
+  || fail 'archived fixture lookup missed the pre-seal delivery'
+
 for script in \
     tools/dev/common.sh \
     tools/dev/context.sh \
@@ -127,15 +156,20 @@ for script in \
     tools/dev/doctor.sh \
     tools/dev/fixture.sh \
     tools/dev/logs.sh \
+    tools/dev/dataframe-import-load.sh \
+    tools/dev/lifecycle-smoke.sh \
     tools/dev/release-notes-context.sh \
     tools/dev/database.sh \
     tools/dev/runtime.sh \
     tools/dev/smoke.sh \
     tools/dev/submit.sh \
     tools/ci/build.sh \
+    tools/ci/codecov.sh \
     tools/ci/dependency-security.sh \
     tools/ci/docs.sh \
     tools/ci/packaging.sh \
+    tools/ci/pmd.sh \
+    tools/ci/test-pilots.sh \
     tools/tests/tools-contract-test.sh; do
   bash -n "${REPO_ROOT}/${script}"
 done
@@ -143,11 +177,33 @@ done
 "${REPO_ROOT}/tools/dev/doctor.sh" core >/dev/null
 "${REPO_ROOT}/tools/dev/bootstrap.sh" --help >/dev/null
 "${REPO_ROOT}/tools/dev/runtime.sh" --help >/dev/null
+if UNSAFE_JVM_OUTPUT="$("${REPO_ROOT}/tools/dev/runtime.sh" \
+    --jvm-arg -jar status 2>&1)"; then
+  fail "runtime accepted an unsafe JVM argument"
+fi
+grep -Fq 'unsupported --jvm-arg' <<< "${UNSAFE_JVM_OUTPUT}" \
+  || fail "runtime did not reject an unsafe JVM argument at validation"
+if INDEXED_PROPERTY_OUTPUT="$("${REPO_ROOT}/tools/dev/runtime.sh" \
+    --workspace "${WORKSPACE}/indexed-runtime" \
+    --set 'ioc.example[0].name=value' status 2>&1)"; then
+  fail "stopped runtime unexpectedly reported success for indexed-property validation"
+fi
+grep -Fq 'STOPPED' <<< "${INDEXED_PROPERTY_OUTPUT}" \
+  || fail "runtime rejected a safe indexed JVM property"
 "${REPO_ROOT}/tools/dev/smoke.sh" --help >/dev/null
+"${REPO_ROOT}/tools/dev/lifecycle-smoke.sh" --help >/dev/null
+"${REPO_ROOT}/tools/dev/dataframe-import-load.sh" --help >/dev/null
 "${REPO_ROOT}/tools/dev/submit.sh" --help >/dev/null
 "${REPO_ROOT}/tools/dev/database.sh" --help >/dev/null
 "${REPO_ROOT}/tools/dev/release-notes-context.sh" --help >/dev/null
 "${REPO_ROOT}/tools/ci/dependency-security.sh" --help >/dev/null
+"${REPO_ROOT}/tools/ci/codecov.sh" --help >/dev/null
+"${REPO_ROOT}/tools/ci/pmd.sh" --help >/dev/null
+"${REPO_ROOT}/tools/ci/test-pilots.sh" --help >/dev/null
+if "${REPO_ROOT}/tools/ci/test-pilots.sh" stability \
+    --seed invalid --repeat 1 >/dev/null 2>&1; then
+  fail "stability pilot accepted a non-numeric seed"
+fi
 RELEASE_CONTEXT="$("${REPO_ROOT}/tools/dev/release-notes-context.sh" \
   --previous-tag v0.1.0 --target HEAD)"
 grep -Fq '# Release notes context' <<< "${RELEASE_CONTEXT}" \
@@ -175,18 +231,68 @@ if env -u NVD_API_KEY DEPENDENCY_CHECK_DATA="${WORKSPACE}/odc-update" \
     "${REPO_ROOT}/tools/ci/dependency-security.sh" update >/dev/null 2>&1; then
   fail "security update accepted a missing NVD_API_KEY"
 fi
-make --no-print-directory -s -C "${REPO_ROOT}" help \
-  | grep -q 'test-one' || fail "Make help lost the targeted-test command"
-make --no-print-directory -s -C "${REPO_ROOT}" help \
-  | grep -q 'context' || fail "Make help lost the cold-start context command"
-make --no-print-directory -s -C "${REPO_ROOT}" help \
-  | grep -q 'release-notes-context' || fail "Make help lost the release-notes context command"
+MAKE_HELP_OUTPUT="$(make --no-print-directory -s -C "${REPO_ROOT}" help)"
+grep -q 'test-one' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the targeted-test command"
+grep -q 'context' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the cold-start context command"
+grep -q 'release-notes-context' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the release-notes context command"
+grep -q 'lifecycle-load' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the lifecycle load command"
+grep -q 'dataframe-import-smoke' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the managed import smoke command"
+grep -q 'mutation-pilot' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the mutation pilot command"
+grep -q 'stability-pilot' <<< "${MAKE_HELP_OUTPUT}" \
+  || fail "Make help lost the stability pilot command"
 if grep -REq '^[[:space:]]*(run:[[:space:]]*)?make([[:space:]]|$)' \
     "${REPO_ROOT}/.github/workflows"; then
   fail "GitHub workflow depends on the developer-facing Make facade"
 fi
 grep -Fq 'run: tools/ci/build.sh' "${REPO_ROOT}/.github/workflows/ci.yml" \
   || fail "GitHub CI build does not call the canonical leaf script"
+grep -Fq 'run: tools/ci/codecov.sh verify-input' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "GitHub CI does not revalidate the project-owned Codecov input"
+grep -Fq 'run: tools/ci/codecov.sh require-report' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "GitHub CI does not validate the downloaded Codecov input"
+[[ "$(grep -Fc 'continue-on-error: true' "${REPO_ROOT}/.github/workflows/ci.yml")" -eq 1 ]] \
+  || fail "Codecov upload is not explicitly best-effort"
+grep -Fq 'files: build-support/coverage-report/target/site/jacoco-aggregate/jacoco.xml' \
+  "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "Codecov upload does not name the authoritative aggregate XML"
+grep -Fq 'disable_search: true' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "Codecov upload may discover unintended reports"
+grep -Fq 'disable_telem: true' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "Codecov uploader telemetry is not explicitly disabled"
+grep -Fq 'plugins: noop' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "Codecov upload may run unintended report plugins"
+grep -Fq 'use_oidc: true' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "Codecov upload is not authenticated with GitHub OIDC"
+[[ "$(grep -Fc 'id-token: write' "${REPO_ROOT}/.github/workflows/ci.yml")" -eq 1 ]] \
+  || fail "Codecov reporting job cannot request its scoped OIDC token"
+grep -Fq 'version: v11.3.1' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "Codecov CLI version is not pinned"
+[[ "$(grep -Fc 'informational: true' "${REPO_ROOT}/codecov.yml")" -eq 3 ]] \
+  || fail "Codecov project/patch statuses are not all informational"
+grep -Fq 'target: 75%' "${REPO_ROOT}/codecov.yml" \
+  || fail "Codecov absolute project floor is missing"
+grep -Fq 'target: auto' "${REPO_ROOT}/codecov.yml" \
+  || fail "Codecov base-relative project ratchet is missing"
+grep -Fq 'threshold: 0.1%' "${REPO_ROOT}/codecov.yml" \
+  || fail "Codecov base-relative tolerance is not 0.1%"
+grep -Fq 'target: 90%' "${REPO_ROOT}/codecov.yml" \
+  || fail "Codecov changed-lines target is missing"
+grep -Fq 'comment: false' "${REPO_ROOT}/codecov.yml" \
+  || fail "Codecov PR comments are not explicitly disabled"
+grep -Fq 'run: tools/ci/pmd.sh policy' "${REPO_ROOT}/.github/workflows/ci.yml" \
+  || fail "GitHub CI PMD job does not call the canonical leaf script"
+grep -Fq 'run: tools/ci/test-pilots.sh mutation' \
+  "${REPO_ROOT}/.github/workflows/test-pilots.yml" \
+  || fail "Test Diagnostics workflow does not call the mutation pilot leaf script"
+grep -Fq 'run: tools/ci/test-pilots.sh stability --seed 42 --repeat 3' \
+  "${REPO_ROOT}/.github/workflows/test-pilots.yml" \
+  || fail "Test Diagnostics workflow does not call the stability pilot leaf script"
 grep -Fq 'tools/ci/dependency-security.sh update' \
   "${REPO_ROOT}/.github/workflows/dependency-security.yml" \
   || fail "Dependency Security workflow does not update the NVD database explicitly"
@@ -200,6 +306,71 @@ if grep -Fq 'deployment: false' \
     "${REPO_ROOT}/.github/workflows/dependency-security.yml"; then
   fail "Dependency Security workflow uses unsupported environment.deployment"
 fi
+
+python3 - "${REPO_ROOT}/.github/workflows/dependency-security.yml" <<'PY'
+import datetime, json, os, pathlib, re, subprocess, sys, tempfile, textwrap
+
+workflow = pathlib.Path(sys.argv[1]).read_text()
+step = workflow.split('      - name: Select security scan targets and day\n', 1)[1]
+match = re.search(r'        run: \|\n((?:          [^\n]*\n)+)', step)
+assert match, 'security cadence script is missing'
+script = textwrap.dedent(match.group(1))
+assert 'ref: ${{ matrix.ref }}' in workflow, 'scan must check out its selected ref'
+assert 'dependency-check-report-${{ matrix.ref }}-' in workflow, 'scan reports must have separate names'
+assert 'dependency-check-${{ runner.os }}-${{ matrix.ref }}-' in workflow, 'scan caches must have separate keys'
+
+with tempfile.TemporaryDirectory(prefix='ioc-security-cadence-') as directory:
+    root = pathlib.Path(directory)
+    date = root / 'date'
+    date.write_text('#!/bin/sh\nprintf "%s\\n" "$FIXTURE_EPOCH"\n')
+    date.chmod(0o700)
+    output = root / 'output'
+    env = {**os.environ, 'PATH': str(root) + ':' + os.environ['PATH'],
+           'GITHUB_OUTPUT': str(output), 'EVENT_NAME': 'schedule',
+           'SELECTED_REF': 'main', 'SELECTED_REF_TYPE': 'branch'}
+
+    def invoke():
+        output.write_text('')
+        result = subprocess.run(['bash', '-euo', 'pipefail', '-c', script], env=env,
+                                capture_output=True, text=True, timeout=5)
+        values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+        return result.returncode, values
+
+    # Independent dates include month/year boundaries and leap day.
+    for day, expected in [('2026-11-20', 'false'), ('2026-11-21', 'true'),
+                          ('2026-11-30', 'false'), ('2026-12-01', 'true'),
+                          ('2026-12-31', 'true'), ('2027-01-01', 'false'),
+                          ('2028-02-28', 'true'), ('2028-02-29', 'false'),
+                          ('2028-03-01', 'true')]:
+        instant = datetime.datetime.fromisoformat(day).replace(tzinfo=datetime.timezone.utc)
+        env['FIXTURE_EPOCH'] = str(int(instant.timestamp()))
+        status, values = invoke()
+        assert status == 0 and values['scan'] == expected, (day, status, values)
+        assert json.loads(values['refs']) == ['main', 'release-0.3.0'], values
+
+    env['EVENT_NAME'] = 'workflow_dispatch'
+    for branch in ['main', 'release-0.3.0', 'release-0.4.0']:
+        env['SELECTED_REF'] = branch
+        status, values = invoke()
+        assert status == 0 and values['scan'] == 'true', (branch, status, values)
+        assert json.loads(values['refs']) == [branch], values
+    env['SELECTED_REF'] = 'feature/untrusted'
+    assert invoke()[0] != 0, 'candidate scan admitted an unrelated branch'
+    env['SELECTED_REF'] = 'release-0.3.0'
+    env['SELECTED_REF_TYPE'] = 'tag'
+    assert invoke()[0] != 0, 'candidate scan admitted a tag'
+PY
+
+LIBRARY_WORKFLOW="${REPO_ROOT}/.github/workflows/library-publication.yml"
+grep -Fq "always() && inputs.operation == 'publish' &&" "${LIBRARY_WORKFLOW}" \
+  || fail "library recovery can skip repository qualification after its build job is skipped"
+grep -Fq "needs.admission.result == 'success' && needs.publish.result == 'success'" \
+  "${LIBRARY_WORKFLOW}" \
+  || fail "library qualification does not require successful admission and publication"
+grep -Fq 'path: library-consumer-evidence/' "${LIBRARY_WORKFLOW}" \
+  || fail "library consumer logs are not retained from an upload-visible path"
+[[ "$(grep -Fc 'if-no-files-found: error' "${LIBRARY_WORKFLOW}")" -eq 4 ]] \
+  || fail "library publication evidence can silently omit an expected artifact"
 
 RELEASE_WORKFLOW="${REPO_ROOT}/.github/workflows/release.yml"
 # shellcheck disable=SC2016 # GitHub expression must remain literal.
@@ -264,5 +435,6 @@ UNPINNED_ACTIONS="$(
 )"
 [[ -z "${UNPINNED_ACTIONS}" ]] \
   || fail "GitHub Actions must use a local path or full commit SHA: ${UNPINNED_ACTIONS}"
+
 
 printf '[tools-contract] PASS\n'

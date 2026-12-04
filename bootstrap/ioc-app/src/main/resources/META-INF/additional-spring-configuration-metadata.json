@@ -1,4 +1,16 @@
 {
+  "properties": [
+    {
+      "name": "ioc.sync.endpoints[].smb.encrypt",
+      "type": "java.lang.Boolean",
+      "description": "Temporary rollback compatibility alias: true maps to required and false maps to disabled.",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "ioc.sync.endpoints[].smb.encryption",
+        "reason": "Use the closed encryption policy after the previous rollback release is retired."
+      }
+    }
+  ],
   "hints": [
     {
       "name": "ioc.engine",
@@ -64,6 +76,29 @@
       ]
     },
     {
+      "name": "ioc.sink.csv.record-separator",
+      "values": [
+        { "value": "lf", "description": "Write LF after each CSV record." },
+        { "value": "crlf", "description": "Write CRLF after each CSV record (compatible default)." }
+      ]
+    },
+    {
+      "name": "ioc.sink.csv.header-quoting",
+      "values": [
+        { "value": "all", "description": "Quote every header field." },
+        { "value": "minimal", "description": "Quote header fields only when needed." },
+        { "value": "none", "description": "Reject header fields that require quoting." }
+      ]
+    },
+    {
+      "name": "ioc.sink.csv.value-quoting",
+      "values": [
+        { "value": "all", "description": "Quote every non-null value; keep the null marker unquoted." },
+        { "value": "minimal", "description": "Quote values only when needed, including text equal to the null marker." },
+        { "value": "none", "description": "Reject values that cannot be represented without quoting or escaping." }
+      ]
+    },
+    {
       "name": "ioc.sink.csv.charset",
       "providers": [
         { "name": "handle-as", "parameters": { "target": "java.nio.charset.Charset" } }
@@ -83,6 +118,90 @@
     {
       "name": "ioc.ingestion.ledger.type",
       "values": [ { "value": "file" }, { "value": "jdbc" } ]
+    },
+    {
+      "name": "ioc.lifecycle.validity.mode",
+      "values": [
+        { "value": "disabled", "description": "Preserve compatibility until explicit activation." },
+        { "value": "fixed", "description": "Apply the configured fixed validity duration." }
+      ]
+    },
+    {
+      "name": "ioc.lifecycle.validity.existing-records",
+      "values": [
+        { "value": "reject", "description": "Refuse activation while legacy canonical rows exist." },
+        { "value": "expire", "description": "Archive and remove all legacy canonical rows during activation." }
+      ]
+    },
+    {
+      "name": "ioc.sync.endpoints[].smb.encryption",
+      "values": [
+        { "value": "required", "description": "Allow only SMB3 and fail connection establishment unless session encryption is effective." },
+        { "value": "preferred", "description": "Request SMB3 encryption but allow an unencrypted SMB2/3 fallback." },
+        { "value": "disabled", "description": "Do not request client-preferred SMB session encryption." }
+      ]
+    },
+    {
+      "name": "ioc.sync.endpoints[].smb.encrypt",
+      "values": [
+        { "value": true, "description": "Resolve to required during the compatibility window." },
+        { "value": false, "description": "Resolve to disabled during the compatibility window." }
+      ]
+    },
+    {
+      "name": "ioc.dataframe-import.sources[].transport",
+      "values": [ { "value": "local" }, { "value": "smb" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.authority-profiles[].maximum-merge-policy",
+      "values": [
+        { "value": "keep-existing" }, { "value": "fill-missing" },
+        { "value": "replace-non-null" }, { "value": "authoritative" },
+        { "value": "reject-conflict" }
+      ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].mode",
+      "values": [ { "value": "as-is" }, { "value": "processed" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].routing",
+      "values": [ { "value": "target-only" }, { "value": "related-artifacts" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].row-failure-policy",
+      "values": [ { "value": "accept-valid" }, { "value": "reject-delivery" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].duplicate-policy",
+      "values": [
+        { "value": "coalesce" }, { "value": "keep-first" },
+        { "value": "last-nonempty" }
+      ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].formula-policy",
+      "values": [ { "value": "reject" }, { "value": "machine-only-preserve" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].dialect.record-separator",
+      "values": [ { "value": "crlf-or-lf" }, { "value": "lf" }, { "value": "crlf" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].artifacts[].role",
+      "values": [ { "value": "primary" }, { "value": "related" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.contracts[].requested-slot.existing-record-policy",
+      "values": [ { "value": "preserve-existing" }, { "value": "reject-mismatch" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.runtime.retention.successful.action",
+      "values": [ { "value": "delete" }, { "value": "archive" } ]
+    },
+    {
+      "name": "ioc.dataframe-import.runtime.retention.unsuccessful.action",
+      "values": [ { "value": "delete" }, { "value": "archive" } ]
     }
   ]
 }

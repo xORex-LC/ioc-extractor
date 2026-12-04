@@ -43,7 +43,7 @@ public final class RemoteChangeFetchListener {
     @EventListener
     public void onRemoteChangeBatchDetected(RemoteChangeBatchDetected event) {
         Objects.requireNonNull(event, "event");
-        List<RemoteObject> claimed = inFlight.claim(event.objects());
+        List<RemoteObject> claimed = inFlight.claim(event.sourceId(), event.objects());
         if (claimed.isEmpty()) {
             return;
         }
@@ -53,17 +53,17 @@ public final class RemoteChangeFetchListener {
                 try (var ignored = mdc(event)) {
                     fetch(event, claimed);
                 } finally {
-                    inFlight.release(claimed);
+                    inFlight.release(event.sourceId(), claimed);
                 }
             });
         } catch (RuntimeException failure) {
-            inFlight.release(claimed);
+            inFlight.release(event.sourceId(), claimed);
             healthState.recordFetchFailure(event.sourceId(), event.endpoint(), failure);
             observer.dispatchFailed(event, HANDLER, failure);
             return;
         }
         if (!admission.accepted()) {
-            inFlight.release(claimed);
+            inFlight.release(event.sourceId(), claimed);
             IllegalStateException failure = new IllegalStateException(
                     "remote fetch work rejected for endpoint " + event.endpoint());
             observer.dispatchFailed(event, HANDLER, failure);
@@ -78,13 +78,13 @@ public final class RemoteChangeFetchListener {
             healthState.recordFetch(event.sourceId(), event.endpoint(), result);
         } catch (RuntimeException failure) {
             healthState.recordFetchFailure(event.sourceId(), event.endpoint(), failure);
-            observer.dispatchFailed(event, HANDLER, failure);
+            ControlEventObservations.dispatchFailed(observer, event, HANDLER, failure);
             throw failure;
         }
     }
 
     private MdcScope mdc(RemoteChangeBatchDetected event) {
-        return MdcScope.open()
+        return MdcScope.open(scope -> scope
                 .put(LogField.IOC_RUN_ID, event.metadata().correlationId())
                 .put(LogField.IOC_EVENT_ID, event.metadata().eventId())
                 .put(LogField.IOC_EVENT_TYPE, event.metadata().eventType())
@@ -92,6 +92,6 @@ public final class RemoteChangeFetchListener {
                 .put(LogField.IOC_EVENT_CAUSATION_ID, event.metadata().causationId())
                 .put(LogField.IOC_EVENT_HANDLER, HANDLER)
                 .put(LogField.IOC_SOURCE_ID, event.sourceId())
-                .put(LogField.IOC_SYNC_ENDPOINT, event.endpoint());
+                .put(LogField.IOC_SYNC_ENDPOINT, event.endpoint()));
     }
 }

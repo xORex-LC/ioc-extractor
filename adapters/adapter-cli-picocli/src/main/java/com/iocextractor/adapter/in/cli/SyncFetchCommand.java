@@ -5,6 +5,7 @@ import com.iocextractor.application.port.in.sync.RemoteFetchResult;
 import com.iocextractor.application.port.in.sync.RemoteFetchUseCase;
 import com.iocextractor.application.port.in.sync.ValidateSyncSelectionUseCase;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -46,6 +47,7 @@ public final class SyncFetchCommand implements Callable<Integer> {
      * @param validator configuration-backed selection preflight
      * @param useCase lazily resolved remote fetch primary port
      */
+    @Autowired
     public SyncFetchCommand(ValidateSyncSelectionUseCase validator,
                             ObjectProvider<RemoteFetchUseCase> useCase) {
         this.validator = validator;
@@ -96,5 +98,8 @@ public final class SyncFetchCommand implements Callable<Integer> {
     void render(RemoteFetchResult result) {
         spec.commandLine().getOut().printf("Fetch%s: fetched=%d skipped=%d failed=%d%n",
                 dryRun ? " dry-run" : "", result.fetched(), result.skipped(), result.failed());
+        if (result.deferred() > 0) {
+            spec.commandLine().getOut().printf("Fetch deferred pending parser or staging capacity: %d%n", result.deferred());
+        }
     }
 }

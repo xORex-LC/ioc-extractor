@@ -6,13 +6,12 @@ usage() {
 Usage:
   prepare-release-artifacts.sh --tag TAG --project-version VERSION --validate-only
   prepare-release-artifacts.sh --tag TAG --project-version VERSION \
-    --commit SHA --jar FILE --output-dir DIR
+    --commit SHA --jar FILE --worker FILE --output-dir DIR
+  prepare-release-artifacts.sh --development [--dirty] [--source-sha256 SHA256] --project-version VERSION \
+    --commit SHA --jar FILE --worker FILE --output-dir DIR
 
-Validates the release identity contract. In preparation mode it also verifies
-the packaged build metadata and lightweight version command, then creates:
-
-  ioc-extractor-VERSION.jar
-  ioc-extractor-VERSION.jar.sha256
+Verifies the packaged identity and runs a bounded parser smoke check.
+Writes ioc-extractor-VERSION.tar.gz and its SHA-256 sidecar.
 
 Metadata for GitHub Actions is written as key=value lines to stdout. Progress
 and validation diagnostics are written to stderr.
@@ -30,20 +29,6 @@ require_value() {
   [[ -n "${value}" ]] || die "${option} requires a value"
 }
 
-property_value() {
-  local property_file=$1
-  local property_name=$2
-  local values
-  local count
-
-  values=$(sed -n "s/^${property_name}=//p" "${property_file}" \
-    | sed 's/\\:/:/g' \
-    | tr -d '\r')
-  count=$(printf '%s\n' "${values}" | sed '/^$/d' | wc -l)
-  [[ "${count}" -eq 1 ]] || die "${property_name} must occur exactly once in build-info.properties"
-  printf '%s' "${values}"
-}
-
 validate_release_identity() {
   local expected_version
 
@@ -57,10 +42,18 @@ validate_release_identity() {
     || die "tag ${release_tag} does not match Maven version ${project_version}"
 }
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=packaging/release-bundle.sh
+. "${script_dir}/release-bundle.sh"
+
 release_tag=''
 project_version=''
 commit=''
 jar_file=''
+worker_file=''
+development=false
+dirty=false
+source_sha256=''
 output_dir=''
 validate_only=false
 
@@ -86,6 +79,18 @@ while [[ $# -gt 0 ]]; do
       jar_file=$2
       shift 2
       ;;
+    --worker)
+      require_value "$1" "${2-}"
+      worker_file=$2
+      shift 2
+      ;;
+    --development) development=true; shift ;;
+    --dirty) dirty=true; shift ;;
+    --source-sha256)
+      require_value "$1" "${2-}"
+      source_sha256=$2
+      shift 2
+      ;;
     --output-dir)
       require_value "$1" "${2-}"
       output_dir=$2
@@ -105,41 +110,46 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -n "${release_tag}" ]] || die '--tag is required'
-[[ -n "${project_version}" ]] || die '--project-version is required'
-validate_release_identity
+if [[ "${development}" == true ]]; then
+  [[ -z "${release_tag}" && "${validate_only}" == false ]] || die 'development mode requires an untagged build'
+  [[ "${project_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*|-SNAPSHOT)?$ ]] || die 'invalid development version'
+  [[ -z "${source_sha256}" || "${source_sha256}" =~ ^[0-9a-f]{64}$ ]] || die 'invalid source snapshot SHA-256'
+else
+  [[ "${dirty}" == false ]] || die '--dirty requires --development'
+  [[ -z "${source_sha256}" ]] || die '--source-sha256 requires --development'
+  validate_release_identity
+fi
 
 if [[ "${validate_only}" == true ]]; then
-  [[ -z "${commit}${jar_file}${output_dir}" ]] \
-    || die '--validate-only cannot be combined with --commit, --jar, or --output-dir'
+  [[ -z "${commit}${jar_file}${worker_file}${output_dir}" ]] \
+    || die '--validate-only cannot be combined with artifact options'
   printf 'Validated release identity %s -> %s\n' "${release_tag}" "${project_version}" >&2
   exit 0
 fi
 
-[[ "${commit}" =~ ^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$ ]] \
+[[ "${commit}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] \
   || die '--commit must be a full 40- or 64-character hexadecimal Git object ID'
 [[ -n "${jar_file}" ]] || die '--jar is required unless --validate-only is used'
 [[ -f "${jar_file}" && ! -L "${jar_file}" ]] \
   || die "jar must be a regular non-symlink file: ${jar_file}"
+[[ -f "${worker_file}" && ! -L "${worker_file}" ]] \
+  || die "--worker must name a regular non-symlink file: ${worker_file}"
 [[ -n "${output_dir}" ]] || die '--output-dir is required unless --validate-only is used'
 
 command -v sha256sum >/dev/null 2>&1 || die 'sha256sum is required'
 
-if [[ -n "${JAVA_HOME:-}" && -x "${JAVA_HOME}/bin/java" && -x "${JAVA_HOME}/bin/jar" ]]; then
+if [[ -n "${JAVA_HOME:-}" && -x "${JAVA_HOME}/bin/java" ]]; then
   java_bin="${JAVA_HOME}/bin/java"
-  jar_bin="${JAVA_HOME}/bin/jar"
 else
   java_bin=$(command -v java || true)
-  jar_bin=$(command -v jar || true)
   [[ -n "${java_bin}" ]] || die 'Java runtime is required'
-  [[ -n "${jar_bin}" ]] || die 'JDK jar tool is required (set JAVA_HOME or add it to PATH)'
 fi
 
 jar_file=$(realpath "${jar_file}")
 mkdir -p "${output_dir}"
 output_dir=$(realpath "${output_dir}")
 
-asset_name="ioc-extractor-${project_version}.jar"
+asset_name="ioc-extractor-${project_version}.tar.gz"
 checksum_name="${asset_name}.sha256"
 asset_path="${output_dir}/${asset_name}"
 checksum_path="${output_dir}/${checksum_name}"
@@ -149,45 +159,64 @@ checksum_path="${output_dir}/${checksum_name}"
 [[ ! -e "${checksum_path}" && ! -L "${checksum_path}" ]] \
   || die "refusing to overwrite existing checksum: ${checksum_path}"
 
-metadata_dir=$(mktemp -d "${TMPDIR:-/tmp}/ioc-release-build-info.XXXXXX")
+metadata_dir=$(mktemp -d "${output_dir}/.ioc-bundle.XXXXXX")
 cleanup() {
-  if [[ "${metadata_dir}" == "${TMPDIR:-/tmp}"/ioc-release-build-info.* && -d "${metadata_dir}" ]]; then
-    rm -rf -- "${metadata_dir}"
-  fi
+  rm -rf -- "${metadata_dir}"
 }
 trap cleanup EXIT
 
-(
-  cd "${metadata_dir}"
-  "${jar_bin}" --extract --file "${jar_file}" META-INF/build-info.properties
-)
-build_info="${metadata_dir}/META-INF/build-info.properties"
-[[ -f "${build_info}" ]] || die 'META-INF/build-info.properties is missing from the bootable jar'
+pair="${metadata_dir}/pair"
+mkdir "${pair}"
+install -m 0644 -- "${jar_file}" "${pair}/ioc-app.jar"
+install -m 0644 -- "${worker_file}" "${pair}/ioc-parser-worker.jar"
+receipt=$(cd "${pair}" && timeout --kill-after=5s 45s "${java_bin}" -jar ioc-app.jar --ioc.check-parser) \
+  || die 'staged parser pair failed its smoke check'
+printf '%s\n' "${receipt}" > "${metadata_dir}/receipt"
+embedded_version=$(ioc_manifest_value "${metadata_dir}/receipt" build.version)
+embedded_commit=$(ioc_manifest_value "${metadata_dir}/receipt" build.commit)
+embedded_time=$(ioc_manifest_value "${metadata_dir}/receipt" build.time)
+protocol=$(ioc_manifest_value "${metadata_dir}/receipt" parser.protocol)
+[[ "${embedded_version}" == "${project_version}" && "${embedded_commit}" == "${commit}" ]] \
+  || die 'staged parser pair does not match the requested version and source commit'
 
-embedded_version=$(property_value "${build_info}" 'build\.version')
-embedded_commit=$(property_value "${build_info}" 'build\.commit')
-embedded_time=$(property_value "${build_info}" 'build\.time')
-
-[[ "${embedded_version}" == "${project_version}" ]] \
-  || die "embedded version ${embedded_version} does not match ${project_version}"
-[[ "${embedded_commit}" == "${commit}" ]] \
-  || die "embedded commit ${embedded_commit} does not match ${commit}"
-[[ "${embedded_time}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$ ]] \
-  || die "embedded build time is not a UTC instant: ${embedded_time}"
-
-version_output=$("${java_bin}" -jar "${jar_file}" --version 2>&1)
+version_output=$(cd "${pair}" && timeout --kill-after=5s 15s "${java_bin}" -jar ioc-app.jar --version 2>&1)
 expected_output=$(printf 'ioc-extractor %s\ncommit: %s\nbuilt: %s' \
   "${project_version}" "${commit:0:12}" "${embedded_time}")
 [[ "${version_output}" == "${expected_output}" ]] \
-  || die "lightweight --version output does not match embedded build identity"
+  || die 'lightweight --version output does not match embedded build identity'
 
-install -m 0644 "${jar_file}" "${asset_path}"
-asset_sha256=$(sha256sum "${asset_path}" | awk '{print $1}')
-printf '%s  %s\n' "${asset_sha256}" "${asset_name}" > "${checksum_path}"
-(
-  cd "${output_dir}"
-  sha256sum --check --strict "${checksum_name}" >/dev/null
-)
+bundle_format=1
+members=(manifest.properties ioc-app.jar ioc-parser-worker.jar)
+if [[ "${development}" == false ]]; then
+  # Shipping notices are derived from the exact executable pair staged above.
+  python3 -B "${script_dir}/../tools/ci/release-licenses.py" \
+    --jar "${pair}/ioc-app.jar" --worker "${pair}/ioc-parser-worker.jar" --output "${pair}" >&2
+  bundle_format=2
+  members+=(THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip)
+fi
+
+printf '%s\n' "bundle.format=${bundle_format}" "bundle.name=${asset_name}" "build.version=${embedded_version}" \
+  "build.commit=${embedded_commit}" "build.time=${embedded_time}" "build.dirty=${dirty}" "parser.protocol=${protocol}" \
+  "ioc-app.jar.sha256=$(ioc_sha256 "${pair}/ioc-app.jar")" \
+  "ioc-parser-worker.jar.sha256=$(ioc_sha256 "${pair}/ioc-parser-worker.jar")" > "${pair}/manifest.properties"
+if [[ -n "${source_sha256}" ]]; then
+  printf 'build.source.sha256=%s\n' "${source_sha256}" >> "${pair}/manifest.properties"
+fi
+if [[ "${bundle_format}" == 2 ]]; then
+  for file in THIRD-PARTY-RELEASE.txt THIRD-PARTY-LICENSES.zip; do
+    printf '%s.sha256=%s\n' "${file}" "$(ioc_sha256 "${pair}/${file}")" >> "${pair}/manifest.properties"
+  done
+fi
+ioc_verify_bundle_files "${pair}" || die 'invalid executable manifest'
+tar -czf "${metadata_dir}/${asset_name}" -C "${pair}" "${members[@]}"
+asset_sha256=$(ioc_sha256 "${metadata_dir}/${asset_name}")
+printf '%s  %s\n' "${asset_sha256}" "${asset_name}" > "${metadata_dir}/${checksum_name}"
+# Hard links publish complete files without overwriting an existing asset.
+ln -- "${metadata_dir}/${asset_name}" "${asset_path}"
+if ! ln -- "${metadata_dir}/${checksum_name}" "${checksum_path}"; then
+  rm -- "${asset_path}"
+  die 'could not publish the checksum sidecar'
+fi
 
 if [[ "${project_version}" == *-rc.* ]]; then
   prerelease=true

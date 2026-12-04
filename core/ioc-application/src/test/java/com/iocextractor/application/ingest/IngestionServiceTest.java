@@ -1,5 +1,7 @@
 package com.iocextractor.application.ingest;
 
+import com.iocextractor.application.artifact.CanonicalArtifactsChanged;
+
 import com.iocextractor.application.port.in.ingest.IngestSourceCommand;
 import com.iocextractor.application.port.in.ingest.IngestionRejectionResult;
 import com.iocextractor.application.port.in.ingest.IngestSourceResult;
@@ -18,20 +20,26 @@ import com.iocextractor.application.artifact.ArtifactWritePlan;
 import com.iocextractor.application.artifact.CanonicalArtifact;
 import com.iocextractor.application.artifact.CanonicalWriteResult;
 import com.iocextractor.application.artifact.PreparedArtifactRow;
-import com.iocextractor.diagnostics.result.FailurePolicy;
-import com.iocextractor.diagnostics.result.Result;
-import com.iocextractor.application.pipeline.payload.ClassifiedIndicator;
+import com.iocextractor.application.artifact.lifecycle.ObservationId;
+import com.iocextractor.application.artifact.lifecycle.ConfirmationReceiptReplayCommand;
+import com.iocextractor.application.artifact.lifecycle.ConfirmationReceiptReplayResult;
+import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
+import com.iocextractor.application.artifact.lifecycle.LifecycleWriteResult;
+import com.iocextractor.application.artifact.lifecycle.ProjectionGeneration;
+import com.iocextractor.platform.diagnostics.result.FailurePolicy;
+import com.iocextractor.platform.diagnostics.result.Result;
+import com.iocextractor.processing.model.ClassifiedIndicator;
 import com.iocextractor.application.observability.NoopPipelineDecisionTracer;
 import com.iocextractor.application.port.out.ingest.IngestionLedger;
 import com.iocextractor.application.port.out.ingest.SourceLifecycle;
 import com.iocextractor.application.service.IocExtractionServiceFactory;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
-import com.iocextractor.diagnostics.DiagnosticSeverity;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
 import com.iocextractor.diagnostics.codes.PipelineDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.IngestDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.CollectingDiagnosticSink;
-import com.iocextractor.diagnostics.sink.NoopDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.CollectingDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.NoopDiagnosticSink;
 import com.iocextractor.application.pipeline.CompletionStatus;
 import com.iocextractor.domain.extract.RawIndicator;
 import com.iocextractor.domain.extract.ExtractionOutcome;
@@ -45,7 +53,14 @@ import com.iocextractor.domain.model.MaskMatch;
 import com.iocextractor.domain.model.Indicator;
 import com.iocextractor.domain.model.IndicatorType;
 import com.iocextractor.platform.etl.NoopPipelineObserver;
+import com.iocextractor.platform.concurrent.SynchronousKeyedExecutionGuard;
 import com.iocextractor.platform.events.RecordingControlEventPublisher;
+import com.iocextractor.application.ingest.admission.DocumentAdmission;
+import com.iocextractor.application.ingest.admission.DocumentAdmissionReservation;
+import com.iocextractor.application.ingest.admission.DocumentCandidateEvidence;
+import com.iocextractor.application.observation.ObservationOrder;
+import com.iocextractor.application.observation.ObservationOrigin;
+import com.iocextractor.application.observation.RegisteredObservation;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -55,6 +70,11 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -64,6 +84,67 @@ class IngestionServiceTest {
     private static final Instant EVENT_TIME = Instant.parse("2026-06-22T00:00:05Z");
 
     private final Clock clock = Clock.fixed(EVENT_TIME, ZoneOffset.UTC);
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"legacy", "owned", "claim-failure"})
+    void orderedRecoveryLeavesRankedWorkToTheDispatcher(String scenario) {
+        var ledger = new MemoryLedger();
+        var record = new IngestionRecord(new SourceKey("legacy"), IngestionStatus.CLAIMED,
+                Path.of("inbox/legacy.html"), Path.of("processing/legacy.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        ledger.record = record;
+        ledger.incompleteRecords = List.of(record);
+        var evidence = new DocumentCandidateEvidence(Optional.of("inode"), 1, 1);
+        var token = new RegisteredObservation(record.observationId(), "namespace",
+                new ObservationOrder(1), ObservationOrigin.DOCUMENT);
+        var admission = DocumentAdmission.reserved(new DocumentAdmissionReservation(record.observationId(),
+                        record.originalPath(), evidence, record.processingPath(), record.detectedAt()))
+                .ordered(token, EVENT_TIME).claimed(evidence, EVENT_TIME).linked(record.key(), EVENT_TIME);
+        var journal = new com.iocextractor.application.port.out.ingest.DocumentAdmissionJournal() {
+            public Optional<DocumentAdmission> find(ObservationId id) {
+                return scenario.equals("legacy") ? Optional.empty() : Optional.of(admission);
+            }
+            public com.iocextractor.application.ingest.admission.DocumentAdmission reserve(
+                    com.iocextractor.application.ingest.admission.DocumentAdmissionReservation reservation) { throw new AssertionError("recovery must not reserve"); }
+            public boolean replace(com.iocextractor.application.ingest.admission.DocumentAdmission before,
+                    com.iocextractor.application.ingest.admission.DocumentAdmission after) { throw new AssertionError("recovery must not mutate"); }
+            public List<com.iocextractor.application.ingest.admission.DocumentAdmission> findRecoverable(int limit) { return List.of(); }
+            public List<com.iocextractor.application.ingest.admission.DocumentAdmission> findTerminalBefore(Instant cutoff, int limit) { return List.of(); }
+            public boolean purgeTerminal(ObservationId id, long version) { throw new AssertionError("recovery must not purge"); }
+        };
+        var registrations = (com.iocextractor.application.port.out.observation.ObservationRegistrationStore)
+                java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class<?>[]{com.iocextractor.application.port.out.observation.ObservationRegistrationStore.class},
+                        (proxy, method, arguments) -> { throw new AssertionError("unranked work must not obtain a new rank"); });
+        var runs = new MemoryRunLedger();
+        var lifecycle = new MemoryLifecycle();
+        var service = new IngestionService(ledger, lifecycle,
+                source -> { throw new AssertionError("unranked work must not extract"); }, extractionFactory(),
+                runs, new CollectingProjection(), new RecordingControlEventPublisher(), clock,
+                NoopDiagnosticSink.INSTANCE, new SynchronousKeyedExecutionGuard(), null,
+                new com.iocextractor.application.ingest.admission.DocumentAdmissionService(journal, registrations, clock));
+        if (scenario.equals("claim-failure")) {
+            ledger.record = null;
+            ledger.claimFailure = new IllegalStateException("Interruption before promotion");
+            var source = new SourceUnit(record.observationId(), record.key(), record.originalPath(),
+                    record.processingPath(), record.detectedAt());
+            assertThatThrownBy(() -> service.ingest(new IngestSourceCommand(source, token)))
+                    .isInstanceOf(DiagnosticException.class);
+            assertThat(ledger.record).isNull();
+        } else if (scenario.equals("owned")) {
+            assertThat(service.recoverIncomplete()).isEmpty();
+            assertThatThrownBy(() -> service.reject(record.observationId(), record.key(), "failure"))
+                    .hasMessage("Ordered document rejection belongs to admission disposition");
+            assertThat(ledger.record).isEqualTo(record);
+        } else {
+            assertThatThrownBy(service::recoverIncomplete).isInstanceOfSatisfying(DiagnosticException.class,
+                    failure -> assertThat(failure.diagnostic().context().get("reason").toString())
+                            .contains("legacy unranked ingestion work", "drain legacy work"));
+            assertThat(ledger.record).isEqualTo(record);
+        }
+        assertThat(runs.starts).isZero();
+        assertThat(lifecycle.events).isEmpty();
+    }
 
     @Test
     void processes_claimed_source_into_canonical_storage_projects_and_archives_it() {
@@ -99,6 +180,30 @@ class IngestionServiceTest {
     }
 
     @Test
+    void carriesExactDiagnosticWhenTerminalLedgerTransitionConflicts() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.archiveTransition = IngestionLedgerTransition.CONFLICT;
+        var service = new IngestionService(
+                ledger,
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of(new CountingPreparer())),
+                extractionFactory());
+
+        assertThatThrownBy(() -> service.ingest(new IngestSourceCommand(
+                Path.of("inbox/source.html"), key, Instant.EPOCH)))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.STATE_TRANSITION_CONFLICT);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123")
+                            .containsEntry("operation", "mark-source-archived")
+                            .containsEntry("transition", IngestionLedgerTransition.CONFLICT)
+                            .containsEntry("expected", "APPLIED or ALREADY_APPLIED");
+                });
+    }
+
+    @Test
     void emits_projection_diagnostic_once_and_merges_it_into_daemon_completion() {
         var key = new SourceKey("ABC123");
         var ledger = new MemoryLedger();
@@ -109,7 +214,7 @@ class IngestionServiceTest {
                 .with("source", "run-1")
                 .with("reason", "lossy projection")
                 .build();
-        var projection = new CollectingProjection(new ArtifactProjectionResult(1, List.of(diagnostic)));
+        var projection = new CollectingProjection(new ArtifactProjectionResult(1, List.of(diagnostic), new com.iocextractor.application.artifact.lifecycle.ProjectionGeneration(0)));
         var diagnosticSink = new CollectingDiagnosticSink();
         var service = new IngestionService(
                 ledger,
@@ -160,6 +265,31 @@ class IngestionServiceTest {
                 .isEqualTo(IngestionStatus.CLAIMED);
         assertThat(lifecycle.events).containsExactly("claim");
         assertThat(events.events()).isEmpty();
+    }
+
+    @Test
+    void preserves_processing_failure_when_marking_run_failed_also_fails() {
+        var key = new SourceKey("ABC123");
+        var processingFailure = new IllegalStateException("db commit failed");
+        var accountingFailure = new IllegalStateException("run ledger unavailable");
+        var runLedger = new MemoryRunLedger();
+        runLedger.markDbCommittedFailure = processingFailure;
+        runLedger.markFailedFailure = accountingFailure;
+        var service = new IngestionService(
+                new MemoryLedger(),
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of(new CountingPreparer())),
+                extractionFactory(),
+                runLedger,
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock);
+
+        assertThatThrownBy(() -> service.ingest(new IngestSourceCommand(
+                Path.of("inbox/source.html"), key, Instant.EPOCH)))
+                .isSameAs(processingFailure)
+                .satisfies(failure -> assertThat(failure.getSuppressed())
+                        .containsExactly(accountingFailure));
     }
 
     @Test
@@ -224,6 +354,29 @@ class IngestionServiceTest {
     }
 
     @Test
+    void ingestResumesAnExistingClaimedObservationWithoutClaimingItAgain() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        var lifecycle = new MemoryLifecycle();
+        var service = new IngestionService(
+                ledger,
+                lifecycle,
+                source -> new SourcePreparers(List.of(new CountingPreparer())),
+                extractionFactory());
+
+        IngestSourceResult result = service.ingest(new IngestSourceCommand(
+                Path.of("inbox/source-copy.html"), key, Instant.EPOCH));
+
+        assertThat(result.status()).isEqualTo(IngestionStatus.SOURCE_ARCHIVED);
+        assertThat(result.duplicate()).isFalse();
+        assertThat(lifecycle.events).containsExactly("archive");
+    }
+
+    @Test
     void leaves_claimed_source_for_retry_and_rejects_only_after_final_failure() {
         var key = new SourceKey("ABC123");
         var ledger = new MemoryLedger();
@@ -277,6 +430,36 @@ class IngestionServiceTest {
     }
 
     @Test
+    void claimTransitionConflictPreservesDiagnosticAndBothCleanupFailures() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.claimTransition = IngestionLedgerTransition.CONFLICT;
+        var failedTransition = new IllegalStateException("failed transition unavailable");
+        ledger.markFailedFailure = failedTransition;
+        var lifecycle = new MemoryLifecycle();
+        var physicalCleanup = new IllegalStateException("failed move unavailable");
+        lifecycle.failClaimedFailure = physicalCleanup;
+        var service = new IngestionService(
+                ledger, lifecycle, source -> new SourcePreparers(List.of()), extractionFactory());
+
+        assertThatThrownBy(() -> service.ingest(new IngestSourceCommand(
+                Path.of("inbox/source.html"), key, Instant.EPOCH)))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.STATE_TRANSITION_CONFLICT);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("operation", "mark-claimed")
+                            .containsEntry("transition", IngestionLedgerTransition.CONFLICT)
+                            .containsEntry("expected", "APPLIED");
+                    assertThat(failure.getSuppressed())
+                            .containsExactly(physicalCleanup, failedTransition);
+                });
+
+        assertThat(ledger.find(key)).isEmpty();
+        assertThat(lifecycle.events).containsExactly("claim", "fail");
+    }
+
+    @Test
     void physicalClaimFailureCarriesExactIngestDiagnosticForFinalRetryBoundary() {
         var key = new SourceKey("ABC123");
         var ledger = new MemoryLedger();
@@ -314,6 +497,213 @@ class IngestionServiceTest {
             assertThat(diagnostic.code()).isEqualTo(IngestDiagnosticCodes.RECOVERY_FAILED);
             assertThat(diagnostic.context()).containsEntry("source", "recovery-scan");
         });
+    }
+
+    @Test
+    void recoverySkipsAnIncompleteSnapshotThatDisappearedBeforeGuardedReload() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.incompleteRecords = List.of(new IngestionRecord(
+                key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null));
+        var lifecycle = new MemoryLifecycle();
+        var service = new IngestionService(
+                ledger, lifecycle, source -> {
+                    throw new AssertionError("a vanished observation must not restart extraction");
+                }, extractionFactory());
+
+        assertThat(service.recoverIncomplete()).isEmpty();
+        assertThat(lifecycle.events).isEmpty();
+    }
+
+    @Test
+    void recoveryWrapsAnUntypedRecordFailureAtTheRecordBoundary() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        var diagnostics = new CollectingDiagnosticSink();
+        var service = new IngestionService(
+                ledger,
+                new MemoryLifecycle(),
+                source -> {
+                    throw new IllegalStateException("preparer unavailable");
+                },
+                extractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                diagnostics);
+
+        assertThatThrownBy(service::recoverIncomplete)
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.RECOVERY_FAILED);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123")
+                            .containsEntry("reason", "preparer unavailable");
+                });
+        assertThat(diagnostics.diagnostics()).hasSize(1);
+    }
+
+    @Test
+    void recoveryReclassifiesAPipelineDiagnosticAtTheIngestBoundary() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        var diagnostics = new CollectingDiagnosticSink();
+        var service = new IngestionService(
+                ledger,
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of(new CountingPreparer())),
+                failingExtractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                diagnostics);
+
+        assertThatThrownBy(service::recoverIncomplete)
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.RECOVERY_FAILED);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123");
+                    assertThat(failure.diagnostic().context().get("reason"))
+                            .asString()
+                            .startsWith("PIPELINE.STAGE_FAILED {")
+                            .contains("stage=READ_SOURCE", "reason=read failed");
+                    assertThat(failure).hasRootCauseMessage("read failed");
+                });
+        assertThat(diagnostics.diagnostics()).hasSize(1);
+    }
+
+    @Test
+    void recoveryReclassifiesAGenericDiagnosticWithoutAssumingIocMetadata() {
+        var code = new com.iocextractor.platform.diagnostics.DiagnosticCode() {
+            public String id() { return "consumer-failed"; }
+            public DiagnosticSeverity defaultSeverity() { return DiagnosticSeverity.ERROR; }
+            public com.iocextractor.platform.diagnostics.DiagnosticImpact impact() {
+                return com.iocextractor.platform.diagnostics.DiagnosticImpact.RUN;
+            }
+        };
+        var original = new DiagnosticException(new DiagnosticFactory(clock).create(code)
+                .cause(new IllegalStateException("read failed")).build());
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        var diagnostics = new CollectingDiagnosticSink();
+        var service = new IngestionService(
+                ledger,
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of(new CountingPreparer())),
+                failingExtractionFactory(original),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                diagnostics);
+
+        assertThatThrownBy(service::recoverIncomplete)
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.RECOVERY_FAILED);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123");
+                    assertThat(failure.diagnostic().context().get("reason"))
+                            .asString()
+                            .isEqualTo("consumer-failed");
+                    assertThat(failure).hasRootCauseMessage("read failed");
+                });
+        assertThat(diagnostics.diagnostics()).hasSize(1);
+    }
+
+    @Test
+    void recoveryPreservesAnIngestTransitionConflictWithoutDoubleReporting() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        ledger.archiveTransition = IngestionLedgerTransition.CONFLICT;
+        var diagnostics = new CollectingDiagnosticSink();
+        var service = new IngestionService(
+                ledger,
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of(new CountingPreparer())),
+                extractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                diagnostics);
+
+        assertThatThrownBy(service::recoverIncomplete)
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.STATE_TRANSITION_CONFLICT);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("operation", "mark-source-archived");
+                });
+        assertThat(diagnostics.diagnostics()).isEmpty();
+    }
+
+    @Test
+    void recoveryIgnoresAnOrphanThatAlreadyHasLedgerOwnership() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                key, IngestionStatus.FAILED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, "already failed");
+        var lifecycle = new MemoryLifecycle();
+        lifecycle.processingSources = List.of(new ArchivedSourceUnit(
+                key, Path.of("processing/source.html"), Instant.EPOCH));
+        var service = new IngestionService(
+                ledger, lifecycle, source -> new SourcePreparers(List.of()), extractionFactory());
+
+        assertThat(service.recoverIncomplete()).isEmpty();
+        assertThat(lifecycle.events).isEmpty();
+    }
+
+    @Test
+    void orphanRecoveryFailureIsAttributedToTheOrphanKey() {
+        var key = new SourceKey("ABC123");
+        var lifecycle = new MemoryLifecycle();
+        lifecycle.processingSources = List.of(new ArchivedSourceUnit(
+                key, Path.of("processing/source.html"), Instant.EPOCH));
+        lifecycle.failRecoveredFailure = new IllegalStateException("failed move unavailable");
+        var diagnostics = new CollectingDiagnosticSink();
+        var service = new IngestionService(
+                new MemoryLedger(),
+                lifecycle,
+                source -> new SourcePreparers(List.of()),
+                extractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                diagnostics);
+
+        assertThatThrownBy(service::recoverIncomplete)
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.RECOVERY_FAILED);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123");
+                });
+        assertThat(diagnostics.diagnostics()).hasSize(1);
     }
 
     @Test
@@ -355,6 +745,96 @@ class IngestionServiceTest {
         assertThat(ledger.find(key)).get()
                 .extracting(IngestionRecord::reason)
                 .isEqualTo("unreadable source");
+    }
+
+    @Test
+    void final_rejection_marks_any_partially_committed_canonical_observation_terminal() {
+        var key = new SourceKey("ABC123");
+        var observation = new ObservationId("delivery-failed");
+        var ledger = new MemoryLedger();
+        ledger.record = new IngestionRecord(
+                observation, key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        var terminal = new AtomicReference<ObservationId>();
+        var lifecycleSupport = new IngestionLifecycleSupport(
+                command -> Optional.empty(),
+                (observationId, completedAt, retention) -> terminal.set(observationId),
+                () -> EffectiveTime.at(EVENT_TIME),
+                "processing-policy-v1",
+                java.time.Duration.ofDays(30));
+        var service = new IngestionService(
+                ledger,
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of()),
+                extractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                NoopDiagnosticSink.INSTANCE,
+                new SynchronousKeyedExecutionGuard(),
+                lifecycleSupport);
+
+        IngestionRejectionResult result = service.reject(observation, key, "pipeline failed");
+
+        assertThat(result).isEqualTo(IngestionRejectionResult.REJECTED);
+        assertThat(terminal).hasValue(observation);
+    }
+
+    @Test
+    void newRejectionReportsLedgerFailureWithTheExceptionTypeFallback() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        ledger.markFailedFailure = new IllegalStateException();
+        var service = new IngestionService(
+                ledger, new MemoryLifecycle(), source -> new SourcePreparers(List.of()), extractionFactory());
+
+        assertThatThrownBy(() -> service.reject(key, "invalid source"))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.LEDGER_WRITE_FAILED);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123")
+                            .containsEntry("operation", "mark-failed")
+                            .containsEntry("reason", "IllegalStateException");
+                });
+        assertThat(ledger.find(key)).isEmpty();
+    }
+
+    @Test
+    void terminalizationFailureTurnsARejectionIntoADeadLetterFailure() {
+        var key = new SourceKey("ABC123");
+        var observation = new ObservationId("delivery-failed");
+        var lifecycleSupport = new IngestionLifecycleSupport(
+                command -> Optional.empty(),
+                (observationId, completedAt, retention) -> {
+                    throw new IllegalStateException(" ");
+                },
+                () -> EffectiveTime.at(EVENT_TIME),
+                "processing-policy-v1",
+                java.time.Duration.ofDays(30));
+        var service = new IngestionService(
+                new MemoryLedger(),
+                new MemoryLifecycle(),
+                source -> new SourcePreparers(List.of()),
+                extractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                NoopDiagnosticSink.INSTANCE,
+                new SynchronousKeyedExecutionGuard(),
+                lifecycleSupport);
+
+        assertThatThrownBy(() -> service.reject(observation, key, "invalid source"))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                    assertThat(failure.diagnostic().code())
+                            .isEqualTo(IngestDiagnosticCodes.DEAD_LETTER_FAILED);
+                    assertThat(failure.diagnostic().context())
+                            .containsEntry("source", "abc123")
+                            .containsEntry("reason", "IllegalStateException");
+                });
     }
 
     @Test
@@ -426,6 +906,225 @@ class IngestionServiceTest {
     }
 
     @Test
+    void complete_receipt_confirms_a_new_observation_without_running_etl() {
+        var key = new SourceKey("ABC123");
+        var observation = new ObservationId("delivery-current");
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var preparer = new CountingPreparer();
+        var projection = new CollectingProjection();
+        var events = new RecordingControlEventPublisher();
+        var terminal = new AtomicReference<ObservationId>();
+        var lifecycleSupport = new IngestionLifecycleSupport(
+                command -> Optional.of(new ConfirmationReceiptReplayResult(java.util.Map.of(
+                        "masks", new LifecycleWriteResult(
+                                observation,
+                                "masks",
+                                EffectiveTime.at(EVENT_TIME),
+                                0, 1, 0, 4, new ProjectionGeneration(1), false)))),
+                (observationId, completedAt, retention) -> terminal.set(observationId),
+                () -> EffectiveTime.at(EVENT_TIME),
+                "processing-policy-v1",
+                java.time.Duration.ofDays(30));
+        var service = new IngestionService(
+                ledger,
+                lifecycle,
+                source -> new SourcePreparers(List.of(preparer)),
+                failingExtractionFactory(),
+                new MemoryRunLedger(),
+                projection,
+                events,
+                clock,
+                NoopDiagnosticSink.INSTANCE,
+                new SynchronousKeyedExecutionGuard(),
+                lifecycleSupport);
+
+        IngestSourceResult result = service.ingest(new IngestSourceCommand(
+                Path.of("inbox/source.html"), observation, key, Instant.EPOCH));
+
+        assertThat(result.duplicate()).isTrue();
+        assertThat(result.extractionResultOptional()).isEmpty();
+        assertThat(preparer.written).isZero();
+        assertThat(projection.requests).isEmpty();
+        assertThat(events.events()).isEmpty();
+        assertThat(terminal).hasValue(observation);
+        assertThat(ledger.find(observation)).get()
+                .extracting(IngestionRecord::status)
+                .isEqualTo(IngestionStatus.SOURCE_ARCHIVED);
+    }
+
+    @Test
+    void complete_receipt_reprojects_and_publishes_a_public_field_update() {
+        var key = new SourceKey("ABC123");
+        var observation = new ObservationId("delivery-current");
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var preparer = new CountingPreparer();
+        var projection = new CollectingProjection();
+        var events = new RecordingControlEventPublisher();
+        var lifecycleSupport = new IngestionLifecycleSupport(
+                command -> Optional.of(new ConfirmationReceiptReplayResult(java.util.Map.of(
+                        "masks", new LifecycleWriteResult(
+                                observation,
+                                "masks",
+                                EffectiveTime.at(EVENT_TIME),
+                                0, 0, 0, 1, 0, 4,
+                                new ProjectionGeneration(2), true)))),
+                (observationId, completedAt, retention) -> { },
+                () -> EffectiveTime.at(EVENT_TIME),
+                "processing-policy-v1",
+                java.time.Duration.ofDays(30));
+        var service = new IngestionService(
+                ledger,
+                lifecycle,
+                source -> new SourcePreparers(List.of(preparer)),
+                failingExtractionFactory(),
+                new MemoryRunLedger(),
+                projection,
+                events,
+                clock,
+                NoopDiagnosticSink.INSTANCE,
+                new SynchronousKeyedExecutionGuard(),
+                lifecycleSupport);
+
+        IngestSourceResult result = service.ingest(new IngestSourceCommand(
+                Path.of("inbox/source.html"), observation, key, Instant.EPOCH));
+
+        assertThat(result.duplicate()).isTrue();
+        assertThat(result.extractionResultOptional()).isEmpty();
+        assertThat(preparer.written).isZero();
+        assertThat(projection.requests).singleElement().satisfies(request -> {
+            assertThat(request.runId()).isEqualTo("run-1");
+            assertThat(request.artifactName()).isEqualTo("masks");
+        });
+        assertArtifactsChanged(events, "run-1", List.of("masks"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void preparedReceiptIsReadOnlyUntilPromotionAndRevalidatedBeforeReuse(boolean stillAvailable) {
+        var key = new SourceKey("ABC123");
+        var observation = new ObservationId("prepared-delivery");
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var runLedger = new MemoryRunLedger();
+        var preparer = new CountingPreparer();
+        var replays = new java.util.concurrent.atomic.AtomicInteger();
+        var replay = new com.iocextractor.application.port.in.artifact.lifecycle.ReplayConfirmationReceiptUseCase() {
+            public boolean hasReusableReceipt(ConfirmationReceiptReplayCommand command) { return true; }
+            public Optional<ConfirmationReceiptReplayResult> replay(ConfirmationReceiptReplayCommand command) {
+                replays.incrementAndGet();
+                return stillAvailable ? Optional.of(new ConfirmationReceiptReplayResult(java.util.Map.of(
+                        "masks", new LifecycleWriteResult(observation, "masks", EffectiveTime.at(EVENT_TIME),
+                                0, 1, 0, 4, new ProjectionGeneration(1), false)))) : Optional.empty();
+            }
+        };
+        var service = new IngestionService(ledger, lifecycle,
+                source -> new SourcePreparers(List.of(preparer)),
+                stillAvailable ? failingExtractionFactory() : extractionFactory(confirmation ->
+                        new LifecycleWriteResult(observation, confirmation.artifactName(), EffectiveTime.at(EVENT_TIME),
+                                1, 0, 0, 1, new ProjectionGeneration(1), true)), runLedger,
+                new CollectingProjection(), new RecordingControlEventPublisher(), clock,
+                NoopDiagnosticSink.INSTANCE, new SynchronousKeyedExecutionGuard(),
+                new IngestionLifecycleSupport(replay, (id, at, retention) -> { },
+                        () -> EffectiveTime.at(EVENT_TIME), "processing-policy-v1", java.time.Duration.ofDays(30)));
+        var source = new SourceUnit(observation, key, Path.of("inbox/source.html"),
+                Path.of("processing/source.html"), Instant.EPOCH);
+        try (var prepared = service.prepare(new IngestSourceCommand(source, null))) {
+            assertThat(replays).hasValue(0);
+            assertThat(ledger.find(observation)).isEmpty();
+            assertThat(preparer.written).isZero();
+            var result = prepared.promote();
+            assertThat(result.duplicate()).isEqualTo(stillAvailable);
+            assertThat(result.status()).isEqualTo(IngestionStatus.SOURCE_ARCHIVED);
+            assertThat(preparer.written).isEqualTo(stillAvailable ? 0 : 1);
+            assertThatThrownBy(prepared::promote).hasMessage("Prepared document is already consumed");
+        }
+        assertThat(replays).hasValue(1);
+        assertThat(lifecycle.events).containsExactly("archive");
+        assertThat(runLedger.status).isEqualTo(IngestRunStatus.COMPLETED);
+    }
+
+    @Test
+    void preparedRetryResumesOwnedClaimWithoutReclaimingOrPreparingTwice() {
+        var observation = new ObservationId("prepared-retry");
+        var source = new SourceUnit(observation, new SourceKey("ABC123"),
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), Instant.EPOCH);
+        var ledger = new MemoryLedger();
+        ledger.markClaimed(source);
+        ledger.claimFailure = new IllegalStateException("An owned retry must not claim again");
+        var lifecycle = new MemoryLifecycle();
+        var runLedger = new MemoryRunLedger();
+        var preparer = new CountingPreparer();
+        var service = new IngestionService(ledger, lifecycle,
+                unit -> new SourcePreparers(List.of(preparer)), extractionFactory(),
+                runLedger, new CollectingProjection(), new RecordingControlEventPublisher(), clock);
+
+        try (var prepared = service.prepare(new IngestSourceCommand(source, null))) {
+            assertThat(preparer.written).isEqualTo(1);
+            var result = prepared.promote();
+            assertThat(result.status()).isEqualTo(IngestionStatus.SOURCE_ARCHIVED);
+            assertThat(result.extractionResultOptional()).hasValueSatisfying(extraction ->
+                    assertThat(extraction.writtenPerArtifact()).containsEntry("masks", 1));
+        }
+        assertThat(preparer.written).isEqualTo(1);
+        assertThat(lifecycle.events).containsExactly("archive");
+        assertThat(runLedger.status).isEqualTo(IngestRunStatus.COMPLETED);
+    }
+
+    @Test
+    void promotionOfPreparedWorkThatBecameTerminalDoesNotWriteOrArchiveAgain() {
+        var observation = new ObservationId("already-settled-delivery");
+        var source = new SourceUnit(observation, new SourceKey("ABC123"),
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), Instant.EPOCH);
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var runLedger = new MemoryRunLedger();
+        var projection = new CollectingProjection();
+        var events = new RecordingControlEventPublisher();
+        var service = new IngestionService(ledger, lifecycle,
+                unit -> new SourcePreparers(List.of(new CountingPreparer())), extractionFactory(),
+                runLedger, projection, events, clock);
+
+        try (var prepared = service.prepare(new IngestSourceCommand(source, null))) {
+            ledger.markClaimed(source);
+            ledger.markFailed(observation, source.key(), "another attempt finished the occurrence");
+
+            var result = prepared.promote();
+
+            assertThat(result.status()).isEqualTo(IngestionStatus.FAILED);
+            assertThat(result.extractionResultOptional()).isEmpty();
+        }
+        assertThat(runLedger.status).isEqualTo(IngestRunStatus.FAILED);
+        assertThat(lifecycle.events).isEmpty();
+        assertThat(projection.requests).isEmpty();
+        assertThat(events.events()).isEmpty();
+    }
+
+    @Test
+    void cancellingPreparedDocumentClosesRunWithoutClaimingOrWritingCanonicalStorage() {
+        var key = new SourceKey("ABC123");
+        var observation = new ObservationId("cancelled-delivery");
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var runLedger = new MemoryRunLedger();
+        var projection = new CollectingProjection();
+        var service = new IngestionService(ledger, lifecycle,
+                source -> new SourcePreparers(List.of(new CountingPreparer())), extractionFactory(),
+                runLedger, projection, new RecordingControlEventPublisher(), clock);
+        var source = new SourceUnit(observation, key, Path.of("inbox/source.html"),
+                Path.of("processing/source.html"), Instant.EPOCH);
+        var prepared = service.prepare(new IngestSourceCommand(source, null));
+        prepared.close();
+        prepared.close();
+        assertThat(runLedger.status).isEqualTo(IngestRunStatus.FAILED);
+        assertThat(ledger.find(observation)).isEmpty();
+        assertThat(lifecycle.events).isEmpty();
+        assertThat(projection.requests).isEmpty();
+        assertThatThrownBy(prepared::promote).hasMessage("Prepared document is already consumed");
+    }
+
+    @Test
     void recovery_marks_processing_orphans_as_failed() {
         var key = new SourceKey("ABC123");
         var ledger = new MemoryLedger();
@@ -446,40 +1145,186 @@ class IngestionServiceTest {
         assertThat(lifecycle.events).containsExactly("failRecovered");
     }
 
+    @Test
+    void recoveryReReadsLedgerStateAfterScanningIncompleteRecords() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        var claimedSnapshot = new IngestionRecord(key, IngestionStatus.CLAIMED,
+                Path.of("inbox/source.html"), Path.of("processing/source.html"), null,
+                Instant.EPOCH, Instant.EPOCH, null);
+        ledger.incompleteRecords = List.of(claimedSnapshot);
+        ledger.record = new IngestionRecord(key, IngestionStatus.SOURCE_ARCHIVED,
+                claimedSnapshot.originalPath(), claimedSnapshot.processingPath(), Path.of("done/source.html"),
+                claimedSnapshot.detectedAt(), claimedSnapshot.detectedAt(), null);
+        var lifecycle = new MemoryLifecycle();
+        var service = new IngestionService(ledger, lifecycle, source -> {
+            throw new AssertionError("a stale CLAIMED snapshot must not restart extraction");
+        }, extractionFactory());
+
+        var results = service.recoverIncomplete();
+
+        assertThat(results).singleElement()
+                .extracting(IngestSourceResult::status)
+                .isEqualTo(IngestionStatus.SOURCE_ARCHIVED);
+        assertThat(lifecycle.events).isEmpty();
+    }
+
+    @Test
+    void restartRecoveryDoesNotCreateAnotherRunForTerminalSource() {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var runLedger = new MemoryRunLedger();
+        var firstProcess = new IngestionService(
+                ledger, lifecycle, source -> new SourcePreparers(List.of(new CountingPreparer())),
+                extractionFactory(), runLedger, new CollectingProjection(),
+                new RecordingControlEventPublisher(), clock);
+
+        IngestSourceResult first = firstProcess.ingest(new IngestSourceCommand(
+                Path.of("inbox/source.html"), key, Instant.EPOCH));
+        var restartedProcess = new IngestionService(
+                ledger, lifecycle, source -> {
+                    throw new AssertionError("terminal source must not be extracted after restart");
+                }, extractionFactory(), runLedger, new CollectingProjection(),
+                new RecordingControlEventPublisher(), clock);
+
+        assertThat(first.status()).isEqualTo(IngestionStatus.SOURCE_ARCHIVED);
+        assertThat(restartedProcess.recoverIncomplete()).isEmpty();
+        assertThat(runLedger.starts).isOne();
+    }
+
+    @Test
+    void serializesConcurrentEntryPointsForTheSameSourceKey() throws Exception {
+        var key = new SourceKey("ABC123");
+        var ledger = new MemoryLedger();
+        var lifecycle = new MemoryLifecycle();
+        var guard = new SynchronousKeyedExecutionGuard();
+        var factoryEntered = new CountDownLatch(1);
+        var releaseFactory = new CountDownLatch(1);
+        var factoryCalls = new AtomicInteger();
+        var service = new IngestionService(
+                ledger,
+                lifecycle,
+                source -> {
+                    factoryCalls.incrementAndGet();
+                    factoryEntered.countDown();
+                    await(releaseFactory);
+                    return new SourcePreparers(List.of(new CountingPreparer()));
+                },
+                extractionFactory(),
+                new MemoryRunLedger(),
+                new CollectingProjection(),
+                new RecordingControlEventPublisher(),
+                clock,
+                NoopDiagnosticSink.INSTANCE,
+                guard);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> service.ingest(new IngestSourceCommand(
+                    Path.of("inbox/source.html"), key, Instant.EPOCH)));
+            assertThat(factoryEntered.await(5, TimeUnit.SECONDS)).isTrue();
+
+            var second = executor.submit(() -> service.ingest(new IngestSourceCommand(
+                    Path.of("inbox/source-copy.html"), key, Instant.EPOCH)));
+            awaitWaitingCaller(guard);
+
+            assertThat(factoryCalls).hasValue(1);
+            releaseFactory.countDown();
+
+            assertThat(first.get(5, TimeUnit.SECONDS).duplicate()).isFalse();
+            assertThat(second.get(5, TimeUnit.SECONDS).duplicate()).isTrue();
+        } finally {
+            releaseFactory.countDown();
+        }
+
+        assertThat(factoryCalls).hasValue(1);
+        assertThat(lifecycle.events).containsExactly("claim", "archive", "archiveDuplicate");
+    }
+
+    private static void awaitWaitingCaller(SynchronousKeyedExecutionGuard guard) {
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos();
+        while (guard.snapshot().waiting() == 0 && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        assertThat(guard.snapshot().waiting()).isOne();
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("timed out waiting for test coordination");
+            }
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("test coordination interrupted", failure);
+        }
+    }
+
     private IocExtractionServiceFactory extractionFactory() {
+        return extractionFactory(null);
+    }
+
+    private IocExtractionServiceFactory extractionFactory(
+            com.iocextractor.application.port.out.artifact.lifecycle.CanonicalArtifactWriter writer) {
         return new IocExtractionServiceFactory(
-                source -> "example.com",
-                text -> new RefangOutcome(text, List.of()),
-                text -> new ExtractionOutcome(
-                        List.of(new RawIndicator("example.com", IndicatorType.DOMAIN, 0)), List.of()),
-                (text, indicators) -> new AttributionOutcome(List.of(),
-                        List.of(new AttributionDecision(indicators.getFirst(), Optional.empty()))),
-                indicator -> classificationDecision(indicator),
+                com.iocextractor.application.TestDocumentSourceWorkspace.reader(source -> "example.com"),
+                new com.iocextractor.domain.refang.ReplacementRefanger(List.of()),
+                com.iocextractor.application.TestDocumentSourceWorkspace.extractor(text -> new ExtractionOutcome(
+                        List.of(new RawIndicator("example.com", IndicatorType.DOMAIN, 0)), List.of())),
+                com.iocextractor.application.TestDocumentSourceWorkspace.noMarkers(),
                 false,
                 "daemon",
                 new NoopPipelineObserver(),
                 NoopDiagnosticSink.INSTANCE,
-                FailurePolicy.failFast(), 10_000, new MemoryRepository(),
-                NoopPipelineDecisionTracer.INSTANCE);
+                FailurePolicy.failFast(), 10_000, new MemoryRepository(), writer,
+                (artifact, row) -> Optional.of(new com.iocextractor.application.artifact.ArtifactRowKey(row.value("value"))),
+                NoopPipelineDecisionTracer.INSTANCE,
+                preparers -> occurrence -> {
+                    var classified = new ClassifiedIndicator(occurrence.indicator(),
+                            classificationDecision(occurrence.indicator()));
+                    return Result.success(preparers.stream().flatMap(preparer ->
+                            preparer.prepare(List.of(classified)).value().rows().snapshot().stream().map(row ->
+                                    new com.iocextractor.application.artifact.RoutedArtifactCandidate(preparer.name(), row)))
+                            .toList());
+                }, java.util.Map.of("masks", com.iocextractor.application.artifact.policy.ArtifactWritePolicy.keepFirst(),
+                        "hashes", com.iocextractor.application.artifact.policy.ArtifactWritePolicy.keepFirst(),
+                        "ip_list", com.iocextractor.application.artifact.policy.ArtifactWritePolicy.keepFirst()),
+                com.iocextractor.application.TestDocumentWorkspace.factory((artifact, row) -> Optional.of(
+                        new com.iocextractor.application.artifact.ArtifactRowKey(row.value("value")))));
     }
 
     private IocExtractionServiceFactory failingExtractionFactory() {
+        return failingExtractionFactory(new IllegalStateException("read failed"));
+    }
+
+    private IocExtractionServiceFactory failingExtractionFactory(RuntimeException failure) {
         return new IocExtractionServiceFactory(
-                source -> {
-                    throw new IllegalStateException("read failed");
-                },
-                text -> new RefangOutcome(text, List.of()),
-                text -> new ExtractionOutcome(
-                        List.of(new RawIndicator("example.com", IndicatorType.DOMAIN, 0)), List.of()),
-                (text, indicators) -> new AttributionOutcome(List.of(),
-                        List.of(new AttributionDecision(indicators.getFirst(), Optional.empty()))),
-                indicator -> classificationDecision(indicator),
+                com.iocextractor.application.TestDocumentSourceWorkspace.reader(source -> {
+                    throw failure;
+                }),
+                new com.iocextractor.domain.refang.ReplacementRefanger(List.of()),
+                com.iocextractor.application.TestDocumentSourceWorkspace.extractor(text -> new ExtractionOutcome(
+                        List.of(new RawIndicator("example.com", IndicatorType.DOMAIN, 0)), List.of())),
+                com.iocextractor.application.TestDocumentSourceWorkspace.noMarkers(),
                 false,
                 "daemon",
                 new NoopPipelineObserver(),
                 NoopDiagnosticSink.INSTANCE,
-                FailurePolicy.failFast(), 10_000, new MemoryRepository(),
-                NoopPipelineDecisionTracer.INSTANCE);
+                FailurePolicy.failFast(), 10_000, new MemoryRepository(), null,
+                (artifact, row) -> Optional.of(new com.iocextractor.application.artifact.ArtifactRowKey(row.value("value"))),
+                NoopPipelineDecisionTracer.INSTANCE,
+                preparers -> occurrence -> {
+                    var classified = new ClassifiedIndicator(occurrence.indicator(),
+                            classificationDecision(occurrence.indicator()));
+                    return Result.success(preparers.stream().flatMap(preparer ->
+                            preparer.prepare(List.of(classified)).value().rows().snapshot().stream().map(row ->
+                                    new com.iocextractor.application.artifact.RoutedArtifactCandidate(preparer.name(), row)))
+                            .toList());
+                }, java.util.Map.of("masks", com.iocextractor.application.artifact.policy.ArtifactWritePolicy.keepFirst(),
+                        "hashes", com.iocextractor.application.artifact.policy.ArtifactWritePolicy.keepFirst(),
+                        "ip_list", com.iocextractor.application.artifact.policy.ArtifactWritePolicy.keepFirst()),
+                com.iocextractor.application.TestDocumentWorkspace.factory((artifact, row) -> Optional.of(
+                        new com.iocextractor.application.artifact.ArtifactRowKey(row.value("value")))));
     }
 
     private ClassificationDecision classificationDecision(Indicator indicator) {
@@ -494,8 +1339,8 @@ class IngestionServiceTest {
                                         List<String> artifactNames) {
         assertThat(events.events()).singleElement()
                 .isInstanceOfSatisfying(CanonicalArtifactsChanged.class, event -> {
-                    assertThat(event.runId()).isEqualTo(runId);
-                    assertThat(event.artifactNames()).containsExactlyElementsOf(artifactNames);
+                    assertThat(event.operationId()).isEqualTo(runId);
+                    assertThat(event.affectedArtifacts()).containsExactlyElementsOf(artifactNames);
                     assertThat(event.metadata().eventId()).isEqualTo("canonical-artifacts-changed:" + runId);
                     assertThat(event.metadata().eventType()).isEqualTo(CanonicalArtifactsChanged.EVENT_TYPE);
                     assertThat(event.metadata().eventVersion()).isEqualTo(CanonicalArtifactsChanged.EVENT_VERSION);
@@ -567,15 +1412,22 @@ class IngestionServiceTest {
 
     private static final class MemoryRunLedger implements RunLedger {
         private IngestRunStatus status;
+        private int starts;
+        private RuntimeException markDbCommittedFailure;
+        private RuntimeException markFailedFailure;
 
         @Override
         public IngestRun startIngest(String sourceKey, List<String> artifacts) {
+            starts++;
             status = IngestRunStatus.STARTED;
-            return new IngestRun("run-1", sourceKey, status, artifacts, Instant.EPOCH, Instant.EPOCH, null);
+            return new IngestRun("run-" + starts, sourceKey, status, artifacts, Instant.EPOCH, Instant.EPOCH, null);
         }
 
         @Override
         public void markDbCommitted(String runId) {
+            if (markDbCommittedFailure != null) {
+                throw markDbCommittedFailure;
+            }
             status = IngestRunStatus.DB_COMMITTED;
         }
 
@@ -591,6 +1443,9 @@ class IngestionServiceTest {
 
         @Override
         public void markFailed(String runId, String reason) {
+            if (markFailedFailure != null) {
+                throw markFailedFailure;
+            }
             status = IngestRunStatus.FAILED;
         }
 
@@ -604,16 +1459,21 @@ class IngestionServiceTest {
         private final List<String> events = new ArrayList<>();
         private List<ArchivedSourceUnit> processingSources = List.of();
         private RuntimeException claimFailure;
+        private RuntimeException failClaimedFailure;
         private RuntimeException findProcessingFailure;
         private RuntimeException failRecoveredFailure;
 
         @Override
-        public SourceUnit claim(Path source, SourceKey key, Instant detectedAt) {
+        public SourceUnit claim(Path source,
+                                ObservationId observationId,
+                                SourceKey key,
+                                Instant detectedAt) {
             events.add("claim");
             if (claimFailure != null) {
                 throw claimFailure;
             }
-            return new SourceUnit(key, source, Path.of("processing/" + source.getFileName()), detectedAt);
+            return new SourceUnit(
+                    observationId, key, source, Path.of("processing/" + source.getFileName()), detectedAt);
         }
 
         @Override
@@ -637,6 +1497,9 @@ class IngestionServiceTest {
         @Override
         public Path fail(SourceUnit unit, String reason) {
             events.add("fail");
+            if (failClaimedFailure != null) {
+                throw failClaimedFailure;
+            }
             return Path.of("failed/" + unit.processingPath().getFileName());
         }
 
@@ -660,41 +1523,91 @@ class IngestionServiceTest {
 
     private static final class MemoryLedger implements IngestionLedger {
         private IngestionRecord record;
+        private List<IngestionRecord> incompleteRecords;
         private RuntimeException claimFailure;
+        private RuntimeException markFailedFailure;
+        private IngestionLedgerTransition claimTransition;
+        private IngestionLedgerTransition archiveTransition;
 
         @Override
-        public Optional<IngestionRecord> find(SourceKey key) {
+        public Optional<IngestionRecord> find(ObservationId observationId) {
             return Optional.ofNullable(record)
-                    .filter(item -> item.key().equals(key));
+                    .filter(item -> item.observationId().equals(observationId));
         }
 
         @Override
-        public void markClaimed(SourceUnit unit) {
+        public IngestionLedgerTransition markClaimed(SourceUnit unit) {
             if (claimFailure != null) {
                 throw claimFailure;
             }
-            record = new IngestionRecord(unit.key(), IngestionStatus.CLAIMED,
+            if (claimTransition != null) {
+                return claimTransition;
+            }
+            if (record != null) {
+                return record.status() == IngestionStatus.CLAIMED
+                        ? IngestionLedgerTransition.ALREADY_APPLIED
+                        : IngestionLedgerTransition.CONFLICT;
+            }
+            record = new IngestionRecord(unit.observationId(), unit.key(), IngestionStatus.CLAIMED,
                     unit.originalPath(), unit.processingPath(), null,
                     unit.detectedAt(), unit.detectedAt(), null);
+            return IngestionLedgerTransition.APPLIED;
         }
 
         @Override
-        public void markSourceArchived(SourceKey key, Path archivedPath) {
-            record = new IngestionRecord(key, IngestionStatus.SOURCE_ARCHIVED,
+        public IngestionLedgerTransition markSourceArchived(ObservationId observationId, Path archivedPath) {
+            if (archiveTransition != null) {
+                return archiveTransition;
+            }
+            if (record == null) {
+                return IngestionLedgerTransition.MISSING;
+            }
+            if (record.status() == IngestionStatus.SOURCE_ARCHIVED) {
+                return IngestionLedgerTransition.ALREADY_APPLIED;
+            }
+            if (record.status() != IngestionStatus.CLAIMED) {
+                return IngestionLedgerTransition.CONFLICT;
+            }
+            record = new IngestionRecord(observationId, record.key(), IngestionStatus.SOURCE_ARCHIVED,
                     record.originalPath(), record.processingPath(), archivedPath,
                     record.detectedAt(), record.detectedAt(), null);
+            return IngestionLedgerTransition.APPLIED;
         }
 
         @Override
-        public void markFailed(SourceKey key, String reason) {
-            record = new IngestionRecord(key, IngestionStatus.FAILED,
-                    Path.of("unknown"), Path.of("unknown"), null,
+        public IngestionLedgerTransition markFailed(ObservationId observationId,
+                                                     SourceKey key,
+                                                     String reason) {
+            if (markFailedFailure != null) {
+                throw markFailedFailure;
+            }
+            if (record != null && record.status() == IngestionStatus.FAILED) {
+                return IngestionLedgerTransition.ALREADY_APPLIED;
+            }
+            if (record != null && record.status() == IngestionStatus.SOURCE_ARCHIVED) {
+                return IngestionLedgerTransition.CONFLICT;
+            }
+            Path originalPath = record == null ? Path.of("unknown") : record.originalPath();
+            Path processingPath = record == null ? Path.of("unknown") : record.processingPath();
+            record = new IngestionRecord(observationId, key, IngestionStatus.FAILED,
+                    originalPath, processingPath, null,
                     Instant.EPOCH, Instant.EPOCH, reason);
+            return IngestionLedgerTransition.APPLIED;
+        }
+
+        @Override
+        public IngestionLedgerTransition recordRejected(SourceUnit source, Path failedPath, String code) {
+            throw new AssertionError("Ordered rejection belongs to the admission handler");
         }
 
         @Override
         public List<IngestionRecord> findIncomplete() {
-            return record == null ? List.of() : List.of(record);
+            if (incompleteRecords != null) {
+                return incompleteRecords;
+            }
+            return record != null && record.status() == IngestionStatus.CLAIMED
+                    ? List.of(record)
+                    : List.of();
         }
     }
 }

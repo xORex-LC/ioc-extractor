@@ -1,5 +1,9 @@
 package com.iocextractor.observability;
 
+import com.iocextractor.platform.logging.LogFieldSpec;
+import com.iocextractor.platform.logging.LogValueType;
+import com.iocextractor.platform.logging.ecs.EcsFields;
+
 /**
  * Stable ECS and project-specific log field names.
  *
@@ -7,11 +11,13 @@ package com.iocextractor.observability;
  * fields belong under the {@code ioc.*} namespace.
  */
 public enum LogField {
-    EVENT_ACTION("event.action", LogValueType.STRING, "Stable machine-readable action of the event."),
-    EVENT_TYPE("event.type", LogValueType.STRING, "ECS event type classification."),
-    EVENT_OUTCOME("event.outcome", LogValueType.STRING, "Stable success, failure, or unknown outcome."),
-    EVENT_DURATION("event.duration", LogValueType.LONG, "Event duration in nanoseconds."),
-    FILE_PATH("file.path", LogValueType.STRING, "Input or output file path."),
+    EVENT_ACTION(EcsFields.EVENT_ACTION, "Stable machine-readable action of the event."),
+    EVENT_OUTCOME(EcsFields.EVENT_OUTCOME, "Stable success, failure, or unknown outcome."),
+    EVENT_DURATION(EcsFields.EVENT_DURATION, "Event duration in nanoseconds."),
+    ERROR_TYPE(EcsFields.ERROR_TYPE, "Exception class associated with a failed operation."),
+    FILE_PATH(EcsFields.FILE_PATH, "Input or output file path."),
+    IOC_OPERATION_DISPOSITION("ioc.operation.disposition", LogValueType.STRING,
+            "Informational operation disposition, such as skipped; independent of ECS outcome."),
     IOC_RUN_ID("ioc.run.id", LogValueType.STRING, "Unique pipeline run identifier."),
     IOC_SOURCE_ID("ioc.source.id", LogValueType.STRING, "Logical source identifier."),
     IOC_MODE("ioc.mode", LogValueType.STRING, "Runtime mode: oneshot or daemon."),
@@ -26,6 +32,24 @@ public enum LogField {
             "Pattern or predicate set evaluated by a pipeline decision."),
     IOC_DECISION_RESULT("ioc.decision.result", LogValueType.STRING,
             "Compact materialized result of a pipeline decision."),
+    IOC_ROUTER_PLAN("ioc.router.plan", LogValueType.STRING,
+            "Admitted routing plan identifier without input values."),
+    IOC_ROUTER_STEP("ioc.router.step", LogValueType.STRING,
+            "Reached routing decision step: view, condition, recovery or branch."),
+    IOC_ROUTER_VIEW("ioc.router.view", LogValueType.STRING,
+            "Derived view involved in a reached routing decision."),
+    IOC_ROUTER_BRANCH("ioc.router.branch", LogValueType.STRING,
+            "Branch involved in a reached routing decision."),
+    IOC_ROUTER_REASON("ioc.router.reason", LogValueType.STRING,
+            "Stable value-free reason for an expected routing failure."),
+    IOC_ROUTER_FINGERPRINT("ioc.router.fingerprint", LogValueType.STRING,
+            "Pinned fingerprint of the admitted routing plan set."),
+    IOC_ROUTER_VIEWS("ioc.router.views", LogValueType.LONG,
+            "Number of derived views in an admitted routing plan."),
+    IOC_ROUTER_BRANCHES("ioc.router.branches", LogValueType.LONG,
+            "Number of explicit branches in an admitted routing plan."),
+    IOC_ROUTER_RUNTIME_VERSION("ioc.router.runtime_version", LogValueType.STRING,
+            "Embedded Camel runtime version reported at activation."),
     IOC_ITEM_IDENTITY("ioc.item.identity", LogValueType.STRING,
             "Safe short identity of the item involved in a pipeline decision."),
     IOC_ITEM_VALUE("ioc.item.value", LogValueType.STRING,
@@ -39,6 +63,72 @@ public enum LogField {
     IOC_SOURCE_PATH("ioc.source.path", LogValueType.STRING, "Normalized source document path."),
     IOC_SOURCE_CONTENT_HASH("ioc.source.content_hash", LogValueType.STRING,
             "Content hash of the source document."),
+    IOC_INGEST_DISPOSITION("ioc.ingest.disposition", LogValueType.STRING,
+            "Stable terminal disposition of a source ingestion attempt."),
+    IOC_INGEST_RECOVERED_RUNS("ioc.ingest.recovered_runs", LogValueType.LONG,
+            "Number of incomplete ingest runs examined during startup recovery."),
+    IOC_INGEST_RECOVERED_SOURCES("ioc.ingest.recovered_sources", LogValueType.LONG,
+            "Number of incomplete source records handled during startup recovery."),
+    IOC_IMPORT_DELIVERY_ID("ioc.import.delivery.id", LogValueType.STRING,
+            "Non-reusable managed import delivery occurrence identifier."),
+    IOC_IMPORT_SEQUENCE("ioc.import.sequence", LogValueType.LONG,
+            "Global durable managed import claim sequence."),
+    IOC_IMPORT_STATE("ioc.import.state", LogValueType.STRING,
+            "Durable managed import delivery state."),
+    IOC_IMPORT_OUTCOME("ioc.import.outcome", LogValueType.STRING,
+            "Terminal managed import delivery outcome."),
+    IOC_IMPORT_DISPOSITION("ioc.import.disposition", LogValueType.STRING,
+            "Safe managed import destination class: terminal or quarantine."),
+    IOC_IMPORT_FAILURE_REASON("ioc.import.failure_reason", LogValueType.STRING,
+            "Stable value-free reason for a managed import terminal failure."),
+    IOC_IMPORT_CONTRACT_ID("ioc.import.contract.id", LogValueType.STRING,
+            "Pinned managed import contract identifier."),
+    IOC_IMPORT_CONTRACT_VERSION("ioc.import.contract.version", LogValueType.LONG,
+            "Pinned managed import contract version."),
+    IOC_IMPORT_ATTEMPT_COUNT("ioc.import.attempt_count", LogValueType.LONG,
+            "Number of failed managed import processing attempts."),
+    IOC_IMPORT_RETRY_DELAY_MS("ioc.import.retry_delay_ms", LogValueType.LONG,
+            "Remaining durable managed import retry delay in milliseconds."),
+    IOC_IMPORT_ACCEPTED_ROWS("ioc.import.accepted_rows", LogValueType.LONG,
+            "Accepted logical rows in a managed import phase or delivery."),
+    IOC_IMPORT_REJECTED_ROWS("ioc.import.rejected_rows", LogValueType.LONG,
+            "Rejected logical rows in a managed import phase or delivery."),
+    IOC_IMPORT_PUBLIC_MUTATIONS("ioc.import.public_mutations", LogValueType.LONG,
+            "Inserted, updated or cleared public rows in a managed import promotion."),
+    IOC_IMPORT_AFFECTED_ARTIFACTS("ioc.import.affected_artifacts", LogValueType.STRING,
+            "Sorted value-free artifact names affected by managed import."),
+    IOC_IMPORT_PROMOTION_OUTCOME("ioc.import.promotion_outcome", LogValueType.STRING,
+            "Whether canonical promotion committed now or replayed an existing receipt."),
+    IOC_IMPORT_RECOVERY_EXAMINED("ioc.import.recovery.examined", LogValueType.LONG,
+            "Managed import durable records examined during recovery."),
+    IOC_IMPORT_RECOVERY_ADVANCED("ioc.import.recovery.advanced", LogValueType.LONG,
+            "Managed import durable records advanced during recovery."),
+    IOC_IMPORT_RECOVERY_CONTRADICTIONS("ioc.import.recovery.contradictions", LogValueType.LONG,
+            "Managed import durable contradictions found during recovery."),
+    IOC_IMPORT_RETAINED("ioc.import.retained", LogValueType.LONG,
+            "Managed import terminal units removed by one retention pass."),
+    IOC_IMPORT_WORK_KEY("ioc.import.work.key", LogValueType.STRING,
+            "Key used to serialize managed import work."),
+    IOC_IMPORT_QUEUE_DEPTH("ioc.import.queue_depth", LogValueType.LONG,
+            "Number of queued managed import work items."),
+    IOC_IMPORT_SHED_TO_RECONCILE("ioc.import.shed_to_reconcile", LogValueType.BOOLEAN,
+            "Whether managed import work was shed to durable reconciliation."),
+    IOC_IMPORT_ABANDONED_WORK("ioc.import.abandoned_work", LogValueType.LONG,
+            "Number of managed import work items abandoned after dispatch rejection."),
+    IOC_LIFECYCLE_STATE("ioc.lifecycle.state", LogValueType.STRING,
+            "Persisted canonical lifecycle activation state."),
+    IOC_LIFECYCLE_CYCLE_ID("ioc.lifecycle.cycle.id", LogValueType.LONG,
+            "Durable expiration reconciliation cycle identifier."),
+    IOC_LIFECYCLE_EXPIRED("ioc.lifecycle.expired", LogValueType.LONG,
+            "Number of canonical lifecycles expired in an aggregate operation."),
+    IOC_LIFECYCLE_PROJECTIONS("ioc.lifecycle.projections", LogValueType.LONG,
+            "Number of mutable artifact projections converged in an aggregate operation."),
+    IOC_LIFECYCLE_CLOCK_STATUS("ioc.lifecycle.clock.status", LogValueType.STRING,
+            "Safe lifecycle clock confidence: SAFE, CLAMPED, or UNSAFE."),
+    IOC_LIFECYCLE_CLOCK_SKEW_MS("ioc.lifecycle.clock.skew_ms", LogValueType.LONG,
+            "Observed backward UTC clock skew in milliseconds."),
+    IOC_LIFECYCLE_DUE("ioc.lifecycle.due", LogValueType.LONG,
+            "Aggregate number of physically present canonical rows already due."),
     IOC_ARTIFACT_NAME("ioc.artifact.name", LogValueType.STRING, "Configured artifact name."),
     IOC_ROWS("ioc.rows", LogValueType.LONG, "Number of rows in the operation."),
     IOC_DB_ROLE("ioc.db.role", LogValueType.STRING, "Logical database role."),
@@ -112,18 +202,28 @@ public enum LogField {
     IOC_DIAGNOSTIC_SEVERITY("ioc.diagnostic.severity", LogValueType.STRING,
             "Diagnostic severity independent of log level.");
 
-    private final String key;
-    private final LogValueType valueType;
+    private final LogFieldSpec spec;
     private final String description;
 
     LogField(String key, LogValueType valueType, String description) {
-        this.key = key;
-        this.valueType = valueType;
+        this(new LogFieldSpec(key, valueType), description);
+    }
+
+    LogField(LogFieldSpec spec, String description) {
+        this.spec = spec;
         this.description = description;
     }
 
+    /**
+     * Returns the descriptor used by the shared logging library.
+     * @return this IOC catalog entry's key and scalar type
+     */
+    public LogFieldSpec spec() {
+        return spec;
+    }
+
     public String key() {
-        return key;
+        return spec.key();
     }
 
     /**
@@ -132,7 +232,7 @@ public enum LogField {
      * @return JSON scalar type
      */
     public LogValueType valueType() {
-        return valueType;
+        return spec.valueType();
     }
 
     /**

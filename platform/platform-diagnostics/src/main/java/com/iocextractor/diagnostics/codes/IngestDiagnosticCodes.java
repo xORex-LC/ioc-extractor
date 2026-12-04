@@ -1,14 +1,14 @@
 package com.iocextractor.diagnostics.codes;
 
 import com.iocextractor.diagnostics.DiagnosticCategory;
-import com.iocextractor.diagnostics.DiagnosticCode;
-import com.iocextractor.diagnostics.DiagnosticImpact;
-import com.iocextractor.diagnostics.DiagnosticSeverity;
+import com.iocextractor.diagnostics.IocDiagnosticCode;
+import com.iocextractor.platform.diagnostics.DiagnosticImpact;
+import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
 
 /**
  * Diagnostic codes for whole-file ingestion.
  */
-public enum IngestDiagnosticCodes implements DiagnosticCode {
+public enum IngestDiagnosticCodes implements IocDiagnosticCode {
     CLAIM_FAILED(DiagnosticSeverity.FATAL, DiagnosticImpact.OPERATION, "ingest.claim-failed",
             "Source {source} could not be claimed for ingestion: {reason}"),
     SOURCE_UNREADABLE(DiagnosticSeverity.ERROR, DiagnosticImpact.OPERATION, "ingest.source-unreadable",
@@ -17,6 +17,9 @@ public enum IngestDiagnosticCodes implements DiagnosticCode {
             "Ingestion ledger update failed for source {source}: {reason}"),
     DEAD_LETTER_FAILED(DiagnosticSeverity.ERROR, DiagnosticImpact.OPERATION, "ingest.dead-letter-failed",
             "Source {source} could not be moved to the failed area: {reason}"),
+    STATE_TRANSITION_CONFLICT(DiagnosticSeverity.ERROR, DiagnosticImpact.OPERATION,
+            "ingest.state-transition-conflict",
+            "Ingestion ledger operation {operation} for source {source} returned {transition}; expected {expected}"),
     RECOVERY_FAILED(DiagnosticSeverity.ERROR, DiagnosticImpact.OPERATION, "ingest.recovery-failed",
             "Ingestion recovery failed for source {source}: {reason}");
 

@@ -1,6 +1,7 @@
 package com.iocextractor.observability;
 
 import com.iocextractor.observability.logging.LogEvent;
+import com.iocextractor.platform.logging.ecs.EcsFields;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -12,9 +13,9 @@ class LoggingTaxonomyTest {
 
     private static final Set<String> ACTION_AREAS = Set.of(
             "app", "cli", "pipeline", "source", "sink", "maintenance", "storage",
-            "export", "sync", "events", "diagnostics");
+            "export", "sync", "events", "diagnostics", "lifecycle", "import", "router");
 
-    private static final Set<String> ECS_FIELD_PREFIXES = Set.of("event.", "file.");
+    private static final Set<String> ECS_FIELD_PREFIXES = Set.of("event.", "error.", "file.");
 
     @Test
     void event_actions_are_stable_and_unique() {
@@ -33,8 +34,19 @@ class LoggingTaxonomyTest {
             assertThat(field.key().startsWith("ioc.")
                     || ECS_FIELD_PREFIXES.stream().anyMatch(field.key()::startsWith)).isTrue();
             assertThat(field.valueType()).isNotNull();
+            assertThat(field.spec().key()).isEqualTo(field.key());
+            assertThat(field.spec().valueType()).isEqualTo(field.valueType());
             assertThat(field.description()).isNotBlank();
         });
+    }
+
+    @Test
+    void ioc_standard_fields_use_the_shared_ecs_descriptors() {
+        assertThat(LogField.EVENT_ACTION.spec()).isEqualTo(EcsFields.EVENT_ACTION);
+        assertThat(LogField.EVENT_OUTCOME.spec()).isEqualTo(EcsFields.EVENT_OUTCOME);
+        assertThat(LogField.EVENT_DURATION.spec()).isEqualTo(EcsFields.EVENT_DURATION);
+        assertThat(LogField.ERROR_TYPE.spec()).isEqualTo(EcsFields.ERROR_TYPE);
+        assertThat(LogField.FILE_PATH.spec()).isEqualTo(EcsFields.FILE_PATH);
     }
 
     @Test

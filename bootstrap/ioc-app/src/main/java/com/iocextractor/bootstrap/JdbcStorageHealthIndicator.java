@@ -25,7 +25,6 @@ public final class JdbcStorageHealthIndicator implements HealthIndicator {
         add(builder, "userVersion", health.userVersion());
         add(builder, "foreignKeys", health.foreignKeys());
         add(builder, "journalMode", health.journalMode());
-        add(builder, "quickCheck", health.quickCheck());
         add(builder, "error", health.error());
         return builder.build();
     }

@@ -1,15 +1,14 @@
 package com.iocextractor.application.pipeline;
 
 import com.iocextractor.application.pipeline.stage.AttributeSourceStage;
-import com.iocextractor.application.pipeline.stage.ClassifyIndicatorsStage;
-import com.iocextractor.application.pipeline.stage.DeduplicateIndicatorsStage;
 import com.iocextractor.application.pipeline.stage.ExtractIndicatorsStage;
 import com.iocextractor.application.pipeline.stage.ReadSourceStage;
 import com.iocextractor.application.pipeline.stage.RefangStage;
-import com.iocextractor.application.pipeline.stage.PrepareArtifactsStage;
+import com.iocextractor.application.pipeline.stage.PrepareRoutedArtifactsStage;
 import com.iocextractor.application.pipeline.stage.WriteArtifactsStage;
 import com.iocextractor.platform.etl.Stage;
 import com.iocextractor.platform.etl.StageId;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -17,6 +16,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Tag("architecture")
 class PipelineModelArchitectureTest {
 
     private static final List<Class<?>> STAGES = List.of(
@@ -24,9 +24,7 @@ class PipelineModelArchitectureTest {
             RefangStage.class,
             ExtractIndicatorsStage.class,
             AttributeSourceStage.class,
-            DeduplicateIndicatorsStage.class,
-            ClassifyIndicatorsStage.class,
-            PrepareArtifactsStage.class,
+            PrepareRoutedArtifactsStage.class,
             WriteArtifactsStage.class);
 
     @Test
@@ -70,14 +68,23 @@ class PipelineModelArchitectureTest {
         if (type == boolean.class) {
             return false;
         }
+        if (type == int.class) {
+            return 10_000;
+        }
+        if (java.util.Map.class.equals(type)) {
+            return java.util.Map.of();
+        }
+        if (java.util.Set.class.equals(type)) {
+            return java.util.Set.of();
+        }
         if (List.class.equals(type)) {
             return List.of();
         }
         if (type == java.time.Clock.class) {
             return java.time.Clock.systemUTC();
         }
-        if (type == com.iocextractor.diagnostics.DiagnosticFactory.class) {
-            return new com.iocextractor.diagnostics.DiagnosticFactory(java.time.Clock.systemUTC());
+        if (type == com.iocextractor.platform.diagnostics.DiagnosticFactory.class) {
+            return new com.iocextractor.platform.diagnostics.DiagnosticFactory(java.time.Clock.systemUTC());
         }
         if (type.isInterface()) {
             return java.lang.reflect.Proxy.newProxyInstance(

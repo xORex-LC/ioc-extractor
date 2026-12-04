@@ -12,6 +12,9 @@ public record RemoteFetchRecord(RemoteObjectIdentity identity,
                                 Instant fetchedAt,
                                 Instant updatedAt) {
 
+    /** A fetched or durably rejected identity is settled for ordinary discovery. */
+    public boolean settled() { return status == RemoteFetchStatus.FETCHED || status == RemoteFetchStatus.SKIPPED; }
+
     public RemoteFetchRecord {
         identity = Objects.requireNonNull(identity, "identity");
         status = Objects.requireNonNull(status, "status");

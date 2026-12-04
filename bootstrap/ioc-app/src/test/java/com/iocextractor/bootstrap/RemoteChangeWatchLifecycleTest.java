@@ -11,15 +11,17 @@ import com.iocextractor.application.sync.RemoteFetchRecord;
 import com.iocextractor.application.sync.RemoteFetchStatus;
 import com.iocextractor.application.sync.RemoteFetchInFlightRegistry;
 import com.iocextractor.application.sync.RemoteFetchSource;
+import com.iocextractor.application.sync.RemoteWatchTarget;
 import com.iocextractor.application.sync.RemoteObject;
 import com.iocextractor.application.sync.RemoteObjectIdentity;
 import com.iocextractor.application.sync.RemoteSourceMonitor;
 import com.iocextractor.application.sync.Retrier;
 import com.iocextractor.application.sync.RetryPolicy;
 import com.iocextractor.application.sync.SyncDiagnosticReporter;
-import com.iocextractor.diagnostics.sink.CollectingDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.CollectingDiagnosticSink;
 import com.iocextractor.platform.events.RecordingControlEventPublisher;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -36,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@Timeout(value = 30, unit = TimeUnit.SECONDS)
 class RemoteChangeWatchLifecycleTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-07-02T00:00:00Z"), ZoneOffset.UTC);
@@ -52,13 +55,16 @@ class RemoteChangeWatchLifecycleTest {
             RemoteChangeWatchLifecycle lifecycle = new RemoteChangeWatchLifecycle(
                     List.of(source), registry, coordinator);
 
-            lifecycle.start();
-            signals.handler.signal();
+            try {
+                lifecycle.start();
+                signals.handler.signal();
+                waitUntil(() -> transport.listCalls.get() == 1,
+                        "remote change signal to trigger detection");
+            } finally {
+                lifecycle.stop();
+            }
 
-            waitUntil(() -> transport.listCalls.get() == 1);
-            lifecycle.stop();
-
-            assertThat(signals.source).isEqualTo(source);
+            assertThat(signals.target).isEqualTo(RemoteWatchTarget.from(source));
             assertThat(signals.closed).isTrue();
         }
     }
@@ -75,6 +81,35 @@ class RemoteChangeWatchLifecycleTest {
             assertThatThrownBy(lifecycle::start)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("does not expose remote change signals");
+        }
+    }
+
+    @Test
+    void startupCleanupFailureIsSuppressedOnTheRegistrationFailure() {
+        FakeTransport transport = new FakeTransport();
+        RuntimeException registrationFailure = new IllegalStateException("second watch failed");
+        RuntimeException closeFailure = new IllegalStateException("first watch close failed");
+        AtomicInteger registrations = new AtomicInteger();
+        RemoteChangeSignalSource signals = (target, handler) -> {
+            if (registrations.getAndIncrement() > 0) {
+                throw registrationFailure;
+            }
+            return () -> {
+                throw closeFailure;
+            };
+        };
+        RemoteFetchSource second = new RemoteFetchSource(
+                "incoming-second", "primary", "/send-second", List.of("*"), List.of());
+        try (RemoteFetchDetectionCoordinator coordinator = coordinator(transport);
+             TransportRegistry registry = new TransportRegistry(List.of(new TransportRegistry.Binding(
+                     "primary", transport, transport::closeIdle, transport, signals)))) {
+            RemoteChangeWatchLifecycle lifecycle = new RemoteChangeWatchLifecycle(
+                    List.of(source, second), registry, coordinator);
+
+            assertThatThrownBy(lifecycle::start)
+                    .isSameAs(registrationFailure)
+                    .satisfies(failure -> assertThat(failure.getSuppressed())
+                            .containsExactly(closeFailure));
         }
     }
 
@@ -95,7 +130,7 @@ class RemoteChangeWatchLifecycleTest {
                 executor);
     }
 
-    private static void waitUntil(BooleanCondition condition) {
+    private static void waitUntil(BooleanCondition condition, String description) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (System.nanoTime() < deadline) {
             if (condition.matches()) {
@@ -108,7 +143,9 @@ class RemoteChangeWatchLifecycleTest {
                 throw new IllegalStateException(interrupted);
             }
         }
-        assertThat(condition.matches()).isTrue();
+        assertThat(condition.matches())
+                .as("timed out waiting for %s", description)
+                .isTrue();
     }
 
     @FunctionalInterface
@@ -117,13 +154,13 @@ class RemoteChangeWatchLifecycleTest {
     }
 
     private static final class FakeSignalSource implements RemoteChangeSignalSource {
-        private RemoteFetchSource source;
+        private RemoteWatchTarget target;
         private RemoteChangeSignalHandler handler;
         private boolean closed;
 
         @Override
-        public RemoteChangeWatch watch(RemoteFetchSource source, RemoteChangeSignalHandler handler) {
-            this.source = source;
+        public RemoteChangeWatch watch(RemoteWatchTarget target, RemoteChangeSignalHandler handler) {
+            this.target = target;
             this.handler = handler;
             return () -> closed = true;
         }

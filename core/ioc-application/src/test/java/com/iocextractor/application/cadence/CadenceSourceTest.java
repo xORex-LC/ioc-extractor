@@ -53,6 +53,19 @@ class CadenceSourceTest {
     }
 
     @Test
+    void uncoveredActivityRemainsDueEvenWhenCompletionOrCheckpointIsNewer() {
+        MutableClock clock = new MutableClock(START.plusSeconds(30));
+        var source = new QuietPeriodCadenceSource(
+                Duration.ofSeconds(5), Duration.ofMinutes(1), clock);
+        Instant pendingActivity = START.plusSeconds(1);
+
+        assertThat(source.isDue(pendingActivity, START.plusSeconds(20))).isTrue();
+        source.completed();
+        assertThat(source.isDue(pendingActivity, clock.instant())).isTrue();
+        assertThat(source.isDue(null, clock.instant())).isFalse();
+    }
+
+    @Test
     void maxCapPreventsStarvationUnderContinuousActivity() {
         MutableClock clock = new MutableClock(START);
         var source = new QuietPeriodCadenceSource(

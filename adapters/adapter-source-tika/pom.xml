@@ -13,12 +13,18 @@
 
     <artifactId>ioc-adapter-source-tika</artifactId>
     <name>ioc-adapter-source-tika</name>
-    <description>SourceReader implementation via Apache Tika</description>
+    <description>Document format parser via Apache Tika</description>
 
     <dependencies>
         <dependency>
+            <groupId>io.github.xorex-lc</groupId>
+            <artifactId>ioc-platform-diagnostics-api</artifactId>
+        </dependency>
+
+        <dependency>
             <groupId>com.iocextractor</groupId>
-            <artifactId>ioc-application</artifactId>
+            <artifactId>ioc-application-tck</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.iocextractor</groupId>
@@ -37,8 +43,18 @@
             <artifactId>tika-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-parsers-standard-package</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>jcl-over-slf4j</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 </project>

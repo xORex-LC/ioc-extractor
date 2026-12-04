@@ -1,7 +1,7 @@
 package com.iocextractor.application.sync;
 
 import com.iocextractor.diagnostics.codes.SyncDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.CollectingDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.CollectingDiagnosticSink;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -36,6 +36,8 @@ class SyncDiagnosticReporterTest {
             case AUTH_FAILED -> SyncDiagnosticCodes.AUTH_FAILED;
             case PERMISSION_DENIED -> SyncDiagnosticCodes.PERMISSION_DENIED;
             case NOT_FOUND -> SyncDiagnosticCodes.REMOTE_NOT_FOUND;
+            case SECURITY_POLICY_UNMET -> SyncDiagnosticCodes.SECURITY_POLICY_UNMET;
+            case RESOURCE_EXHAUSTED -> SyncDiagnosticCodes.REMOTE_RESOURCE_EXHAUSTED;
             case TRANSIENT -> SyncDiagnosticCodes.TRANSPORT_TRANSIENT;
         };
     }

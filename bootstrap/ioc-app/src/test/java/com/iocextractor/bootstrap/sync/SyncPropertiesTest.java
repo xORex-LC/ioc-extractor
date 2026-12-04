@@ -1,6 +1,7 @@
 package com.iocextractor.bootstrap.sync;
 
 import com.iocextractor.bootstrap.IocProperties;
+import com.iocextractor.bootstrap.SmbEncryptionMode;
 import com.iocextractor.bootstrap.SyncTransport;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
@@ -25,6 +26,15 @@ class SyncPropertiesTest {
         assertThat(properties.sync().endpoints()).isEmpty();
         assertThat(properties.sync().fetch().sources()).isEmpty();
         assertThat(properties.sync().publish().targets()).isEmpty();
+    }
+
+    @Test
+    void defaultsSmbEncryptionToRequired() {
+        IocProperties.Sync.Endpoint.Smb smb = new IocProperties.Sync.Endpoint.Smb(
+                "server", null, "share", null, "user", "secret", null, null, null, null, null);
+
+        assertThat(smb.resolvedEncryption()).isEqualTo(SmbEncryptionMode.REQUIRED);
+        assertThat(smb.resolvedPort()).isEqualTo(445);
     }
 
     @Test
@@ -70,8 +80,8 @@ class SyncPropertiesTest {
 
     private IocProperties.Sync.Endpoint endpoint(String name) {
         return new IocProperties.Sync.Endpoint(name, SyncTransport.SMB,
-                new IocProperties.Sync.Endpoint.Smb("server", "share", null,
-                        "user", "secret", true, null, null, null));
+                new IocProperties.Sync.Endpoint.Smb("server", null, "share", null,
+                        "user", "secret", SmbEncryptionMode.REQUIRED, null, null, null, null));
     }
 
     private IocProperties.Sync.Fetch.Source source(String name, String endpoint) {
@@ -83,6 +93,7 @@ class SyncPropertiesTest {
         return new IocProperties(
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), source.sink(), source.pipeline(), source.ingestion(),
-                source.artifactIdentity(), source.export(), sync, source.maintenance(), source.observability());
+                source.artifactIdentity(), source.dataframeImport(), source.export(), sync, source.maintenance(),
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
     }
 }

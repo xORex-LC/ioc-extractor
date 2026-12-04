@@ -8,13 +8,16 @@ import java.util.Objects;
 import javax.sql.DataSource;
 
 /**
- * Probes a JDBC storage role without depending on Actuator. Bootstrap maps the
- * returned VO to a health contributor.
+ * Probes JDBC availability and connection policy without depending on Actuator.
+ * Bootstrap maps the returned value to a health contributor.
+ *
+ * <p>This reads connection metadata, not table contents. Full SQLite integrity
+ * checks belong to explicit diagnostics and deployment qualification, not each
+ * availability request.
  */
 public final class JdbcStorageHealthProbe {
 
     private static final String EXPECTED_JOURNAL_MODE = "wal";
-    private static final String EXPECTED_QUICK_CHECK = "ok";
 
     private final DataSource dataSource;
     private final String dbRole;
@@ -27,36 +30,44 @@ public final class JdbcStorageHealthProbe {
         this.dbRole = dbRole;
     }
 
+    /**
+     * Reads availability metadata and closes the borrowed connection before returning.
+     * SQL and runtime failures produce an unhealthy result; table integrity is not checked.
+     *
+     * @return connection/policy status and any unavailable metadata or failure detail
+     */
     public JdbcStorageHealth probe() {
         try (Connection connection = dataSource.getConnection()) {
-            Integer userVersion = intPragma(connection, "user_version");
-            boolean foreignKeys = intPragma(connection, "foreign_keys") == 1;
-            String journalMode = textPragma(connection, "journal_mode");
-            String quickCheck = textPragma(connection, "quick_check");
+            Integer userVersion = intPragma(connection, IntegerPragma.USER_VERSION);
+            boolean foreignKeys = intPragma(connection, IntegerPragma.FOREIGN_KEYS) == 1;
+            String journalMode = journalMode(connection);
             boolean healthy = foreignKeys
-                    && EXPECTED_JOURNAL_MODE.equals(normalize(journalMode))
-                    && EXPECTED_QUICK_CHECK.equals(normalize(quickCheck));
-            return new JdbcStorageHealth(healthy, dbRole, userVersion, foreignKeys, journalMode, quickCheck, null);
+                    && EXPECTED_JOURNAL_MODE.equals(normalize(journalMode));
+            return new JdbcStorageHealth(healthy, dbRole, userVersion, foreignKeys, journalMode, null);
         } catch (SQLException | RuntimeException e) {
-            return new JdbcStorageHealth(false, dbRole, null, null, null, null, e.getMessage());
+            return new JdbcStorageHealth(false, dbRole, null, null, null, e.getMessage());
         }
     }
 
-    private int intPragma(Connection connection, String name) throws SQLException {
-        try (var statement = connection.createStatement();
-             var resultSet = statement.executeQuery("PRAGMA " + name)) {
-            if (!resultSet.next()) {
-                throw new SQLException("PRAGMA " + name + " returned no rows");
+    private int intPragma(Connection connection, IntegerPragma pragma) throws SQLException {
+        try (var statement = connection.createStatement()) {
+            try (var resultSet = switch (pragma) {
+                case USER_VERSION -> statement.executeQuery("PRAGMA user_version");
+                case FOREIGN_KEYS -> statement.executeQuery("PRAGMA foreign_keys");
+            }) {
+                if (!resultSet.next()) {
+                    throw new SQLException(pragma + " returned no rows");
+                }
+                return resultSet.getInt(1);
             }
-            return resultSet.getInt(1);
         }
     }
 
-    private String textPragma(Connection connection, String name) throws SQLException {
+    private String journalMode(Connection connection) throws SQLException {
         try (var statement = connection.createStatement();
-             var resultSet = statement.executeQuery("PRAGMA " + name)) {
+             var resultSet = statement.executeQuery("PRAGMA journal_mode")) {
             if (!resultSet.next()) {
-                throw new SQLException("PRAGMA " + name + " returned no rows");
+                throw new SQLException("journal_mode returned no rows");
             }
             return resultSet.getString(1);
         }
@@ -64,5 +75,10 @@ public final class JdbcStorageHealthProbe {
 
     private String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private enum IntegerPragma {
+        USER_VERSION,
+        FOREIGN_KEYS
     }
 }

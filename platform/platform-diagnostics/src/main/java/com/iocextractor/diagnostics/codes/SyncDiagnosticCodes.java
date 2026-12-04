@@ -1,12 +1,12 @@
 package com.iocextractor.diagnostics.codes;
 
 import com.iocextractor.diagnostics.DiagnosticCategory;
-import com.iocextractor.diagnostics.DiagnosticCode;
-import com.iocextractor.diagnostics.DiagnosticImpact;
-import com.iocextractor.diagnostics.DiagnosticSeverity;
+import com.iocextractor.diagnostics.IocDiagnosticCode;
+import com.iocextractor.platform.diagnostics.DiagnosticImpact;
+import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
 
 /** Diagnostic codes produced by remote fetch/publish synchronization. */
-public enum SyncDiagnosticCodes implements DiagnosticCode {
+public enum SyncDiagnosticCodes implements IocDiagnosticCode {
     ENDPOINT_UNREACHABLE(DiagnosticSeverity.ERROR, "sync.endpoint-unreachable",
             "Sync endpoint {endpoint} is unreachable: {reason}"),
     AUTH_FAILED(DiagnosticSeverity.FATAL, "sync.auth-failed",
@@ -15,6 +15,10 @@ public enum SyncDiagnosticCodes implements DiagnosticCode {
             "Sync endpoint {endpoint} denied access to {path}: {reason}"),
     REMOTE_NOT_FOUND(DiagnosticSeverity.WARN, "sync.remote-not-found",
             "Remote path {path} was not found on sync endpoint {endpoint}"),
+    SECURITY_POLICY_UNMET(DiagnosticSeverity.FATAL, "sync.security-policy-unmet",
+            "Sync endpoint {endpoint} does not satisfy the configured transport security policy: {reason}"),
+    REMOTE_RESOURCE_EXHAUSTED(DiagnosticSeverity.ERROR, "sync.remote-resource-exhausted",
+            "Remote resources are exhausted on sync endpoint {endpoint}: {reason}"),
     TRANSPORT_TRANSIENT(DiagnosticSeverity.WARN, "sync.transport-transient",
             "Transient transport failure on sync endpoint {endpoint}: {reason}"),
     PUBLISH_VERIFY_FAILED(DiagnosticSeverity.ERROR, "sync.publish-verify-failed",

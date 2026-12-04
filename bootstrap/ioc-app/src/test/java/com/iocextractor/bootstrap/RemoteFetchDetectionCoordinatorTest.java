@@ -15,10 +15,11 @@ import com.iocextractor.application.sync.RemoteSourceMonitor;
 import com.iocextractor.application.sync.Retrier;
 import com.iocextractor.application.sync.RetryPolicy;
 import com.iocextractor.application.sync.SyncDiagnosticReporter;
-import com.iocextractor.diagnostics.sink.CollectingDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.CollectingDiagnosticSink;
 import com.iocextractor.platform.events.ControlEventPublisher;
 import com.iocextractor.platform.events.RecordingControlEventPublisher;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -43,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Timeout(value = 30, unit = TimeUnit.SECONDS)
 class RemoteFetchDetectionCoordinatorTest {
 
     private static final Instant NOW = Instant.parse("2026-06-28T00:00:00Z");
@@ -61,8 +63,9 @@ class RemoteFetchDetectionCoordinatorTest {
             coordinator.trigger(source("one"), RemoteFetchDetectionReason.PERIODIC);
 
             waitUntil(() -> !publisher.events().isEmpty()
-                    && healthState.fetchDetectionSnapshots().containsKey("one")
-                    && closeIdleCalls.get() == 1);
+                            && healthState.fetchDetectionSnapshots().containsKey("one")
+                            && closeIdleCalls.get() == 1,
+                    "periodic remote detection to publish, update health and close idle transport");
             assertThat(publisher.events()).singleElement()
                     .isInstanceOfSatisfying(RemoteChangeBatchDetected.class, event ->
                             assertThat(event.objects()).containsExactly(object));
@@ -84,7 +87,8 @@ class RemoteFetchDetectionCoordinatorTest {
 
             coordinator.trigger(source("one"), RemoteFetchDetectionReason.WATCH_ESTABLISHED);
 
-            waitUntil(() -> healthState.fetchDetectionSnapshots().containsKey("one"));
+            waitUntil(() -> healthState.fetchDetectionSnapshots().containsKey("one"),
+                    "watch-established trigger to run detection");
             assertThat(healthState.fetchDetectionSnapshots().get("one").reason())
                     .isEqualTo("WATCH_ESTABLISHED");
         }
@@ -107,7 +111,8 @@ class RemoteFetchDetectionCoordinatorTest {
             coordinator.trigger(source("one"), RemoteFetchDetectionReason.PUSH);
             release.countDown();
 
-            waitUntil(() -> transport.listCalls.size() == 2);
+            waitUntil(() -> transport.listCalls.size() == 2,
+                    "coalesced push trigger to run one trailing detection");
             assertThat(transport.listCalls).containsExactly("endpoint-one:/one", "endpoint-one:/one");
             assertThat(healthState.fetchDetectionSnapshots().get("one").coalescedSignals())
                     .isGreaterThanOrEqualTo(2);
@@ -125,7 +130,8 @@ class RemoteFetchDetectionCoordinatorTest {
 
             coordinator.trigger(source("one"), RemoteFetchDetectionReason.PERIODIC);
 
-            waitUntil(() -> healthState.fetchDetectionSnapshots().containsKey("one"));
+            waitUntil(() -> healthState.fetchDetectionSnapshots().containsKey("one"),
+                    "detection to update health despite publisher failure");
             assertThat(healthState.fetchDetectionSnapshots().get("one").status())
                     .isEqualTo(SyncOperationalStatus.UP);
         }
@@ -143,7 +149,8 @@ class RemoteFetchDetectionCoordinatorTest {
             coordinator.recordWatchEstablished(source("one"));
 
             waitUntil(() -> healthState.remoteChangeWatchSnapshots().get("one").status()
-                    == RemoteChangeWatchStatus.ACTIVE);
+                            == RemoteChangeWatchStatus.ACTIVE,
+                    "remote change watch health to become active");
             assertThat(healthState.remoteChangeWatchSnapshots().get("one"))
                     .extracting(snapshot -> snapshot.status(), snapshot -> snapshot.reconnects(),
                             snapshot -> snapshot.reArms())
@@ -160,7 +167,8 @@ class RemoteFetchDetectionCoordinatorTest {
 
             coordinator.trigger(source("one"), RemoteFetchDetectionReason.WATCH_ESTABLISHED);
 
-            waitUntil(() -> !transport.listThreadNames.isEmpty());
+            waitUntil(() -> !transport.listThreadNames.isEmpty(),
+                    "remote detection to execute on its owned worker");
             assertThat(transport.listThreadNames).singleElement()
                     .satisfies(name -> assertThat(name)
                             .contains("ioc-sync-fetch-detection", "one", "endpoint-one"));
@@ -240,7 +248,7 @@ class RemoteFetchDetectionCoordinatorTest {
         return new RemoteObject(path, size, NOW);
     }
 
-    private static void waitUntil(BooleanCondition condition) {
+    private static void waitUntil(BooleanCondition condition, String description) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (System.nanoTime() < deadline) {
             if (condition.matches()) {
@@ -253,7 +261,9 @@ class RemoteFetchDetectionCoordinatorTest {
                 throw new IllegalStateException(interrupted);
             }
         }
-        assertThat(condition.matches()).isTrue();
+        assertThat(condition.matches())
+                .as("timed out waiting for %s", description)
+                .isTrue();
     }
 
     @FunctionalInterface
@@ -313,12 +323,7 @@ class RemoteFetchDetectionCoordinatorTest {
         }
 
         private void await(CountDownLatch latch) {
-            try {
-                latch.await();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(interrupted);
-            }
+            AsyncTestSupport.awaitOrFail(latch, "release of blocked remote listing");
         }
     }
 

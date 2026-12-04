@@ -112,8 +112,9 @@ Level-0 DFD показывает security-релевантные процесс�
 | **T** — вредоносный regex-ввод (ReDoS) | подача строк с катастрофическим backtracking | `SEC-INP-1`: RE2/J по умолчанию, линейное время, RE2-совместимые паттерны | JDK-fallback движок теоретически уязвим — активируется только явным `engine: jdk`, оператор берёт риск осознанно |
 | **D** — resource exhaustion при парсинге | oversized / глубоко вложенные / decompression-heavy документы, parser bombs | частично: `SEC-OPS-1` systemd cgroup limits как внешний потолок | **GAP:** нет единого parser-level budget (max bytes / ratio / depth / wall-clock). `SEC-INP-2` = `Planned`; долг `SRC-2` |
 | **T/D** — corrupted input → неверный durable write | битый документ проходит частично | `SEC-DATA-1`: atomic protocols, prepare→checkpoint→commit, failure-policy; parser failure → controlled diagnostic | нет частичного durable write по контракту; экстремальные ресурсные кейсы см. GAP выше |
-| **T/I** — SQL injection из IOC/metadata | недоверенное значение меняет структуру durable query | `SEC-INP-3`: business values bind'ятся через `JdbcClient`/`PreparedStatement`; dynamic identifiers проходят allow-list validation + quoting | контроль частично ручной: новые dynamic SQL entry points требуют review |
-| **I** — утечка сырого IOC/credential в логи | значение попадает в лог на INFO+ | `SEC-LOG-1`: `SensitiveLogValueSanitizer`, raw IOC только на DEBUG/TRACE, redaction | — |
+| **T/D/E** — hostile managed CSV либо превышение source authority | oversized field/row, ambiguous schema, formula payload или contract пытается изменить запрещённый artifact/field | `SEC-INP-4`: private bounded snapshot, strict streaming parse/exact-one recognition, formula policy, versioned mapping и startup-compiled source authority ceiling; `SEC-DATA-2` не допускает partial canonical apply | per-file cryptographic producer signature не поддерживается; доступ на запись в inbox остаётся trust decision источника |
+| **T/I** — SQL injection из IOC/metadata | недоверенное значение меняет структуру durable query | `SEC-INP-3`: business values bind'ятся через `JdbcClient`/`PreparedStatement`; configured/internal identifiers проходят отдельные allow-list validators + quoting; health PRAGMA ограничены typed enum и literal execute-sites; известные границы закреплены regression-тестами | новые non-constant JDBC entry points видны в raw SpotBugs report и блокируются exact-baseline gate до исправления или явного reviewed disposition |
+| **I** — утечка содержимого документа или credentials в логи | значение попадает в поля, сообщение или стек исключения | `SEC-LOG-1`: маскирование зарегистрированных IOC-полей при INFO и выше, контролируемый контекст ошибок чтения и отклонения строки | Видимые пути источников и явно разрешённые per-item DEBUG/TRACE. Для свободного текста, `cause` и `suppressed` защита зависит от producer. [Граница маскирования](dev/observability.md#disclosure-and-redaction) |
 | **T** — CSV formula injection в downstream spreadsheet | operator расширяет marker-regex так, что совпавший заголовок недоверенного документа после нормализации получает spreadsheet-dangerous prefix и попадает в `source` | `SEC-OUT-1`: для shipped default profile путь **not applicable** — marker matches начинаются с `БИБ`/`Письмо`, остальные колонки ограничены indicator/value/const contract | **Латентный:** универсальной output-neutralization нет; безопасность default profile держится на конфиге маркеров. `OUT-2`; будущий фикс должен учитывать machine-consumer semantics, а не безусловно менять значения |
 | **S** — подмена атрибуции source | документ подставляет ложный marker-заголовок | атрибуция детерминирована по ближайшему предшествующему маркеру; источник — сам документ (по дизайну доверяем содержимому в вопросе provenance) | не является security-границей: source — descriptive provenance, не authz-решение |
 
@@ -129,11 +130,14 @@ credentials — секрет.
 
 | Угроза | Вектор | Контроль | Остаточный риск |
 |---|---|---|---|
-| **T** — path traversal через враждебные remote-имена | `../` или абсолютные пути в listing | safe-leaf extraction + normalized inbox-containment в fetch path; transport остаётся за портом | enforcement существует, но нет отдельного negative/fuzz-корпуса hostile remote names (`SEC-VER-3`) |
-| **I** — утечка SMB credentials | вывод в лог/диагностику/health | `SEC-OPS-3`: redacted settings/log context, host-owned secret config | — |
+| **T** — path traversal через враждебные remote-имена | `../` или абсолютные пути в listing | safe-leaf extraction + null-safe normalized inbox-containment в fetch path; transport остаётся за портом; regression-корпус отклоняет dot, parent и trailing-separator имена до download | fuzz-корпус hostile remote names пока отсутствует (`SEC-VER-3`) |
+| **I** — утечка SMB credentials | вывод в лог/диагностику/health | `SEC-OPS-3`: redacted settings, host-owned secret config. `SEC-LOG-1`: адаптер преобразует ошибки SMBJ в контролируемую категорию и контекст операции | Логический endpoint и путь операции могут быть видимы. Собственные сообщения библиотек проходят через их логгеры. [Граница маскирования](dev/observability.md#disclosure-and-redaction) |
 | **E** — избыточные права remote-аккаунта | over-privileged SMB user | `SEC-OPS-3`: operator guide минимальных прав (Manual) | Manual-контроль: зависит от дисциплины оператора |
 | **D** — недоступность/retry storm | сервер отдаёт ошибки/таймауты | keyed single-flight, bounded retry/backoff, reconcile backstop; `SEC-OPS-1` cgroup | — |
-| **T** — подмена fetched-контента | MITM или подменённый файл на шаре | packaging template рекомендует `encrypt: true` для SMB3; downstream повторно применяет input controls границы 1 | transport-настройка остаётся Manual; при `encrypt: false` оператор принимает доверие к сети; per-file signature источника не поддерживается |
+| **T** — подмена fetched-контента | MITM или подменённый файл на шаре | secure default `encryption: required` допускает только SMB3 и fail-closed проверяет effective session encryption до первого share request; downstream повторно применяет input controls границы 1 | `preferred`/`disabled` являются явным принятием доверия к сети; per-file signature источника не поддерживается |
+| **T/R** — гонка producer/consumer при managed import | файл меняется после listing либо disconnect происходит после claim rename | `SEC-DATA-2`: evidence compare, server-side rename в private namespace, read без concurrent write sharing, before/after evidence, hashed fsync local snapshot и idempotent orphan adoption | гарантия rename/share modes зависит от конкретного SMB server family; каждый supported family требует live contract qualification (`OPS-8`) |
+| **T/I/E** — producer либо лишняя identity входит в private managed-import namespace | неверная share/filesystem ACL открывает processing/terminal/quarantine | `SEC-DATA-3` (Designed): operator-provisioned fixed namespace, distinct producer/service identities, service positive capability gate и operator-run producer-denial test | приложение не может полноценно аудировать effective ACL другого principal; до ADR-0025 H2 контроль не enforced (`OPS-3`) |
+| **I/D/R** — remote terminal/quarantine evidence остаётся бессрочно или теряет cleanup authority | existing retention удаляет local/ledger evidence без source-side purge | `SEC-DATA-3` (Designed): exact regular-file remote purge первым, idempotent absence, contradiction fail-closed, terminal ledger row последним; replay source-detached | до ADR-0025 H1/H3 remote copies не bounded (`OPS-9`) |
 
 ## Граница 3 — dependencies и build tooling
 
@@ -141,7 +145,7 @@ Maven artifacts, plugins и Actions — исполняемый сторонни�
 
 | Угроза | Вектор | Контроль | Остаточный риск |
 |---|---|---|---|
-| **T** — известная уязвимость в dependency | vulnerable transitive/direct artifact | `SEC-SCA-1..4`: centralized versions, Enforcer, Dependabot, weekly + candidate Dependency-Check | сила зависит от operational activation (`SEC-SCA-2/3` = `Configured`) |
+| **T** — известная уязвимость в dependency | vulnerable transitive/direct artifact | `SEC-SCA-1..4`: centralized versions, Enforcer, Dependabot, Dependency-Check через день + на candidate | сила зависит от operational activation и свежести отчёта для выбранного source |
 | **S/T** — компрометация Maven-артефакта/плагина | artifact с ожидаемыми coordinates/version содержит иные байты | версии закреплены, transport checksums проверяют целостность загрузки | **GAP:** нет project-owned independently trusted digest/provenance verification. `SEC-SCA-5` = `Planned`; механизм выбирается отдельно |
 | **T** — компрометация GitHub Action | mutable tag ref переезжает на вредоносный коммит | `SEC-CI-3`: full-SHA pinning + version comment, tools contract отклоняет tag refs, Dependabot обновляет | — |
 | **D/E** — сторонний build code истощает runner или использует его права | dependency/plugin выполняется во время build | pinning версий/SHA, read-only permissions, isolated hosted runner | Maven artifacts/plugins пока не имеют independent trusted digest verification (`SEC-SCA-5`) |
@@ -159,7 +163,7 @@ Workflow code, runner, caches, artifacts, `GITHUB_TOKEN` и environment secrets
 | **I** — утечка secret в лог/artifact | echo секрета, широкий scope | `SEC-CI-2`/§9: step-local `NVD_API_KEY`, Environment `SECURITY CHECKS`, secret не выводится | — |
 | **T** — untrusted checkout через privileged trigger | `pull_request_target`, chained `workflow_run` | §9 п.6: privileged triggers не выполняют недоверенный код без threat review; release использует `persist-credentials: false` | — |
 | **T** — release-integrity: подмена опубликованных байтов | rerun заменяет asset иными байтами | build-once + byte-equality gate в publish-draft; digest promotion | — |
-| **D** — тихая смерть scheduled security-скана | для public repository GitHub может отключить scheduled workflow после 60 дней без repository activity | — | **GAP:** оператор не получает project-owned сигнал о пропуске weekly-скана. Roadmap L0; обязательный candidate scan остаётся release backstop |
+| **D** — тихая смерть scheduled security-скана | для public repository GitHub может отключить scheduled workflow после 60 дней без repository activity | — | **GAP:** оператор не получает project-owned сигнал о пропуске scheduled scan. Roadmap L0; обязательный candidate scan остаётся release backstop |
 
 ## Граница 5 — операторская конфигурация
 
@@ -168,7 +172,8 @@ Workflow code, runner, caches, artifacts, `GITHUB_TOKEN` и environment secrets
 | Угроза | Вектор | Контроль | Остаточный риск |
 |---|---|---|---|
 | **T/E** — неизвестное/несогласованное значение продолжает работу | опечатка в `ioc.*`/`IOC_*`, устаревший ключ | `SEC-CFG-1`: strict startup preflight на всех каналах, typed binding, `CONFIG.*` failure analysis | — |
-| **I** — секрет в POM/YAML defaults/Git | commit credential | §9 п.1: secret только в Environment/host-owned config; `SEC-LOG-1` redaction | нет автоматического detecting-контроля: `SEC-CI-5` secret scanning = `Planned` |
+| **I** — секрет в POM/YAML defaults/Git | commit credential | §9 п.1: secret только в Environment/host-owned config. `SEC-CI-5`: GitHub secret scanning и push protection включены, maintainer обрабатывает alerts | detection ограничено поддерживаемыми patterns; отсутствие alerts не доказывает отсутствие всех секретов |
+| **I** — ввод или secret в сообщении config failure | parser alias, converter exception, validator message/arguments, DEBUG cause | `SEC-LOG-1`: [контролируемые отчёты](dev/configuration-failure-reports.md), schema paths без dynamic map keys, fixed categories, typed name transport, owned analyses без исходного cause; regression tests | filenames и unknown names видимы по IOC policy; произвольные framework startup/DEBUG-логи и appenders вне этой гарантии |
 | **E** — daemon от привилегированного пользователя | запуск от root | `SEC-OPS-1`: dedicated non-root user, `NoNewPrivileges`, systemd sandbox | — |
 | **E** — actuator наружу | публичный bind health/info | `SEC-OPS-2`: loopback bind, health/info only, без shutdown endpoint | появление публичного HTTP — изменение attack surface, требует отдельного review (`SEC-VER-2` пересматривается) |
 
@@ -199,7 +204,7 @@ candidate scan. Она пересматривается вместе с exposure
 | 3 | Maven dependencies/plugins не проверяются по independently trusted digest | T/E | Medium | reduce: `SEC-SCA-5` (Planned), механизм выбирается отдельным design spike |
 | 4 | Нет систематического negative/fuzz-корпуса вокруг parsing/paths/manifests | T/D | Medium | reduce: `SEC-VER-3` (Planned) |
 | 5 | Scheduled security-скан public repository может тихо отключиться | D | Low | candidate gate — backstop; project-owned monitoring Planned |
-| 6 | Нет secret scanning / push protection | I | Medium | reduce: `SEC-CI-5` (Planned) |
+| 6 | Secret scanning не распознаёт все возможные форматы секретов | I | Medium | reduce: `SEC-CI-5` включён для поддерживаемых patterns; maintainer разбирает alerts и отзывает/ротирует раскрытые secrets |
 | 7 | Ряд remote/config/host-контролей — Manual | T/I/E | Low–Medium | operator-owned; `SEC-OPS-3`, guides и release evidence |
 | 8 | Release artifact не имеет signature/provenance | S/T/R | Medium | Planned Level 2; SHA-256 + trusted release channel — текущий контроль |
 

@@ -3,7 +3,8 @@ package com.iocextractor.adapter.out.transport.smb;
 import com.iocextractor.application.port.out.sync.RemoteChangeSignalHandler;
 import com.iocextractor.application.port.out.sync.RemoteChangeSignalSource;
 import com.iocextractor.application.port.out.sync.RemoteChangeWatch;
-import com.iocextractor.application.sync.RemoteFetchSource;
+import com.iocextractor.application.sync.RemoteWatchTarget;
+import com.iocextractor.application.sync.RemoteTransportException;
 import com.iocextractor.application.sync.RetryPolicy;
 
 import java.time.Duration;
@@ -32,11 +33,19 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
     private final Duration maxSessionAge;
     private final Duration pollInterval;
     private final Duration closeTimeout;
+    private final SmbTransportTelemetry telemetry;
 
     /** Creates a production watcher over configured SMB endpoints. */
     public SmbChangeNotifyWatcher(List<SmbEndpointSettings> endpoints, RetryPolicy retryPolicy) {
+        this(endpoints, retryPolicy, new SmbTransportTelemetry());
+    }
+
+    /** Creates a production watcher with shared adapter telemetry. */
+    public SmbChangeNotifyWatcher(List<SmbEndpointSettings> endpoints,
+                                  RetryPolicy retryPolicy,
+                                  SmbTransportTelemetry telemetry) {
         this(endpoints, retryPolicy, new SmbjChangeNotifySessionFactory(),
-                DEFAULT_MAX_SESSION_AGE, DEFAULT_POLL_INTERVAL, DEFAULT_CLOSE_TIMEOUT);
+                DEFAULT_MAX_SESSION_AGE, DEFAULT_POLL_INTERVAL, DEFAULT_CLOSE_TIMEOUT, telemetry);
     }
 
     SmbChangeNotifyWatcher(List<SmbEndpointSettings> endpoints,
@@ -45,6 +54,17 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
                            Duration maxSessionAge,
                            Duration pollInterval,
                            Duration closeTimeout) {
+        this(endpoints, retryPolicy, sessionFactory,
+                maxSessionAge, pollInterval, closeTimeout, new SmbTransportTelemetry());
+    }
+
+    SmbChangeNotifyWatcher(List<SmbEndpointSettings> endpoints,
+                           RetryPolicy retryPolicy,
+                           SmbChangeNotifySessionFactory sessionFactory,
+                           Duration maxSessionAge,
+                           Duration pollInterval,
+                           Duration closeTimeout,
+                           SmbTransportTelemetry telemetry) {
         Objects.requireNonNull(endpoints, "endpoints");
         Map<String, SmbEndpointSettings> indexed = new HashMap<>();
         for (SmbEndpointSettings endpoint : endpoints) {
@@ -59,17 +79,18 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
         this.maxSessionAge = requirePositive(maxSessionAge, "maxSessionAge");
         this.pollInterval = requirePositive(pollInterval, "pollInterval");
         this.closeTimeout = requirePositive(closeTimeout, "closeTimeout");
+        this.telemetry = Objects.requireNonNull(telemetry, "telemetry");
     }
 
     @Override
-    public RemoteChangeWatch watch(RemoteFetchSource source, RemoteChangeSignalHandler handler) {
-        Objects.requireNonNull(source, "source");
+    public RemoteChangeWatch watch(RemoteWatchTarget target, RemoteChangeSignalHandler handler) {
+        Objects.requireNonNull(target, "target");
         Objects.requireNonNull(handler, "handler");
-        SmbEndpointSettings endpoint = endpoints.get(source.endpoint());
+        SmbEndpointSettings endpoint = endpoints.get(target.endpoint());
         if (endpoint == null) {
-            throw new IllegalArgumentException("unknown SMB endpoint: " + source.endpoint());
+            throw new IllegalArgumentException("unknown SMB endpoint: " + target.endpoint());
         }
-        WatchWorker worker = new WatchWorker(endpoint, source, handler);
+        WatchWorker worker = new WatchWorker(endpoint, target, handler);
         worker.start();
         return worker;
     }
@@ -84,7 +105,7 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
 
     private final class WatchWorker implements RemoteChangeWatch, Runnable {
         private final SmbEndpointSettings endpoint;
-        private final RemoteFetchSource source;
+        private final RemoteWatchTarget target;
         private final RemoteChangeSignalHandler handler;
         private final Thread thread;
         private volatile boolean closed;
@@ -92,12 +113,12 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
         private volatile SmbChangeNotifyPending currentPending;
 
         private WatchWorker(SmbEndpointSettings endpoint,
-                            RemoteFetchSource source,
+                            RemoteWatchTarget target,
                             RemoteChangeSignalHandler handler) {
             this.endpoint = endpoint;
-            this.source = source;
+            this.target = target;
             this.handler = handler;
-            this.thread = new Thread(this, "ioc-smb-watch-" + source.sourceId());
+            this.thread = new Thread(this, "ioc-smb-watch-" + target.sourceId());
             this.thread.setDaemon(true);
         }
 
@@ -124,7 +145,19 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
         }
 
         private void runSession() {
-            try (SmbChangeNotifySession session = sessionFactory.open(endpoint, source.remotePath())) {
+            SmbChangeNotifySession session;
+            try {
+                session = sessionFactory.open(endpoint, target.remotePath());
+            } catch (RuntimeException failure) {
+                RemoteTransportException mapped = SmbExceptionMapper.map(
+                        failure, "watch", endpoint.name());
+                telemetry.recordOpenFailure(endpoint.name(),
+                        SmbTransportTelemetry.Role.CHANGE_NOTIFY, target.sourceId(), mapped.kind());
+                throw mapped;
+            }
+            SmbTransportTelemetry.Lease lease = telemetry.sessionOpened(
+                    endpoint.name(), SmbTransportTelemetry.Role.CHANGE_NOTIFY, target.sourceId());
+            try (lease; session) {
                 currentSession = session;
                 handler.established();
                 long sessionDeadline = System.nanoTime() + maxSessionAge.toNanos();
@@ -144,7 +177,17 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
                     if (result.get().shouldSignal()) {
                         handler.signal();
                     }
+                    telemetry.recordOperationSuccess(endpoint.name(),
+                            SmbTransportTelemetry.Role.CHANGE_NOTIFY, target.sourceId());
                 }
+            } catch (RuntimeException failure) {
+                RemoteTransportException mapped = SmbExceptionMapper.map(
+                        failure, "watch", endpoint.name());
+                if (!closed) {
+                    telemetry.recordOperationFailure(endpoint.name(),
+                            SmbTransportTelemetry.Role.CHANGE_NOTIFY, target.sourceId(), mapped.kind());
+                }
+                throw mapped;
             } finally {
                 currentPending = null;
                 currentSession = null;
@@ -209,7 +252,7 @@ public final class SmbChangeNotifyWatcher implements RemoteChangeSignalSource {
                 throw new IllegalStateException("Interrupted while closing SMB change notify watch", interrupted);
             }
             if (thread.isAlive()) {
-                throw new IllegalStateException("Timed out while closing SMB change notify watch for " + source.sourceId());
+                throw new IllegalStateException("Timed out while closing SMB change notify watch for " + target.sourceId());
             }
         }
     }

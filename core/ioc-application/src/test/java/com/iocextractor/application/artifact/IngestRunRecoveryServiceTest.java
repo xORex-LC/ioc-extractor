@@ -4,11 +4,11 @@ import com.iocextractor.application.port.out.artifact.ArtifactProjection;
 import com.iocextractor.application.port.out.artifact.ArtifactProjectionCommand;
 import com.iocextractor.application.port.out.artifact.ArtifactProjectionResult;
 import com.iocextractor.application.port.out.artifact.RunLedger;
-import com.iocextractor.diagnostics.DiagnosticFactory;
-import com.iocextractor.diagnostics.DiagnosticSeverity;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
 import com.iocextractor.diagnostics.codes.IngestDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.CollectingDiagnosticSink;
-import com.iocextractor.diagnostics.sink.NoopDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.CollectingDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.NoopDiagnosticSink;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -102,7 +102,7 @@ class IngestRunRecoveryServiceTest {
                 .with("source", "run-4")
                 .with("reason", "lossy projection")
                 .build();
-        var projection = new CollectingProjection(new ArtifactProjectionResult(2, List.of(warning)));
+        var projection = new CollectingProjection(new ArtifactProjectionResult(2, List.of(warning), new com.iocextractor.application.artifact.lifecycle.ProjectionGeneration(0)));
         var sink = new CollectingDiagnosticSink();
 
         new IngestRunRecoveryService(ledger, projection, sink).recover();

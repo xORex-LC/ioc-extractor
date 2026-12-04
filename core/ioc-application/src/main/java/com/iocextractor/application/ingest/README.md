@@ -1,53 +1,25 @@
-# com.iocextractor.application.ingest
+# Whole-file document ingestion
 
-## Назначение
+## Purpose and boundary
 
-Framework-free модель bounded context **Whole-file Ingest**. Пакет описывает
-прикладной lifecycle одного входного файла: claim source, durable ledger status,
-запуск extraction pipeline, canonical write/project saga и архивирование
-обработанного source.
+Coordinate owned source units, durable delivery status, preparation, canonical promotion/projection and terminal disposition. File discovery, stabilization, thread pools and concrete ledgers remain outward.
 
-**Правило слоя:** ingest не знает о Spring Integration, filesystem polling,
-SQLite/JDBC, CSV projection implementation или logging. Все внешние механики
-приходят через application ports и собираются в `bootstrap`.
+## Structure
 
-## Структура
-
-| Файл / группа | Назначение |
+| Entry points / files | Responsibility |
 |---|---|
-| `IngestionService` | Use case orchestration для normal ingest, recovery `CLAIMED` records и reject |
-| `IngestionRecord`, `IngestionStatus` | Durable source-ledger read model и terminal/active statuses |
-| `SourceKey`, `SourceUnit`, `ArchivedSourceUnit` | Stable source identity и перемещение файла между lifecycle зонами |
-| `SourcePreparers` | Per-source preparer bundle и список затронутых artifact names |
-| `CanonicalArtifactsChanged` | Control event после durable completed ingest-run |
+| [DocumentPromotionCoordinator](DocumentPromotionCoordinator.java) | Observation-linked daemon run, accepted plan, transactional proof and forward recovery. |
+| [IngestionService](IngestionService.java), [IngestionRecord](IngestionRecord.java), [IngestionStatus](IngestionStatus.java), [IngestionLedgerTransition](IngestionLedgerTransition.java) | Synchronous ingest/recovery/rejection plus split prepare/promote. |
+| [SourceKey](SourceKey.java), [SourceUnit](SourceUnit.java), [ClaimedSource](ClaimedSource.java), [ArchivedSourceUnit](ArchivedSourceUnit.java), [SourcePreparers](SourcePreparers.java) | Content identity, occurrence-owned paths and per-source preparation. |
+| [IngestionLifecycleSupport](IngestionLifecycleSupport.java) | Optional confirmation-receipt/lifecycle collaborators. |
+| [admission/README.md](admission/README.md) | Durable order/reservation/claim/link/terminal handshake. |
 
-## Инварианты
+## Contracts and maintenance
 
-- Повтор source-key не запускает extraction заново: duplicate source архивируется
-  отдельно, существующий `FAILED` остаётся terminal.
-- `CLAIMED` recovery идёт тем же `processClaimed()` путём, что и normal ingest,
-  поэтому durable write/project/complete семантика едина.
-- `RunLedger` фиксирует write -> projection -> completed checkpoints для
-  canonical artifacts; сбой до DB commit помечает run как `FAILED`, сбой после DB
-  commit оставляет работу для startup recovery.
-- Успешная projection может вернуть advisory diagnostics: use case доставляет
-  каждую occurrence один раз, объединяет её с extraction summary и пересчитывает
-  completion до terminal driving result.
-- `CanonicalArtifactsChanged` публикуется только после `runLedger.markCompleted`
-  и source archive. Событие несёт `runId` и artifact names, но не revision:
-  consumers делают claim-check и читают durable revision сами.
-- Failure `ControlEventPublisher` не влияет на итог ingest. Событие является
-  latency hint; correctness остаётся за durable ledgers и downstream poll/backstop.
-- Claim, ledger и dead-letter failures возвращаются как typed `INGEST.*` carriers;
-  final retry boundary эмитит occurrence ровно один раз.
-- Startup recovery сама владеет `INGEST.RECOVERY_FAILED`, потому что над ней нет
-  message-handler retry boundary. Diagnostic не подменяет ledger/file transition.
+The adapter reserves occurrence/order and privately claims a source before preparation. A prepared handle contains sealed workspace state, not a retained IOC graph. Promotion obtains shared content-key exclusion and verifies the accepted workspace or pinned receipt; preparation must not hold that exclusion while waiting for older work. Handle publication/cancellation belongs to the driving dispatcher; promotion is single-use.
 
-## Границы ответственности
+Repeated bytes represent a new observation. An eligible complete receipt can confirm it without ETL. An accepted pin keeps that exact receipt available for recovery. FAILED occurrences stay terminal. Run-ledger precommit failure and postcommit forward recovery are distinct; source archive/registration finalization must be monotonic and idempotent. A cancelled preparation releases its local owner while leaving claimed ownership recoverable.
 
-- Spring Integration file discovery/stability, physical move/archive and JDBC
-  ledgers are adapter/bootstrap concerns.
-- `IngestionService` оркестрирует ports, но не выбирает storage/projection
-  implementation.
-- Operational control facts уходят через framework-free `ControlEventPublisher`;
-  application не импортирует Spring и не решает, кто слушает событие.
+The shared projection owner converges the generation required by each proved artifact. `CanonicalArtifactsChanged` follows completed durable run state and carries names, not IOC rows. Publisher failure cannot roll back accepted state; periodic reconcile remains required. Reject distinguishes newly persisted REJECTED from ALREADY_REJECTED without requiring the adapter to inspect the ledger directly. Process-local content exclusion is not cross-process fencing.
+
+[Capability internals](../../../../../../../../../docs/dev/ingestion.md) owns the cross-module flow. [Module map](../../../../../../../README.md) owns dependencies and verification; exact member guarantees remain in Javadoc.

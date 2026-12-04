@@ -38,6 +38,7 @@ replay_pid*
 source/*
 !source/README.md
 dataframe/*
+!dataframe/README.md
 !dataframe/hashes_list.csv
 !dataframe/masks_list.csv
 !dataframe/ip_list.csv
@@ -59,6 +60,22 @@ CLAUDE.md
 AGENTS.md
 .claude
 .codex
+**/__pycache__/
+*.py[cod]
 
 # Local design/work notes are scratch context, not published project documentation.
-/docs/worknote/
+/docs/worknote/*
+
+# Keep only the active 0.3.0 roadmap; qualification records live in
+# .github/release-evidence and durable contracts in the owning documentation.
+!/docs/worknote/0.3.0/
+/docs/worknote/0.3.0/*
+!/docs/worknote/0.3.0/engineering-release.md
+!/docs/worknote/0.3.0/execution-model.md
+!/docs/worknote/0.3.0/status-matrix.md
+!/docs/worknote/0.3.0/goals/
+/docs/worknote/0.3.0/goals/*
+!/docs/worknote/0.3.0/goals/R030-*.md
+!/docs/worknote/0.3.0/documentation/
+/docs/worknote/0.3.0/documentation/*
+!/docs/worknote/0.3.0/documentation/remaining-work.tsv

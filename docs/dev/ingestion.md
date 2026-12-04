@@ -1,169 +1,325 @@
-# Инжест файлов в daemon-режиме
+# Daemon document ingestion
 
-Документ описывает устойчивый путь от файла в локальном inbox до canonical
-SQLite и CSV-проекции. Точная конфигурация находится в `application.yml`, а
-состав портов и классов — в co-located `README.md` соответствующих пакетов и
-модулей.
+[Русская версия](ru/ingestion.md)
 
-## Поток выполнения
+This capability takes stabilized files from a local inbox to canonical SQLite,
+recoverable CSV projection and source disposition. Spring Integration is a driving
+adapter. Extraction, routing, lifecycle rules and storage authority remain behind
+application ports. See [processing.md](processing.md), [storage.md](storage.md)
+and [ADR-0038](../ADR/0038-durable-bounded-document-execution.md).
 
-```text
-inbox
-  -> periodic directory scan (supported)
-     / optional WatchService event path
-  -> include/exclude glob filter
-  -> quiet-period stability check
-  -> content hash
-  -> atomic claim into processing
-  -> IngestionService
-       -> extraction pipeline
-       -> failure-policy checkpoint
-       -> canonical SQLite commit
-       -> CSV projection
-       -> run completion
-  -> archive into done
-
-post-claim terminal failure -> failed + error sidecar
-pre-claim terminal failure  -> may remain in inbox (ING-13)
-```
-
-Spring Integration является только driving adapter в `adapter-ingest`.
-Application-слой принимает уже обнаруженную единицу через
-`IngestSourceUseCase`; он не зависит от Spring Integration или файлового
-poller-а.
-
-Daemon использует синхронный Spring Integration channel. Обработка следующего
-сообщения не начинается параллельно в скрытом executor-е. Свойство
-`ioc.ingestion.concurrency` сейчас связывается конфигурацией, но является
-зарезервированным seam и не задаёт фактический параллелизм.
-
-## Границы ответственности
-
-- `adapter-ingest` обнаруживает и стабилизирует файлы, вычисляет fingerprint,
-  управляет каталогами `inbox/processing/done/failed` и вызывает use case.
-- `ioc-application` владеет orchestration, ingestion ledger и write→project
-  run-saga.
-- `adapter-store-jdbc` реализует durable ledgers и canonical repository.
-- `adapter-sink-csv` готовит строки и строит CSV-проекцию из canonical truth.
-- bootstrap выбирает daemon wiring и запускает recovery/retention/schedulers.
-
-Инжест не владеет правилами извлечения, схемой хранения или export slices: он
-координирует эти capability через порты.
-
-## Инварианты корректности
-
-1. **SQLite — источник истины.** CSV после commit является восстанавливаемой
-   проекцией, а не отдельной системой записи.
-2. **Polling — production correctness-path и default.** При
-   `use-watch-service=false` каждый detection cycle полностью сканирует inbox.
-   WatchService остаётся opt-in latency optimization для локальной filesystem:
-   matching-файл, отклонённый только из-за quiet period, возвращается в
-   retry-set через `DiscardAwareFileListFilter` и проверяется следующим poll.
-   Это закрывает `ING-14`, но не превращает delivery событий ОС в полный
-   directory rescan; на network/unreliable filesystem используйте polling.
-3. **Файл должен стабилизироваться до claim.** Quiet period защищает от чтения
-   во время записи; producer-side `*.part` + atomic rename остаётся лучшим
-   входным контрактом.
-4. **Идентичность whole-file — SHA-256 содержимого.** Путь/размер/mtime
-   используются только как terminal identity, если файл невозможно прочитать.
-5. **Claim предшествует обработке.** Атомарное перемещение в `processing`
-   исключает штатную двойную обработку одним процессом.
-6. **Повтор безопасен на уровне данных.** Canonical write использует keep-first
-   `row_key`, а повторная проекция строится из БД целиком.
-7. **Failure policy проверяется до durable write.** Ошибочные результаты не
-   должны частично попасть в canonical storage из-за решения политики.
-8. **Событие изменения canonical данных публикуется только после завершения
-   durable run.** Оно ускоряет export, но periodic scheduler остаётся backstop.
-
-## Durable состояния и recovery
-
-Ingestion ledger хранит terminal lifecycle источника:
+## Execution flow
 
 ```text
-CLAIMED -> SOURCE_ARCHIVED
-      \-> FAILED
+periodic full listing -> include/exclude -> quiet-period stability
+  -> durable observation reservation -> dataframe admission order
+  -> atomic private token claim -> detector returns
+
+bounded preparation workers:
+  durable token -> private sealed source -> SHA-256 -> journal link
+    -> pin eligible receipt or prepare extraction/routing -> sealed workspace
+
+one promotion worker, oldest unresolved document first:
+  prepared reference -> content-key guard -> accept plan -> prove/write artifacts
+    -> converge projection -> verify archive -> terminal handshake
 ```
 
-Run ledger отдельно фиксирует write→project saga:
+The detector remains single-threaded (`ioc.ingestion.concurrency=1`). It performs
+metadata checks, short durable admission and atomic ownership only. Hashing,
+source copying and extraction do not run on the poller. The dispatcher queues
+job/workspace references, rather than documents or IOC collections. Every daemon
+document uses admission, including artifacts with only KEEP_FIRST policies.
 
-```text
-STARTED -> DB_COMMITTED -> PROJECTION_COMPLETED -> COMPLETED
-       \------------------------------------------> FAILED
-```
+Preparation uses the repeatable bounded workspace described in
+[processing.md](processing.md). Up to two workers may prepare independently. The
+workspace owns decoded/refanged text, indexed extraction claims and ordered
+occurrence cursors, as well as the reducer. HTML prunes completed subtrees and
+DOCX uses SAX; parser-region and field limits reject preparation before promotion.
+The admitted dispatch window is the smaller of the configured window and the
+factory's global workspace capacity, preventing later ready jobs from consuming
+every lease ahead of the oldest job. These bounds still require a separate
+whole-process memory measurement. Only
+the oldest unresolved admission may promote; a newer ready document cannot
+change whole-row KEEP_FIRST by finishing preparation first. Registered mutable
+field precedence still uses the durable dataframe rank. The source-key guard is
+acquired at promotion, so a newer duplicate cannot hold it while waiting for an
+older document. Preparation and promotion remain separate application operations.
 
-На старте recovery действует по durable состоянию, а не по одному наличию
-файла:
+## Admission and pressure
 
-- незавершённый `CLAIMED` источник проходит полный идемпотентный replay;
-- `DB_COMMITTED` доводится вперёд повторной CSV-проекцией;
-- orphan в `processing`, для которого нет ledger-записи, изолируется как
-  failure, а не молча считается обработанным;
-- завершённые `SOURCE_ARCHIVED` и `FAILED` не запускаются заново.
+`ioc.ingestion.execution` configures preparation workers, window, pending count,
+total pending source bytes and per-source bytes. Defaults are 2 workers, window 4,
+64 pending documents, 4 GiB total source bytes and 512 MiB per source. Worker
+count cannot exceed two or the window; the window cannot exceed the pending
+count, which cannot exceed 256. Per-source bytes cannot exceed the workspace
+source-pin allowance (one quarter of the workspace disk quota).
 
-Это at-least-once orchestration с идемпотентными durable шагами, а не обещание
-распределённого exactly-once.
+These are separate budgets: admission bounds owned input; the preparation window
+bounds handles; workspace admission bounds shared cache, parser working
+reservation, memory and disk. The streamed source protocol is defined in
+[ADR 0039](../ADR/0039-streamed-document-source-processing.md).
+Saturated unclaimed input remains in the listed inbox. Full polling rediscovers
+it without an AcceptOnce filter. Verified oversized inputs use one admission
+slot and bypass the byte budget for preparation. Claimed input never disappears because
+an executor rejects a hint: the journal remains the recoverable queue. A coalesced
+hint accelerates dispatch; a one-second journal scan is its correctness backstop.
 
-## Ошибки, retry и lifecycle
+Full polling (`ioc.ingestion.detect.use-watch-service=false`) is the default
+correctness path. The optional WatchService scanner suits reliable local
+filesystems only: quiet-period rejects enter its retry set, but it has no periodic
+full-listing backstop for lost OS events. The dispatcher's journal scan recovers
+already admitted jobs; it cannot discover files missed by that scanner.
 
-Retry чтения, hashing и обработки реализован явно в file message handler с
-bounded backoff. Spring Retry не является частью текущего контракта. После
-успешного claim исчерпание попыток перемещает источник в `failed`; сбой до claim
-может оставить его в `inbox` из-за ING-13. В обоих случаях ledger получает
-terminal состояние, а причина сохраняется без утечки исходного IOC в INFO/WARN
-логи. Поддерживаемого requeue/clear use case пока нет.
+The default filter accepts `*.htm`, `*.html` and `*.docx`, excluding `*.tmp`,
+`*.part` and hidden names. The quiet-period filter accepts a file when its
+modification time is old enough;
+it does not require equal size/mtime samples across scans. A producer pause can
+satisfy it before a copy finishes. Use an excluded `*.part` name followed by atomic rename on the inbox
+filesystem, and stop writing before handoff. Private sealing protects the acquired bytes;
+it cannot infer the producer's intended end of document.
 
-Retention ограничивает рост рабочих каталогов по времени/количеству. Она не
-должна удалять источник, который всё ещё нужен recovery. Health отражает
-готовность poller-а, состояние recovery и durable backlog; точные компоненты и
-поля следует проверять по bootstrap health wiring.
+## Identity and ownership
 
-Сейчас известны три lifecycle seam-а, которые нельзя скрывать документацией:
+Each delivered occurrence gets a new UUID `ObservationId`. Retry and recovery keep
+that identity and admission rank. Content identity is SHA-256 of the sealed source;
+path, size and mtime are metadata, never a substitute content key.
 
-- **ING-10:** startup recovery и poller ещё не разделены строгим lifecycle
-  barrier;
-- **ING-11:** retry после частичного run не имеет полноценного resume protocol;
-- **ING-13:** fate файла при сбое до durable claim закрыта временным
-  durable-once механизмом, но не окончательным протоколом.
+The admission journal follows `RESERVED -> ORDERED -> CLAIMED -> LINKED -> TERMINAL`.
+Dataframe storage owns rank allocation; the service DB or fsync-backed file journal
+owns the source/job recovery reference. Atomic token claim is no-replace and has no
+copy/non-atomic fallback. After claim, `sealClaim` publishes a private inode using
+fsync and atomic move; an open producer descriptor cannot modify the source read
+by hashing and processing. Stable hash evidence is checked before and after read.
+Growth after bounded admission is rejected before processing.
 
-Актуальный scope и критерии закрытия этих долгов находятся в
-[KNOWN-ISSUES.md](../KNOWN-ISSUES.md).
+The ingest ledger follows `ABSENT -> CLAIMED -> SOURCE_ARCHIVED|FAILED`. Terminal
+CAS is monotonic: same outcome is idempotent; opposite outcome conflicts. The run
+saga follows `STARTED -> DB_COMMITTED -> PROJECTION_COMPLETED -> COMPLETED`, with
+precommit failure marked FAILED. These are separate state machines: a file-backed
+ingest/admission journal does not replace the JDBC run ledger wired by the daemon
+composition. Canonical truth is SQLite; projection failure is recovered forward.
+Document writes commit per artifact, rather than atomically across every artifact.
+A later failure can follow earlier durable writes; it does not imply a whole-document
+rollback. Managed import has a separate cross-artifact transaction contract. Service-journal
+and dataframe transactions are independent;
+the terminal registration handshake is retried from durable state.
 
-## Как расширять
+Normal completion and reconciliation can race on the same terminal handshake.
+If a terminal CAS loses, the service rereads durable state and accepts only the
+same occurrence, source/candidate evidence, registration pins, execution state
+and terminal outcome at an equal or newer version. A completed registration
+handshake may satisfy a concurrent terminal transition; a pending handshake
+cannot satisfy finalization. Different transition timestamps do not make these
+terminal facts conflict. The dataframe registration reference is verified even
+for an already finalized retry. Other admission CAS transitions retain their
+strict equality check; incompatible outcomes or authority changes fail closed.
 
-- Новый способ обнаружения файлов добавляется в driving adapter и всё равно
-  вызывает `IngestSourceUseCase`.
-- Новый lifecycle/storage backend реализует существующие application-порты; не
-  переносит Spring или JDBC в core.
-- Tail/streaming source требует отдельной checkpoint identity
-  (`file identity + offset + rotation marker`) и не должен притворяться
-  whole-file content hash flow.
-- Параллелизм вводится только вместе с явной моделью ordering, admission,
-  ledger claims и SQLite contention. Одного включения executor-а недостаточно.
-- Новый post-commit consumer должен опираться на durable state и иметь
-  reconcile/backstop, если fast-path может потеряться.
+## Receipts and retry
 
-## Источники истины
+A linked document has one run per `ObservationId`. The service DB pins its
+namespace, rank, source key, processing policy and lifecycle mode. Ordered
+promotion persists the artifacts accepted by the failure-policy checkpoint,
+including an empty plan. It pins either the sealed SQLite preparation workspace
+or the exact complete fixed-lifecycle receipt eligible at selection. An
+expired or missing receipt at selection leads to extraction. Once pinned,
+the receipt remains available to this observation through canonical recovery
+even after its 30-day default reuse horizon. The code-policy epoch in the
+fingerprint must advance when parsing or mapping semantics change outside config.
 
-- Runtime flow и filters:
-  `adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/ingest/`.
-- Orchestration/recovery contract:
-  `core/ioc-application/src/main/java/com/iocextractor/application/ingest/README.md`.
-- Composition/lifecycle:
-  `bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/`.
-- Defaults and validation:
-  `bootstrap/ioc-app/src/main/resources/application.yml` и `IocProperties`.
-- Open lifecycle seams: [KNOWN-ISSUES.md](../KNOWN-ISSUES.md).
+For each artifact, SQLite commits canonical mutations and a marker together.
+The marker records the observation, exact plan, result and projection generation,
+including empty or unchanged artifacts. Both lifecycle modes use these proofs.
+On retry or startup, the dispatcher reopens the pinned plan only for artifacts
+without proof. It skips completed writes, ID reservation and confirmations.
+When all writes are proven, it advances the service run and uses the shared
+projection owner until each artifact's acknowledged generation covers the commit.
 
-## Когда обновлять документ
+The daemon moves the verified private source to its deterministic `done` path.
+After an interruption it checks the same file's identity at that path before
+recording the source and run as complete. It then records admission success,
+marks the dataframe registration terminal, releases the plan, and makes
+canonical proof eligible for retention. The final admission acknowledgement
+closes that handshake. Retention pins the archive until that acknowledgement.
+An unfinished handshake resumes without reopening the plan for writes.
 
-Обновите его при изменении file lifecycle, ledger/run states, retry/recovery,
-stability/claim semantics, daemon ordering или границы driving adapter-а. Новый
-класс или переименование метода сами по себе обновления не требуют.
+Execution attempts and retry deadlines are durable in both admission journals.
+Retries keep the original observation and rank. An unstable candidate, or a
+candidate waiting for queue capacity, stays in the inbox. Failed inspection
+without stable identity also leaves it there and uses bounded poll backoff.
+The document count limits intake of oversized files too. A verified oversized
+candidate takes one admission slot and is moved directly to failed storage
+without copying or hashing its payload.
 
-## Связанные документы
+When retries are exhausted and canonical promotion has not started, the
+admission records a versioned rejection intent with the exact private source,
+target, filesystem evidence and a safe reason code. A claimed document can be
+rejected without a content key. A linked document additionally gets a source
+ledger failure with real paths. The failed basename encodes the observation ID
+and ends in `__rejected`. The daemon verifies the moved file and atomically
+publishes its `.error` before recording terminal outcomes and finalizing the
+observation registration. Daemon retention skips both files while that
+registration is pending. The failed and processing directories must support
+atomic same-filesystem rename.
 
-- [processing.md](processing.md) — extraction и policy checkpoint.
-- [storage.md](storage.md) — canonical write и projection semantics.
-- [artifact-export.md](artifact-export.md) — export после canonical change.
-- [event-coordination.md](event-coordination.md) — ingest→export fast-path.
-- [ADR-0001](../ADR/0001-streaming-ingestion.md) — исходное решение daemon ingest.
+Recovery uses the same intent at startup and during periodic execution. If the
+file already reached its target, the daemon checks its stored evidence and
+recreates an incomplete or missing sidecar. A conflicting target, unknown
+ownership, missing evidence, or a source record that leaves canonical effects
+uncertain keeps the admission at its original rank. A held head prevents later
+promotions and sets `dataProcessingCapacity` to `DOWN`. The [operator
+procedure](../guides/daemon-operations.md#understand-outcomes) explains exact-version
+resume. A pinned plan with missing or contradictory evidence retries within the execution
+budget and can be held with `PROMOTION_RECOVERY_FAILED`. An older source claim
+with no linked run proof remains held with `PROMOTION_OUTCOME_UNKNOWN`.
+
+Document admission progress timestamps never precede the record's durable
+`updatedAt`. Retry deadlines use absolute UTC. Canonical publication still uses
+its independent safe clock.
+
+### Parser outage and rejection
+
+The parser attempt has its own state and timestamp in the admission journal.
+Service schema v19 adds these fields and optional rejection budget evidence.
+File and JDBC journals decode older rows with an unknown parser attempt.
+A failed worker triggers a bounded independent check. A successful check
+permits one journal-reserved retry in a new worker. Restart and operator resume
+preserve its use. Unavailability and shared capacity defer the observation at
+its original position. Existing intents, sealed plans and pinned receipts keep
+their recovery paths.
+
+Confirmed input limits, unsupported media, password-required documents and
+textless PDFs create a durable rejection before the file moves. A sidecar
+contains the safe reason and any available budget name, unit, limit and measured
+value. The daemon's live parser state is shared with the installed CLI and
+ordinary SMB fetch through a lease and a bounded snapshot. A download already
+admitted can finish. Export, publication and managed CSV import have separate
+admission.
+
+The default inbox reconciliation advances a bounded directory slice per scan.
+Transfers and document preparation share reservations when their storage is on
+the same filesystem. The worker holds its installation slot through parsing.
+The JVM watchdog samples private scratch usage. Host storage quotas offer an
+additional bound between observations.
+
+## Startup, recovery and shutdown
+
+`CanonicalIntakeStartupCoordinator` is the highest-precedence ApplicationRunner.
+It keeps intake closed while recovering the run saga, pending rejection intents
+at the head of the document queue, legacy source work, lifecycle admission and
+managed imports. The ordered dispatcher resumes other admissions from the
+durable queue when execution starts. Legacy source recovery leaves ordered
+admissions to that dispatcher. A failed barrier stops both intake paths,
+fails readiness and reports the original diagnostic once. Admission recovery
+preserves the existing rank; unresolved legacy work without rank under ordered
+field policy requires drain/restore and never receives an invented new rank.
+
+The dispatcher closes admission, joins the coordinator/preparation/promotion
+workers within a bounded grace period, then closes unpromoted handles. Cancelled
+preparation releases its workspace lease and preserves the linked run and claim. A worker
+that fails to terminate causes an explicit shutdown failure; its live handle is
+not discarded underneath it. Periodic journal discovery resumes pending work on
+restart. This is at-least-once orchestration with idempotent durable steps.
+
+A fatal worker `Error` stops intake and promotion scheduling, releases ready
+handles and interrupts other workers. An already active promotion retains its
+own handle until its cleanup. Every independently owned release is attempted,
+including when another release throws `Error`; primary and suppressed failures
+remain visible. Durable admissions are retained for startup recovery. The failed
+dispatcher object cannot restart itself, and `dataProcessingCapacity` is DOWN
+while dispatch is stopped, even when no admission is marked blocked. This is a
+fail-stop ownership contract, not a guarantee that a depleted JVM can recover
+without process restart.
+
+One daemon process per inbox/database namespace is supported. Multiple processes
+would need a separate lease/fencing contract. Managed CSV import uses its own
+intake, delivery ledger, workspace and atomic promotion; document queue order does
+not replace the import ordering contract.
+
+## Operational evidence
+
+`ingestionLifecycle` is UP only after recovery and running intake. The daemon's
+`dataProcessingCapacity` health view adds metadata-only document phase counts,
+pending source bytes and oldest age, completed documents/rows/bytes, saturation and
+blocked counts. It also reports writer wait/hold totals and maxima by operation
+class, active/queued snapshot readers, WAL bytes and cached workspace pressure.
+Health reads do not advance admissions or enumerate IOC rows. Failure summaries
+expose the exception type; detailed causes belong to diagnostics.
+
+The existing export/publish health views report durable publication lag. Writer
+admission is non-preemptive: priority and aging apply between transactions and
+cannot bound an already-running atomic promotion. Long snapshot readers can pin
+WAL checkpoint progress even while canonical writes continue.
+
+Terminal `source_ingest` logs preserve run id, completion and diagnostic severity
+counts; COMPLETED_WITH_ERRORS has failure outcome. Receipt replay carries
+`ioc.ingest.disposition=duplicate` without fabricated extraction completion.
+Startup recovery logs one start and one terminal outcome with duration and counts.
+Events remain latency hints; durable ledgers and periodic reconcile own correctness.
+
+## Verification boundaries
+
+`NativeDeliveryLifecycleIT` connects the production Spring configuration and
+route preflight to physical source processing, canonical storage, typed receipts,
+CSV export, fetch and publication ledgers. Only the SMB wire and the wall clock
+are substituted. It checks host/IP cleanup, final keys, selected-row provenance,
+retry after a lost publication response, receipt replay without the source file,
+and a new lifecycle and export slice at TTL equality even when CSV bytes repeat.
+This deterministic test is not evidence of a live SMB server or a load budget.
+
+The JDBC lifecycle tests separately exercise rollback of expiration when history
+writing fails, pinned receipt reads during physical retirement, malformed ordered
+positions and connection release on failed cursor closure. Admission/reference
+tests reject changed file evidence, namespaces and ranks on retry and preserve
+version checks during finalization and cleanup. The managed-import delivery test
+connects actual YAML, processing and canonical commit to receipt-only recovery;
+import atomicity remains separate from per-artifact document commits.
+
+A live Native smoke on 2026-10-13 used a normally packaged Maven application
+JAR (`08f6c799c6025130c2082e0480e9067bea0132a4f35ce9ca3acf7e7688a5be65`)
+with diagnostic helpers, temporary service/dataframe databases and an owned
+SMB namespace. Ten DOCX files contained 1,000 IOC; pre-existing and recovery
+fixtures were additional input. Independent checks passed for all five artifacts,
+keys, provenance, complete receipts, mutable generations, export slots and remote
+manifest/CSV hashes. The final canonical set contained 2,490 artifact rows and
+12 complete receipts. Durable SMB completion took 14.91 seconds from local
+handoff; completion including independent remote readback took 18.02 seconds.
+These are smoke timings, not capacity acceptance. There were no terminalization
+CAS conflicts or cleanup errors; the namespace was removed and the private
+process terminated. Raw reports remain local and are not repository artifacts.
+
+Lifecycle smoke verifies the local file path. Live SMB and whole-process
+capacity require their own exact-bundle evidence. See [Native capacity](native-capacity.md).
+
+## Extension and maintenance
+
+New detection transports still need stable candidates, durable occurrence
+identity and private ownership. Streaming/tailing requires its own checkpoint
+identity, including offset/rotation. New storage implementations implement inward
+ports; Spring/JDBC remain outside core. Parallel promotion or transaction chunking
+requires an explicit visibility/ordering/recovery decision, rather than executor
+configuration alone.
+
+## Sources of truth
+
+- [Ingest flow configuration](../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/IngestFlowConfiguration.java)
+  owns detection wiring; [dispatcher](../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/DurableDocumentDispatcher.java)
+  owns bounded preparation, ordered promotion and shutdown.
+- [Admission service](../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/admission/DocumentAdmissionService.java)
+  owns durable occurrence transitions; [ingestion service](../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/IngestionService.java)
+  owns source disposition, receipt replay and the run saga.
+- [Application configuration](../../bootstrap/ioc-app/src/main/resources/application.yml)
+  owns defaults; [application composition](../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java)
+  wires journals, storage and lifecycle support.
+- [Dispatcher tests](../../adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/FileSourceMessageHandlerIT.java)
+  cover ordering, pressure, durable retry, blocked pre-hash work and fail-stop cleanup.
+  [Native delivery test](../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/NativeDeliveryLifecycleIT.java)
+  connects processing to canonical receipts and publication.
+
+## When to update
+
+Update this document when claim/identity, phase order, admission limits, retry,
+shutdown, startup recovery or terminal semantics change. Apply the same change to
+its translation and affected [daemon runbook](../guides/daemon-operations.md).
+Module references live in [adapter-ingest](../../adapters/adapter-ingest/README.md);
+related capabilities are [artifact export](artifact-export.md),
+[event coordination](event-coordination.md) and [managed import](dataframe-import.md).

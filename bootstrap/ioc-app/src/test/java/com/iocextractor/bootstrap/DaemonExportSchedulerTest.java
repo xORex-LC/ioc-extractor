@@ -1,5 +1,9 @@
 package com.iocextractor.bootstrap;
 
+import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
+import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
+import com.iocextractor.application.artifact.lifecycle.LifecycleActivationState;
+import com.iocextractor.application.artifact.lifecycle.LifecycleAdmissionResult;
 import com.iocextractor.application.cadence.CadenceSource;
 import com.iocextractor.application.cadence.IntervalCadenceSource;
 import com.iocextractor.application.cadence.QuietPeriodCadenceSource;
@@ -15,6 +19,10 @@ import com.iocextractor.application.port.in.export.ExportArtifactsResult;
 import com.iocextractor.application.port.out.export.ArtifactRevisionReader;
 import com.iocextractor.application.port.out.export.ExportProgressStore;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -31,6 +39,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Delayed;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -41,10 +50,56 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@Timeout(value = 30, unit = TimeUnit.SECONDS)
 class DaemonExportSchedulerTest {
 
     private static final Instant START = Instant.parse("2026-06-28T00:00:00Z");
+
+    @Test
+    void blockedProfileDoesNotPreventAnotherProfileAndHintsStayBounded() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var secondCompleted = new CountDownLatch(1);
+        var firstAttempts = new AtomicInteger();
+        var scheduler = new DaemonExportScheduler(
+                List.of(plan("one"), plan("two")),
+                Map.of("one", alwaysDue(), "two", alwaysDue()),
+                artifacts -> nullRevision(artifacts), profile -> List.of(), () -> 0,
+                command -> {
+                    if (command.profile().equals("one")) {
+                        firstAttempts.incrementAndGet();
+                        entered.countDown();
+                        AsyncTestSupport.awaitOrFail(release, "blocked profile release");
+                    } else {
+                        secondCompleted.countDown();
+                    }
+                    return completed(command.profile());
+                }, Duration.ofHours(1));
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(secondCompleted.await(5, TimeUnit.SECONDS))
+                    .as("independent profile completes before the first is released").isTrue();
+            for (int hint = 0; hint < 1000; hint++) {
+                scheduler.runOnce();
+                assertThat(scheduler.outstandingProfiles()).isLessThanOrEqualTo(2);
+            }
+            assertThat(firstAttempts).hasValue(1);
+        } finally {
+            release.countDown();
+            scheduler.stop();
+        }
+        assertThat(scheduler.outstandingProfiles()).isZero();
+    }
 
     @Test
     void startCompletesRecoveryBeforeSchedulingAndStopIsControlled() {
@@ -70,7 +125,96 @@ class DaemonExportSchedulerTest {
     }
 
     @Test
-    void dueProfilesRunSequentiallyInConfigurationOrder() {
+    void remainsInertUntilCommonCanonicalAdmissionOpens() {
+        List<String> calls = new ArrayList<>();
+        CanonicalDataAdmissionState admission = new CanonicalDataAdmissionState();
+        ManualExecutor executor = new ManualExecutor();
+        var scheduler = new DaemonExportScheduler(
+                List.of(plan("one")),
+                Map.of("one", alwaysDue()),
+                artifacts -> nullRevision(artifacts),
+                profile -> List.of(),
+                () -> {
+                    calls.add("recover");
+                    return 0;
+                },
+                command -> completed(command.profile()),
+                Duration.ofHours(1),
+                ExportNudgePolicy.disabled(),
+                admission,
+                () -> executor, ManualExecutor::new);
+
+        scheduler.start();
+        assertThat(calls).isEmpty();
+        assertThat(executor.fixedDelayTasks).isEmpty();
+
+        admission.admitted(new LifecycleAdmissionResult(
+                LifecycleActivationState.DISABLED_COMPATIBLE,
+                EffectiveTime.at(START), 0, 0));
+        try {
+            assertThat(calls).containsExactly("recover");
+            assertThat(executor.fixedDelayTasks).hasSize(1);
+        } finally {
+            scheduler.stop();
+        }
+    }
+
+    @Test
+    void repeatedStartDoesNotRegisterAnotherRecoveryOrTimer() {
+        var calls = new AtomicInteger();
+        var timer = new ManualExecutor();
+        var scheduler = nudgedScheduler(List.of(plan("one")), Map.of("one", alwaysDue()),
+                profile -> List.of(), this::nullRevision, () -> { calls.incrementAndGet(); return 0; },
+                command -> completed(command.profile()), ExportNudgePolicy.disabled(), () -> timer);
+        try {
+            scheduler.start();
+            scheduler.start();
+            assertThat(calls).hasValue(1);
+            assertThat(timer.fixedDelayTasks).hasSize(1);
+        } finally { scheduler.stop(); }
+    }
+
+    @Test
+    void stoppedSchedulerCannotOpenWhenDelayedAdmissionArrives() {
+        var admission = new CanonicalDataAdmissionState();
+        var timer = new ManualExecutor();
+        var scheduler = new DaemonExportScheduler(List.of(plan("one")), Map.of("one", alwaysDue()),
+                this::nullRevision, profile -> List.of(),
+                () -> { throw new AssertionError("stopped scheduler recovered"); },
+                command -> { throw new AssertionError("stopped scheduler exported"); },
+                Duration.ofHours(1), ExportNudgePolicy.disabled(), admission, () -> timer, ManualExecutor::new);
+        scheduler.start();
+        scheduler.stop();
+
+        admission.admitted(new LifecycleAdmissionResult(LifecycleActivationState.DISABLED_COMPATIBLE,
+                EffectiveTime.at(START), 0, 0));
+
+        assertThat(scheduler.isRunning()).isFalse();
+        assertThat(timer.fixedDelayTasks).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1})
+    void rejectsAnExportTimerThatCannotMakePeriodicProgress(long millis) {
+        assertThatThrownBy(() -> new DaemonExportScheduler(List.of(plan("one")), Map.of("one", alwaysDue()),
+                this::nullRevision, profile -> List.of(), () -> 0,
+                command -> completed(command.profile()), Duration.ofMillis(millis)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("pollInterval must be positive");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rejectsMissingOrExtraProfileCadences(boolean extra) {
+        var cadences = extra ? Map.of("one", alwaysDue(), "other", alwaysDue()) : Map.of("other", alwaysDue());
+        assertThatThrownBy(() -> new DaemonExportScheduler(List.of(plan("one")), cadences,
+                this::nullRevision, profile -> List.of(), () -> 0,
+                command -> completed(command.profile()), Duration.ofHours(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Cadence sources must match configured export profiles");
+    }
+
+    @Test
+    void eachDueProfileUsesItsOwnCadence() {
         MutableClock clock = new MutableClock(START);
         List<ExportPlan> plans = List.of(plan("one"), plan("two"));
         Map<String, CadenceSource> cadences = new LinkedHashMap<>();
@@ -97,16 +241,17 @@ class DaemonExportSchedulerTest {
                 List.of(plan("one")), Map.of("one", alwaysDue()), () -> 0, command -> {
                     attempts.incrementAndGet();
                     entered.countDown();
-                    await(release);
+                    AsyncTestSupport.awaitOrFail(release, "release of blocked export cycle");
                     return completed(command.profile());
                 });
-        Thread first = new Thread(scheduler::runOnce);
 
-        first.start();
-        assertThat(entered.await(1, TimeUnit.SECONDS)).isTrue();
-        scheduler.runOnce();
-        release.countDown();
-        first.join(1000);
+        try (var first = AsyncTestSupport.startWorker(
+                "daemon-export-overlap", scheduler::runOnce, release::countDown)) {
+            assertThat(AsyncTestSupport.await(entered))
+                    .as("first export cycle should enter the use case")
+                    .isTrue();
+            scheduler.runOnce();
+        }
 
         assertThat(attempts).hasValue(1);
     }
@@ -166,16 +311,90 @@ class DaemonExportSchedulerTest {
         AtomicInteger attempts = new AtomicInteger();
         ExportPlan plan = plan("one");
         ExportProgress current = progress(plan, plan.planHash());
-        var scheduler = scheduler(
+        var scheduler = nudgedScheduler(
                 List.of(plan), Map.of("one", neverDue()), profile -> List.of(current),
+                artifacts -> changedRevision(artifacts, START.plusSeconds(1)),
                 () -> 0, command -> {
                     attempts.incrementAndGet();
                     return completed(command.profile());
-                });
+                }, ExportNudgePolicy.disabled(), ManualExecutor::new);
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(attempts).hasValue(0);
+        } finally {
+            scheduler.stop();
+        }
+    }
 
-        scheduler.runOnce();
+    @ParameterizedTest
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    void periodicPollCoversARevisionCommittedDuringThePreviousExport(boolean quiet, boolean nudges) {
+        MutableClock clock = new MutableClock(START);
+        ExportPlan plan = plan("one");
+        long[] canonical = {1};
+        List<ExportProgress> progress = new ArrayList<>();
+        List<Long> snapshots = new ArrayList<>();
+        CadenceSource cadence = quiet
+                ? new QuietPeriodCadenceSource(Duration.ofSeconds(5), Duration.ofSeconds(30), clock)
+                : new IntervalCadenceSource(Duration.ofSeconds(5), clock);
+        ManualExecutor timer = new ManualExecutor();
+        var scheduler = nudgedScheduler(List.of(plan), Map.of("one", cadence),
+                profile -> List.copyOf(progress),
+                artifacts -> List.of(new ArtifactRevision("one", canonical[0], START.plusSeconds(1))),
+                () -> 0, command -> {
+                    long snapshot = canonical[0];
+                    snapshots.add(snapshot);
+                    // A concurrent write is not in this slice; its event is deliberately absent.
+                    if (snapshot == 1) {
+                        canonical[0] = 2;
+                        clock.advance(Duration.ofSeconds(10));
+                    }
+                    progress.clear();
+                    progress.add(new ExportProgress("one", "one", snapshot, "c".repeat(64),
+                            "slice-" + snapshot, plan.planHash(), clock.instant()));
+                    return completed(command.profile());
+                }, new ExportNudgePolicy(nudges, Duration.ofSeconds(1)), () -> timer);
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(progress).singleElement().extracting(ExportProgress::lastRevision).isEqualTo(1L);
+            clock.advance(Duration.ofSeconds(10));
+            // No delayed hint is executed: periodic reconciliation owns correctness.
+            scheduler.runOnce();
+            clock.advance(Duration.ofSeconds(10));
+            scheduler.runOnce();
 
-        assertThat(attempts).hasValue(0);
+            assertThat(snapshots).containsExactly(1L, 2L);
+            assertThat(progress).singleElement().extracting(ExportProgress::lastRevision).isEqualTo(2L);
+        } finally {
+            scheduler.stop();
+        }
+    }
+
+    @Test
+    void oneCoveredArtifactCannotHideAnotherArtifactsRevisionLag() {
+        String hash = "a".repeat(64);
+        ExportPlan plan = new ExportPlan(1,
+                new ExportProfile("one", ExportMode.COMPLETE, List.of("masks", "aggregate")),
+                new ExportFormat("csv", "UTF-8", ";", "\"", "NULL"),
+                List.of(new ExportArtifactSpec("masks", "masks.csv", List.of("id"), 1, hash, hash, hash),
+                        new ExportArtifactSpec("aggregate", "aggregate.csv", List.of("id"), 1, hash, hash, hash)));
+        List<ExportProgress> progress = List.of(
+                new ExportProgress("one", "masks", 6, hash, "slice", plan.planHash(), START.plusSeconds(20)),
+                new ExportProgress("one", "aggregate", 5, hash, "slice", plan.planHash(), START.plusSeconds(20)));
+        AtomicInteger attempts = new AtomicInteger();
+        var scheduler = nudgedScheduler(List.of(plan), Map.of("one", alwaysDue()), profile -> progress,
+                artifacts -> artifacts.stream().map(name -> new ArtifactRevision(name, 6, START)).toList(),
+                () -> 0, command -> { attempts.incrementAndGet(); return completed(command.profile()); },
+                new ExportNudgePolicy(true, Duration.ofSeconds(1)), ManualExecutor::new);
+        scheduler.start();
+        try {
+            scheduler.runOnce();
+            assertThat(attempts).hasValue(1);
+        } finally {
+            scheduler.stop();
+        }
     }
 
     @Test
@@ -240,6 +459,78 @@ class DaemonExportSchedulerTest {
         scheduler.nudge();
 
         assertThat(executor.delayedTasks).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void failedTimerStopStillStopsWorkersAndPreventsRestart(boolean workerFailure) throws Exception {
+        var timer = mock(ScheduledExecutorService.class);
+        var workers = mock(ExecutorService.class);
+        when(timer.awaitTermination(anyLong(), any())).thenReturn(false);
+        when(workers.awaitTermination(anyLong(), any())).thenReturn(!workerFailure);
+        var scheduler = lifecycleScheduler(timer, workers);
+        scheduler.start();
+        try {
+            var failure = org.assertj.core.api.Assertions.catchThrowable(scheduler::stop);
+            assertThat(failure).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Export workers did not terminate");
+            assertThat(failure.getSuppressed()).hasSize(workerFailure ? 1 : 0);
+            verify(timer).shutdownNow();
+            verify(workers).shutdown();
+            assertThat(scheduler.isRunning()).isFalse();
+            assertThatThrownBy(scheduler::start).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Previous export executors have not terminated");
+        } finally {
+            when(timer.awaitTermination(anyLong(), any())).thenReturn(true);
+            when(workers.awaitTermination(anyLong(), any())).thenReturn(true);
+            scheduler.stop();
+        }
+        scheduler.start();
+        scheduler.stop();
+    }
+
+    @Test
+    void stopEscalatesToCancellationAndCompletesWhenWorkersTerminate() throws Exception {
+        var timer = mock(ScheduledExecutorService.class);
+        var workers = mock(ExecutorService.class);
+        when(timer.awaitTermination(anyLong(), any())).thenReturn(false, true);
+        when(workers.awaitTermination(anyLong(), any())).thenReturn(true);
+        var scheduler = lifecycleScheduler(timer, workers);
+        scheduler.start();
+
+        scheduler.stop();
+
+        verify(timer).shutdownNow();
+        verify(workers).shutdown();
+        assertThat(scheduler.isRunning()).isFalse();
+    }
+
+    @Test
+    void interruptedStopPreservesTheSignalAndStillStopsWorkers() throws Exception {
+        var timer = mock(ScheduledExecutorService.class);
+        var workers = mock(ExecutorService.class);
+        when(timer.awaitTermination(anyLong(), any())).thenThrow(new InterruptedException("stop interrupted"));
+        when(workers.awaitTermination(anyLong(), any())).thenReturn(true);
+        var scheduler = lifecycleScheduler(timer, workers);
+        scheduler.start();
+        try {
+            assertThatThrownBy(scheduler::stop).isInstanceOf(IllegalStateException.class)
+                    .hasCauseInstanceOf(InterruptedException.class);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            verify(timer).shutdownNow();
+            verify(workers).shutdown();
+        } finally {
+            Thread.interrupted();
+            doReturn(true).when(timer).awaitTermination(anyLong(), any());
+            scheduler.stop();
+        }
+    }
+
+    private DaemonExportScheduler lifecycleScheduler(ScheduledExecutorService timer, ExecutorService workers) {
+        return new DaemonExportScheduler(List.of(plan("one")), Map.of("one", alwaysDue()),
+                this::nullRevision, profile -> List.of(), () -> 0,
+                command -> completed(command.profile()), Duration.ofHours(1), ExportNudgePolicy.disabled(),
+                CanonicalDataAdmissionState.admittedCompatible(EffectiveTime.at(START)), () -> timer, () -> workers);
     }
 
     @Test
@@ -333,18 +624,19 @@ class DaemonExportSchedulerTest {
                 () -> 0, command -> {
                     attempts.incrementAndGet();
                     entered.countDown();
-                    await(release);
+                    AsyncTestSupport.awaitOrFail(release, "release of blocked nudged export check");
                     return completed(command.profile());
                 },
                 Duration.ofSeconds(7), () -> executor);
         scheduler.start();
-        Thread first = new Thread(scheduler::runOnce);
 
-        first.start();
-        assertThat(entered.await(1, TimeUnit.SECONDS)).isTrue();
-        executor.runNextDelayed();
-        release.countDown();
-        first.join(1000);
+        try (var first = AsyncTestSupport.startWorker(
+                "daemon-export-nudge", scheduler::runOnce, release::countDown)) {
+            assertThat(AsyncTestSupport.await(entered))
+                    .as("periodic export should enter before the nudged check")
+                    .isTrue();
+            executor.runNextDelayed();
+        }
 
         assertThat(attempts).hasValue(1);
         assertThat(executor.delayedTasks).hasSize(1);
@@ -417,10 +709,13 @@ class DaemonExportSchedulerTest {
             ExportProgressStore progressStore,
             com.iocextractor.application.port.in.export.RecoverExportUseCase recovery,
             com.iocextractor.application.port.in.export.ExportArtifactsUseCase exporter) {
-        return new DaemonExportScheduler(
-                plans, cadences,
-                artifacts -> nullRevision(artifacts),
-                progressStore, recovery, exporter, Duration.ofHours(1));
+        var scheduler = new DaemonExportScheduler(
+                plans, cadences, artifacts -> nullRevision(artifacts),
+                progressStore, recovery, exporter, Duration.ofHours(1), ExportNudgePolicy.disabled(),
+                CanonicalDataAdmissionState.admittedCompatible(EffectiveTime.at(START)),
+                ManualExecutor::new, ManualExecutor::new);
+        scheduler.start();
+        return scheduler;
     }
 
     private DaemonExportScheduler nudgedScheduler(
@@ -447,7 +742,9 @@ class DaemonExportSchedulerTest {
             Supplier<ScheduledExecutorService> executorFactory) {
         return new DaemonExportScheduler(
                 plans, cadences, revisionReader, progressStore, recovery, exporter,
-                Duration.ofHours(1), nudgePolicy, executorFactory);
+                Duration.ofHours(1), nudgePolicy,
+                CanonicalDataAdmissionState.admittedCompatible(EffectiveTime.at(START)),
+                executorFactory, ManualExecutor::new);
     }
 
     private List<ArtifactRevision> nullRevision(List<String> artifacts) {
@@ -510,15 +807,6 @@ class DaemonExportSchedulerTest {
     private ExportArtifactsResult completed(String profile) {
         return new ExportArtifactsResult(
                 "run-1", profile, ExportRunStatus.COMPLETED, "slice-1");
-    }
-
-    private void await(CountDownLatch latch) {
-        try {
-            latch.await();
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(interrupted);
-        }
     }
 
     private static final class ManualExecutor implements ScheduledExecutorService {

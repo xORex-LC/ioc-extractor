@@ -11,13 +11,16 @@ import java.util.Objects;
  */
 public final class SmbEndpointSettings {
 
+    public static final int DEFAULT_PORT = 445;
+
     private final String name;
     private final String host;
+    private final int port;
     private final String share;
     private final String domain;
     private final String username;
     private final char[] password;
-    private final boolean encrypt;
+    private final SmbEncryptionPolicy encryption;
     private final Duration connectTimeout;
     private final Duration requestTimeout;
     private final Duration idleTimeout;
@@ -28,12 +31,28 @@ public final class SmbEndpointSettings {
                                String domain,
                                String username,
                                char[] password,
-                               boolean encrypt,
+                               SmbEncryptionPolicy encryption,
+                               Duration connectTimeout,
+                               Duration requestTimeout,
+                               Duration idleTimeout) {
+        this(name, host, DEFAULT_PORT, share, domain, username, password, encryption,
+                connectTimeout, requestTimeout, idleTimeout);
+    }
+
+    public SmbEndpointSettings(String name,
+                               String host,
+                               int port,
+                               String share,
+                               String domain,
+                               String username,
+                               char[] password,
+                               SmbEncryptionPolicy encryption,
                                Duration connectTimeout,
                                Duration requestTimeout,
                                Duration idleTimeout) {
         this.name = requireText(name, "name");
         this.host = requireText(host, "host");
+        this.port = requirePort(port);
         this.share = requireText(share, "share");
         this.domain = domain == null ? "" : domain;
         this.username = requireText(username, "username");
@@ -41,7 +60,7 @@ public final class SmbEndpointSettings {
             throw new IllegalArgumentException("password must not be empty");
         }
         this.password = Arrays.copyOf(password, password.length);
-        this.encrypt = encrypt;
+        this.encryption = Objects.requireNonNull(encryption, "encryption");
         this.connectTimeout = requirePositive(connectTimeout, "connectTimeout");
         this.requestTimeout = requirePositive(requestTimeout, "requestTimeout");
         this.idleTimeout = requirePositive(idleTimeout, "idleTimeout");
@@ -55,6 +74,11 @@ public final class SmbEndpointSettings {
     /** Returns the SMB server hostname or address. */
     public String host() {
         return host;
+    }
+
+    /** Returns the TCP port used to establish the SMB connection. */
+    public int port() {
+        return port;
     }
 
     /** Returns the SMB share name. */
@@ -77,9 +101,9 @@ public final class SmbEndpointSettings {
         return Arrays.copyOf(password, password.length);
     }
 
-    /** Returns whether SMB encryption should be requested. */
-    public boolean encrypt() {
-        return encrypt;
+    /** Returns the SMB session-encryption negotiation policy. */
+    public SmbEncryptionPolicy encryption() {
+        return encryption;
     }
 
     /** Returns the socket/connect timeout. */
@@ -102,11 +126,12 @@ public final class SmbEndpointSettings {
         return "SmbEndpointSettings["
                 + "name='" + name + '\''
                 + ", host='" + host + '\''
+                + ", port=" + port
                 + ", share='" + share + '\''
                 + ", domain='" + domain + '\''
                 + ", username='" + username + '\''
                 + ", password=<redacted>"
-                + ", encrypt=" + encrypt
+                + ", encryption=" + encryption
                 + ", connectTimeout=" + connectTimeout
                 + ", requestTimeout=" + requestTimeout
                 + ", idleTimeout=" + idleTimeout
@@ -124,6 +149,13 @@ public final class SmbEndpointSettings {
         Objects.requireNonNull(value, name);
         if (value.isZero() || value.isNegative()) {
             throw new IllegalArgumentException(name + " must be positive");
+        }
+        return value;
+    }
+
+    private static int requirePort(int value) {
+        if (value < 1 || value > 65_535) {
+            throw new IllegalArgumentException("port must be between 1 and 65535");
         }
         return value;
     }

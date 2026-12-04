@@ -73,13 +73,13 @@ public final class SliceCompletedPublishListener {
                     event.metadata().correlationId(),
                     event.metadata().eventId()));
         } catch (RuntimeException failure) {
-            observer.dispatchFailed(event, HANDLER, failure);
+            ControlEventObservations.dispatchFailed(observer, event, HANDLER, failure);
             throw failure;
         }
     }
 
     private MdcScope mdc(SliceCompleted event, PublishTarget target) {
-        return MdcScope.open()
+        return MdcScope.open(scope -> scope
                 .put(LogField.IOC_RUN_ID, event.metadata().correlationId())
                 .put(LogField.IOC_EVENT_ID, event.metadata().eventId())
                 .put(LogField.IOC_EVENT_TYPE, event.metadata().eventType())
@@ -89,6 +89,6 @@ public final class SliceCompletedPublishListener {
                 .put(LogField.IOC_EXPORT_PROFILE, event.profile())
                 .put(LogField.IOC_EXPORT_SLICE_ID, event.sliceId())
                 .put(LogField.IOC_SYNC_TARGET, target.targetId())
-                .put(LogField.IOC_SYNC_ENDPOINT, target.endpoint());
+                .put(LogField.IOC_SYNC_ENDPOINT, target.endpoint()));
     }
 }

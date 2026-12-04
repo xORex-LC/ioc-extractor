@@ -5,12 +5,12 @@ import com.iocextractor.application.export.ExportRun;
 import com.iocextractor.application.export.ExportRunStatus;
 import com.iocextractor.application.port.out.export.ExportRunLedger;
 import com.iocextractor.application.port.out.export.ExportRunReader;
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.diagnostics.codes.ExportDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
-import com.iocextractor.diagnostics.sink.NoopDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.NoopDiagnosticSink;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -26,7 +26,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * SQLite-backed export formation ledger with database-enforced global
+ * SQLite-backed export formation ledger with database-enforced per-profile
  * single-flight and compare-and-set state transitions.
  *
  * <p>Terminal progress and the corresponding {@code COMPLETED}/{@code SKIPPED}
@@ -89,9 +89,9 @@ public final class JdbcExportRunLedger implements ExportRunLedger, ExportRunRead
                     return existing;
                 }
                 throw conflict(startedRun.runId(), ExportRunStatus.STARTED,
-                        ExportRunStatus.STARTED, existing.get().status().name());
+                        ExportRunStatus.STARTED, existing.get().status().name(), conflict);
             }
-            if (findActive().isPresent()) {
+            if (findActive(startedRun.profile()).isPresent()) {
                 return Optional.empty();
             }
             throw conflict;
@@ -113,7 +113,10 @@ public final class JdbcExportRunLedger implements ExportRunLedger, ExportRunRead
                         UPDATE export_run
                         SET status = :next,
                             manifest_sha256 = COALESCE(:manifest_sha256, manifest_sha256),
-                            updated_at = :updated_at,
+                            updated_at = CASE
+                                WHEN julianday(:updated_at) <= julianday(updated_at) THEN updated_at
+                                ELSE :updated_at
+                            END,
                             reason = :reason
                         WHERE run_id = :run_id AND status = :expected
                         """)
@@ -141,7 +144,10 @@ public final class JdbcExportRunLedger implements ExportRunLedger, ExportRunRead
             int affected = jdbc.sql("""
                             UPDATE export_run
                             SET status = :terminal,
-                                updated_at = :updated_at,
+                                updated_at = CASE
+                                    WHEN julianday(:updated_at) <= julianday(updated_at) THEN updated_at
+                                    ELSE :updated_at
+                                END,
                                 reason = NULL
                             WHERE run_id = :run_id AND status = :expected
                             """)
@@ -205,14 +211,15 @@ public final class JdbcExportRunLedger implements ExportRunLedger, ExportRunRead
                 .optional();
     }
 
-    private Optional<ExportRun> findActive() {
+    private Optional<ExportRun> findActive(String profile) {
         return jdbc.sql("""
                         SELECT run_id, profile, status, slice_name, plan_hash,
                                manifest_sha256, started_at, updated_at, reason
                         FROM export_run
-                        WHERE status IN ('STARTED', 'STAGED', 'AVAILABLE')
+                        WHERE profile = :profile AND status IN ('STARTED', 'STAGED', 'AVAILABLE')
                         LIMIT 1
                         """)
+                .param("profile", profile)
                 .query(JdbcExportRunLedger::mapRun)
                 .optional();
     }
@@ -372,17 +379,28 @@ public final class JdbcExportRunLedger implements ExportRunLedger, ExportRunRead
                                          ExportRunStatus expected,
                                          ExportRunStatus next,
                                          String actual) {
-        Diagnostic diagnostic = diagnosticFactory.create(ExportDiagnosticCodes.STATE_TRANSITION_CONFLICT)
+        return conflict(runId, expected, next, actual, null);
+    }
+
+    private DiagnosticException conflict(String runId,
+                                         ExportRunStatus expected,
+                                         ExportRunStatus next,
+                                         String actual,
+                                         Throwable cause) {
+        var diagnosticBuilder = diagnosticFactory.create(ExportDiagnosticCodes.STATE_TRANSITION_CONFLICT)
                 .with("runId", runId)
                 .with("expectedStatus", expected.name())
                 .with("nextStatus", next.name())
-                .with("actualStatus", actual)
-                .build();
+                .with("actualStatus", actual);
+        if (cause != null) {
+            diagnosticBuilder.cause(cause);
+        }
+        Diagnostic diagnostic = diagnosticBuilder.build();
         diagnosticSink.emit(diagnostic);
         return new DiagnosticException(diagnostic);
     }
 
-    private static ExportRun mapRun(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+    private static ExportRun mapRun(java.sql.ResultSet rs, int ignoredRowNum) throws java.sql.SQLException {
         return new ExportRun(
                 rs.getString("run_id"),
                 rs.getString("profile"),

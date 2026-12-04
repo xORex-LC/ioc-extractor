@@ -113,11 +113,13 @@ jobs:
       - name: Inspect identity and prepare public assets
         id: prepare
         run: |
+          tools/ci/third-party-notices.sh check
           packaging/prepare-release-artifacts.sh \
             --tag "${{ steps.identity.outputs.release_tag }}" \
             --project-version "${{ steps.identity.outputs.project_version }}" \
             --commit "${{ steps.identity.outputs.source_commit }}" \
             --jar "bootstrap/ioc-app/target/ioc-app-${{ steps.identity.outputs.project_version }}.jar" \
+            --worker "bootstrap/ioc-app/target/ioc-parser-worker.jar" \
             --output-dir release-dist >> "${GITHUB_OUTPUT}"
 
       - name: Upload immutable workflow artifact
@@ -191,10 +193,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_ASSET: release-dist/${{ needs.build.outputs.asset_name }}
+          RELEASE_SHA256: ${{ needs.build.outputs.asset_sha256 }}
         run: |
+          printf '%s  %s\n' "${RELEASE_SHA256}" "${RELEASE_ASSET}" | sha256sum --check --strict
           packaging/publish-release-draft.sh \
             --tag "${{ needs.build.outputs.release_tag }}" \
             --version "${{ needs.build.outputs.release_version }}" \
-            --asset "release-dist/${{ needs.build.outputs.asset_name }}" \
+            --asset "${RELEASE_ASSET}" \
             --checksum "release-dist/${{ needs.build.outputs.checksum_name }}" \
             --notes ".github/release-notes/${{ needs.build.outputs.release_tag }}.md"

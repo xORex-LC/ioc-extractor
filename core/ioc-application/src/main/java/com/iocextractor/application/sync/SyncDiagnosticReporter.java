@@ -1,8 +1,8 @@
 package com.iocextractor.application.sync;
 
-import com.iocextractor.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.diagnostics.codes.SyncDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 
 import java.time.Clock;
 import java.util.Objects;
@@ -43,6 +43,8 @@ public final class SyncDiagnosticReporter {
             case AUTH_FAILED -> SyncDiagnosticCodes.AUTH_FAILED;
             case PERMISSION_DENIED -> SyncDiagnosticCodes.PERMISSION_DENIED;
             case NOT_FOUND -> SyncDiagnosticCodes.REMOTE_NOT_FOUND;
+            case SECURITY_POLICY_UNMET -> SyncDiagnosticCodes.SECURITY_POLICY_UNMET;
+            case RESOURCE_EXHAUSTED -> SyncDiagnosticCodes.REMOTE_RESOURCE_EXHAUSTED;
             case TRANSIENT -> SyncDiagnosticCodes.TRANSPORT_TRANSIENT;
         };
     }

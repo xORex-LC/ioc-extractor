@@ -3,7 +3,7 @@ package com.iocextractor.application.artifact;
 import com.iocextractor.application.port.out.artifact.ArtifactProjection;
 import com.iocextractor.application.port.out.artifact.ArtifactProjectionCommand;
 import com.iocextractor.application.port.out.artifact.RunLedger;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 
 import java.util.Objects;
 
@@ -34,7 +34,7 @@ public final class IngestRunRecoveryService {
         for (IngestRun run : runLedger.findIncompleteIngestRuns()) {
             recovered++;
             if (run.status() == IngestRunStatus.STARTED) {
-                runLedger.markFailed(run.runId(), "startup recovery: run stopped before DB commit");
+                runLedger.markFailed(run.runId(), "startup recovery: legacy run has no DB_COMMITTED checkpoint");
                 continue;
             }
             if (run.status() == IngestRunStatus.DB_COMMITTED) {

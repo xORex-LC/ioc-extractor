@@ -1,12 +1,12 @@
 package com.iocextractor.adapter.out.store.jdbc;
 
 import com.iocextractor.common.IocExtractorException;
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.diagnostics.codes.StorageDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
-import com.iocextractor.diagnostics.sink.NoopDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.NoopDiagnosticSink;
 import com.iocextractor.observability.EventAction;
 import com.iocextractor.observability.EventOutcome;
 import com.iocextractor.observability.LogField;
@@ -92,8 +92,7 @@ public final class SqliteUserVersionSchemaMigrator {
             if (applied.isEmpty()) {
                 LogEvents.debug(LOGGER)
                         .action(EventAction.SCHEMA_MIGRATE)
-                        .outcome(EventOutcome.UNKNOWN)
-                        .field(LogField.EVENT_TYPE, "skipped")
+                        .field(LogField.IOC_OPERATION_DISPOSITION, "skipped")
                         .field(LogField.IOC_DB_ROLE, dbRole)
                         .field(LogField.IOC_SCHEMA_VERSION, targetVersion)
                         .message("sqlite schema already current")
@@ -140,15 +139,19 @@ public final class SqliteUserVersionSchemaMigrator {
     private void apply(Connection connection, SqliteSchemaMigration migration) throws SQLException {
         boolean previousAutoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
-        try (Statement statement = connection.createStatement()) {
-            for (String sql : statements(migration.sql())) {
-                statement.execute(sql);
+        Throwable failure = null;
+        try {
+            try (Statement statement = connection.createStatement()) {
+                for (String sql : statements(migration.sql())) {
+                    statement.execute(sql);
+                }
+                migration.catalogStep().apply(connection);
+                statement.execute("PRAGMA user_version=" + migration.version());
             }
-            statement.execute("PRAGMA user_version=" + migration.version());
             connection.commit();
-            emitApplied(migration);
         } catch (SQLException e) {
-            rollback(connection, e);
+            failure = e;
+            JdbcLifecycleTransactions.rollback(connection, e);
             Diagnostic diagnostic = diagnosticFactory.create(StorageDiagnosticCodes.MIGRATION_ROLLBACK)
                     .with("dbRole", dbRole)
                     .with("migrationVersion", migration.version())
@@ -164,9 +167,14 @@ public final class SqliteUserVersionSchemaMigrator {
                     .message("sqlite schema migration rolled back")
                     .log(e);
             throw new DiagnosticException(diagnostic);
+        } catch (RuntimeException | Error e) {
+            failure = e;
+            JdbcLifecycleTransactions.rollback(connection, e);
+            throw e;
         } finally {
-            connection.setAutoCommit(previousAutoCommit);
+            JdbcLifecycleTransactions.restoreAutoCommit(connection, previousAutoCommit, failure);
         }
+        emitApplied(migration);
     }
 
     private void emitApplied(SqliteSchemaMigration migration) {
@@ -184,14 +192,6 @@ public final class SqliteUserVersionSchemaMigrator {
                 .field(LogField.IOC_SCHEMA_VERSION, migration.version())
                 .message("sqlite schema migration applied")
                 .log();
-    }
-
-    private void rollback(Connection connection, SQLException original) throws SQLException {
-        try {
-            connection.rollback();
-        } catch (SQLException rollbackFailure) {
-            original.addSuppressed(rollbackFailure);
-        }
     }
 
     private List<String> statements(String script) {

@@ -1,12 +1,16 @@
 package com.iocextractor;
 
 import com.iocextractor.adapter.in.cli.EarlyCliLauncher;
+import com.iocextractor.bootstrap.IocSemanticConfigurationCheck;
+import com.iocextractor.bootstrap.IocYamlSyntaxCheck;
+import com.iocextractor.bootstrap.ParserReleaseCheck;
 import com.iocextractor.bootstrap.RuntimeMode;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.OptionalInt;
 
 /**
@@ -19,9 +23,31 @@ import java.util.OptionalInt;
 public class IocExtractorApplication {
 
     public static void main(String[] args) {
+        if (args.length == 1 && "--ioc.check-parser".equals(args[0])) {
+            System.exit(ParserReleaseCheck.run());
+            return;
+        }
+        OptionalInt syntaxCheckExit = IocYamlSyntaxCheck.executeIfRequested(
+                args,
+                new PrintWriter(System.out, true, StandardCharsets.UTF_8),
+                new PrintWriter(System.err, true, StandardCharsets.UTF_8));
+        if (syntaxCheckExit.isPresent()) {
+            System.exit(syntaxCheckExit.getAsInt());
+            return;
+        }
+
+        OptionalInt semanticCheckExit = IocSemanticConfigurationCheck.executeIfRequested(
+                args,
+                new PrintWriter(System.out, true, StandardCharsets.UTF_8),
+                new PrintWriter(System.err, true, StandardCharsets.UTF_8));
+        if (semanticCheckExit.isPresent()) {
+            System.exit(semanticCheckExit.getAsInt());
+            return;
+        }
+
         OptionalInt earlyExit = new EarlyCliLauncher(
-                new PrintWriter(System.out, true),
-                new PrintWriter(System.err, true))
+                new PrintWriter(System.out, true, StandardCharsets.UTF_8),
+                new PrintWriter(System.err, true, StandardCharsets.UTF_8))
                 .executeIfHandled(args);
         if (earlyExit.isPresent()) {
             System.exit(earlyExit.getAsInt());

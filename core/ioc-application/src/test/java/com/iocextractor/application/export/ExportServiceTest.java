@@ -75,7 +75,7 @@ class ExportServiceTest {
     }
 
     @Test
-    void identicalCandidateIsDiscardedButAdvancesSnapshotRevision() {
+    void identicalBytesFromNewLifecycleCompleteANewSliceAndEmitDeliveryEvent() {
         var ledger = new ExportFixtures.FakeLedger();
         var writer = new ExportFixtures.FakeWriter();
         writer.revision = 7;
@@ -88,15 +88,16 @@ class ExportServiceTest {
 
         var result = service.export(new ExportArtifactsCommand("reputation"));
 
-        assertThat(result.status()).isEqualTo(ExportRunStatus.SKIPPED);
-        assertThat(writer.discards).isEqualTo(1);
-        assertThat(writer.publications).isZero();
+        assertThat(result.status()).isEqualTo(ExportRunStatus.COMPLETED);
+        assertThat(writer.discards).isZero();
+        assertThat(writer.publications).isEqualTo(1);
         assertThat(ledger.progress).singleElement().satisfies(progress -> {
             assertThat(progress.lastRevision()).isEqualTo(7);
-            assertThat(progress.lastSliceId()).isEqualTo("slice-old");
+            assertThat(progress.lastSliceId()).isEqualTo("run-new");
             assertThat(progress.lastSha256()).isEqualTo(CONTENT);
         });
-        assertThat(events.events()).isEmpty();
+        assertThat(events.events()).singleElement()
+                .isInstanceOf(SliceCompleted.class);
     }
 
     @Test
@@ -126,8 +127,8 @@ class ExportServiceTest {
                     throw new AssertionError("revision IO must not run");
                 }, profile -> List.of(), new ExportFixtures.FakeLedger(),
                 new ExportFixtures.CountingSnapshotReader(), new ExportFixtures.FakeWriter(),
-                recovered::incrementAndGet,
-                () -> {
+                profile -> recovered.incrementAndGet(),
+                profile -> {
                     guarded.incrementAndGet();
                     return () -> { };
                 }, clock);
@@ -149,10 +150,10 @@ class ExportServiceTest {
                     return List.of(new ArtifactRevision("masks", 3, NOW));
                 }, profile -> List.of(prior), new ExportFixtures.FakeLedger(),
                 new ExportFixtures.CountingSnapshotReader(), new ExportFixtures.FakeWriter(),
-                () -> {
+                profile -> {
                     calls.add("recovery");
                     return 0;
-                }, () -> {
+                }, profile -> {
                     calls.add("acquire");
                     return () -> calls.add("release");
                 }, clock);
@@ -169,7 +170,7 @@ class ExportServiceTest {
                                   List<ExportProgress> progress,
                                   ExportFixtures.RecordingObserver observer) {
         return new ExportService(List.of(plan), artifacts -> revisions, profile -> progress,
-                ledger, snapshot, writer, () -> 0, () -> () -> { },
+                ledger, snapshot, writer, profile -> 0, profile -> () -> { },
                 new ExportChangeDetector(), observer, clock, () -> "run-new");
     }
 
@@ -181,7 +182,7 @@ class ExportServiceTest {
                                   ExportFixtures.RecordingObserver observer,
                                   RecordingControlEventPublisher events) {
         return new ExportService(List.of(plan), artifacts -> revisions, profile -> progress,
-                ledger, snapshot, writer, () -> 0, () -> () -> { },
+                ledger, snapshot, writer, profile -> 0, profile -> () -> { },
                 new ExportChangeDetector(), observer, events, clock, () -> "run-new");
     }
 }

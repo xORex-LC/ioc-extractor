@@ -1,10 +1,12 @@
 package com.iocextractor.bootstrap;
 
 import com.iocextractor.application.export.ExportMode;
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.application.export.ExportQuoting;
+import com.iocextractor.application.export.ExportRecordSeparator;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
-import com.iocextractor.diagnostics.DiagnosticSeverity;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
 import com.iocextractor.diagnostics.codes.ExportDiagnosticCodes;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Bindable;
@@ -13,10 +15,13 @@ import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
 
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,13 +30,48 @@ import static org.assertj.core.api.Assertions.tuple;
 class ExportPlanCatalogTest {
 
     @Test
+    void binds_explicit_csv_layout_and_resolves_v2_plans() throws Exception {
+        var loader = new YamlPropertySourceLoader();
+        var sources = new MutablePropertySources();
+        sources.addFirst(new MapPropertySource("csv-layout", Map.of(
+                "ioc.sink.csv.record-separator", "lf", "ioc.sink.csv.header-quoting", "all",
+                "ioc.sink.csv.value-quoting", "none")));
+        loader.load("defaults", new ClassPathResource("application.yml")).forEach(sources::addLast);
+        var properties = new Binder(ConfigurationPropertySources.from(sources), null,
+                conversionService()).bind("ioc", Bindable.of(IocProperties.class)).get();
+
+        var plans = catalog(properties, new ArrayList<>()).plans();
+
+        assertThat(plans).allSatisfy(plan -> {
+            assertThat(plan.manifestVersion()).isEqualTo(2);
+            assertThat(plan.format().recordSeparator()).isEqualTo(ExportRecordSeparator.LF);
+            assertThat(plan.format().headerQuoting()).isEqualTo(ExportQuoting.ALL);
+            assertThat(plan.format().valueQuoting()).isEqualTo(ExportQuoting.NONE);
+            assertThat(plan.format()).isEqualTo(CsvFormatConfiguration.resolve(properties.sink().csv()));
+        });
+        assertThat(plans.getFirst().planHash())
+                .isNotEqualTo(catalog(defaults(), new ArrayList<>()).plans().getFirst().planHash());
+    }
+
+    @Test
+    void defaults_missing_output_policies_and_charset_to_the_compatible_layout() {
+        var csv = new IocProperties.Sink.Csv(";", "\"", "NULL", null, null, null, null);
+
+        var format = CsvFormatConfiguration.resolve(csv);
+
+        assertThat(format).isEqualTo(new com.iocextractor.application.export.ExportFormat(
+                "csv", "UTF-8", ";", "\"", "NULL"));
+        assertThat(format.requiredManifestVersion()).isOne();
+    }
+
+    @Test
     void resolvesDefaultProfilesWithOrderedSchemasAndIdentity() throws Exception {
         IocProperties properties = defaults();
 
         ExportPlanCatalog catalog = catalog(properties, new ArrayList<>());
 
         assertThat(catalog.plans()).extracting(plan -> plan.profile().name())
-                .containsExactly("reputation-lists", "address-blacklist");
+                .containsExactly("reputation-lists", "address-blacklist", "ioc-aggregate");
         assertThat(catalog.plans().getFirst().profile().mode()).isEqualTo(ExportMode.COMPLETE);
         assertThat(catalog.plans().getFirst().artifacts()).extracting("artifactName")
                 .containsExactly("masks", "ip_list", "hashes");
@@ -39,10 +79,44 @@ class ExportPlanCatalogTest {
             assertThat(artifact.identityHash()).hasSize(64);
             assertThat(artifact.schemaHash()).hasSize(64);
         });
+        assertThat(catalog.plans().get(2).artifacts())
+                .singleElement()
+                .satisfies(artifact -> {
+                    assertThat(artifact.artifactName()).isEqualTo("ioc_aggregate");
+                    assertThat(artifact.fileName()).isEqualTo("IOC_aggregate_generated.csv");
+                    assertThat(artifact.columns())
+                            .containsExactly("name", "ip_address", "url_match", "host_match", "hash");
+                });
         catalog.requireProfile("reputation-lists");
         assertThatThrownBy(() -> catalog.requireProfile("missing"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Unknown export profile");
+    }
+
+    @Test
+    void exactV020IdentityOverlayProducesTheCurrentExportPlans() throws Exception {
+        IocProperties properties = defaults();
+        List<IocProperties.ArtifactIdentity.Artifact> legacyArtifacts = List.of(
+                legacyIdentity("masks", null, "mask"),
+                legacyIdentity("ip_list", null, "ip"),
+                legacyIdentity("address_blacklist", ArtifactKeyMode.FIRST_NON_EMPTY,
+                        "forbidden_url", "forbidden_ip"),
+                legacyIdentity("hashes", ArtifactKeyMode.FIRST_NON_EMPTY,
+                        "hash_md5", "hash_sha1", "hash_sha256"),
+                properties.artifactIdentity().artifacts().stream()
+                        .filter(artifact -> artifact.name().equals("ioc_aggregate"))
+                        .findFirst().orElseThrow());
+
+        var currentPlans = catalog(properties, new ArrayList<>()).plans();
+        var compatibilityPlans = catalog(
+                withArtifactIdentity(properties, new IocProperties.ArtifactIdentity(legacyArtifacts)),
+                new ArrayList<>()).plans();
+
+        assertThat(compatibilityPlans)
+                .extracting(plan -> plan.profile().name(), plan -> plan.planHash())
+                .containsExactlyElementsOf(currentPlans.stream()
+                        .map(plan -> tuple(plan.profile().name(), plan.planHash()))
+                        .toList());
     }
 
     @Test
@@ -67,7 +141,7 @@ class ExportPlanCatalogTest {
     }
 
     @Test
-    void defaultExportFingerprintsStayWireCompatible() throws Exception {
+    void defaultExportFingerprintsPinSlotPolicyAndNonIdCompatibility() throws Exception {
         IocProperties properties = defaults();
         var plans = catalog(properties, new ArrayList<>()).plans();
 
@@ -75,9 +149,11 @@ class ExportPlanCatalogTest {
                 .extracting(plan -> plan.profile().name(), plan -> plan.planHash())
                 .containsExactly(
                         tuple("reputation-lists",
-                                "389252b9da27e14b1477ac82bb84734c09271ec4a85ed35289390ed4828f410a"),
+                                "f02edaaa1b0ddd13401f016cbebdde67f67f50a28a0808f7e10a906669a8d493"),
                         tuple("address-blacklist",
-                                "2757f361b6338b8ec0957e8c0ae637ed1b5673441955583f3b97815c70756eea"));
+                                "63fad9fe69f104f25e755dfac6eafcd46a2fe9c5c0d7831cc9454147442c073b"),
+                        tuple("ioc-aggregate",
+                                "708f2df26fc7c81120ac75ba50677c356da3a70ac11dd44f8c65e3b064f16e9a"));
         assertThat(plans.getFirst().artifacts())
                 .extracting(artifact -> artifact.artifactName(), artifact -> artifact.mappingHash())
                 .containsExactly(
@@ -88,6 +164,10 @@ class ExportPlanCatalogTest {
                 .extracting(artifact -> artifact.artifactName(), artifact -> artifact.mappingHash())
                 .containsExactly(tuple("address_blacklist",
                         "7117767f5770e482e970835fac62db5d82389d9924141a204fb7eae7e6730553"));
+        assertThat(plans.get(2).artifacts())
+                .extracting(artifact -> artifact.artifactName(), artifact -> artifact.mappingHash())
+                .containsExactly(tuple("ioc_aggregate",
+                        "199d07964ffce6113d5e21a1aae1c8d20848edcc2bdcab06bad0918bb3c0d1d0"));
     }
 
     @Test
@@ -200,12 +280,16 @@ class ExportPlanCatalogTest {
     private IocProperties defaults() throws Exception {
         var source = new YamlPropertySourceLoader()
                 .load("defaults", new ClassPathResource("application.yml")).getFirst();
-        ApplicationConversionService conversionService = new ApplicationConversionService();
-        conversionService.addConverter(String.class, IdStart.class, IdStart::parse);
-        conversionService.addConverter(Number.class, IdStart.class, IdStart::from);
-        return new Binder(ConfigurationPropertySources.from(source), null, conversionService)
+        return new Binder(ConfigurationPropertySources.from(source), null, conversionService())
                 .bind("ioc", Bindable.of(IocProperties.class))
                 .orElseThrow(() -> new IllegalStateException("default ioc properties did not bind"));
+    }
+
+    private ApplicationConversionService conversionService() {
+        ApplicationConversionService service = new ApplicationConversionService();
+        service.addConverter(String.class, IdStart.class, IdStart::parse);
+        service.addConverter(Number.class, IdStart.class, IdStart::from);
+        return service;
     }
 
     private IocProperties.Export export(IocProperties properties,
@@ -219,7 +303,26 @@ class ExportPlanCatalogTest {
         return new IocProperties(
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), source.sink(), source.pipeline(), source.ingestion(),
-                source.artifactIdentity(), export, source.sync(), source.maintenance(), source.observability());
+                source.artifactIdentity(), source.dataframeImport(), export, source.sync(), source.maintenance(),
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
+    }
+
+    private IocProperties withArtifactIdentity(
+            IocProperties source,
+            IocProperties.ArtifactIdentity artifactIdentity) {
+        return new IocProperties(
+                source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
+                source.patterns(), source.classify(), source.sink(), source.pipeline(), source.ingestion(),
+                artifactIdentity, source.dataframeImport(), source.export(), source.sync(), source.maintenance(),
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
+    }
+
+    private IocProperties.ArtifactIdentity.Artifact legacyIdentity(
+            String name,
+            ArtifactKeyMode keyMode,
+            String... columns) {
+        return new IocProperties.ArtifactIdentity.Artifact(
+                name, List.of(columns), keyMode, null, null, null);
     }
 
     private IocProperties withSinkArtifact(IocProperties source, IocProperties.Sink.Artifact replacement) {
@@ -232,7 +335,8 @@ class ExportPlanCatalogTest {
         return new IocProperties(
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), sink, source.pipeline(), source.ingestion(),
-                source.artifactIdentity(), source.export(), source.sync(), source.maintenance(), source.observability());
+                source.artifactIdentity(), source.dataframeImport(), source.export(), source.sync(), source.maintenance(),
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
     }
 
     private IocProperties withCsv(IocProperties source, IocProperties.Sink.Csv csv) {
@@ -240,7 +344,8 @@ class ExportPlanCatalogTest {
         return new IocProperties(
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), sink, source.pipeline(), source.ingestion(),
-                source.artifactIdentity(), source.export(), source.sync(), source.maintenance(), source.observability());
+                source.artifactIdentity(), source.dataframeImport(), source.export(), source.sync(), source.maintenance(),
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
     }
 
     private IocProperties.Sink.Artifact copyArtifact(

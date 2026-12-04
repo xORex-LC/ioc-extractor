@@ -1,7 +1,20 @@
 package com.iocextractor.bootstrap;
 
+import com.iocextractor.application.tck.junit.ContractTest;
+import com.iocextractor.application.dataframeimport.model.ImportArtifactRole;
+import com.iocextractor.application.dataframeimport.model.ImportDuplicatePolicy;
+import com.iocextractor.application.dataframeimport.model.ImportExistingSlotPolicy;
+import com.iocextractor.application.dataframeimport.model.ImportFormulaPolicy;
+import com.iocextractor.application.dataframeimport.model.ImportMergePolicy;
+import com.iocextractor.application.dataframeimport.model.ImportPolicyToken;
+import com.iocextractor.application.dataframeimport.model.ImportProcessingMode;
+import com.iocextractor.application.dataframeimport.model.ImportRecordSeparator;
+import com.iocextractor.application.dataframeimport.model.ImportRoutingPolicy;
+import com.iocextractor.application.dataframeimport.model.ImportRowFailurePolicy;
+import com.iocextractor.application.dataframeimport.model.ImportSourceTransport;
 import com.iocextractor.adapter.out.store.jdbc.SqliteTuningPreset;
 import com.iocextractor.domain.classify.FeaturePredicates;
+import com.iocextractor.domain.feature.NetworkAddressParser;
 import com.iocextractor.domain.model.IndicatorType;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
@@ -42,6 +55,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
  * and closed vocabulary, not the semantic accuracy of prose, recommendations or
  * documented defaults; those remain review responsibilities.
  */
+@ContractTest
 class ConfigurationDocumentationContractTest {
 
     private static final Pattern HINT_VALUE = Pattern.compile("\\\"value\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
@@ -65,6 +79,14 @@ class ConfigurationDocumentationContractTest {
     @Test
     void productionTemplateBindsAndPassesConfigurationPreflights() throws Exception {
         IocProperties properties = bindProductionTemplate();
+        assertThat(properties.processing().documentPlan()).isEqualTo("original-document");
+        assertThat(properties.processing().plans().getFirst().observationSelection())
+                .isEqualTo(IocProcessingProperties.ObservationSelection.RETAINED_OBSERVATIONS);
+        assertThat(properties.dataframeImport().contracts()).allSatisfy(contract -> {
+            assertThat(contract.processedRoute()).isNotNull();
+            assertThat(contract.processedRoute().plan()).isEqualTo("original-aggregate-import");
+            assertThat(contract.processedRoute().inputs()).hasSize(4);
+        });
 
         try (var validatorFactory = Validation.buildDefaultValidatorFactory()) {
             assertThat(validatorFactory.getValidator().validate(properties))
@@ -86,15 +108,31 @@ class ConfigurationDocumentationContractTest {
     void productionTemplateShowsEveryTypedPropertyField() {
         Set<String> paths = new LinkedHashSet<>();
         collectRecordPaths(IocProperties.class, "ioc", paths);
+        Set<String> compatibilityAliases = new LinkedHashSet<>();
+        collectCompatibilityAliases(IocProperties.class, "ioc", compatibilityAliases);
+        assertThat(compatibilityAliases)
+                .as("typed compatibility aliases must have migration-catalog entries")
+                .containsExactlyInAnyOrderElementsOf(IocConfigurationMigrationCatalog.migrations().stream()
+                        .map(IocConfigurationMigrationCatalog.Migration::propertyPath)
+                        .toList());
         String template = read(reactorRoot().resolve("packaging/templates/application.yml"));
 
         List<String> missing = paths.stream()
+                .filter(path -> !compatibilityAliases.contains(path))
                 .filter(path -> !containsYamlField(template, terminalField(path)))
                 .toList();
 
         assertThat(missing)
                 .as("typed fields absent from the full production template")
                 .isEmpty();
+    }
+
+    @Test
+    void optionalHostPlanIllustrationBindsAndPassesRealRegistryAdmission() throws Exception {
+        var properties = bindProductionTemplate(true);
+        var preflight = new ConfigRegistryPreflight(properties);
+        assertThatNoException().isThrownBy(preflight::afterPropertiesSet);
+        assertThat(preflight.processingPlanBindings().plans()).containsKey("masks-host-example");
     }
 
     @Test
@@ -111,11 +149,47 @@ class ConfigurationDocumentationContractTest {
         assertHint(metadata, "ioc.storage.dataframe.sqlite.tuning", sqlitePresets);
         assertHint(metadata, "ioc.observability.mode", selectorTokens(ObservabilityMode.values()));
         assertHint(metadata, "ioc.pipeline.failure-policy", Set.of("fail-fast", "collect-and-continue"));
+        assertHint(metadata, "ioc.sink.csv.record-separator", Set.of("lf", "crlf"));
+        assertHint(metadata, "ioc.sink.csv.header-quoting", Set.of("all", "minimal", "none"));
+        assertHint(metadata, "ioc.sink.csv.value-quoting", Set.of("all", "minimal", "none"));
         Set<String> indicatorTypes = new LinkedHashSet<>();
         Arrays.stream(IndicatorType.values()).map(Enum::name).forEach(indicatorTypes::add);
         assertHint(metadata, "ioc.patterns.keys", indicatorTypes);
         assertHint(metadata, "ioc.export.trigger.type", selectorTokens(ExportTriggerType.values()));
         assertHint(metadata, "ioc.ingestion.ledger.type", selectorTokens(IngestionLedgerType.values()));
+        assertHint(metadata, "ioc.lifecycle.validity.mode", selectorTokens(LifecycleValidityMode.values()));
+        assertHint(metadata, "ioc.lifecycle.validity.existing-records",
+                selectorTokens(ExistingRecordsPolicy.values()));
+        assertHint(metadata, "ioc.sync.endpoints[].smb.encryption",
+                selectorTokens(SmbEncryptionMode.values()));
+        assertThat(metadata)
+                .contains("\"name\": \"ioc.sync.endpoints[].smb.encrypt\"")
+                .contains("\"replacement\": \"ioc.sync.endpoints[].smb.encryption\"")
+                .contains("\"level\": \"warning\"");
+        assertHint(metadata, "ioc.dataframe-import.sources[].transport",
+                importTokens(ImportSourceTransport.values()));
+        assertHint(metadata, "ioc.dataframe-import.authority-profiles[].maximum-merge-policy",
+                importTokens(ImportMergePolicy.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].mode",
+                importTokens(ImportProcessingMode.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].routing",
+                importTokens(ImportRoutingPolicy.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].row-failure-policy",
+                importTokens(ImportRowFailurePolicy.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].duplicate-policy",
+                importTokens(ImportDuplicatePolicy.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].formula-policy",
+                importTokens(ImportFormulaPolicy.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].dialect.record-separator",
+                importTokens(ImportRecordSeparator.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].artifacts[].role",
+                importTokens(ImportArtifactRole.values()));
+        assertHint(metadata, "ioc.dataframe-import.contracts[].requested-slot.existing-record-policy",
+                importTokens(ImportExistingSlotPolicy.values()));
+        assertHint(metadata, "ioc.dataframe-import.runtime.retention.successful.action",
+                selectorTokens(RetentionActionType.values()));
+        assertHint(metadata, "ioc.dataframe-import.runtime.retention.unsuccessful.action",
+                selectorTokens(RetentionActionType.values()));
         assertHint(metadata, "ioc.source.charset", Set.of("auto"));
         assertThat(hintBlock(metadata, "ioc.source.charset"))
                 .contains("handle-as", "java.nio.charset.Charset");
@@ -131,12 +205,32 @@ class ConfigurationDocumentationContractTest {
         values.addAll(ConfigRegistryCatalog.valueProviderKeys());
         values.add(ConfigRegistryCatalog.CONST_VALUE_PROVIDER);
         values.addAll(ConfigRegistryCatalog.transformKeys());
+        values.addAll(ConfigRegistryCatalog.viewOperationKeys());
+        values.addAll(Set.of("view.recover", "type-in", "configured"));
+        Arrays.stream(IocProcessingProperties.Mode.values())
+                .map(mode -> mode.name().toLowerCase(java.util.Locale.ROOT)).forEach(values::add);
+        Arrays.stream(IocProcessingProperties.Action.values())
+                .map(action -> action.name().toLowerCase(java.util.Locale.ROOT)).forEach(values::add);
+        Arrays.stream(NetworkAddressParser.FailureReason.values())
+                .map(reason -> reason.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'))
+                .forEach(values::add);
         Arrays.stream(IndicatorType.values()).map(Enum::name).forEach(values::add);
         addSelectorTokens(values, ArtifactIdStrategy.values());
         addSelectorTokens(values, ArtifactKeyMode.values());
         addSelectorTokens(values, ExportOutputMode.values());
         addSelectorTokens(values, SyncTransport.values());
+        addSelectorTokens(values, SmbEncryptionMode.values());
         addSelectorTokens(values, RetentionActionType.values());
+        addImportTokens(values, ImportSourceTransport.values());
+        addImportTokens(values, ImportMergePolicy.values());
+        addImportTokens(values, ImportProcessingMode.values());
+        addImportTokens(values, ImportRoutingPolicy.values());
+        addImportTokens(values, ImportRowFailurePolicy.values());
+        addImportTokens(values, ImportDuplicatePolicy.values());
+        addImportTokens(values, ImportFormulaPolicy.values());
+        addImportTokens(values, ImportRecordSeparator.values());
+        addImportTokens(values, ImportArtifactRole.values());
+        addImportTokens(values, ImportExistingSlotPolicy.values());
 
         String english = read(reactorRoot().resolve("docs/guides/configuration.md"));
         String russian = read(reactorRoot().resolve("docs/guides/ru/configuration.md"));
@@ -159,10 +253,22 @@ class ConfigurationDocumentationContractTest {
     }
 
     private IocProperties bindProductionTemplate() throws Exception {
+        return bindProductionTemplate(false);
+    }
+
+    private IocProperties bindProductionTemplate(boolean activateExample) throws Exception {
         var loader = new YamlPropertySourceLoader();
         var sources = new MutablePropertySources();
         Path template = reactorRoot().resolve("packaging/templates/application.yml");
-        sources.addFirst(loader.load("production-template", new FileSystemResource(template)).getFirst());
+        String yaml = java.nio.file.Files.readString(template);
+        if (activateExample) {
+            int start = yaml.indexOf("  #     - name: masks-host-example");
+            int end = yaml.indexOf("  # Keep durable SQLite state", start);
+            String example = yaml.substring(start, end);
+            yaml = yaml.substring(0, start) + example.replace("  # ", "  ") + yaml.substring(end);
+        }
+        sources.addFirst(loader.load("production-template", new org.springframework.core.io.ByteArrayResource(
+                yaml.getBytes(java.nio.charset.StandardCharsets.UTF_8))).getFirst());
         sources.addLast(loader.load("packaged-defaults", new ClassPathResource("application.yml")).getFirst());
 
         ApplicationConversionService conversionService = new ApplicationConversionService();
@@ -174,21 +280,64 @@ class ConfigurationDocumentationContractTest {
     }
 
     private static void collectRecordPaths(Class<?> recordType, String prefix, Set<String> paths) {
+        collectRecordPaths(recordType, prefix, paths, Set.of());
+    }
+
+    private static void collectRecordPaths(Class<?> recordType, String prefix, Set<String> paths,
+                                           Set<Class<?>> ancestors) {
+        Set<Class<?>> visited = new LinkedHashSet<>(ancestors);
+        visited.add(recordType);
         for (RecordComponent component : recordType.getRecordComponents()) {
             String path = prefix + "." + kebabCase(component.getName());
             Class<?> componentType = component.getType();
             Type genericType = component.getGenericType();
             if (componentType.isRecord()) {
-                collectRecordPaths(componentType, path, paths);
+                if (visited.contains(componentType)) {
+                    paths.add(path);
+                } else {
+                    collectRecordPaths(componentType, path, paths, visited);
+                }
             } else if (Collection.class.isAssignableFrom(componentType)
                     && genericType instanceof ParameterizedType parameterized) {
                 paths.add(path);
                 Type element = parameterized.getActualTypeArguments()[0];
                 if (element instanceof Class<?> elementClass && elementClass.isRecord()) {
-                    collectRecordPaths(elementClass, path + "[]", paths);
+                    if (visited.contains(elementClass)) {
+                        paths.add(path + "[]");
+                    } else {
+                        collectRecordPaths(elementClass, path + "[]", paths, visited);
+                    }
                 }
             } else {
                 paths.add(path);
+            }
+        }
+    }
+
+    private static void collectCompatibilityAliases(Class<?> recordType, String prefix, Set<String> paths) {
+        collectCompatibilityAliases(recordType, prefix, paths, Set.of());
+    }
+
+    private static void collectCompatibilityAliases(Class<?> recordType, String prefix,
+                                                    Set<String> paths, Set<Class<?>> ancestors) {
+        Set<Class<?>> visited = new LinkedHashSet<>(ancestors);
+        visited.add(recordType);
+        for (RecordComponent component : recordType.getRecordComponents()) {
+            String path = prefix + "." + kebabCase(component.getName());
+            Class<?> componentType = component.getType();
+            Type genericType = component.getGenericType();
+            if (component.isAnnotationPresent(ConfigurationCompatibilityAlias.class)) {
+                paths.add(path);
+            }
+            if (componentType.isRecord() && !visited.contains(componentType)) {
+                collectCompatibilityAliases(componentType, path, paths, visited);
+            } else if (Collection.class.isAssignableFrom(componentType)
+                    && genericType instanceof ParameterizedType parameterized) {
+                Type element = parameterized.getActualTypeArguments()[0];
+                if (element instanceof Class<?> elementClass && elementClass.isRecord()
+                        && !visited.contains(elementClass)) {
+                    collectCompatibilityAliases(elementClass, path + "[]", paths, visited);
+                }
             }
         }
     }
@@ -210,7 +359,7 @@ class ConfigurationDocumentationContractTest {
 
     private static boolean containsYamlField(String yaml, String field) {
         return Pattern.compile("(?m)(?:^\\s*#?\\s*(?:-\\s*)?|[,{]\\s*)"
-                        + Pattern.quote(field) + "\\s*:")
+                        + "[\"']?" + Pattern.quote(field) + "[\"']?\\s*:")
                 .matcher(yaml)
                 .find();
     }
@@ -223,6 +372,16 @@ class ConfigurationDocumentationContractTest {
 
     private static void addSelectorTokens(Set<String> target, ConfigSelector[] selectors) {
         target.addAll(selectorTokens(selectors));
+    }
+
+    private static Set<String> importTokens(ImportPolicyToken[] selectors) {
+        Set<String> result = new LinkedHashSet<>();
+        Arrays.stream(selectors).map(ImportPolicyToken::token).forEach(result::add);
+        return result;
+    }
+
+    private static void addImportTokens(Set<String> target, ImportPolicyToken[] selectors) {
+        target.addAll(importTokens(selectors));
     }
 
     private static void assertHint(String metadata, String name, Collection<String> expectedValues) {

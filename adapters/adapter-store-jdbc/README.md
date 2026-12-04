@@ -1,66 +1,106 @@
 # adapters/adapter-store-jdbc
 
-## Назначение
+## Purpose and boundary
 
-Outbound storage adapter for relational stores. It owns JDBC access, SQL dialect
-mechanics, SQLite runtime policy, local transactions, schema migration mechanics,
-dataframe schema reconciliation, artifact repositories and run-ledger
-checkpoints. As an edge module it also emits storage diagnostics and operational
-ECS log events for startup/storage actions.
+SQLite implementation of inward application storage ports using Spring JDBC,
+sqlite-jdbc and HikariCP. The internal reactor artifact is
+`com.iocextractor:ioc-adapter-store-jdbc`; it is not independently published or
+runnable. Native SQLite is the production canonical backend. Private document
+and CSV-import workspaces are preparation mechanisms, not alternate canonical
+stores or publication backends.
 
-**Правило слоя:** implements storage ports with Spring JDBC/JdbcClient and JDBC
-drivers. Domain and application never import JDBC, SQL, Hikari, SQLite driver or
-Spring transaction types.
+The adapter owns SQL, local transactions, schemas/migrations, identities,
+lifecycle/history/receipts, export slots, coordination ledgers and storage health
+observations. Application owns policies, orchestration and recovery; bootstrap
+owns datasource composition, shared writer admission and pool shutdown. Domain
+and application remain free of JDBC/SQL/Spring transaction types.
 
-## Структура
+## Structure
 
-| Подпапка / файл | Назначение |
+| Location | Responsibility |
 |---|---|
-| `pom.xml` | Maven module descriptor |
-| `src/main/java/com/iocextractor/adapter/out/store/jdbc/` | JDBC storage implementations and internal SQL helpers |
-| `src/main/resources/com/iocextractor/adapter/out/store/jdbc/dataframe/` | Versioned dataframe format migrations |
-| `src/main/resources/com/iocextractor/adapter/out/store/jdbc/service/` | Versioned service storage migrations |
+| [pom.xml](pom.xml) | Storage integration family and inward/test dependencies |
+| [Production package](src/main/java/com/iocextractor/adapter/out/store/jdbc/README.md) | Grouped map of repositories, transaction helpers, workspaces and ledgers |
+| [Dataframe migrations](src/main/resources/com/iocextractor/adapter/out/store/jdbc/dataframe/README.md) | Canonical metadata/receipt/identity/slot migration chain |
+| [Service migrations](src/main/resources/com/iocextractor/adapter/out/store/jdbc/service/README.md) | Durable coordination migration chain and retained upgrade history |
+| [Test package](src/test/java/com/iocextractor/adapter/out/store/jdbc/README.md) | Unit/SQL trust checks, file-backed SQLite contracts and opt-in import load |
 
-## Зависимости
+There is one production Java package and one matching test package. Migration
+SQL is packaged under two separate resource families; test data/old-schema
+fixtures are built inline rather than stored in a test-resource tree.
 
-**Зависит от:** `ioc-application`, `ioc-platform-errors`,
-`ioc-platform-diagnostics`, `ioc-platform-observability`, Spring JDBC, HikariCP,
-runtime JDBC drivers.
+## Store authority and dependencies
 
-**Не импортируется:** domain/application internals and sibling adapters.
+| Store | Owns |
+|---|---|
+| Dataframe DB | Canonical rows/keys/aliases, provenance and ordered origins, lifecycle/history, observation order, canonical receipts, ID allocators, projection generations and export-slot state |
+| Service DB | Ingest/run, document admission/policy pins, import delivery/recovery references, export progress, fetch and publish coordination |
+| Private workspaces | Source/policy-pinned preparation and sealed import evidence; disposable under their ownership/recovery rules |
 
-## Runtime Notes
+These stores do not share a transaction. A service-ledger status or CSV file
+cannot substitute for canonical receipt authority. In particular, nullable
+`import_delivery.public_mutations` is neither populated nor read by the current
+delivery ledger: NULL is not a zero count or failed-commit signal. Committed
+mutation evidence comes from dataframe `import_commit` through
+`JdbcImportCommitEvidenceStore`.
 
-- The initial service datasource factory opens one Hikari pool. `writeMax` and
-  `readMax` are retained as a capacity budget; dedicated read/write pools and
-  the strict write-pool=1 topology belong to bootstrap wiring in the ledger
-  selector slice.
-- SQLite connection PRAGMAs are installed as Xerial `SQLiteConfig` driver
-  properties on physical connection creation, not on every pool borrow.
-- Storage startup/import events use only catalogued `LogField` keys; pool,
-  timeout and import counters therefore share the typed logging schema instead
-  of declaring adapter-local string keys.
-- Dataframe business tables are reconciled additively from `ioc.sink.artifacts`:
-  missing tables/columns are created, order changes are ignored, and
-  drop/rename/type drift fails before mutation. Internal `_`-prefixed columns are
-  excluded from config drift checks.
-- `JdbcCanonicalArtifactRepository` writes rows with canonical `row_key` and
-  `ON CONFLICT(row_key) DO NOTHING`, preserving explicit legacy ids when present.
-  It is a commit-only boundary: routing and row mapping finish before this adapter
-  is called, so rejected fail-fast runs perform no storage write.
-  It returns the actual inserted-row count and advances `artifact_revision` once
-  per mutating write in the same transaction. `JdbcArtifactRevisionReader`
-  provides change detection without scanning business rows. `JdbcArtifactIdBaseline`
-  serves schema-aware `maxId` reads for application-side id generation.
-- `JdbcRunLedger` stores durable per-file ingest checkpoints in `ingest_run`.
-  Startup recovery treats `DB_COMMITTED` as recoverable by replaying the derived
-  CSV projection from dataframe truth; failures before that checkpoint are marked
-  `FAILED`.
-- `JdbcExportRunLedger` stores immutable-slice formation checkpoints in
-  `export_run`. A partial unique index enforces one global active run; all state
-  changes use expected-status CAS. `COMPLETED`/`SKIPPED` and `export_progress`
-  are committed atomically, while an active row survives process crash and blocks
-  new work until recovery.
-- `JdbcSnapshotSliceReader` streams a whole export profile from one explicit
-  SQLite read transaction. Coverage/identity metadata and all `ORDER BY id`
-  cursors observe the same WAL snapshot; rows cross the port one at a time.
+Direct production dependencies are `ioc-application`, platform diagnostic API,
+errors/diagnostics/observability, SLF4J, Spring JDBC/transactions, HikariCP and
+sqlite-jdbc. The application TCK is test-scoped. Versions and Java 21 come from
+the parent. There is no sibling-adapter, CSV parser, Camel, transport or bootstrap
+dependency; composition supplies those collaborators through inward contracts.
+
+## Entry points and contracts
+
+Bootstrap opens service/dataframe pools, runs the explicit version catalogs,
+reconciles configured artifact schemas/identity and completes lifecycle admission
+before intake. Artifact reconciliation is additive and excludes internal `_`
+columns from public drift checks; destructive/type drift requires an explicit
+migration. Identity backfill preflights collisions before durable mutation.
+
+Ordinary confirmation is atomic per artifact; managed import promotes accepted
+branches and its receipt in one dataframe transaction. Independently committed
+canonical/lifecycle ID ranges stay burned after rollback. Reusable sparse
+immutable-export slots are a separate `(profile, artifact)` identity contract.
+Native canonical writers roll back unsuccessful transactions, including Error
+paths, before restoring auto-commit; post-commit failures remain receipt-owned.
+Versioned schema migrations also roll back pre-commit errors before restoring
+auto-commit.
+
+Writer admission is shared, in-process and non-preemptive. Native lifecycle writes
+sample safe UTC after SQLite write ownership; active membership uses a strict
+deadline. Statement/mutation sessions are thread-confined and close before their
+caller commits. Workspaces account memory/disk/pins independently; SQL-backed
+planning and streaming remove retained delivery-wide Java payloads without
+establishing a total process RSS bound.
+
+Mutable projection streaming returns count/generation from one read transaction;
+acknowledgement installs only that generation, leaving newer work pending. CSV
+installation/acknowledgement is application-serialized. Immutable export captures
+profile coverage and rows in one snapshot after slot reconciliation. Filesystem
+publication and service finalization remain separate recoverable effects.
+
+The production package explains receipt completeness/batching, slot validation,
+connection ownership and workspace cleanup. PRAGMAs are physical-driver settings,
+not mutations repeated on each pool borrow. Storage health is a local observation,
+not proof that all application ledgers, clocks or delivery state are healthy.
+
+## Verification and related docs
+
+Run from the repository root:
+
+```bash
+make test-module MODULE=adapters/adapter-store-jdbc
+make test-integration-module MODULE=adapters/adapter-store-jdbc
+```
+
+Surefire and Failsafe own separate cohorts; the opt-in managed-import load shell
+normally skips. Full reactor acceptance uses `make verify`. The test README maps
+local evidence, inherited TCKs and workload/target limits. A passing gate does not
+close the [known storage/operational issues](../../docs/KNOWN-ISSUES.md).
+
+See [storage](../../docs/dev/storage.md),
+[canonical lifecycle](../../docs/dev/canonical-record-lifecycle.md),
+[dataframe import](../../docs/dev/dataframe-import.md),
+[native capacity](../../docs/dev/native-capacity.md) and
+[ADR 0042](../../docs/ADR/0042-native-sqlite-production-storage.md).

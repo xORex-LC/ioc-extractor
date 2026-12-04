@@ -10,9 +10,8 @@ evidence подтверждает их выполнение и как разви
 Задача политики — сделать security-решения явными, проверяемыми и
 воспроизводимыми для разработчиков, операторов и автоматизации.
 
-Это не vulnerability disclosure policy. Если проекту понадобится публичный
-канал конфиденциального сообщения об уязвимостях, поддерживаемые версии и
-правила раскрытия будут описаны отдельно в `.github/SECURITY.md`.
+Поддерживаемые версии, канал конфиденциальных сообщений и порядок раскрытия
+описаны в [политике сообщения об уязвимостях](../.github/SECURITY.md).
 
 Организация документа опирается на четыре outcome-группы
 [NIST SSDF](https://csrc.nist.gov/projects/ssdf): подготовить процесс, защитить
@@ -100,9 +99,11 @@ supported contract не входят. Их появление является �
    release или полезную работу.
 5. **Untrusted data stays at the boundary.** Core не зависит от parser,
    transport и storage frameworks; внешние библиотеки изолируются adapters.
-6. **No secret in source or telemetry.** Secrets не коммитятся, не передаются
-   literal-аргументами и не выводятся в logs/reports. Чувствительные значения
-   редактируются до INFO и выше.
+6. **No secret in source or telemetry.** Secrets запрещены в исходном коде,
+   literal-аргументах и выводе приложения. Producer отвечает за допустимый
+   контекст, текст и исключения, включая причины и suppressed exceptions.
+   Правила маскирования зарегистрированных полей и видимости исходных путей
+   описаны в [observability](dev/observability.md#disclosure-and-redaction).
 7. **CVSS is a signal, not a verdict.** Версия и score определяют приоритет
    исследования, но applicability подтверждается dependency path, scope,
    vendor advisory, используемым API и фактической exposure.
@@ -143,29 +144,34 @@ supported contract не входят. Их появление является �
 | `SEC-GOV-1` | Project-wide security policy и control registry | Manual | этот tracked документ, карта в [README.md](README.md), обязательный review вместе с изменением security boundary |
 | `SEC-GOV-2` | Baseline threat model (risk-based STRIDE per boundary), asset×threat×control трассировка | Manual | [THREAT-MODEL.md](THREAT-MODEL.md); living baseline пересматривается при новой границе доверия или изменении supported deployment/output consumer |
 | `SEC-ARC-1` | Inward dependency rule и изоляция внешних libraries в adapters | Enforced | module graph, ArchUnit и Maven reactor; [BOUNDARIES.md](BOUNDARIES.md) |
-| `SEC-CFG-1` | Strict `ioc.*` startup boundary | Enforced | unknown-key preflight, typed binding, semantic validation и `CONFIG.*` failure analysis; [ADR-0016](ADR/0016-config-preflight-strict-binding.md) |
+| `SEC-CFG-1` | Strict `ioc.*` startup boundary | Enforced | unknown-key preflight, typed binding, semantic validation и `CONFIG.*` failure analysis; semantic check отклоняет scalar/indexed `spring.main.sources` до создания дополнительных бинов, фиксирует lifecycle и отделяет разрешённые Boot imports от ограниченного состава контекста; [ADR-0016](ADR/0016-config-preflight-strict-binding.md), [configuration](dev/configuration.md) |
 | `SEC-INP-1` | RE2-safe regex contract | Enforced | RE2/J по умолчанию, JDK fallback и RE2-compatible patterns; [processing.md](dev/processing.md) |
 | `SEC-INP-2` | Bounded resource policy для document parsing | Planned | gap зарегистрирован как `SRC-2` в [KNOWN-ISSUES.md](KNOWN-ISSUES.md); activation — отдельный hardening slice |
-| `SEC-INP-3` | Параметризованный durable-write contract | Manual + Enforced parts | недоверенные/business values bind'ятся через `JdbcClient.param(...)` или `PreparedStatement`; dynamic SQL содержит только allow-list validated + quoted identifiers, закрытые internal literals/version values и tracked static migrations; новые dynamic entry points требуют review |
+| `SEC-INP-3` | Параметризованный durable-write contract | Enforced + Monitored | шесть regression-тестов останавливают build при ослаблении известных trust boundaries: business values bind'ятся, configured identifiers соответствуют `[A-Za-z][A-Za-z0-9_]*`, internal identifiers — `[A-Za-z_][A-Za-z0-9_]*` и quote-ятся, SQL types allowlisted; health PRAGMA закрыты typed enum + literal execute-sites. SpotBugs автоматически сигнализирует о новых non-constant JDBC entry points, а exact-baseline gate блокирует их до исправления или явного reviewed disposition |
+| `SEC-INP-4` | Bounded managed CSV intake и source authority ceiling | Enforced | strict charset/dialect/header recognition, snapshot/field/record/row/column bounds, formula rejection, declarative artifact/routing/merge ceiling и safe row diagnostics; [dataframe import](dev/dataframe-import.md) |
 | `SEC-OUT-1` | CSV spreadsheet formula-injection applicability contract | Manual + Enforced defaults | для shipped default profile path `not_applicable`: marker matches начинаются с `БИБ`/`Письмо`, остальные колонки ограничены indicator/value/const contract; универсальной output-neutralization нет, configuration-dependent seam отслеживается как `OUT-2`; будущий фикс обязан учитывать machine-consumer semantics |
-| `SEC-LOG-1` | Redaction чувствительных IOC/URL components и transport credentials | Enforced | `SensitiveLogValueSanitizer`, diagnostic formatter и regression tests; [observability.md](dev/observability.md) |
+| `SEC-LOG-1` | Маскирование зарегистрированных IOC-полей и контролируемые сообщения об ошибках | Enforced для описанных путей | Форматтер заменяет `indicator`/`value`/`item` на отпечатки при INFO и выше, URL-helper обрабатывает распознанные user-info/query. Контролируемые отчёты и диагностики ошибок конфигурации, чтения документов, отклонения строки при маппинге и SMB ограничивают вывод на стороне producer. Область действия и проверки описаны в [observability](dev/observability.md#disclosure-and-redaction) и [configuration failure reports](dev/configuration-failure-reports.md). |
 | `SEC-DATA-1` | Atomic durable protocols и checksummed immutable export slices | Enforced | ledgers, manifests, `_SUCCESS`, checksum verification и recovery contracts; [sync.md](dev/sync.md) |
+| `SEC-DATA-2` | Managed-import ownership, immutable evidence и exactly-once promotion | Enforced | local atomic move либо SMB server-side rename, private hashed snapshot, sealed stage, one-transaction promotion и dataframe receipt; protected source/report terminal unit |
+| `SEC-DATA-3` | Managed-import SMB private namespace и bounded remote terminal evidence | Designed | ADR-0025 требует operator-provisioned namespace, source capability gate, producer-denial negative test и exact remote-first terminal purge с ledger-last recovery; implementation gaps зарегистрированы как `OPS-3`/`OPS-9`, server-family evidence — `OPS-8` |
+| `SEC-DATA-4` | Fail-closed SMB transport encryption policy | Enforced; live qualification pending | `encryption=required` по умолчанию ограничивает negotiation SMB3 dialects и проверяет effective session encryption до share I/O; `preferred`/`disabled` требуют явной настройки; ADR-0026 и opt-in live contract |
 
 ### 4.2. Dependencies, CI и supply chain
 
 | ID | Контроль | Состояние | Enforcement / evidence |
 |---|---|---|---|
 | `SEC-SCA-1` | Централизованные dependency versions и build hygiene | Enforced | root [dependencyManagement и Maven Enforcer](../pom.xml), `./mvnw verify` |
-| `SEC-SCA-2` | Dependabot dependency/malware alerts, security updates и weekly version updates для Maven/Actions | Configured | GitHub API проверен 2026-09-08: открыты alerts #105–109 и version-update PR #5–8 для `main`; [dependabot.yml](../.github/dependabot.yml). Закрытие alerts после maintenance patch ещё не подтверждено |
-| `SEC-SCA-3` | OWASP Dependency-Check aggregate по effective reactor graph | Configured | [Запуск 34083754147](https://github.com/xORex-LC/ioc-extractor/actions/runs/34083754147) от 2026-09-07 обновил NVD и сохранил HTML/JSON; scan завершился ошибкой: 35 findings (10 Critical, 9 High, 14 Medium, 2 Low). [Maintenance scan 34246480829](https://github.com/xORex-LC/ioc-extractor/actions/runs/34246480829) на `462b4eaf` прошёл: 128 dependencies, 0 неподавленных findings, две действующие JBIG2 suppressions; NVD обновлена 2026-09-08 16:27 UTC |
+| `SEC-SCA-2` | Dependabot dependency/malware alerts, security updates и weekly version updates для Maven/Actions | Monitored | Alerts #105–109 закрыты после merge maintenance patch в `main` 2026-09-09; [релиз 0.2.1](https://github.com/xORex-LC/ioc-extractor/releases/tag/v0.2.1). Версии перенесены в 0.3.0; GitHub API на 2026-09-12 не показывает открытых alerts; [dependabot.yml](../.github/dependabot.yml) |
+| `SEC-SCA-3` | OWASP Dependency-Check aggregate по effective reactor graph | Enforced | Offline aggregate завершает job ошибкой при CVSS ≥ 7.0, а unused suppression rule блокирует scan. [Exact-HEAD run 34374294199](https://github.com/xORex-LC/ioc-extractor/actions/runs/34374294199) для 0.3.0 commit `3307d1e2` прошёл: 129 dependencies, 0 неподавленных findings и две действующие JBIG2 suppressions; сохранён report artifact `10113370027` |
 | `SEC-SCA-4` | Узкие Dependency-Check suppressions без stale rules | Enforced | tracked [dependency-check-suppressions.xml](../dependency-check-suppressions.xml), `failBuildOnUnusedSuppressionRule=true` |
 | `SEC-SCA-5` | Independently trusted artifact verification для Maven dependencies/plugins | Planned | desired outcome — проверять resolved bytes по project-owned trusted digest/provenance, а не только repository-provided checksum ([Maven Resolver distinction](https://maven.apache.org/resolver/expected-checksums.html)); механизм и безопасный update workflow выбираются отдельным design spike. Trigger — trusted CI release builder, публикация reactor-модулей или внешний supply-chain requirement |
-| `SEC-CI-1` | Tests, golden E2E, boundaries и docs links на push/PR | Enforced | Maven gate: `./mvnw verify`; отдельный `doc-links` job: [ci.yml](../.github/workflows/ci.yml) |
-| `SEC-CI-2` | NVD secret isolation и read-only security job | Configured | job явно привязан к Environment `SECURITY CHECKS`, `NVD_API_KEY` доступен только explicit update step; следующий offline scan не получает secret, token permissions ограничены `contents: read`; update/cache/report steps успешно выполнены в [запуске 34083754147](https://github.com/xORex-LC/ioc-extractor/actions/runs/34083754147); Environment требует reviewer approval (проверено 2026-09-08) |
-| `SEC-CI-3` | Явные минимальные workflow permissions и immutable full-SHA pinning Actions | Enforced | все workflows default к `contents: read`, write выдаётся только release job; remote Actions закреплены полным SHA с version comment, а tools contract отклоняет tag refs; Dependabot сохраняет update path |
+| `SEC-CI-1` | Tests, golden E2E, boundaries и docs links на push/PR | Enforced | [Branch ruleset](../.github/repository-controls/branch-ruleset.json) требует PR без reviewer approval, strict `build`/`packaging-contracts`/`doc-links` от GitHub Actions, запрещает force-push/delete для `main` и всех `release-*`, без bypass actors. Создание новой ветки не ждёт первоначальных checks. Classic protection сохраняет дополнительные `pmd-source-policy` и `library-consumer` для `release-0.3.0`; [ci.yml](../.github/workflows/ci.yml) выполняет gates, `Codecov advisory` остаётся non-required signal |
+| `SEC-CI-2` | NVD secret isolation и read-only security job | Enforced | job явно привязан к Environment `SECURITY CHECKS`, `NVD_API_KEY` доступен только explicit update step; следующий offline scan не получает secret, token permissions ограничены `contents: read`. Environment разрешает `main` и branches `release-*` без reviewer approval независимо от их branch-protection status; автоматические проверки не ждут ручного подтверждения. Исторический update/cache/scan/report path подтверждён [запуском 34374294199](https://github.com/xORex-LC/ioc-extractor/actions/runs/34374294199); он не подтверждает свежесть текущего candidate |
+| `SEC-CI-3` | Явные минимальные workflow permissions и immutable full-SHA pinning Actions | Enforced | все workflows default к `contents: read`, write выдаётся только release job; remote Actions закреплены полным SHA с version comment. [Repository setting](../.github/repository-controls/actions-permissions.json) требует full SHA до выполнения Actions; tools contract также отклоняет tag refs. Dependabot сохраняет update path; отдельный reusable-workflow или Maven integrity contract этим не устанавливается |
 | `SEC-CI-4` | Dependency Review на PR dependency changes | Planned | trigger — добавление blocking PR control после baseline/dry run |
-| `SEC-CI-5` | Secret scanning и push protection | Planned | trigger — подтверждённая доступность функции для repository и согласованный response workflow |
-| `SEC-VER-1` | Java/GitHub Actions SAST | Planned | сначала non-blocking baseline и noise triage; blocking policy вводится отдельно |
+| `SEC-CI-5` | Secret scanning и push protection | Monitored + Enforced для поддерживаемых patterns | GitHub settings проверены 2026-11-20: secret scanning и push protection включены. Maintainer разбирает alerts по §6; при раскрытии отзывает/ротирует secret и проверяет logs/history по §9. Контроль не обнаруживает все возможные форматы секретов; отсутствие alerts не является полным secrets audit |
+| `SEC-CI-6` | Внешний Codecov coverage reporting | Operational upload; external status publication unavailable | run `33980664036` подтвердил least-privilege OIDC job, verified artifact handoff и обработанный aggregate upload; auto-search/plugins/telemetry выключены, PR comment выключен, три informational context настроены и не required, но `codecov/*` contexts не опубликованы в GitHub — owner/admin должен проверить GitHub App integration; отсутствие внешнего status не блокирует PR/release |
+| `SEC-VER-1` | Java/GitHub Actions SAST | Planned | сначала non-blocking baseline и noise triage; blocking policy вводится отдельно; generic SpotBugs из build-quality контура не закрывает этот security control без отдельно принятого security ruleset |
 | `SEC-VER-2` | Generic web DAST | Not applicable | нет публичного HTTP/auth surface; пересмотреть при появлении внешнего network API/UI |
 | `SEC-VER-3` | Негативный/fuzz/property корпус вокруг document parsing, paths, manifests и resource budgets | Planned | минимальные malformed fixtures хранятся в test resources, крупные/ресурсоёмкие случаи генерируются test builders/scripts; resource assertions и hostile-path cases связывают evidence с `SEC-INP-2`/`SRC-2` и §10 |
 
@@ -174,12 +180,23 @@ supported contract не входят. Их появление является �
 | ID | Контроль | Состояние | Enforcement / evidence |
 |---|---|---|---|
 | `SEC-REL-1` | Version → tag → commit → build metadata → SHA-256 identity chain | Configured | Slices 2–5 реализовали embedded/CLI/deployment identity, checksum verification и [tag/manual draft workflow](../.github/workflows/release.yml); первый tag run остаётся operational proof до состояния `Enforced` |
-| `SEC-REL-2` | Exact-candidate dependency scan до tag | Configured | manual `Dependency Security` run является release gate; [run 34246480829](https://github.com/xORex-LC/ioc-extractor/actions/runs/34246480829) успешно проверил точный candidate `462b4eaf`. Любой последующий release commit требует собственного успешного scan до tag |
+| `SEC-REL-2` | Exact-candidate dependency scan до tag | Manual | [RELEASE-PROCESS](RELEASE-PROCESS.md) требует успешный manual `Dependency Security` run на точном candidate commit до создания tag. Текущий 0.3.0 HEAD `3307d1e2` квалифицирован [run 34374294199](https://github.com/xORex-LC/ioc-extractor/actions/runs/34374294199); после изменения HEAD финальный candidate требует нового scan |
 | `SEC-REL-3` | SBOM как release asset | Planned | trigger — выбран consumer/use case; формат и retention фиксируются до включения |
 | `SEC-REL-4` | Build provenance/attestation | Planned | trigger — доверенная CI release build и consumer verification; ориентир — [SLSA](https://slsa.dev/spec/v1.2/) |
 | `SEC-OPS-1` | Dedicated non-root daemon и systemd sandbox/resource limits | Enforced для packaged deployment | `NoNewPrivileges`, filesystem/device/kernel/namespace restrictions, `LimitCORE`, memory/CPU/task limits; [packaging README](../packaging/README.md#systemd-hardening) |
 | `SEC-OPS-2` | Actuator не публикуется наружу по умолчанию | Enforced defaults | loopback bind, health/info only, без shutdown endpoint; [application.yml](../bootstrap/ioc-app/src/main/resources/application.yml) |
-| `SEC-OPS-3` | Least-privilege SMB operation и credential redaction | Manual + Enforced parts | operator guide минимальных прав, host-owned secret config, redacted settings/log context; [remote sync guide](guides/remote-storage-sync.md) |
+| `SEC-OPS-3` | Least-privilege SMB operation и credential redaction | Manual + Enforced parts | operator guides минимальных прав, host-owned secret config, redacted settings/log context; [remote sync](guides/remote-storage-sync.md), [managed import](guides/dataframe-import.md) |
+
+Редактируемые запросы настроек и границы применения находятся в
+[repository controls](../.github/repository-controls/README.md). Их наличие в Git
+не доказывает remote enforcement: после применения требуется API read-back.
+
+В составе `SEC-REL-1` active [tag ruleset](https://github.com/xORex-LC/ioc-extractor/rules/19423734)
+защищает `v*` и `<artifactId>-v*` всех допущенных библиотек от update/delete.
+Шаблоны выбирают защищаемые теги; допустимые версии и соответствие source
+проверяются publication tooling. Administrative bypass остаётся разрешённым,
+поэтому ruleset не является запретом подмены для самого администратора и не
+подтверждает всю цепочку release qualification.
 
 ## 5. Dependency security contract
 
@@ -200,7 +217,7 @@ Dependabot и Dependency-Check решают разные задачи и при�
 |---|---|---|---|
 | Обычный PR/branch CI | push / pull request | нет | быстрый deterministic feedback: tests, boundaries, docs |
 | Dependabot | GitHub service | управляется GitHub | непрерывные alerts и update proposals |
-| Scheduled security | weekly | да, key + cache | обнаружить новый advisory/CPE drift |
+| Scheduled security | через день, 08:17 Asia/Irkutsk; `main` + выбранный активный release | да, key + cache | обнаружить новый advisory/CPE drift |
 | Release candidate | manual на exact commit | да, обязательна | blocker перед final version/tag |
 | Tag release | `v*` | не должен впервые обращаться к NVD | build/publish уже проверенного candidate |
 
@@ -208,6 +225,21 @@ PR CI намеренно не зависит от live NVD: outage, rate limit �
 cache не должны останавливать обычную разработку. Недоступность NVD во время
 release candidate gate является отсутствием обязательного evidence, а не
 доказательством безопасности.
+
+Workflow ежедневно проверяет чётность UTC-дня от Unix epoch; scan выполняется
+через день без сброса интервала на границе месяца. Manual candidate run не
+пропускается по этому календарю. Изменения расписания действуют после попадания
+workflow в default branch; GitHub может задержать или пропустить scheduled run,
+поэтому расписание не является гарантией запуска строго каждые 48 часов.
+
+Default-branch workflow проверяет `main` и явно выбранную активную release-ветку
+последовательно, с отдельными cache keys и report artifacts. При смене активного
+релиза обновляется список в [workflow](../.github/workflows/dependency-security.yml).
+Manual dispatch проверяет только выбранную `main`/`release-*` ветку. Report
+содержит отдельные commit identities проверенного source и workflow; failure
+одной цели не отменяет проверку другой. Новая cadence/матрица требует первого
+успешного remote run после интеграции в default branch; локальные contracts не
+являются такой operational qualification.
 
 ### 5.2. Update policy
 
@@ -316,13 +348,20 @@ condition. Suppression может технически скрыть повтор
 | Design нового boundary | определить assets, trust boundary, abuse/resource cases | неизвестна модель доверия или ownership | design doc/ADR/issue |
 | Code/PR | tests, boundaries, config/docs consistency | красный `verify`, нарушенная граница, secret в diff | CI run и review |
 | Dependency change | tree, advisory/release notes, compatibility tests | необработанный новый Critical/High или непонятный graph drift | PR + scan/tree summary |
-| Weekly security | Dependabot + aggregate Dependency-Check | job failure требует triage, но не ломает обычный PR CI | GitHub alert/run/report |
+| Scheduled security | Dependabot weekly + aggregate Dependency-Check через день | job failure требует triage, но не ломает обычный PR CI | GitHub alert/run/report |
 | Release candidate | fresh exact-commit scan, unused suppression check, full release gate | нет отчёта либо есть untriaged Critical/High | workflow URL + HTML/JSON artifact |
 | Publication | tag/version/commit identity, build once, SHA-256 | identity mismatch или изменившиеся bytes | GitHub Release assets |
 | Deployment | checksum, host-owned config/secrets, sandbox, health | digest mismatch, invalid config, failed storage health | deployment log/health/digest |
 | Incident | contain, preserve evidence, rotate exposed secret, remediate, review recurrence | incident не имеет owner/status | issue/advisory/postmortem |
 
 ## 9. Secrets и GitHub Actions
+
+Текущая модель ответственности — один maintainer. Изменения в защищённые
+`main` и все `release-*` проходят через PR с обязательным CI, без требования
+одобрения вторым человеком. Maintainer проверяет diff и принимает решение о
+merge. Публикация требует его отдельного подтверждения: protected environment
+`LIBRARY PUBLISHING` для библиотек либо ручное продвижение application draft.
+Успешный CI и создание draft сами по себе не являются разрешением публикации.
 
 1. Secret хранится в GitHub Environment/repository secret либо в host-owned
    runtime config, но не в POM, YAML defaults, shell history example или Git.
@@ -344,6 +383,10 @@ condition. Suppression может технически скрыть повтор
 8. Если внешняя платформа поддерживает OIDC, short-lived credentials
    предпочтительнее долгоживущего cloud secret. Этот механизм активируется
    только вместе с реальной cloud integration.
+9. Неавторитетный внешний reporting service не становится единственным
+   носителем blocking gate. Его outage не блокирует PR/release, если
+   project-owned локально воспроизводимый check прошёл; иная enforcement policy
+   требует отдельной registry decision и documented outage behavior.
 
 ## 10. Недоверенные документы, runtime и DAST applicability
 
@@ -412,11 +455,11 @@ Roadmap определяет порядок и triggers, но не выдаёт 
 
 - активировать Dependabot/workflow в default branch;
 - выполнить первый manual Dependency Security run;
-- проверить report/cache artifacts и weekly cadence;
+- проверить report/cache artifacts и автоматическую cadence через день;
 - учесть хрупкость: для public repository GitHub автоматически отключает
   scheduled workflows после 60 дней без repository activity
   ([GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows));
-  weekly-скан может перестать идти без project-owned сигнала, поэтому candidate
+  scheduled scan может перестать идти без project-owned сигнала, поэтому candidate
   scan остаётся обязательным release gate;
 - продолжать exact-candidate scan перед release;
 - поддерживать suppression contract и актуальность этой политики.
@@ -426,8 +469,8 @@ Roadmap определяет порядок и triggers, но не выдаёт 
 - добавить Dependency Review для PR, сначала в observation/dry-run режиме;
 - добавить ownership/review для `.github/workflows`, release и suppression
   boundaries;
-- включить secret scanning/push protection вместе с понятным response process,
-  если функция доступна repository.
+- поддерживать включённые secret scanning/push protection и обработку alerts
+  maintainer'ом по §6/§9; учитывать ограничения поддерживаемых patterns.
 
 ### Уровень 2 — release supply chain
 
@@ -457,8 +500,8 @@ Roadmap определяет порядок и triggers, но не выдаёт 
 - активировать DAST после появления поддерживаемой внешней network attack
   surface;
 - определить incident ownership, containment и communication runbook;
-- создать `.github/SECURITY.md` и private reporting path до появления внешней
-  пользовательской аудитории;
+- поддерживать [политику сообщения об уязвимостях](../.github/SECURITY.md) и
+  закрытый канал GitHub Private Vulnerability Reporting;
 - добавить runtime alerting/use cases только вместе с supported log consumer.
 
 ## 13. Правила изменения security-контура

@@ -16,6 +16,11 @@
     <description>Operational logging helpers: MdcScope, LogEvent, taxonomy constants, pipeline log observer</description>
 
     <dependencies>
+        <!-- Generic logging mechanics; IOC catalogs and ETL integration stay here. -->
+        <dependency>
+            <groupId>io.github.xorex-lc</groupId>
+            <artifactId>ioc-platform-logging-slf4j</artifactId>
+        </dependency>
         <!-- Pipeline observer bridges the ETL kernel's PipelineObserver port to logging. -->
         <dependency>
             <groupId>com.iocextractor</groupId>
@@ -30,6 +35,11 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-core</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

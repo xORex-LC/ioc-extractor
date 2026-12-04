@@ -19,48 +19,77 @@
     <description>Parent reactor for the IOC extractor: dependency/plugin management and module aggregation</description>
 
     <properties>
-        <revision>0.2.1</revision>
+        <revision>0.3.0-SNAPSHOT</revision>
+        <camel.version>4.22.1</camel.version>
         <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- Boot 4.0.8 still manages 11.0.24; retain the security override. -->
         <tomcat.version>11.0.25</tomcat.version>
-        <jackson-2-bom.version>2.21.5</jackson-2-bom.version>
+        <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
+        <jackson-bom.version>3.1.7</jackson-bom.version>
         <log4j2.version>2.25.5</log4j2.version>
         <picocli.version>4.7.6</picocli.version>
-        <re2j.version>1.7</re2j.version>
+        <re2j.version>1.8</re2j.version>
         <tika.version>3.3.2</tika.version>
-        <jsoup.version>1.23.1</jsoup.version>
+        <junrar.version>7.6.1</junrar.version>
+        <jsoup.version>1.23.2</jsoup.version>
         <bouncycastle.version>1.85</bouncycastle.version>
         <pdfbox.version>3.0.8</pdfbox.version>
         <dependency-check.version>12.2.2</dependency-check.version>
-        <commons-csv.version>1.12.0</commons-csv.version>
+        <jacoco.version>0.8.15</jacoco.version>
+        <spotbugs-maven-plugin.version>4.10.3.0</spotbugs-maven-plugin.version>
+        <spotbugs.version>4.10.3</spotbugs.version>
+        <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
+        <pmd.version>7.26.0</pmd.version>
+        <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
+        <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
+        <maven-surefire-plugin.version>3.5.6</maven-surefire-plugin.version>
+        <pitest.version>1.30.0</pitest.version>
+        <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
+        <commons-csv.version>1.14.1</commons-csv.version>
         <commons-io.version>2.22.0</commons-io.version>
-        <guava.version>33.3.1-jre</guava.version>
+        <guava.version>33.7.2-jre</guava.version>
         <archunit.version>1.3.0</archunit.version>
-        <sqlite-jdbc.version>3.53.2.0</sqlite-jdbc.version>
+        <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
         <smbj.version>0.14.0</smbj.version>
     </properties>
 
     <modules>
         <module>platform/platform-errors</module>
+        <module>platform/platform-diagnostics-api</module>
         <module>platform/platform-diagnostics</module>
         <module>platform/platform-etl</module>
         <module>platform/platform-events</module>
         <module>platform/platform-concurrency</module>
+        <module>platform/platform-trusted-time</module>
+        <module>platform/platform-logging-slf4j</module>
         <module>platform/platform-observability</module>
         <module>platform/platform-diagnostics-logging</module>
         <module>core/ioc-domain</module>
+        <module>core/ioc-processing</module>
         <module>core/ioc-application</module>
         <module>core/ioc-application-tck</module>
+        <module>adapters/adapter-config-spring-boot</module>
+        <module>adapters/adapter-events-spring</module>
         <module>adapters/adapter-regex-re2j</module>
         <module>adapters/adapter-psl</module>
+        <module>adapters/source-parser-protocol</module>
+        <module>adapters/adapter-source-process</module>
         <module>adapters/adapter-source-tika</module>
-        <module>adapters/adapter-sink-csv</module>
+        <module>adapters/adapter-csv</module>
+        <module>adapters/adapter-processing-camel</module>
         <module>adapters/adapter-manifest-json-jackson</module>
         <module>adapters/adapter-store-jdbc</module>
         <module>adapters/adapter-transport-smb</module>
         <module>adapters/adapter-ingest</module>
         <module>adapters/adapter-cli-picocli</module>
+        <module>bootstrap/ioc-parser-worker</module>
         <module>bootstrap/ioc-app</module>
+        <module>build-support/coverage-report</module>
+        <module>build-support/spotbugs-report</module>
+        <module>build-support/cpd-report</module>
+        <module>build-support/pmd-report</module>
     </modules>
 
     <!-- Test stack shared by every module. -->
@@ -78,8 +107,380 @@
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Standalone library packaging; no execution is inherited by other modules. -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>flatten-maven-plugin</artifactId>
+                    <version>1.7.3</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>3.4.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-javadoc-plugin</artifactId>
+                    <version>3.12.0</version>
+                </plugin>
+                <!-- Pinned for the opt-in dependency-analysis profile and direct CLI goals. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>${maven-dependency-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
-            <!-- Build hygiene applied to every module. -->
+            <!-- Invoked explicitly by the repository notice check. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <version>2.10.0</version>
+                <inherited>false</inherited>
+                <configuration>
+                    <acceptPomPackaging>true</acceptPomPackaging>
+                    <failOnMissing>true</failOnMissing>
+                    <force>true</force>
+                    <useRepositoryMissingFiles>false</useRepositoryMissingFiles>
+                    <overrideFile>${maven.multiModuleProjectDirectory}/tools/ci/third-party-licenses.properties</overrideFile>
+                </configuration>
+            </plugin>
+            <!-- Naming owns lifecycle selection; JUnit tags remain descriptive metadata. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>default</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Coverage agent/reports; project-owned aggregate ratchets run in coverage-report. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-coverage-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Surefire and Failsafe use separate JVMs; retain both executions. -->
+                            <append>true</append>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>create-module-coverage-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <formats>
+                                <format>HTML</format>
+                                <format>XML</format>
+                            </formats>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                Verify-phase order is deliberate: SpotBugs analysis must precede
+                AntRun HTML/report-integrity work, and report plugins must precede
+                final Enforcer integrity rules.
+            -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>${spotbugs-maven-plugin.version}</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs</artifactId>
+                        <version>${spotbugs.version}</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <id>analyze-production-bytecode</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>spotbugs</goal>
+                        </goals>
+                        <configuration>
+                            <effort>Max</effort>
+                            <threshold>Low</threshold>
+                            <includeTests>false</includeTests>
+                            <failOnError>true</failOnError>
+                            <skipEmptyReport>false</skipEmptyReport>
+                            <htmlOutput>false</htmlOutput>
+                            <xmlOutput>false</xmlOutput>
+                            <outputDirectory>${project.build.directory}/spotbugs-raw</outputDirectory>
+                            <spotbugsXmlOutputDirectory>${project.build.directory}/spotbugs-raw</spotbugsXmlOutputDirectory>
+                            <spotbugsXmlOutputFilename>spotbugs-raw.xml</spotbugsXmlOutputFilename>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Keep before AntRun: final CPD/PMD verifiers consume this plugin's report outputs. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>${maven-pmd-plugin.version}</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+            <!-- Keep after SpotBugs and PMD so verify executions consume current analyzer outputs. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${maven-antrun-plugin.version}</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs</artifactId>
+                        <version>${spotbugs.version}</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <id>validate-build-quality-contracts</id>
+                        <phase>validate</phase>
+                        <inherited>false</inherited>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <!--
+                                  Root-only fail-fast gate: compile the JDK-only verifier and its
+                                  synthetic-reactor contract tests once, then reconcile both
+                                  analyzer manifests before any child project is built.
+                                -->
+                                <delete dir="${project.build.directory}/build-quality-verifier"
+                                        quiet="true"/>
+                                <mkdir dir="${project.build.directory}/build-quality-verifier"/>
+                                <javac destdir="${project.build.directory}/build-quality-verifier"
+                                       release="${java.version}"
+                                       encoding="UTF-8"
+                                       includeantruntime="false">
+                                    <src path="${maven.multiModuleProjectDirectory}/build-support/build-quality"/>
+                                    <src path="${maven.multiModuleProjectDirectory}/build-support/coverage-report"/>
+                                    <src path="${maven.multiModuleProjectDirectory}/build-support/test-quality"/>
+                                </javac>
+                                <java classname="BuildQualityVerifierTest"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                </java>
+                                <java classname="SpotBugsBaselineVerifierTest"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                </java>
+                                <java classname="TestLifecycleVerifierTest"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                </java>
+                                <java classname="CoverageVerifierTest"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                </java>
+                                <java classname="TestLifecycleVerifier"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                    <arg value="validate"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/test-quality/test-lifecycle.properties"/>
+                                </java>
+                                <java classname="CoverageVerifier"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                    <arg value="validate"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/coverage-report/coverage-scope.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/coverage-report/coverage-ratchets.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/coverage-report/coverage-floors.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/coverage-report/pom.xml"/>
+                                </java>
+                                <java classname="BuildQualityVerifier"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                    <arg value="spotbugs"/>
+                                    <arg value="validate"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/spotbugs-report/spotbugs-scope.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/spotbugs-report/pom.xml"/>
+                                </java>
+                                <java classname="SpotBugsBaselineVerifier"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                    <arg value="validate"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/spotbugs-report/spotbugs-scope.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/spotbugs-report/spotbugs-accepted-findings.xml"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/target/build-quality/spotbugs-accepted-filter.xml"/>
+                                </java>
+                                <java classname="BuildQualityVerifier"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                    <arg value="cpd"/>
+                                    <arg value="validate"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/cpd-report/cpd-scope.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/cpd-report/pom.xml"/>
+                                </java>
+                                <java classname="BuildQualityVerifier"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${project.build.directory}/build-quality-verifier"/>
+                                    </classpath>
+                                    <arg value="pmd"/>
+                                    <arg value="validate"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/pmd-report/pmd-scope.tsv"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/build-support/pmd-report/pom.xml"/>
+                                </java>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>clean-stale-test-output</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target unless="skipTests">
+                                <delete dir="${project.build.directory}/surefire-reports"
+                                        quiet="true"/>
+                                <delete dir="${project.build.directory}/failsafe-reports"
+                                        quiet="true"/>
+                                <delete file="${project.build.directory}/failsafe-summary.xml"
+                                        quiet="true"/>
+                                <delete file="${project.build.directory}/jacoco.exec"
+                                        quiet="true"/>
+                                <delete dir="${project.reporting.outputDirectory}/jacoco"
+                                        quiet="true"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>clean-stale-spotbugs-output</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <delete file="${project.build.directory}/spotbugs/spotbugs-raw.xml"
+                                        quiet="true"/>
+                                <delete file="${project.build.directory}/spotbugs/spotbugs.xml"
+                                        quiet="true"/>
+                                <delete file="${project.build.directory}/spotbugs/spotbugs.html"
+                                        quiet="true"/>
+                                <delete file="${project.reporting.outputDirectory}/spotbugs.html"
+                                        quiet="true"/>
+                                <delete dir="${project.build.directory}/spotbugs-raw"
+                                        quiet="true"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>filter-spotbugs-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <!--
+                                  Operates on native raw XML and never re-runs bytecode analysis.
+                                  Excluded projects have no raw XML and therefore produce no output.
+                                -->
+                                <java classname="SpotBugsReportFilter"
+                                      fork="true"
+                                      failonerror="true">
+                                    <classpath>
+                                        <pathelement location="${maven.multiModuleProjectDirectory}/target/build-quality-verifier"/>
+                                        <path refid="maven.plugin.classpath"/>
+                                    </classpath>
+                                    <arg value="${project.build.directory}/spotbugs-raw/spotbugs-raw.xml"/>
+                                    <arg value="${maven.multiModuleProjectDirectory}/target/build-quality/spotbugs-accepted-filter.xml"/>
+                                    <arg value="${project.build.directory}/spotbugs/spotbugs.xml"/>
+                                </java>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>render-spotbugs-html</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <xslt destdir="${project.build.directory}"
+                                      extension=".html"
+                                      failOnNoResources="false"
+                                      useImplicitFileset="false"
+                                      force="true">
+                                    <fileset dir="${project.build.directory}"
+                                             includes="spotbugs/spotbugs.xml"
+                                             erroronmissingdir="false"/>
+                                    <style>
+                                        <javaresource name="default.xsl"
+                                                      classpathref="maven.plugin.classpath"/>
+                                    </style>
+                                </xslt>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Keep last among quality plugins so child integrity executions see completed reports. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
@@ -119,11 +520,31 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>net.java.dev.jna</groupId>
+                <artifactId>jna</artifactId>
+                <version>5.19.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.xorex-lc</groupId>
+                <artifactId>ioc-platform-trusted-time</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.xorex-lc</groupId>
+                <artifactId>ioc-events-spring</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <!-- Internal modules: version aligned with the reactor. -->
             <dependency>
                 <groupId>com.iocextractor</groupId>
                 <artifactId>ioc-platform-errors</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.xorex-lc</groupId>
+                <artifactId>ioc-platform-diagnostics-api</artifactId>
+                <version>${revision}</version>
             </dependency>
             <dependency>
                 <groupId>com.iocextractor</groupId>
@@ -136,14 +557,19 @@
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iocextractor</groupId>
+                <groupId>io.github.xorex-lc</groupId>
                 <artifactId>ioc-platform-events</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iocextractor</groupId>
+                <groupId>io.github.xorex-lc</groupId>
                 <artifactId>ioc-platform-concurrency</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.xorex-lc</groupId>
+                <artifactId>ioc-platform-logging-slf4j</artifactId>
+                <version>${revision}</version>
             </dependency>
             <dependency>
                 <groupId>com.iocextractor</groupId>
@@ -162,6 +588,11 @@
             </dependency>
             <dependency>
                 <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-processing</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
                 <artifactId>ioc-application</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -169,6 +600,11 @@
                 <groupId>com.iocextractor</groupId>
                 <artifactId>ioc-application-tck</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.xorex-lc</groupId>
+                <artifactId>ioc-config-spring-boot</artifactId>
+                <version>${revision}</version>
             </dependency>
             <dependency>
                 <groupId>com.iocextractor</groupId>
@@ -182,12 +618,32 @@
             </dependency>
             <dependency>
                 <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-source-parser-protocol</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-adapter-source-process</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-parser-worker</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
                 <artifactId>ioc-adapter-source-tika</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.iocextractor</groupId>
-                <artifactId>ioc-adapter-sink-csv</artifactId>
+                <artifactId>ioc-adapter-csv</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iocextractor</groupId>
+                <artifactId>ioc-adapter-processing-camel</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -221,6 +677,13 @@
                 <version>${project.version}</version>
             </dependency>
 
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-api</artifactId><version>${camel.version}</version></dependency>
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core-model</artifactId><version>${camel.version}</version></dependency>
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core-engine</artifactId><version>${camel.version}</version></dependency>
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core-processor</artifactId><version>${camel.version}</version></dependency>
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-support</artifactId><version>${camel.version}</version></dependency>
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-direct</artifactId><version>${camel.version}</version></dependency>
+            <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core-languages</artifactId><version>${camel.version}</version></dependency>
             <!-- External libraries: versions centralized here, used without version in modules. -->
             <dependency>
                 <groupId>info.picocli</groupId>
@@ -247,7 +710,13 @@
                 <artifactId>tika-parsers-standard-package</artifactId>
                 <version>${tika.version}</version>
             </dependency>
-            <!-- Tika 3.3.2 still requests jsoup 1.22.2; fix CVE-2026-71497. -->
+            <!-- Tika's RAR parser needs the Junrar fixes for CVE-2026-86071 and CVE-2026-97370. -->
+            <dependency>
+                <groupId>com.github.junrar</groupId>
+                <artifactId>junrar</artifactId>
+                <version>${junrar.version}</version>
+            </dependency>
+            <!-- Tika 3.3.2 still requests jsoup 1.22.2; retain the security override. -->
             <dependency>
                 <groupId>org.jsoup</groupId>
                 <artifactId>jsoup</artifactId>
@@ -318,6 +787,11 @@
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
             </dependency>
@@ -333,4 +807,100 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <profiles>
+        <!-- Keep the standard -DskipTests behavior intact for analyzer builds. -->
+        <profile>
+            <id>integration-tests-only</id>
+            <activation>
+                <property>
+                    <name>skip.unit.tests</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <skipTests>true</skipTests>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- Report-only stability pilot; never active in ordinary test/verify. -->
+        <profile>
+            <id>stability-pilot</id>
+            <properties>
+                <stability.seed>42</stability.seed>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <runOrder>random</runOrder>
+                            <runOrderRandomSeed>${stability.seed}</runOrderRandomSeed>
+                            <properties>
+                                <configurationParameters>
+                                    junit.jupiter.testclass.order.default=org.junit.jupiter.api.ClassOrderer$Random
+                                    junit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$Random
+                                    junit.jupiter.execution.order.random.seed=${stability.seed}
+                                </configurationParameters>
+                            </properties>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <runOrder>random</runOrder>
+                            <runOrderRandomSeed>${stability.seed}</runOrderRandomSeed>
+                            <properties>
+                                <configurationParameters>
+                                    junit.jupiter.testclass.order.default=org.junit.jupiter.api.ClassOrderer$Random
+                                    junit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$Random
+                                    junit.jupiter.execution.order.random.seed=${stability.seed}
+                                </configurationParameters>
+                            </properties>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!--
+            Bounded dependency-hygiene evaluation. Bytecode-only findings remain
+            report-only until framework, SPI, starter and test-aggregate noise
+            can be represented without weakening the signal for new modules.
+        -->
+        <profile>
+            <id>dependency-analysis</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>analyze-dependency-hygiene</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>analyze-only</goal>
+                                </goals>
+                                <configuration>
+                                    <failOnWarning>false</failOnWarning>
+                                    <ignoreAllNonTestScoped>false</ignoreAllNonTestScoped>
+                                    <ignoreNonCompile>false</ignoreNonCompile>
+                                    <ignoreUnusedRuntime>false</ignoreUnusedRuntime>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

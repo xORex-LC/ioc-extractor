@@ -1,0 +1,126 @@
+{
+  "aliases": {
+    "0BSD": ["0BSD"],
+    "Apache-2.0": ["Apache 2.0", "Apache License 2.0", "Apache License v2", "Apache License, Version 2.0", "Apache-2.0", "The Apache License, Version 2.0", "The Apache Software License, Version 2.0", "The Apache Software License, version 2.0"],
+    "BSD-2-Clause": ["BSD-2-Clause"],
+    "BSD-3-Clause": ["BSD-3-Clause", "EDL 1.0", "Eclipse Distribution License - v 1.0", "Go License", "The BSD 3-Clause License (BSD3)"],
+    "CC0-1.0": ["Public Domain, per Creative Commons CC0"],
+    "MIT": ["MIT", "MIT License", "MIT license", "The MIT License"],
+    "MIT-0": ["MIT-0"]
+  },
+  "review": {
+    "ch.qos.logback:logback-classic:1.5.38": {
+      "names": ["EPL-2.0", "LGPL-2.1-only"],
+      "expression": "EPL-2.0 OR LGPL-2.1-only",
+      "text": ["EPL-2.0", "LGPL-2.1-only"],
+      "files": ["logback-1.5.38-LICENSE.txt"],
+      "evidence": "https://logback.qos.ch/license.html"
+    },
+    "ch.qos.logback:logback-core:1.5.38": {
+      "names": ["EPL-2.0", "LGPL-2.1-only"],
+      "expression": "EPL-2.0 OR LGPL-2.1-only",
+      "text": ["EPL-2.0", "LGPL-2.1-only"],
+      "files": ["logback-1.5.38-LICENSE.txt"],
+      "evidence": "https://logback.qos.ch/license.html"
+    },
+    "com.github.albfernandez:juniversalchardet:2.5.0": {
+      "names": ["GENERAL PUBLIC LICENSE, version 3 (GPL-3.0)", "GNU LESSER GENERAL PUBLIC LICENSE, version 3 (LGPL-3.0)", "Mozilla Public License Version 1.1"],
+      "expression": "MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later",
+      "text": ["MPL-1.1", "GPL-2.0-only", "LGPL-2.1-only"],
+      "files": ["juniversalchardet-2.5.0-LICENSE.txt"],
+      "evidence": "https://github.com/albfernandez/juniversalchardet/tree/v2.5.0"
+    },
+    "com.github.jai-imageio:jai-imageio-core:1.4.0": {
+      "names": ["BSD 3-clause License w/nuclear disclaimer"],
+      "expression": "LicenseRef-JAI-ImageIO",
+      "evidence": "License and NOTICE embedded in jai-imageio-core-1.4.0.jar"
+    },
+    "com.github.junrar:junrar:7.6.1": {
+      "names": ["UnRar License"],
+      "expression": "LicenseRef-UnRAR",
+      "files": ["junrar-7.6.1-LICENSE.txt"],
+      "evidence": "https://github.com/junrar/junrar/blob/v7.6.1/LICENSE"
+    },
+    "com.github.virtuald:curvesapi:1.08": {
+      "names": ["BSD License"],
+      "expression": "BSD-3-Clause AND Apache-2.0",
+      "text": ["BSD-3-Clause", "Apache-2.0"],
+      "files": ["curvesapi-1.08-LICENSE.txt", "curvesapi-1.08-harmony-NOTICE.txt", "curvesapi-1.08-harmony-upstream-NOTICE.txt"],
+      "evidence": "https://github.com/virtuald/curvesapi/blob/a39c6d234bd1b70a324a8cf4f5a2b0e1f2780c7f/license.txt"
+    },
+    "jakarta.annotation:jakarta.annotation-api:3.0.0": {
+      "names": ["EPL 2.0", "GPL2 w/ CPE"],
+      "expression": "EPL-2.0 OR (GPL-2.0-only WITH Classpath-exception-2.0)",
+      "text": ["EPL-2.0", "GPL-2.0-only", "Classpath-exception-2.0"],
+      "evidence": "https://github.com/jakartaee/common-annotations"
+    },
+    "net.java.dev.jna:jna:5.19.1": {
+      "names": ["Apache-2.0", "LGPL-2.1-or-later"],
+      "expression": "Apache-2.0 OR LGPL-2.1-or-later",
+      "text": ["Apache-2.0", "LGPL-2.1-only"],
+      "evidence": "https://github.com/java-native-access/jna/tree/5.19.1"
+    },
+    "org.bouncycastle:bcjmail-jdk18on:1.85": {
+      "names": ["Bouncy Castle Licence"],
+      "expression": "LicenseRef-BouncyCastle",
+      "evidence": "META-INF/LICENSE.md in the published JAR"
+    },
+    "org.bouncycastle:bcpkix-jdk18on:1.85": {
+      "names": ["Bouncy Castle Licence"],
+      "expression": "LicenseRef-BouncyCastle",
+      "evidence": "META-INF/LICENSE.md in the published JAR"
+    },
+    "org.bouncycastle:bcprov-jdk18on:1.85": {
+      "names": ["Bouncy Castle Licence"],
+      "expression": "LicenseRef-BouncyCastle",
+      "evidence": "META-INF/LICENSE.md in the published JAR"
+    },
+    "org.bouncycastle:bcutil-jdk18on:1.85": {
+      "names": ["Bouncy Castle Licence"],
+      "expression": "LicenseRef-BouncyCastle",
+      "evidence": "META-INF/LICENSE.md in the published JAR"
+    },
+    "org.codelibs:jhighlight:1.1.1": {
+      "names": ["CDDL, v1.0", "LGPL, v2.1 or later"],
+      "expression": "(CDDL-1.0 OR LGPL-2.1-or-later) AND Apache-2.0",
+      "text": ["CDDL-1.0", "LGPL-2.1-only", "Apache-2.0"],
+      "files": ["jhighlight-1.1.1-NOTICE.txt", "jhighlight-1.1.1-fastutil-NOTICE.txt"],
+      "evidence": "Java and fastutil source headers in the Maven Central 1.1.1 sources JAR"
+    },
+    "org.hdrhistogram:HdrHistogram:2.2.2": {
+      "names": ["BSD-2-Clause", "Public Domain, per Creative Commons CC0"],
+      "expression": "BSD-2-Clause OR CC0-1.0",
+      "text": ["BSD-2-Clause", "CC0-1.0"],
+      "evidence": "META-INF/LICENSE.txt in the published JAR"
+    },
+    "org.jdom:jdom2:2.0.6.1": {
+      "names": ["Similar to Apache License but with the acknowledgment clause removed"],
+      "expression": "LicenseRef-JDOM",
+      "evidence": "META-INF/LICENSE.txt in the published JAR"
+    },
+    "org.tallison:jmatio:1.5": {
+      "names": ["BSD"],
+      "expression": "BSD-3-Clause",
+      "files": ["jmatio-1.5-LICENSE.txt"],
+      "evidence": "https://github.com/tballison/jmatio/blob/cca8399a970aee98bcc0415795205ba7b17bfa4d/LICENSE.txt"
+    },
+    "org.latencyutils:LatencyUtils:2.0.3": {
+      "names": ["Public Domain, per Creative Commons CC0"],
+      "expression": "BSD-2-Clause OR CC0-1.0",
+      "text": ["BSD-2-Clause", "CC0-1.0"],
+      "files": ["LatencyUtils-2.0.3-LICENSE.txt"],
+      "evidence": "https://github.com/LatencyUtils/LatencyUtils/blob/LatencyUtils-2.0.3/LICENSE"
+    }
+  },
+  "supplements": {
+    "com.adobe.xmp:xmpcore:6.1.11": ["xmpcore-6.1.11-ATTRIBUTION.txt"],
+    "com.google.re2j:re2j:1.8": ["re2j-1.8-LICENSE.txt"],
+    "com.googlecode.plist:dd-plist:1.29": ["dd-plist-1.29-LICENSE.txt", "dd-plist-1.29-NOTICE.txt"],
+    "net.engio:mbassador:1.3.0": ["mbassador-1.3.0-LICENSE.txt"],
+    "com.sun.istack:istack-commons-runtime:4.1.2": ["istack-4.1.2-LICENSE.txt"],
+    "org.brotli:dec:0.1.2": ["brotli-dec-0.1.2-NOTICE.txt"],
+    "org.ow2.asm:asm:9.10.1": ["asm-9.10.1-LICENSE.txt"],
+    "org.reactivestreams:reactive-streams:1.0.4": ["reactive-streams-1.0.4-LICENSE.txt"],
+    "org.tukaani:xz:1.12": ["xz-java-1.12-LICENSE.txt"]
+  }
+}

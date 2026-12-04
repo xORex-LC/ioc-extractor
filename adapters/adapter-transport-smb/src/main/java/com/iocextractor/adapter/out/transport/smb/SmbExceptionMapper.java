@@ -13,9 +13,17 @@ import java.util.Locale;
 
 final class SmbExceptionMapper {
 
+    private static final long STATUS_INSUFFICIENT_RESOURCES = 0xC000009AL;
+    private static final long STATUS_TOO_MANY_SESSIONS = 0xC00000CEL;
+    private static final long STATUS_REQUEST_NOT_ACCEPTED = 0xC00000D0L;
+    private static final long STATUS_REMOTE_RESOURCES = 0xC000013DL;
+    private static final long STATUS_INSUFF_SERVER_RESOURCES = 0xC0000205L;
+    private static final long STATUS_LICENSE_QUOTA_EXCEEDED = 0xC0000259L;
+
     private SmbExceptionMapper() {
     }
 
+    /** Classifies a library failure before publishing controlled operation and endpoint details. */
     static RemoteTransportException map(Throwable failure, String operation, String endpoint) {
         if (failure instanceof RemoteTransportException remote) {
             return remote;
@@ -23,14 +31,24 @@ final class SmbExceptionMapper {
         RemoteErrorKind kind = classify(failure);
         return new RemoteTransportException(
                 kind,
-                "SMB " + operation + " failed for endpoint '" + endpoint + "': " + safeMessage(failure),
-                failure);
+                "SMB " + operation + " failed for '" + endpoint + "' (" + kind.name() + ")");
+    }
+
+    /** Preserves a secondary cleanup failure in the same controlled form as the primary. */
+    static void addCleanupFailure(RemoteTransportException primary, RuntimeException failure,
+                                  String operation, String endpoint) {
+        if (failure != primary) {
+            primary.addSuppressed(map(failure, operation, endpoint));
+        }
     }
 
     static RemoteErrorKind classify(Throwable failure) {
         Throwable current = failure;
         while (current != null) {
             if (current instanceof SMBApiException smb) {
+                if (isResourceExhaustion(smb.getStatusCode())) {
+                    return RemoteErrorKind.RESOURCE_EXHAUSTED;
+                }
                 RemoteErrorKind kind = classifyToken(statusToken(smb));
                 if (kind != null) {
                     return kind;
@@ -54,6 +72,15 @@ final class SmbExceptionMapper {
             current = current.getCause();
         }
         return RemoteErrorKind.TRANSIENT;
+    }
+
+    private static boolean isResourceExhaustion(long statusCode) {
+        return statusCode == STATUS_INSUFFICIENT_RESOURCES
+                || statusCode == STATUS_TOO_MANY_SESSIONS
+                || statusCode == STATUS_REQUEST_NOT_ACCEPTED
+                || statusCode == STATUS_REMOTE_RESOURCES
+                || statusCode == STATUS_INSUFF_SERVER_RESOURCES
+                || statusCode == STATUS_LICENSE_QUOTA_EXCEEDED;
     }
 
     private static String statusToken(SMBApiException failure) {
@@ -85,10 +112,5 @@ final class SmbExceptionMapper {
             return RemoteErrorKind.TRANSIENT;
         }
         return null;
-    }
-
-    private static String safeMessage(Throwable failure) {
-        String message = failure.getMessage();
-        return message == null || message.isBlank() ? failure.getClass().getSimpleName() : message;
     }
 }

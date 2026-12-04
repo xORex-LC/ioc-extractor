@@ -1,8 +1,8 @@
 package com.iocextractor.application.export;
 
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.diagnostics.codes.ExportDiagnosticCodes;
 import com.iocextractor.platform.events.ControlEventPublisher;
 import com.iocextractor.platform.events.RecordingControlEventPublisher;
@@ -20,6 +20,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ExportRunRecoveryServiceTest {
 
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    @Test
+    void scopedRecoveryNeverInspectsAnotherProfilesLiveStaging() {
+        Fixture fixture = fixture(ExportRunStatus.STARTED, SliceInspectionState.PARTIAL);
+
+        assertThat(fixture.service.recoverIncomplete("unrelated-profile")).isZero();
+        assertThat(fixture.status()).isEqualTo(ExportRunStatus.STARTED);
+        assertThat(fixture.writer.discards).isZero();
+        assertThat(fixture.service.recoverIncomplete("reputation")).isEqualTo(1);
+        assertThat(fixture.status()).isEqualTo(ExportRunStatus.FAILED);
+    }
 
     @Test
     void startedPartialIsDiscardedAndFailed() {
@@ -79,10 +90,29 @@ class ExportRunRecoveryServiceTest {
     }
 
     @Test
-    void completedStagingAfterCrashRepeatsPostHashAndSkipsIdenticalCandidate() {
+    void completedStagingForNewLifecycleRecoversToNewSliceDespiteIdenticalBytes() {
         Fixture fixture = fixture(ExportRunStatus.STARTED, SliceInspectionState.STAGED);
         fixture.ledger.progress = List.of(ExportFixtures.progress(
                 0, ExportFixtures.CONTENT, "slice-old", ExportFixtures.plan().planHash()));
+
+        fixture.service.recoverIncomplete();
+
+        assertThat(fixture.status()).isEqualTo(ExportRunStatus.COMPLETED);
+        assertThat(fixture.writer.discards).isZero();
+        assertThat(fixture.writer.publications).isEqualTo(1);
+        assertThat(fixture.events.events()).singleElement()
+                .isInstanceOf(SliceCompleted.class);
+        assertThat(fixture.ledger.progress).singleElement().satisfies(progress -> {
+            assertThat(progress.lastRevision()).isEqualTo(1);
+            assertThat(progress.lastSliceId()).isEqualTo("run-recovery");
+        });
+    }
+
+    @Test
+    void completedStagingWithoutRevisionAdvanceRemainsSkippableDuringRecovery() {
+        Fixture fixture = fixture(ExportRunStatus.STARTED, SliceInspectionState.STAGED);
+        fixture.ledger.progress = List.of(ExportFixtures.progress(
+                1, ExportFixtures.CONTENT, "slice-old", ExportFixtures.plan().planHash()));
 
         fixture.service.recoverIncomplete();
 
@@ -90,10 +120,9 @@ class ExportRunRecoveryServiceTest {
         assertThat(fixture.writer.discards).isEqualTo(1);
         assertThat(fixture.writer.publications).isZero();
         assertThat(fixture.events.events()).isEmpty();
-        assertThat(fixture.ledger.progress).singleElement().satisfies(progress -> {
-            assertThat(progress.lastRevision()).isEqualTo(1);
-            assertThat(progress.lastSliceId()).isEqualTo("slice-old");
-        });
+        assertThat(fixture.ledger.progress).singleElement()
+                .extracting(ExportProgress::lastSliceId)
+                .isEqualTo("slice-old");
     }
 
     @Test
@@ -114,6 +143,24 @@ class ExportRunRecoveryServiceTest {
 
         assertThat(fixture.writer.publications).isEqualTo(1);
         assertThat(fixture.status()).isEqualTo(ExportRunStatus.COMPLETED);
+    }
+
+    @Test
+    void trustedRecoveryDiscardsUnpublishedStagingAndCompletesAlreadyVisibleSlice() {
+        for (var status : List.of(ExportRunStatus.STARTED, ExportRunStatus.STAGED)) {
+            var fixture = fixture(status, SliceInspectionState.STAGED, new RecordingControlEventPublisher(), true);
+            assertThat(fixture.service.recoverIncomplete()).isEqualTo(1);
+            assertThat(fixture.status()).isEqualTo(ExportRunStatus.FAILED);
+            assertThat(fixture.writer.discards).isOne();
+            assertThat(fixture.writer.publications).isZero();
+            assertThat(fixture.events.events()).isEmpty();
+        }
+
+        var visible = fixture(ExportRunStatus.STAGED, SliceInspectionState.AVAILABLE,
+                new RecordingControlEventPublisher(), true);
+        assertThat(visible.service.recoverIncomplete()).isEqualTo(1);
+        assertThat(visible.status()).isEqualTo(ExportRunStatus.COMPLETED);
+        assertThat(visible.events.events()).singleElement().isInstanceOf(SliceCompleted.class);
     }
 
     @Test
@@ -239,6 +286,11 @@ class ExportRunRecoveryServiceTest {
     private Fixture fixture(ExportRunStatus status,
                             SliceInspectionState filesystemState,
                             ControlEventPublisher eventPublisher) {
+        return fixture(status, filesystemState, eventPublisher, false);
+    }
+
+    private Fixture fixture(ExportRunStatus status, SliceInspectionState filesystemState,
+                            ControlEventPublisher eventPublisher, boolean requirePublicationAdmission) {
         var ledger = new ExportFixtures.FakeLedger();
         ledger.seed(ExportFixtures.run("run-recovery", status));
         var writer = new ExportFixtures.FakeWriter();
@@ -250,7 +302,7 @@ class ExportRunRecoveryServiceTest {
         var service = new ExportRunRecoveryService(
                 ledger, writer, profile -> ledger.progress,
                 new ExportChangeDetector(), observer, diagnostics::add,
-                new DiagnosticFactory(clock), clock, eventPublisher);
+                new DiagnosticFactory(clock), clock, eventPublisher, requirePublicationAdmission);
         return new Fixture(ledger, writer, diagnostics, events, service);
     }
 

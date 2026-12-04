@@ -12,16 +12,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 
 /**
  * SMBJ-backed {@link FileTransport} implementation.
@@ -31,34 +26,37 @@ import java.util.function.Function;
  */
 public final class SmbFileTransport implements FileTransport, AutoCloseable {
 
-    private final Map<String, SmbEndpointSettings> endpoints;
-    private final SmbShareClientFactory clientFactory;
-    private final Clock clock;
-    private final Map<String, CachedClient> clients = new ConcurrentHashMap<>();
-    private final Map<String, Object> endpointLocks = new HashMap<>();
+    private final SmbSessionPool sessions;
+    private final boolean ownsSessions;
+    private final int maximumFetchEntries;
 
     public SmbFileTransport(List<SmbEndpointSettings> endpoints) {
-        this(endpoints, new SmbjShareClientFactory(), Clock.systemUTC());
+        this(new SmbSessionPool(endpoints), true, 4096);
     }
 
     SmbFileTransport(List<SmbEndpointSettings> endpoints, SmbShareClientFactory clientFactory, Clock clock) {
-        Objects.requireNonNull(endpoints, "endpoints");
-        this.endpoints = new HashMap<>();
-        for (SmbEndpointSettings endpoint : endpoints) {
-            SmbEndpointSettings previous = this.endpoints.putIfAbsent(endpoint.name(), endpoint);
-            if (previous != null) {
-                throw new IllegalArgumentException("duplicate SMB endpoint: " + endpoint.name());
-            }
-            endpointLocks.put(endpoint.name(), new Object());
-        }
-        this.clientFactory = Objects.requireNonNull(clientFactory, "clientFactory");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this(new SmbSessionPool(endpoints, clientFactory, clock), true, 4096);
+    }
+
+    /** Creates a stateless sync transport over the application-shared SMB pool. */
+    public SmbFileTransport(SmbSessionPool sessions) {
+        this(sessions, 4096);
+    }
+
+    public SmbFileTransport(SmbSessionPool sessions, int maximumFetchEntries) {
+        this(sessions, false, maximumFetchEntries);
+    }
+
+    private SmbFileTransport(SmbSessionPool sessions, boolean ownsSessions, int maximumFetchEntries) {
+        this.maximumFetchEntries = maximumFetchEntries;
+        this.sessions = Objects.requireNonNull(sessions, "sessions");
+        this.ownsSessions = ownsSessions;
     }
 
     @Override
     public List<RemoteObject> list(String endpoint, String remotePath) {
         String normalizedPath = normalizeRemotePath(remotePath);
-        return withClient(endpoint, "list", client -> client.list(normalizedPath).stream()
+        return sessions.withClient(endpoint, "list", client -> client.listForFetch(normalizedPath, maximumFetchEntries).stream()
                 .filter(entry -> !entry.directory())
                 .map(entry -> new RemoteObject(entry.path(), entry.size(), entry.modifiedAt()))
                 .toList());
@@ -67,7 +65,7 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     @Override
     public Optional<RemoteObject> stat(String endpoint, String remotePath) {
         String normalizedPath = normalizeRemotePath(remotePath);
-        return withClient(endpoint, "stat", client -> client.stat(normalizedPath)
+        return sessions.withClient(endpoint, "stat", client -> client.stat(normalizedPath)
                 .filter(entry -> !entry.directory())
                 .map(entry -> new RemoteObject(entry.path(), entry.size(), entry.modifiedAt())));
     }
@@ -76,8 +74,18 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     public void get(String endpoint, String remotePath, Path localDestination) {
         Objects.requireNonNull(localDestination, "localDestination");
         String normalizedPath = normalizeRemotePath(remotePath);
-        withClient(endpoint, "get", client -> {
+        sessions.withClient(endpoint, "get", client -> {
             client.download(normalizedPath, localDestination);
+            return null;
+        });
+    }
+
+    @Override
+    public void get(String endpoint, String remotePath, Path localDestination,
+            com.iocextractor.application.sync.DownloadBudget budget) {
+        String normalizedPath = normalizeRemotePath(remotePath);
+        sessions.withClient(endpoint, "get", client -> {
+            client.download(normalizedPath, localDestination, budget);
             return null;
         });
     }
@@ -85,7 +93,7 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     @Override
     public void delete(String endpoint, String remotePath) {
         String normalizedPath = normalizeRemotePath(remotePath);
-        withClient(endpoint, "delete", client -> {
+        sessions.withClient(endpoint, "delete", client -> {
             client.delete(normalizedPath);
             return null;
         });
@@ -94,30 +102,19 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     @Override
     public PublishReceipt publishAtomically(PublishAtomicallyRequest request) {
         Objects.requireNonNull(request, "request");
-        return withClient(request.endpoint(), "publish", client -> publish(client, request));
+        return sessions.withClient(request.endpoint(), "publish", client -> publish(client, request));
     }
 
     @Override
     public void close() {
-        for (String endpoint : endpoints.keySet()) {
-            synchronized (endpointLocks.get(endpoint)) {
-                closeClient(endpoint);
-            }
+        if (ownsSessions) {
+            sessions.close();
         }
     }
 
     /** Closes cached clients that have been idle longer than their endpoint policy. */
     public void closeIdle() {
-        Instant now = clock.instant();
-        for (String endpoint : endpoints.keySet()) {
-            synchronized (endpointLocks.get(endpoint)) {
-                CachedClient cached = clients.get(endpoint);
-                if (cached != null && !now.minus(endpoint(endpoint).idleTimeout())
-                        .isBefore(cached.lastUsedAt())) {
-                    closeClient(endpoint);
-                }
-            }
-        }
+        sessions.closeIdle();
     }
 
     private PublishReceipt publish(SmbShareClient client, PublishAtomicallyRequest request) {
@@ -137,18 +134,26 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
                     "remote commit marker mismatch at " + remoteMarker);
         }
 
-        List<Path> files = localFiles(localDirectory);
         String temporaryPath = remotePath + ".tmp-" + UUID.randomUUID();
-        cleanup(client, temporaryPath);
+        List<UploadFile> files = uploadPlan(localDirectory, temporaryPath);
+        UploadFile marker = files.stream()
+                .filter(file -> file.leafName().equals(request.commitMarkerName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("commit marker is not a regular file: " + localMarker));
+        try {
+            cleanup(client, temporaryPath);
+        } catch (RuntimeException ignored) {
+            // Preflight cleanup is best-effort. The upload below owns its failure outcome.
+        }
         try {
             client.createDirectories(temporaryPath);
-            for (Path file : files) {
-                if (!file.getFileName().toString().equals(request.commitMarkerName())) {
-                    client.upload(file, join(temporaryPath, safeLeaf(file.getFileName().toString())));
+            for (UploadFile file : files) {
+                if (!file.leafName().equals(request.commitMarkerName())) {
+                    client.upload(file.localPath(), file.remotePath());
                 }
             }
-            client.upload(localMarker, join(temporaryPath, request.commitMarkerName()));
-            verifyUploadedSizes(client, files, temporaryPath);
+            client.upload(marker.localPath(), marker.remotePath());
+            verifyUploadedSizes(client, files);
             if (client.directoryExists(remotePath) && !client.fileExists(remoteMarker)) {
                 client.deleteTree(remotePath);
             }
@@ -164,65 +169,13 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
             }
             return new PublishReceipt(remotePath, "committed marker " + localMarkerValue + ", files=" + files.size());
         } catch (RuntimeException failure) {
-            cleanup(client, temporaryPath);
-            throw failure;
-        }
-    }
-
-    private <T> T withClient(String endpoint, String operation, Function<SmbShareClient, T> action) {
-        requireEndpointName(endpoint);
-        endpoint(endpoint);
-        synchronized (endpointLocks.get(endpoint)) {
+            RemoteTransportException mapped = SmbExceptionMapper.map(failure, "publish", request.endpoint());
             try {
-                SmbShareClient client = client(endpoint);
-                T result = action.apply(client);
-                touch(endpoint);
-                return result;
-            } catch (RuntimeException failure) {
-                RemoteTransportException mapped = SmbExceptionMapper.map(failure, operation, endpoint);
-                if (mapped.kind() == RemoteErrorKind.TRANSIENT || mapped.kind() == RemoteErrorKind.UNREACHABLE) {
-                    closeClient(endpoint);
-                }
-                throw mapped;
+                cleanup(client, temporaryPath);
+            } catch (RuntimeException cleanupFailure) {
+                SmbExceptionMapper.addCleanupFailure(mapped, cleanupFailure, "publish cleanup", request.endpoint());
             }
-        }
-    }
-
-    private SmbShareClient client(String endpoint) {
-        CachedClient cached = clients.get(endpoint);
-        if (cached != null) {
-            return cached.client();
-        }
-        SmbShareClient opened = clientFactory.open(endpoint(endpoint));
-        clients.put(endpoint, new CachedClient(opened, clock.instant()));
-        return opened;
-    }
-
-    private void touch(String endpoint) {
-        CachedClient cached = clients.get(endpoint);
-        if (cached != null) {
-            clients.put(endpoint, new CachedClient(cached.client(), clock.instant()));
-        }
-    }
-
-    private void closeClient(String endpoint) {
-        CachedClient cached = clients.remove(endpoint);
-        if (cached != null) {
-            cached.client().close();
-        }
-    }
-
-    private SmbEndpointSettings endpoint(String name) {
-        SmbEndpointSettings endpoint = endpoints.get(name);
-        if (endpoint == null) {
-            throw new IllegalArgumentException("unknown SMB endpoint: " + name);
-        }
-        return endpoint;
-    }
-
-    private void requireEndpointName(String endpoint) {
-        if (endpoint == null || endpoint.isBlank()) {
-            throw new IllegalArgumentException("endpoint must not be blank");
+            throw mapped;
         }
     }
 
@@ -241,42 +194,48 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
         }
     }
 
-    private static List<Path> localFiles(Path localDirectory) {
+    private static List<UploadFile> uploadPlan(Path localDirectory, String temporaryPath) {
         try (var stream = Files.list(localDirectory)) {
             return stream.filter(Files::isRegularFile)
-                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))
-                    .peek(path -> safeLeaf(path.getFileName().toString()))
+                    .map(path -> uploadFile(path, temporaryPath))
+                    .sorted(Comparator.comparing(UploadFile::leafName))
                     .toList();
         } catch (IOException e) {
             throw new IllegalArgumentException("localDirectory cannot be listed: " + localDirectory, e);
         }
     }
 
-    private static void verifyUploadedSizes(SmbShareClient client, List<Path> files, String temporaryPath) {
-        for (Path file : files) {
-            String remoteFile = join(temporaryPath, file.getFileName().toString());
-            Optional<SmbRemoteEntry> uploaded = client.stat(remoteFile);
+    private static UploadFile uploadFile(Path localPath, String temporaryPath) {
+        Path fileName = localPath.getFileName();
+        if (fileName == null) {
+            throw new IllegalArgumentException("local publish file has no leaf name: " + localPath);
+        }
+        String leafName = safeLeaf(fileName.toString());
+        return new UploadFile(localPath, leafName, join(temporaryPath, leafName));
+    }
+
+    private static void verifyUploadedSizes(SmbShareClient client, List<UploadFile> files) {
+        for (UploadFile file : files) {
+            Optional<SmbRemoteEntry> uploaded = client.stat(file.remotePath());
             if (uploaded.isEmpty()) {
-                throw new RemoteTransportException(RemoteErrorKind.TRANSIENT, "uploaded file is absent: " + remoteFile);
+                throw new RemoteTransportException(
+                        RemoteErrorKind.TRANSIENT, "uploaded file is absent: " + file.remotePath());
             }
             try {
-                long localSize = Files.size(file);
+                long localSize = Files.size(file.localPath());
                 if (uploaded.get().size() != localSize) {
-                    throw new RemoteTransportException(RemoteErrorKind.TRANSIENT, "uploaded file size mismatch: " + remoteFile);
+                    throw new RemoteTransportException(
+                            RemoteErrorKind.TRANSIENT, "uploaded file size mismatch: " + file.remotePath());
                 }
             } catch (IOException e) {
-                throw new IllegalArgumentException("local file size cannot be read: " + file, e);
+                throw new IllegalArgumentException("local file size cannot be read: " + file.localPath(), e);
             }
         }
     }
 
     private static void cleanup(SmbShareClient client, String remotePath) {
-        try {
-            if (client.directoryExists(remotePath)) {
-                client.deleteTree(remotePath);
-            }
-        } catch (RuntimeException ignored) {
-            // Cleanup is best-effort; the original publish failure remains authoritative.
+        if (client.directoryExists(remotePath)) {
+            client.deleteTree(remotePath);
         }
     }
 
@@ -320,6 +279,6 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
         return value.substring(start, end);
     }
 
-    private record CachedClient(SmbShareClient client, Instant lastUsedAt) {
+    private record UploadFile(Path localPath, String leafName, String remotePath) {
     }
 }

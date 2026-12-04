@@ -6,7 +6,8 @@
 #  under it (e.g. ./var/inbox -> <prefix>/var/inbox).
 #
 #  This file only OVERRIDES the packaged defaults (in the jar). Everything not
-#  set here keeps its built-in value. Edit and `systemctl restart ioc-extractor`.
+#  set here keeps its built-in value. Edit a separate candidate and apply it with
+#  `sudo <prefix>/bin/ioc-config apply <candidate.yml>`; do not edit this live file.
 # ============================================================================
 spring:
   profiles:
@@ -55,6 +56,73 @@ ioc:
     deduplicate: true
     failure-policy: collect-and-continue
     max-diagnostics-per-run: 10000
+
+  # Every document uses a named Router plan. Retain complete IOC values by default.
+  processing:
+    workspace:
+      directory: ./var/document-preparation
+      memory-bytes: 67108864
+      cache-kib: 4096
+      maximum-row-bytes: 262144
+      maximum-field-bytes: 65536
+      workspace-bytes: 2147483648
+      total-disk-bytes: 8589934592
+      batch-rows: 1024
+      retention: 24h
+    document-plan: original-document
+    plans:
+      - name: original-document
+        observation-selection: retained-observations
+        views: []
+        classifications:
+          - { view: original, policy: configured }
+        routing:
+          mode: all
+          on-unmatched: { action: skip }
+          branches:
+            - { id: masks-original, artifact: masks, default-view: original }
+            - { id: ip-original, artifact: ip_list, default-view: original }
+            - { id: blacklist-original, artifact: address_blacklist, default-view: original }
+            - { id: hashes-original, artifact: hashes, default-view: original }
+            - { id: aggregate-original, artifact: ioc_aggregate, default-view: original }
+      - name: original-aggregate-import
+        views: []
+        classifications:
+          - { view: original, policy: configured }
+        routing:
+          mode: all
+          on-unmatched: { action: skip }
+          branches:
+            - { id: aggregate-original, artifact: ioc_aggregate, default-view: original }
+  # Optional mask-only plan illustration. To activate, add this complete plan
+  # to the catalog and select it explicitly. Its omissions are intentional;
+  # use the routes guide for a plan that retains every artifact.
+  #     - name: masks-host-example
+  #       observation-selection: final-key
+  #       omitted-artifacts: [ip_list, address_blacklist, hashes, ioc_aggregate]
+  #       views:
+  #         - { name: host, operation: network.host, input: original }
+  #         - name: usable
+  #           operation: view.recover
+  #           input: host
+  #           arguments: { on-reasons: [unsupported-address-form], use-view: original }
+  #       classifications:
+  #         - { view: original, policy: configured }
+  #         - { view: host, policy: configured }
+  #       routing:
+  #         mode: first
+  #         on-unmatched: { action: route, branch: masks-original }
+  #         branches:
+  #           - id: masks-host
+  #             artifact: masks
+  #             default-view: original
+  #             eligibility:
+  #               all:
+  #                 - { 'on': original, predicate: type-in, arguments: { types: [DOMAIN, URL] } }
+  #                 - any: [{ 'on': original, predicate: has-path }]
+  #                 - not: { 'on': original, predicate: has-query }
+  #             field-views: { mask: host }
+  #         default-branch: { id: masks-original, artifact: masks, default-view: original }
   # Keep durable SQLite state separate from CSV references/projections. SQLite
   # creates WAL/SHM sidecars next to each DB, so var/db is the backup unit.
   storage:
@@ -79,6 +147,25 @@ ioc:
   source:
     type: auto
     charset: auto             # use windows-1251 only for misdetected legacy HTML/text
+    parser:
+      html-region-units: 262144
+      decoded-text-units: 268435456
+      archive-entries: 4096
+      archive-expanded-bytes: 536870912
+    execution:
+      slots: 1
+      heap-mib: 256
+      startup-timeout: 15s
+      read-timeout: 2m
+      no-progress-timeout: 30s
+      cleanup-timeout: 5s
+      probe-interval: 5s
+      download-timeout: 2m
+      download-no-progress-timeout: 30s
+      scratch-bytes: 134217728
+      scratch-files: 128
+      storage-headroom-bytes: 67108864
+      remote-directory-entries: 4096
     section-markers:
       - "БИБ-\\d+"
       - "Письмо ФСТЭК России[^№]*№\\s*[\\d/]+"
@@ -99,8 +186,8 @@ ioc:
     SHA1:   "\\b[0-9a-fA-F]{40}\\b"
     MD5:    "\\b[0-9a-fA-F]{32}\\b"
     URL:    "https?://[^\\s;,<>\"']+"
-    IPV4:   "\\b(?:\\d{1,3}\\.){3}\\d{1,3}(?:[:/][^\\s;,<>\"']*)?"
-    DOMAIN: "\\b(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(?:/[^\\s;,<>\"']*)?"
+    IPV4:   "\\b(?:\\d{1,3}\\.){3}\\d{1,3}(?:[:/?#][^\\s;,<>\"']*)?"
+    DOMAIN: "\\b(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(?:[:/?#][^\\s;,<>\"']*)?"
 
   # First-match-wins network-mask classification.
   classify:
@@ -114,13 +201,26 @@ ioc:
   # These schemas are a durable external contract. Prefer changing only paths,
   # charset or enablement unless a coordinated schema migration is intended.
   # A constant column may set `value`; optional column selectors are `type`,
-  # `when-type` and ordered `transform` entries, all demonstrated below.
+  # `when-type`, `when-types`, `when` and ordered `transform` entries. The
+  # latter two gates are available for artifact-specific mapping rules.
+  # Optional write-policy example for a future artifact (do not enable until
+  # its admission, mutation and recovery paths have passed qualification):
+  # write-policy:
+  #   duplicate-selection: last-nonempty
+  #   selection-column: name
+  #   fields:
+  #     - { name: name, update: latest-registered, empty: keep-existing }
   # value: "custom-value"    # example constant payload
   sink:
     csv:
       delimiter: ";"
       quote: "\""
       null-literal: "NULL"
+      # Use lf for Unix consumers; crlf preserves the original export layout.
+      record-separator: crlf
+      # Independent policies: all, minimal, none (reject values requiring quoting).
+      header-quoting: all
+      value-quoting: all
       charset: UTF-8
     artifacts:
       - name: masks
@@ -169,7 +269,7 @@ ioc:
         id: { strategy: ascending, start: auto }
         columns:
           - { name: id,              from: id }
-          - { name: hash_md5,        from: value, when-type: MD5,    transform: [ upper ] }
+          - { name: hash_md5,        from: value, when-types: [ MD5 ], transform: [ upper ] }
           - { name: hash_sha256,     from: value, when-type: SHA256, transform: [ upper ] }
           - { name: hash_sha1,       from: value, when-type: SHA1,   transform: [ upper ] }
           - { name: score,           from: const, type: INTEGER }
@@ -178,24 +278,204 @@ ioc:
           - { name: threat_type,     from: const }
           - { name: source,          from: source.label, transform: [ "strip-prefix:Письмо " ] }
           - { name: description,     from: const }
+      - name: ioc_aggregate
+        enabled: true
+        path: "./dataframe/IOC_aggregate_generated.csv"
+        accepts: [ IPV4, DOMAIN, URL, MD5, SHA1, SHA256 ]
+        columns:
+          - { name: name,       from: source.label }
+          - { name: ip_address, from: value, when-type: IPV4, when: [ is-bare-ip ] }
+          - { name: url_match,  from: value, when-types: [ IPV4, DOMAIN, URL ], when: [ is-address-with-detail ], transform: [ lower-host ] }
+          - { name: host_match, from: value, when-type: DOMAIN, when: [ is-clean-host ], transform: [ lower-host ] }
+          - { name: hash,       from: value, when-types: [ MD5, SHA1, SHA256 ], transform: [ upper ] }
+        write-policy:
+          duplicate-selection: last-nonempty
+          selection-column: name
+          fields:
+            - { name: name, update: latest-registered, empty: keep-existing }
 
   artifact-identity:
     artifacts:
       # epoch: 2              # optional controlled identity migration
-      - { name: masks, key-columns: [ mask ] }
-      - { name: ip_list, key-columns: [ ip ] }
-      - { name: address_blacklist, key-columns: [ forbidden_url, forbidden_ip ], key-mode: first-non-empty }
-      - { name: hashes, key-columns: [ hash_md5, hash_sha1, hash_sha256 ], key-mode: first-non-empty }
+      - name: masks
+        key-columns: [ mask ]
+        key-mode: composite
+        record-key: mask-row-v1
+        match-keys: [ { name: mask-v1, key-columns: [ mask ] } ]
+      - name: ip_list
+        key-columns: [ ip ]
+        key-mode: composite
+        record-key: ip-row-v1
+        match-keys: [ { name: ip-v1, key-columns: [ ip ] } ]
+      - name: address_blacklist
+        key-columns: [ forbidden_url, forbidden_ip ]
+        key-mode: composite
+        record-key: address-row-v2
+        epoch: 2
+        match-keys:
+          - { name: forbidden-url-v1, key-columns: [ forbidden_url ] }
+          - { name: forbidden-ip-v1, key-columns: [ forbidden_ip ] }
+      - name: hashes
+        key-columns: [ hash_md5, hash_sha1, hash_sha256 ]
+        key-mode: composite
+        record-key: hash-row-v2
+        epoch: 2
+        match-keys:
+          - { name: hash-md5-v1, key-columns: [ hash_md5 ] }
+          - { name: hash-sha1-v1, key-columns: [ hash_sha1 ] }
+          - { name: hash-sha256-v1, key-columns: [ hash_sha256 ] }
+      - name: ioc_aggregate
+        key-columns: [ ip_address, url_match, host_match, hash ]
+        key-mode: composite
+        record-key: ioc-aggregate-row-v1
+        match-keys:
+          - { name: ioc-aggregate-v1, key-columns: [ ip_address, url_match, host_match, hash ] }
+
+  # ---- Managed dataframe import --------------------------------------------
+  # Disabled baseline. Enabling requires explicit source, authority and
+  # versioned contract definitions; intake opens only after startup recovery.
+  dataframe-import:
+    enabled: false
+    sources: []
+    authority-profiles:
+      - id: ioc-aggregate-feed
+        artifacts: [ ioc_aggregate ]
+        maximum-merge-policy: replace-non-null
+        allow-related-routing: false
+        allow-machine-only-formula-preserve: false
+    contracts:
+      - id: ioc-aggregate-v1
+        version: 2
+        charset: UTF-8
+        dialect:
+          delimiter: ";"
+          quote: '"'
+          record-separator: crlf-or-lf
+          header-required: true
+          null-literals: [ "NULL" ]
+        recognition:
+          required-columns: [ name, ip_address, url_match, host_match, hash ]
+          optional-columns: []
+          ignored-columns: []
+          aliases: {}
+        mode: processed
+        routing: target-only
+        row-failure-policy: reject-delivery
+        duplicate-policy: last-nonempty
+        duplicate-selection-column: name
+        renew-unchanged: true
+        formula-policy: reject
+        merge-default: keep-existing
+        processed-route:
+          plan: original-aggregate-import
+          inputs:
+            - { artifact: ioc_aggregate, target: ip_address }
+            - { artifact: ioc_aggregate, target: url_match }
+            - { artifact: ioc_aggregate, target: host_match }
+            - { artifact: ioc_aggregate, target: hash }
+          outputs:
+            - { artifact: ioc_aggregate, targets: [ip_address, url_match, host_match, hash] }
+        artifacts:
+          - name: ioc_aggregate
+            role: primary
+            record-key: ioc-aggregate-row-v1
+            match-keys: [ ioc-aggregate-v1 ]
+            source-label-target: name
+            exactly-one-nonempty: [ ip_address, url_match, host_match, hash ]
+            columns:
+              - { target: name,       source: name,       transforms: [], merge-policy: replace-non-null }
+              - { target: ip_address, source: ip_address, transforms: [], merge-policy: keep-existing, validation: bare-ip }
+              - { target: url_match,  source: url_match,  transforms: [ lower-host ], merge-policy: keep-existing, validation: url-address }
+              - { target: host_match, source: host_match, transforms: [ lower-host ], merge-policy: keep-existing, validation: clean-domain }
+              - { target: hash,       source: hash,       transforms: [ upper ], merge-policy: keep-existing, validation: hash }
+    runtime:
+      dirs:
+        processing: "./var/import/processing"
+        snapshots: "./var/import/snapshots"
+        staging: "./var/import/staging"
+        terminal: "./var/import/terminal"
+        quarantine: "./var/import/quarantine"
+      detect:
+        use-watch-service: false
+        use-change-notifications: true
+        reconcile-interval: 2s
+      stability:
+        quiet-period: 2s
+      retry:
+        delay: 2s
+      limits:
+        maximum-snapshot-bytes: 268435456
+        recovery-batch-size: 100
+      retention:
+        successful: { max-age: 30d, max-count: 0, action: delete }
+        unsuccessful: { max-age: 90d, max-count: 0, action: delete }
+        interval: 1h
+        batch-size: 100
+      shutdown-timeout: 30s
+    # Complete schema illustration. Keep these entries commented until an
+    # operator has defined and qualified the intended trust boundary.
+    # sources:
+    #   - id: trusted-local
+    #     transport: local
+    #     location: ./var/import/inbox
+    #     endpoint:
+    #     contracts: [ ip-list-v1 ]
+    #     authority: standard-feed
+    # authority-profiles:
+    #   - id: standard-feed
+    #     artifacts: [ ip_list ]
+    #     maximum-merge-policy: fill-missing
+    #     allow-related-routing: false
+    #     allow-machine-only-formula-preserve: false
+    # contracts:
+    #   - id: ip-list-v1
+    #     version: 1
+    #     charset: UTF-8
+    #     dialect:
+    #       delimiter: ";"
+    #       quote: '"'
+    #       record-separator: crlf-or-lf
+    #       header-required: true
+    #       null-literals: [ "NULL" ]
+    #     recognition:
+    #       required-columns: [ ip ]
+    #       optional-columns: [ score ]
+    #       ignored-columns: []
+    #       aliases: {}
+    #     mode: as-is
+    #     routing: target-only
+    #     row-failure-policy: accept-valid
+    #     duplicate-policy: coalesce
+    #     renew-unchanged: true
+    #     formula-policy: reject
+    #     merge-default: fill-missing
+    #     artifacts:
+    #       - name: ip_list
+    #         role: primary
+    #         record-key: ip-row-v1
+    #         match-keys: [ ip-v1 ]
+    #         merge-default:
+    #         columns:
+    #           - target: ip
+    #             source: ip
+    #             transforms: []
+    #             merge-policy:
+    #     requested-slot:
+    #       source-column: id
+    #       profile: reputation-lists
+    #       existing-record-policy: preserve-existing
 
   # ---- Immutable export -----------------------------------------------------
   export:
     enabled: true
     root: "./var/export"
     trigger:
-      type: interval
-      interval: 5m
-      quiet-period: 5m
-      max-cap: 1h
+      # Canonical-change events are the fast path. One second coalesces a burst
+      # into one slice; the ten-second interval is only a lost-event backstop.
+      type: quiet-period
+      interval: 10s
+      quiet-period: 1s
+      max-cap: 30s
     profiles:
       - name: reputation-lists
         output-mode: complete
@@ -203,6 +483,9 @@ ioc:
       - name: address-blacklist
         output-mode: complete
         artifacts: [ address_blacklist ]
+      - name: ioc-aggregate
+        output-mode: complete
+        artifacts: [ ioc_aggregate ]
     retention:
       max-age: 7d
       max-count: 3
@@ -215,23 +498,60 @@ ioc:
       done: "./var/done"
       failed: "./var/failed"
     patterns:
-      include: [ "*.htm", "*.html", "*.docx" ]  # add "*.pdf" when required
+      include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
       exclude: [ "*.tmp", "*.part", ".*" ]
     detect:
       # Polling is the correctness baseline. WatchService remains an opt-in
       # latency optimization for local filesystems with reliable events.
       use-watch-service: false
-      reconcile-interval: 30s
+      reconcile-interval: 5s
       max-messages-per-poll: 50
     stability:
-      quiet-period: 10s
+      quiet-period: 2s
     retry:
       max-attempts: 3
       backoff: 5s
     ledger:
       type: file
       path: "./var/ledger"
-    concurrency: 1             # reserved in 0.2.0; ingestion remains synchronous
+    concurrency: 1             # required in 0.3.0; parallel ingestion is not supported
+    execution:
+      preparation-workers: 2
+      window: 4
+      max-pending-documents: 64
+      max-pending-source-bytes: 4294967296
+      max-source-bytes: 536870912
+
+  # Fresh-install preset. Upgrade preserves the existing operator-owned YAML
+  # and requires the documented two-step cutover before fixed validity starts.
+  lifecycle:
+    validity:
+      mode: fixed
+      fixed-ttl: 12h
+      existing-records: reject
+    history-retention: 30d
+    history-cleanup-interval: 1h
+    receipt-retention: 30d
+    reconcile:
+      backstop-interval: 5s
+      batch-size: 1000
+    clock:
+      max-backward-skew: 2s
+      max-clamp-duration: 30s
+
+  # Trusted Time requires fixed lifecycle and a qualified Linux time policy.
+  # The values below are an illustration. Select budgets and sources for the installation.
+  trusted-time:
+    enabled: false
+    # fresh-for: 30s
+    # holdover-for: 5m
+    # maximum-uncertainty: 100ms
+    # maximum-correction: 1s
+    # drift-ppm: 50
+    # slew-ppm: 500
+    # host-evidence-file: /run/ioc-trusted-time/observation
+    # source-policy-id: default
+    # recovery-proof: 00000000-0000-0000-0000-000000000000 # Use the revoked proof from health during recovery.
 
   # ---- Leaf-file retention --------------------------------------------------
   maintenance:
@@ -258,11 +578,11 @@ ioc:
     endpoints: []
     fetch:
       enabled: false
-      interval: 1m
+      interval: 10s
       sources: []
     publish:
       enabled: false
-      interval: 5m
+      interval: 10s
       targets: []
 
   # To enable SMB, replace the complete sync block above with this example.
@@ -276,29 +596,30 @@ ioc:
   #       transport: smb
   #       smb:
   #         host: files.example.org
+  #         port: 445
   #         share: ioc
   #         domain: CORP               # optional
   #         username: ${SMB_USER}
   #         password: ${SMB_PASSWORD}
-  #         encrypt: true
+  #         encryption: required
   #         connect-timeout: 10s
   #         request-timeout: 30s
   #         idle-timeout: 5m
   #   fetch:
   #     enabled: true
-  #     interval: 1m
+  #     interval: 10s
   #     sources:
   #       - name: incoming-ioc
   #         endpoint: delivery-share
   #         remote-path: /incoming
-  #         include: [ "*.htm", "*.html", "*.docx" ]
+  #         include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
   #         exclude: [ "*.tmp", "*.part", ".*" ]
   #         change-notify:
   #           enabled: false
-  #           debounce: 3s
+  #           debounce: 1s
   #   publish:
   #     enabled: true
-  #     interval: 5m
+  #     interval: 10s
   #     targets:
   #       - name: reputation-delivery
   #         endpoint: delivery-share

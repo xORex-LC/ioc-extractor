@@ -1,16 +1,17 @@
 package com.iocextractor.application.export;
 
 import com.iocextractor.application.port.in.export.RecoverExportUseCase;
+import com.iocextractor.application.port.in.export.RecoverExportProfileUseCase;
 import com.iocextractor.application.port.out.export.ArtifactSliceWriter;
 import com.iocextractor.application.port.out.export.ExportObserver;
 import com.iocextractor.application.port.out.export.ExportProgressStore;
 import com.iocextractor.application.port.out.export.ExportRunLedger;
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.DiagnosticException;
-import com.iocextractor.diagnostics.DiagnosticFactory;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.diagnostics.codes.ExportDiagnosticCodes;
-import com.iocextractor.diagnostics.sink.DiagnosticSink;
-import com.iocextractor.diagnostics.sink.NoopDiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
+import com.iocextractor.platform.diagnostics.sink.NoopDiagnosticSink;
 import com.iocextractor.platform.events.ControlEventPublisher;
 import com.iocextractor.platform.events.NoopControlEventPublisher;
 
@@ -24,9 +25,10 @@ import java.util.Objects;
  * <p>Recovery never invokes the canonical snapshot reader. Valid manifest coverage is the only
  * source used to reconstruct terminal progress after a crash.
  */
-public final class ExportRunRecoveryService implements RecoverExportUseCase {
+public final class ExportRunRecoveryService implements RecoverExportUseCase, RecoverExportProfileUseCase {
 
     private final ExportRunLedger ledger;
+    private final boolean requirePublicationAdmission;
     private final ArtifactSliceWriter sliceWriter;
     private final ExportProgressStore progressStore;
     private final ExportChangeDetector changeDetector;
@@ -69,6 +71,17 @@ public final class ExportRunRecoveryService implements RecoverExportUseCase {
                                     DiagnosticFactory diagnosticFactory,
                                     Clock clock,
                                     ControlEventPublisher eventPublisher) {
+        this(ledger, sliceWriter, progressStore, changeDetector, observer, diagnosticSink,
+                diagnosticFactory, clock, eventPublisher, false);
+    }
+
+    /** Requires a durable admission transition for a new immutable publication. */
+    public ExportRunRecoveryService(ExportRunLedger ledger, ArtifactSliceWriter sliceWriter,
+                                    ExportProgressStore progressStore, ExportChangeDetector changeDetector,
+                                    ExportObserver observer, DiagnosticSink diagnosticSink,
+                                    DiagnosticFactory diagnosticFactory, Clock clock,
+                                    ControlEventPublisher eventPublisher, boolean requirePublicationAdmission) {
+        this.requirePublicationAdmission = requirePublicationAdmission;
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.sliceWriter = Objects.requireNonNull(sliceWriter, "sliceWriter");
         this.progressStore = Objects.requireNonNull(progressStore, "progressStore");
@@ -82,7 +95,17 @@ public final class ExportRunRecoveryService implements RecoverExportUseCase {
 
     @Override
     public int recoverIncomplete() {
-        List<ExportRun> incomplete = ledger.findIncomplete();
+        return recoverRuns(ledger.findIncomplete());
+    }
+
+    @Override
+    public int recoverIncomplete(String profile) {
+        Objects.requireNonNull(profile, "profile");
+        return recoverRuns(ledger.findIncomplete().stream()
+                .filter(run -> run.profile().equals(profile)).toList());
+    }
+
+    private int recoverRuns(List<ExportRun> incomplete) {
         for (ExportRun run : incomplete) {
             observer.recovering(run);
             try {
@@ -129,8 +152,12 @@ public final class ExportRunRecoveryService implements RecoverExportUseCase {
 
     /** Repeats the post-hash decision lost by a crash after complete staging. */
     private ExportRun recoverStartedCandidate(ExportRun run, SliceInspection inspection) {
+        if (requirePublicationAdmission) {
+            sliceWriter.discardStaging(run);
+            return fail(run, "staging has no durable time admission for publication");
+        }
         List<ExportProgress> previous = progressStore.findByProfile(run.profile());
-        if (changeDetector.sameContent(inspection.manifest(), previous)) {
+        if (changeDetector.isRedundant(inspection.manifest(), previous)) {
             sliceWriter.discardStaging(run);
             List<ExportProgress> skipped = changeDetector.skippedProgress(
                     inspection.manifest(), previous, clock.instant());
@@ -153,6 +180,10 @@ public final class ExportRunRecoveryService implements RecoverExportUseCase {
                 && inspection.state() != SliceInspectionState.AVAILABLE) {
             return fail(run, "staged checkpoint has incompatible filesystem state: "
                     + inspection.state() + reasonSuffix(inspection.reason()));
+        }
+        if (requirePublicationAdmission && inspection.state() == SliceInspectionState.STAGED) {
+            sliceWriter.discardStaging(run);
+            return fail(run, "publication time must be reestablished after restart");
         }
         sliceWriter.makeAvailable(run);
         return ledger.transition(run.runId(), ExportRunStatus.STAGED,

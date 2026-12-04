@@ -1,0 +1,44 @@
+{
+  "concurrency": {
+    "version": "0.3.0-rc.1",
+    "source": "c0f0f12f74a01615605b11b74e7b523bbc116cf5",
+    "jar_sha256": "30d8afdc0fc6f47dad39462e419eb86f89328557a0aea58a5a88b2da681a7ee8",
+    "pom_sha256": "f24318a99d713614d8201022f252dfc18b817cc0b89c9d704b0494f84623a4f5"
+  },
+  "diagnostics": {
+    "version": "0.3.0-rc.1",
+    "source": "988df4af943fd61258850e6607bd547084763dbb",
+    "jar_sha256": "ec7c8295f7d372d6fac285027db9af57d6a934da625ac9568e183f813fe8ac37",
+    "pom_sha256": "67cc035140a3a552e7a85f4a0fe5ead82c1aa1178b5e3e1deaee200f287d0fda"
+  },
+  "logging": {
+    "version": "0.3.0-rc.1",
+    "source": "5b9761b7ab0b3d6033e51a82fb735f1a3049ef08",
+    "jar_sha256": "e11f4b6e14018317f9ce5866c531042a6e7d0ab7fd9c2b1c600d9098536f8a53",
+    "pom_sha256": "8913a98ed2a639df62e62e152b5ae8d4c1d6bc2b04ed8cfd7e7698b5a8621d64"
+  },
+  "configuration": {
+    "version": "0.3.0-rc.1",
+    "source": "68679dd18ed251b71c4c0f4480b440a270dc1e71",
+    "jar_sha256": "07bf49086f3d551ed5b4f66c0a95d1ed9edf791550327cddf4230e3344dd673c",
+    "pom_sha256": "26a24702b248c75559ddafb843e7335a026d9b843e36718846c549e808e6dfa8"
+  },
+  "events": {
+    "version": "0.3.0-rc.1",
+    "source": "46c914418e721322903a127584fd5d99dff9f52b",
+    "jar_sha256": "4ee663ce8773ac90f195ab863ac4e5675f2349f57f6bc8f02fdda78d12db7d4e",
+    "pom_sha256": "08df0b9ba848f7e7b92383f3492e17ad70c25dd1791423f5c4eaf150c1ede578"
+  },
+  "trusted-time": {
+    "version": "0.3.0",
+    "source": "b97284778ba86f9100f70d4b5997431c192ca8fa",
+    "jar_sha256": "bb042436a9b69f9d0595c13ec6d4622b17736af63ef769e49df137aef6e50a54",
+    "pom_sha256": "50ad9132e711ebf89e7b686d94dee0b9ac2d8714232c040665cd89200ba33d96"
+  },
+  "events-spring": {
+    "version": "0.3.0-rc.1",
+    "source": "46c914418e721322903a127584fd5d99dff9f52b",
+    "jar_sha256": "2ba1695c8ea007ef793339ca30fbba1b0781192ceff7f2f962f5fd0ac3177bbd",
+    "pom_sha256": "183eb1c85bb20c8858665357e05e72664e65af7bb2820a36b9193252dea1776a"
+  }
+}

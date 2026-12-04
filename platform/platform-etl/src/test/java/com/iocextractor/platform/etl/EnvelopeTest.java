@@ -1,6 +1,6 @@
 package com.iocextractor.platform.etl;
 
-import com.iocextractor.diagnostics.Diagnostic;
+import com.iocextractor.platform.diagnostics.Diagnostic;
 import com.iocextractor.diagnostics.codes.PipelineDiagnosticCodes;
 import org.junit.jupiter.api.Test;
 
@@ -55,6 +55,22 @@ class EnvelopeTest {
 
         assertThatThrownBy(() -> envelope.diagnostics().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void bounded_stage_counts_survive_every_envelope_copy_and_extend_only_with_new_occurrences() {
+        var collector = new com.iocextractor.platform.diagnostics.result.BoundedDiagnosticCollector(1, PipelineDiagnosticCodes.DIAGNOSTICS_SUPPRESSED);
+        collector.add(diagnostic());
+        collector.add(diagnostic());
+        var envelope = Envelope.of("start", meta()).withDiagnostics(collector.batch());
+        var next = envelope.withPayload(42).atStage(new StageId("EXTRACT"))
+                .withMetaAttribute("rows", 5).withDiagnostic(diagnostic()).withDiagnostics(List.of(diagnostic()));
+
+        assertThat(envelope.diagnosticSummary().total()).isEqualTo(2);
+        assertThat(envelope.diagnosticSummary().suppressed()).isOne();
+        assertThat(next.diagnosticSummary().total()).isEqualTo(4);
+        assertThat(next.diagnosticSummary().suppressed()).isOne();
+        assertThat(next.diagnostics()).hasSize(3);
     }
 
     private EnvelopeMeta meta() {

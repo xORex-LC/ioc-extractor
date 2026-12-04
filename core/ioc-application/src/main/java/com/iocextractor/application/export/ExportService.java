@@ -3,7 +3,7 @@ package com.iocextractor.application.export;
 import com.iocextractor.application.port.in.export.ExportArtifactsCommand;
 import com.iocextractor.application.port.in.export.ExportArtifactsResult;
 import com.iocextractor.application.port.in.export.ExportArtifactsUseCase;
-import com.iocextractor.application.port.in.export.RecoverExportUseCase;
+import com.iocextractor.application.port.in.export.RecoverExportProfileUseCase;
 import com.iocextractor.application.port.out.export.ArtifactRevisionReader;
 import com.iocextractor.application.port.out.export.ArtifactSliceWriter;
 import com.iocextractor.application.port.out.export.ExportObserver;
@@ -13,6 +13,8 @@ import com.iocextractor.application.port.out.export.ExportRunLedger;
 import com.iocextractor.application.port.out.export.SnapshotSliceReader;
 import com.iocextractor.platform.events.ControlEventPublisher;
 import com.iocextractor.platform.events.NoopControlEventPublisher;
+
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -43,7 +45,7 @@ public final class ExportService implements ExportArtifactsUseCase {
     private final ExportRunLedger ledger;
     private final SnapshotSliceReader snapshotReader;
     private final ArtifactSliceWriter sliceWriter;
-    private final RecoverExportUseCase recovery;
+    private final RecoverExportProfileUseCase recovery;
     private final ExportOperationGuard operationGuard;
     private final ExportChangeDetector changeDetector;
     private final ExportObserver observer;
@@ -58,7 +60,7 @@ public final class ExportService implements ExportArtifactsUseCase {
                          ExportRunLedger ledger,
                          SnapshotSliceReader snapshotReader,
                          ArtifactSliceWriter sliceWriter,
-                         RecoverExportUseCase recovery,
+                         RecoverExportProfileUseCase recovery,
                          ExportOperationGuard operationGuard,
                          Clock clock) {
         this(plans, revisionReader, progressStore, ledger, snapshotReader, sliceWriter,
@@ -73,7 +75,7 @@ public final class ExportService implements ExportArtifactsUseCase {
                          ExportRunLedger ledger,
                          SnapshotSliceReader snapshotReader,
                          ArtifactSliceWriter sliceWriter,
-                         RecoverExportUseCase recovery,
+                         RecoverExportProfileUseCase recovery,
                          ExportOperationGuard operationGuard,
                          ExportChangeDetector changeDetector,
                          ExportObserver observer,
@@ -90,7 +92,7 @@ public final class ExportService implements ExportArtifactsUseCase {
                          ExportRunLedger ledger,
                          SnapshotSliceReader snapshotReader,
                          ArtifactSliceWriter sliceWriter,
-                         RecoverExportUseCase recovery,
+                         RecoverExportProfileUseCase recovery,
                          ExportOperationGuard operationGuard,
                          ExportChangeDetector changeDetector,
                          ExportObserver observer,
@@ -119,8 +121,8 @@ public final class ExportService implements ExportArtifactsUseCase {
         if (plan.profile().mode() != ExportMode.COMPLETE) {
             throw new IllegalArgumentException("Export mode is not supported in v1: " + plan.profile().mode());
         }
-        try (ExportOperationGuard.Lease ignored = operationGuard.acquire()) {
-            recovery.recoverIncomplete();
+        try (ExportOperationGuard.Lease ignored = operationGuard.acquire(command.profile())) {
+            recovery.recoverIncomplete(command.profile());
             return export(plan);
         }
     }
@@ -138,9 +140,18 @@ public final class ExportService implements ExportArtifactsUseCase {
                 .orElseThrow(() -> new IllegalStateException("Another export run is already active"));
         observer.started(started);
 
-        StagedSlice staged = sliceWriter.stage(started, new SnapshotRequest(plan), snapshotReader);
+        StagedSlice staged;
+        var validatePublication = new java.util.concurrent.atomic.AtomicReference<Runnable>(() -> { });
+        try {
+            staged = sliceWriter.stage(started, new SnapshotRequest(plan, validatePublication::set), snapshotReader);
+        } catch (LifecycleTimeDeferredException deferred) {
+            sliceWriter.discardStaging(started);
+            ledger.transition(started.runId(), ExportRunStatus.STARTED, ExportRunStatus.FAILED,
+                    null, "Canonical time deferred");
+            throw deferred;
+        }
         observer.sliceWritten(started, staged);
-        if (changeDetector.sameContent(staged.manifest(), progress)) {
+        if (changeDetector.isRedundant(staged.manifest(), progress)) {
             sliceWriter.discardStaging(started);
             List<ExportProgress> skipped = changeDetector.skippedProgress(
                     staged.manifest(), progress, clock.instant());
@@ -152,7 +163,14 @@ public final class ExportService implements ExportArtifactsUseCase {
 
         ExportRun stagedRun = ledger.transition(started.runId(), ExportRunStatus.STARTED,
                 ExportRunStatus.STAGED, staged.manifestSha256(), null);
-        sliceWriter.makeAvailable(stagedRun);
+        try {
+            sliceWriter.makeAvailable(stagedRun, validatePublication.get());
+        } catch (LifecycleTimeDeferredException deferred) {
+            sliceWriter.discardStaging(stagedRun);
+            ledger.transition(stagedRun.runId(), ExportRunStatus.STAGED, ExportRunStatus.FAILED,
+                    null, "Canonical time deferred");
+            throw deferred;
+        }
         ledger.transition(started.runId(), ExportRunStatus.STAGED,
                 ExportRunStatus.AVAILABLE, null, null);
         List<ExportProgress> completed = changeDetector.completedProgress(
