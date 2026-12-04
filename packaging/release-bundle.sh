@@ -28,7 +28,7 @@ ioc_manifest_value() {
 }
 
 ioc_verify_bundle_files() {
-  local dir="$1" manifest archive_name version commit time protocol dirty app worker file
+  local dir="$1" manifest archive_name version commit time protocol dirty app worker file source_digest
   manifest="${dir}/manifest.properties"
   for file in manifest.properties ioc-app.jar ioc-parser-worker.jar; do
     [[ -s "${dir}/${file}" && -f "${dir}/${file}" && ! -L "${dir}/${file}" ]] || return 1
@@ -42,6 +42,10 @@ ioc_verify_bundle_files() {
   protocol="$(ioc_manifest_value "${manifest}" parser.protocol)" || return 1
   app="$(ioc_manifest_value "${manifest}" ioc-app.jar.sha256)" || return 1
   worker="$(ioc_manifest_value "${manifest}" ioc-parser-worker.jar.sha256)" || return 1
+  if grep -q '^build\.source\.sha256=' "${manifest}"; then
+    source_digest="$(ioc_manifest_value "${manifest}" build.source.sha256)" || return 1
+    [[ "${source_digest}" =~ ^[0-9a-f]{64}$ ]] || return 1
+  fi
   [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*|-SNAPSHOT)?$ &&
      "${archive_name}" == "ioc-extractor-${version}.tar.gz" &&
      "${commit}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ &&

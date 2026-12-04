@@ -239,24 +239,6 @@ recovery identity, точная версия events family и потреблен
 локальным кодом реактора. Триггер — до первого независимо версионированного
 выпуска. Одной правки политики недостаточно.
 
-<a id="tool-11"></a>
-### TOOL-11 — Local deploy сравнивает Git status вместо содержимого
-
-**Open · владелец: local deployment/build identity.** `deploy-local.sh` сохраняет
-начальный commit и сравнивает только `git status --porcelain --untracked-files=all`
-до/после Maven. Повторная правка уже изменённого пути сохраняет status; commit
-может изменить `HEAD` без изменения итогового status. Изолированная Git-fixture
-2026-11-15 воспроизвела оба случая. Guard может принять неоднозначное дерево
-исходников; проверки checksum/staging JAR не подтверждают его source provenance.
-
-Не меняйте checkout во время verification и activation. `--allow-dirty` помечает
-артефакт как dirty, но не закрепляет входы. Закрытие: content fingerprints исходников
-и неизменный source commit на протяжении сборки, включая staged/unstaged/untracked
-входы, плюс регрессии для same-status edits и изменения HEAD. Точные immutable
-байты, переданные root activation, должны оставаться связаны с этим evidence.
-См. [local build](../../packaging/deploy-local.sh) и
-[packaging reference](../../packaging/README.md#deploy-localsh).
-
 ## Отложенные улучшения и расширения
 
 Эти пункты не обещают реализацию или дату выпуска. Само наличие порта, маленького
@@ -540,6 +522,7 @@ pilots и рассмотренной политики. Differential analysis р�
 | <a id="tool-6"></a>TOOL-6 | `closed` | Библиотечный CI и сборка для новой публикации сравнивают точные подготовленные JAR с закреплёнными выпусками через Roseau. [CI 46920546939](https://github.com/xORex-LC/ioc-extractor/actions/runs/46920546939) подтвердил совместимость всех шести библиотек. Для каждого нового выпуска сохраняется отчёт для точного комплекта до подписи. [ADR 0050](../ADR/ru/0050-library-api-compatibility.md) · [Локальный запуск](../guides/ru/library-publication.md#library-api-check) |
 | <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: защищённое [восстановление 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) использовало исходные тег configuration RC, подписанные файлы, validation `40087127800` и Central deployment; сборка/подпись пропущены, среда подтверждена владельцем. Оба потребителя с пустыми кешами прошли API/рецепт, зависимости и маршруты; рассмотрены реальные хеши логов/receipt, четыре основных хеша/origins и совпадение исходного/recovered комплектов. Исходный отказ Central, скрытый `tee`, и исправленное локальное восстановление сохраняются отдельно как история. [Запись компонента](../../.github/release-notes/ru/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
 | <a id="tool-10"></a>TOOL-10 | `closed` | Lifecycle runner находит архив по имени и SHA-256 исходного файла, включая запечатанный формат. Изолированный smoke на 1000 строк подтвердил истечение, хранение истории и неповторное выделение канонических ID. У нагрузочного профиля отдельные пороги приёмки. [Скрипт](../../tools/dev/lifecycle-smoke.sh) · [Эксплуатация lifecycle](../guides/ru/canonical-record-lifecycle.md) |
+| <a id="tool-11"></a>TOOL-11 | `closed` | Локальное развёртывание собирает отдельную копию исходников, сверяет исходный коммит, индекс и содержимое файлов, записывает хеш копии в манифест. Тесты покрывают правку без изменения статуса Git, смену HEAD при чистом дереве и архив, передаваемый на активацию. [Упаковка](../../packaging/README.md#deploy-localsh) |
 | <a id="src-2"></a>SRC-2 | `closed` | Ограниченный приём/снапшоты, отдельная парная JVM парсера, типизированные бюджеты/отклонение, долговечные повторы и восстановление после паузы. Чистый `f661de51` / архив `d8120a01…154e4` прошёл исходники/CI/security, полную доставку пяти документов и проверку содержимого, живой Windows SMB и настоящие root install/upgrade/откат после отказа. Объём ограничен измеренным конечным профилем и инженерным кандидатом; итоговый/пересобранный архив и другие targets требуют собственных применимых гейтов. [Конфигурация](../guides/ru/configuration.md), [отказ/восстановление](../dev/ru/ingestion.md), [квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Ожидающий экспорт сравнивает канонические/покрытые ревизии каждого артефакта; время управляет только расписанием. Регрессии без события при записи во время среза и чистый архив `f661de51` доставили пять документов с итоговым покрытием 6/1/1/6/6. [Расписание](../dev/ru/artifact-export.md#расписание-и-retention), [датированная квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Декларативная retention done/failed, delete/archive ports; устаревшая partition retention удалена. [retention](../dev/ru/ingestion.md) |
