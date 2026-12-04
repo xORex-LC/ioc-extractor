@@ -943,6 +943,39 @@ def events_graph(metadata, component, project, managed=False):
     print('Reviewed events closure: ' + json.dumps({**own, **{':'.join(k): v for k, v in sorted(public.items())}}))
 
 
+def reject_dependency_version(command, project, env, coordinates, goal, diagnostic, offline=False):
+    """Check Maven rejection using a separate POM for the negative scenario."""
+    namespace = '{http://maven.apache.org/POM/4.0.0}'
+    model = ET.parse(project / 'pom.xml')
+    root = model.getroot()
+    management = root.find(namespace + 'dependencyManagement')
+    if management is None:
+        management = ET.SubElement(root, namespace + 'dependencyManagement')
+    dependencies = management.find(namespace + 'dependencies')
+    if dependencies is None:
+        dependencies = ET.SubElement(management, namespace + 'dependencies')
+    dependency = ET.SubElement(dependencies, namespace + 'dependency')
+    for tag, value in zip(('groupId', 'artifactId', 'version'), coordinates, strict=True):
+        ET.SubElement(dependency, namespace + tag).text = value
+    pom = project / 'negative-pom.xml'
+    try:
+        model.write(pom, encoding='utf-8', default_namespace=namespace[1:-1])
+        flags = ['-o'] if offline else []
+        result = subprocess.run(command + flags + ['-f', str(pom), goal], cwd=project, env=env,
+                                capture_output=True, text=True, timeout=180)
+        output = result.stdout + result.stderr
+        require(result.returncode != 0 and all(part in output for part in diagnostic),
+                ':'.join(coordinates) + ' was not rejected as expected\n' + output)
+    finally:
+        pom.unlink(missing_ok=True)
+    print('Rejected consumer dependency ' + ':'.join(coordinates))
+
+
+def reject_incompatible_spring(command, project, env):
+    reject_dependency_version(command, project, env, ('org.springframework', 'spring-core', '5.3.39'), 'validate',
+                              ('Require upper bound dependencies error for org.springframework:spring-core:5.3.39',))
+
+
 def qualify_events(command, project, env, metadata, component):
     dependency = 'org.apache.maven.plugins:maven-dependency-plugin:3.11.0:'
     profiles = ([], ['-Papplication-bom']) if component == COMPONENTS['events-spring'] else ([],)
@@ -965,27 +998,22 @@ def qualify_events(command, project, env, metadata, component):
         print(result.stdout.strip() + (' with application BOM' if profile else ''))
     if component != COMPONENTS['events-spring']:
         return
-    for name, artifact, package in [('core', 'ioc-platform-events', 'com.iocextractor.platform.events'),
-                                     ('context', 'spring-context', 'org.springframework.context'),
-                                     ('slf4j', 'slf4j-api', 'org.slf4j')]:
-        for mode in ('exclude', 'unavailable'):
-            profile = mode + '-' + name
-            shutil.rmtree(project / 'target', ignore_errors=True)
-            result = subprocess.run(command + ['-o', '-P' + profile, 'compile'], cwd=project, env=env,
-                                    capture_output=True, text=True, timeout=120)
-            output = result.stdout + result.stderr
-            expected = ('COMPILATION ERROR' in output and package in output) if mode == 'exclude' else (
-                'Could not resolve dependencies' in output and artifact in output and '0.0.0-e4-unavailable' in output)
-            require(result.returncode != 0 and expected,
-                    'events dependency check did not fail for the expected reason: ' + profile + '\n' + output)
-            print('Rejected events dependency: ' + profile)
-    result = subprocess.run(command + ['-Pincompatible-spring', 'validate'], cwd=project, env=env,
-                            capture_output=True, text=True, timeout=180)
-    output = result.stdout + result.stderr
-    require(result.returncode != 0 and
-            'Require upper bound dependencies error for org.springframework:spring-core:5.3.39' in output,
-            'events mediation check did not fail for the expected reason\n' + output)
-    print('Rejected incompatible events Spring mediation')
+    for name, group, artifact, package in [
+        ('core', GROUP, 'ioc-platform-events', 'com.iocextractor.platform.events'),
+        ('context', 'org.springframework', 'spring-context', 'org.springframework.context'),
+        ('slf4j', 'org.slf4j', 'slf4j-api', 'org.slf4j'),
+    ]:
+        shutil.rmtree(project / 'target', ignore_errors=True)
+        result = subprocess.run(command + ['-o', '-Pexclude-' + name, 'compile'], cwd=project, env=env,
+                                capture_output=True, text=True, timeout=120)
+        output = result.stdout + result.stderr
+        require(result.returncode != 0 and 'COMPILATION ERROR' in output and package in output,
+                'events dependency exclusion did not fail for the expected reason: ' + name + '\n' + output)
+        print('Rejected events dependency: exclude-' + name)
+        version = '0.0.0-e4-unavailable'
+        reject_dependency_version(command, project, env, (group, artifact, version), 'compile',
+                                  ('Could not resolve dependencies', f'{group}:{artifact}:jar:{version}'), offline=True)
+    reject_incompatible_spring(command, project, env)
 
 
 def configuration_graph(project, managed=False):
@@ -1034,14 +1062,9 @@ def qualify_configuration(command, project, env):
                 and not (project / 'runtime-marker').exists(), 'packaged closed-input guide failed')
         print('Closed-input guide passed from packaged JARs' + (' with application BOM' if profile else ''))
     # These failures must identify mediation, rather than an unrelated tool or network error.
-    for profile, offline, diagnostic in [('incompatible-spring', [], 'Require upper bound dependencies error for org.springframework:spring-core:5.3.39'),
-                                         ('unavailable-boot', ['-o'], '0.0.0-c4-unavailable')]:
-        result = subprocess.run(command + offline + ['-P' + profile, 'validate'], cwd=project, env=env,
-                                capture_output=True, text=True, timeout=180)
-        output = result.stdout + result.stderr
-        require(result.returncode != 0 and diagnostic in output and 'org.springframework' in output,
-                'configuration mediation check did not fail for the expected reason: ' + profile)
-        print('Rejected configuration dependency mediation: ' + profile)
+    reject_incompatible_spring(command, project, env)
+    reject_dependency_version(command, project, env, ('org.springframework.boot', 'spring-boot', '0.0.0-c4-unavailable'),
+                              'validate', ('org.springframework.boot:spring-boot:jar:0.0.0-c4-unavailable',), offline=True)
 
 
 def qualify_repository_routing(metadata, component, project, fallback_url, dependencies=(), selected_artifact=False):

@@ -89,7 +89,16 @@ environment-variable name. `scan` uses `autoUpdate=false`, HTML/JSON output and
 a CVSS 7 failure threshold, with Assembly and OSS Index analyzers disabled.
 `DEPENDENCY_CHECK_DATA` selects an isolated cache; a missing explicit cache fails
 with an update instruction. Without an override, Maven's default data directory
-applies. The workflow checks its cadence daily at 08:17 Asia/Irkutsk and scans on
+applies. The reactor report covers application modules. The same command builds
+the current library bundles and resolves each standalone consumer in a separate
+Maven cache, with the publication harness's repository rules. Dependency-Check
+scans the resolved runtime JARs for the default configuration and the
+`application-bom` profile where present. It writes the input inventory and
+HTML/JSON reports to `target/consumer-security/`. Both scans enforce CVSS 7.
+The advisory database is read without updates. Maven can download the artifacts
+it needs to build and resolve the consumers.
+
+The workflow checks its cadence daily at 08:17 Asia/Irkutsk and scans on
 even-numbered UTC days since the Unix epoch, preserving the two-day interval
 across month/year boundaries. Explicit candidate runs always scan. GitHub's
 scheduler can delay or drop a run; this is not a guaranteed 48-hour execution SLA.
@@ -108,7 +117,7 @@ The `SECURITY CHECKS` environment permits `main` and branches matching `release-
 without reviewer approval, independently of their branch-protection status. It
 retains the step-local NVD key. The workflow caches
 `.dependency-check-data/` and runs update and scan as separate steps. `report`
-only prints existing root report paths; it neither scans nor establishes their
+only prints existing reactor and consumer report paths. It does not establish their
 freshness.
 
 ## Library publication tooling
@@ -139,8 +148,9 @@ The admitted selectors are `concurrency`, `diagnostics`, `logging`, `configurati
 `--dependency-bundle` for the exact same-version events core. Local assembly uses
 one temporary repository containing both bundles, not the developer Maven cache.
 JDK-only components remain dependency-free; required framework APIs, scopes and
-versions are checked exactly. Fixture-only BOM/negative profiles qualify consumer
-behavior, not additional supported library baselines.
+versions are checked exactly. The harness writes a temporary POM when testing
+incompatible or unavailable dependency versions. The BOM profile qualifies
+resolution under the application dependency management.
 
 `sign`, `central` and `github` are effectful release operations. `check-core-release`
 checks core tag/run provenance and repository bytes before adapter admission;

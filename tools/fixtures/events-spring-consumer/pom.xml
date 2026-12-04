@@ -100,12 +100,6 @@
       </dependency></dependencies></dependencyManagement>
     </profile>
     <profile>
-      <id>incompatible-spring</id>
-      <dependencyManagement><dependencies><dependency>
-        <groupId>org.springframework</groupId><artifactId>spring-core</artifactId><version>5.3.39</version>
-      </dependency></dependencies></dependencyManagement>
-    </profile>
-    <profile>
       <id>exclude-core</id>
       <dependencies>
     <dependency>
@@ -117,12 +111,6 @@
       </exclusions>
     </dependency>
       </dependencies>
-    </profile>
-    <profile>
-      <id>unavailable-core</id>
-      <dependencyManagement><dependencies><dependency>
-        <groupId>io.github.xorex-lc</groupId><artifactId>ioc-platform-events</artifactId><version>0.0.0-e4-unavailable</version>
-      </dependency></dependencies></dependencyManagement>
     </profile>
     <profile>
       <id>exclude-context</id>
@@ -138,12 +126,6 @@
       </dependencies>
     </profile>
     <profile>
-      <id>unavailable-context</id>
-      <dependencyManagement><dependencies><dependency>
-        <groupId>org.springframework</groupId><artifactId>spring-context</artifactId><version>0.0.0-e4-unavailable</version>
-      </dependency></dependencies></dependencyManagement>
-    </profile>
-    <profile>
       <id>exclude-slf4j</id>
       <dependencies>
     <dependency>
@@ -155,12 +137,6 @@
       </exclusions>
     </dependency>
       </dependencies>
-    </profile>
-    <profile>
-      <id>unavailable-slf4j</id>
-      <dependencyManagement><dependencies><dependency>
-        <groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>0.0.0-e4-unavailable</version>
-      </dependency></dependencies></dependencyManagement>
     </profile>
   </profiles>
 </project>

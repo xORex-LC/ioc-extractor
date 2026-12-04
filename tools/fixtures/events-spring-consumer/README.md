@@ -41,8 +41,9 @@ Run `make library-publication-test` for extraction and parity guards.
 The harness supplies `LocalEventsExample`, `SpringEventsExample`. Generated guide sources live only in the
 temporary copy; the tracked consumer remains an independent contract witness.
 
-The POM excludes main APIs from classifier dependencies and supplies mediation,
-missing/unavailable core/Context/SLF4J profiles. Core main classes must arrive
+The POM excludes main APIs from classifier dependencies and defines profiles
+that omit core, Context or SLF4J. The harness generates temporary POMs to test
+unavailable artifacts and incompatible Spring mediation. Core main classes must arrive
 transitively through the adapter; the direct core entries request documentation
 classifiers only. Independent Java assertions use real Spring contexts and an
 inline service-owned executor. They do not prove asynchronous task completion,
