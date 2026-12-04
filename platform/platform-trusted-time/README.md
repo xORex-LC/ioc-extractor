@@ -2,7 +2,7 @@
 
 Trusted Time provides a UTC estimate advanced by Linux elapsed time. The
 consumer receives trust, provenance and uncertainty together with the estimate.
-This module is a development library in the reactor. The application uses it
+For the released dependency, see the [consumer guide](../../docs/guides/libraries/trusted-time.md). The application uses it
 for optional [canonical lifecycle admission](../../docs/dev/canonical-record-lifecycle.md#trusted-time-admission).
 
 ## Entry points

@@ -18,7 +18,7 @@ production code and one is reusable test support. The
 
 The tables are the module responsibility map. Each linked directory README owns
 its package/API reference; its POM owns exact direct dependencies.
-A dagger (†) identifies one of the six separately published reusable artifacts.
+A dagger (†) identifies a separately published reusable artifact.
 
 ### Platform
 
@@ -30,7 +30,7 @@ A dagger (†) identifies one of the six separately published reusable artifacts
 | [platform-etl](../platform/platform-etl/README.md) | Framework-free Pipes-and-Filters runner; diagnostics/error contracts, without domain/application coupling |
 | [platform-events](../platform/platform-events/README.md) † | Local publish-only control-event contracts and recording fixture; JDK only |
 | [platform-concurrency](../platform/platform-concurrency/README.md) † | Keyed asynchronous serialization and synchronous exclusion; JDK only |
-| [platform-trusted-time](../platform/platform-trusted-time/README.md) | Recoverable UTC estimates from external evidence with explicit trust. Development library pending publication |
+| [platform-trusted-time](../platform/platform-trusted-time/README.md) † | Recoverable UTC estimates from external evidence with explicit trust |
 | [platform-logging-slf4j](../platform/platform-logging-slf4j/README.md) † | Typed logs, restoring MDC, scalar ECS profile and explicit masks; SLF4J API, with the provider selected by the consumer |
 | [platform-observability](../platform/platform-observability/README.md) | IOC logging catalogs/facades and ETL observer; shared logging, ETL and SLF4J |
 | [platform-diagnostics-logging](../platform/platform-diagnostics-logging/README.md) | Service diagnostic-to-logging bridge; IOC diagnostics and observability |
@@ -123,7 +123,7 @@ The root parent centralizes dependency/plugin management and the shared
 use `${project.version}`; management supplies versions without adding every
 managed dependency to every child classpath.
 
-Six published artifacts use `io.github.xorex-lc`; other reactor modules use
+Published libraries use `io.github.xorex-lc`; other reactor modules use
 `com.iocextractor`. Java packages retain their documented `com.iocextractor`
 names. Publication profiles produce standalone consumer POMs without the private
 reactor parent. The [library catalog](guides/libraries/README.md), module POMs and

@@ -18,7 +18,7 @@ production code, один предназначен для общих тесто�
 
 Таблицы задают ответственность модулей. README каждого каталога владеет справочником
 пакетов/API, его POM — точными прямыми зависимостями.
-Знак † обозначает один из шести отдельно опубликованных общих артефактов.
+Знак † обозначает отдельно опубликованный общий артефакт.
 
 ### Platform
 
@@ -30,7 +30,7 @@ production code, один предназначен для общих тесто�
 | [platform-etl](../../platform/platform-etl/README.md) | Независимый от фреймворков Pipes-and-Filters runner; diagnostics/error contracts, без связи с domain/application |
 | [platform-events](../../platform/platform-events/README.md) † | Локальные publish-only control-event contracts и recording fixture; только JDK |
 | [platform-concurrency](../../platform/platform-concurrency/README.md) † | Keyed asynchronous serialization и synchronous exclusion; только JDK |
-| [platform-trusted-time](../../platform/platform-trusted-time/README.md) | Восстанавливаемая оценка UTC по внешним наблюдениям с явным уровнем доверия. Разработка, артефакт ещё не опубликован |
+| [platform-trusted-time](../../platform/platform-trusted-time/README.md) † | Восстанавливаемая оценка UTC по внешним наблюдениям с явным уровнем доверия |
 | [platform-logging-slf4j](../../platform/platform-logging-slf4j/README.md) † | Типизированные logs, восстанавливающий MDC scope, scalar ECS profile и явные masks; SLF4J API, provider выбирает consumer |
 | [platform-observability](../../platform/platform-observability/README.md) | IOC logging catalogs/facades и ETL observer; общая logging library, ETL и SLF4J |
 | [platform-diagnostics-logging](../../platform/platform-diagnostics-logging/README.md) | Сервисный мост diagnostics → logging; IOC diagnostics и observability |
@@ -123,7 +123,7 @@ Root parent централизует dependency/plugin management и общую 
 `${project.version}`; management предоставляет версии, не добавляя каждую
 управляемую зависимость в classpath каждого дочернего модуля.
 
-Шесть опубликованных артефактов используют `io.github.xorex-lc`, остальные модули —
+Опубликованные библиотеки используют `io.github.xorex-lc`, остальные модули —
 `com.iocextractor`. Java packages сохраняют документированные имена
 `com.iocextractor`. Publication profiles создают standalone consumer POM без
 private reactor parent. [Каталог библиотек](../guides/ru/libraries/README.md),

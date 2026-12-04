@@ -4,8 +4,8 @@
 
 Trusted Time projects an explicitly validated UTC interval using Linux elapsed
 time. This release guide targets `io.github.xorex-lc:ioc-platform-trusted-time:0.3.0`.
-Use the coordinate after the corresponding release is qualified in your Maven
-repository. It needs Java 21 and resolves JNA 5.19.1 from the library POM.
+The [release record](../../../.github/release-notes/ioc-platform-trusted-time-0.3.0.md) covers Maven Central and GitHub Packages.
+The library needs Java 21 and resolves JNA 5.19.1 from its POM.
 The Linux adapter uses a 64-bit x86-64 or AArch64 ABI, boot identity and the time
 namespace. Qualification for a particular kernel and deployment remains with
 the consumer.
