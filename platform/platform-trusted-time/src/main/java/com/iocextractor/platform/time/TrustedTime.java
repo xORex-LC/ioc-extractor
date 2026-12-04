@@ -140,14 +140,22 @@ public final class TrustedTime implements AutoCloseable {
         }
     }
 
-    /** Returns one consistent observation with no network or checkpoint work. */
+    /**
+     * Observes one elapsed tick with no network or checkpoint work.
+     *
+     * @return UTC estimate, bounds and trust where available
+     */
     public TimeObservation observe() {
         synchronized (observations) {
             return observe(false);
         }
     }
 
-    /** Returns an observation with wall-clock offset, without advancing the observation floor. */
+    /**
+     * Inspects the clock without advancing the observation floor.
+     *
+     * @return current observation with the wall-clock offset when an estimate is available
+     */
     public TimeObservation inspect() {
         synchronized (observations) {
             var result = observe(true);
@@ -162,6 +170,7 @@ public final class TrustedTime implements AutoCloseable {
      * and status without writing another checkpoint. Observe the clock to
      * determine whether that anchor still permits an operation.
      *
+     * @param evidence UTC bounds validated by the source owner on this elapsed scale
      * @return whether the evidence is now the clock's accepted anchor
      * @throws IOException if a checkpoint cannot be made durable
      */
@@ -173,6 +182,7 @@ public final class TrustedTime implements AutoCloseable {
      * Explicitly replaces the timeline with a new one backed by independently validated evidence.
      * Strict consumers must treat the new timeline as a discontinuity.
      *
+     * @param evidence independently validated UTC bounds on this elapsed scale
      * @return whether the new timeline was admitted
      * @throws IOException if the checkpoint could not be made durable
      */
@@ -183,6 +193,8 @@ public final class TrustedTime implements AutoCloseable {
     /**
      * Replaces a suspended timeline only if it still has the expected revoked proof.
      *
+     * @param evidence independently validated UTC bounds on this elapsed scale
+     * @param expectedRevokedProof identity of the revocation authorized for recovery
      * @return whether the new timeline was admitted
      * @throws IOException if the checkpoint could not be made durable
      */
@@ -191,7 +203,11 @@ public final class TrustedTime implements AutoCloseable {
         return revokedProof().filter(expectedRevokedProof::equals).isPresent() && update(evidence, true);
     }
 
-    /** Returns the proof identifying the suspended timeline, including after a write failure. */
+    /**
+     * Identifies a suspended timeline, including after a write failure.
+     *
+     * @return the revoked proof if the timeline is suspended
+     */
     public Optional<UUID> revokedProof() {
         synchronized (observations) {
             return Optional.ofNullable(anchor).filter(TimeAnchor::revoked).map(TimeAnchor::proof);
@@ -409,6 +425,9 @@ public final class TrustedTime implements AutoCloseable {
     /**
      * Returns a Java clock view accepting confirmed and bounded holdover estimates.
      * Reads throw {@link TimeUnavailableException} when no accepted estimate exists.
+     *
+     * @param zone zone used by the Java clock view
+     * @return a strict view of this clock
      */
     public Clock clock(ZoneId zone) {
         return new StrictClock(this, Objects.requireNonNull(zone, "zone"));

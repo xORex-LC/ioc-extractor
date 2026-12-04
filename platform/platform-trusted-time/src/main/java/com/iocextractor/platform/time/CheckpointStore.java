@@ -16,6 +16,7 @@ public interface CheckpointStore extends AutoCloseable {
     /**
      * Reads the current complete record or reports an empty store.
      *
+     * @return the complete stored record, if present
      * @throws IOException if the current record cannot be read safely
      */
     Optional<byte[]> load() throws IOException;

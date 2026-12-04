@@ -38,14 +38,44 @@ public record TimeObservation(Trust trust, Optional<Instant> estimate, Optional<
 
     /** Indicates whether an observed estimate still satisfies its age and error policy. */
     public enum Trust {
-        CONFIRMED, HOLDOVER, PROVISIONAL, UNAVAILABLE
+        /** The accepted anchor satisfies the fresh age and uncertainty budgets. */
+        CONFIRMED,
+        /** An earlier confirmation remains usable within the holdover budgets. */
+        HOLDOVER,
+        /** The caller opted in to an estimate derived from wall UTC without confirmation. */
+        PROVISIONAL,
+        /** The clock cannot return an accepted or provisional estimate. */
+        UNAVAILABLE
     }
 
     /** Operational cause independent of the estimate itself. */
     public enum Issue {
-        NONE, NO_EVIDENCE, STALE_EVIDENCE, CONTINUITY_LOST, CHECKPOINT_READ_FAILED, CHECKPOINT_WRITE_FAILED,
-        CORRECTION_REQUIRED, CORRECTION_BUDGET_EXCEEDED, RECONFIRMATION_REQUIRED, POLICY_CHANGED,
-        SOURCE_UNAVAILABLE, WALL_CLOCK_DIVERGED, CLOSED
+        /** No current issue. */
+        NONE,
+        /** No evidence has been accepted. */
+        NO_EVIDENCE,
+        /** The anchor exceeds its holdover age or uncertainty budget. */
+        STALE_EVIDENCE,
+        /** The elapsed scale is unavailable or discontinuous. */
+        CONTINUITY_LOST,
+        /** The checkpoint could not be read or decoded. */
+        CHECKPOINT_READ_FAILED,
+        /** The checkpoint transition could not be confirmed durable. */
+        CHECKPOINT_WRITE_FAILED,
+        /** A material disagreement requires explicit rebase. */
+        CORRECTION_REQUIRED,
+        /** A confirmation would exceed the available automatic correction budget. */
+        CORRECTION_BUDGET_EXCEEDED,
+        /** An interrupted session requires evidence measured after reopening. */
+        RECONFIRMATION_REQUIRED,
+        /** The checkpoint does not match the current restart policy or clock limits. */
+        POLICY_CHANGED,
+        /** The evidence provider could not produce a usable sample. */
+        SOURCE_UNAVAILABLE,
+        /** Inspection found an offset beyond the configured correction limit. */
+        WALL_CLOCK_DIVERGED,
+        /** The clock has released its checkpoint store. */
+        CLOSED
     }
 
     /**

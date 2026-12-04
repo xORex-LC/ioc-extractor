@@ -29,6 +29,9 @@
     "jar_sha256": "4ee663ce8773ac90f195ab863ac4e5675f2349f57f6bc8f02fdda78d12db7d4e",
     "pom_sha256": "08df0b9ba848f7e7b92383f3492e17ad70c25dd1791423f5c4eaf150c1ede578"
   },
+  "trusted-time": {
+    "first_release": "0.3.0"
+  },
   "events-spring": {
     "version": "0.3.0-rc.1",
     "source": "46c914418e721322903a127584fd5d99dff9f52b",

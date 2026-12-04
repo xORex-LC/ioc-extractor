@@ -99,6 +99,15 @@ COMPONENTS = {
                          ('org.springframework', 'spring-context', '7.0.9'),
                          ('org.slf4j', 'slf4j-api', '2.0.18')),
     },
+    'trusted-time': {
+        'artifact': 'ioc-platform-trusted-time',
+        'module': 'platform/platform-trusted-time',
+        'package': 'com/iocextractor/platform/time/',
+        'markers': ('TrustedTime', 'TimeEvidence', 'LinuxElapsedClock', 'FileCheckpointStore'),
+        'fixtures': ('trusted-time-consumer',),
+        'release_admitted': True,
+        'dependencies': (('net.java.dev.jna', 'jna', '5.19.1'),),
+    },
 }
 
 
@@ -697,6 +706,10 @@ def bilingual_blocks(guide, counts):
 
 def populate_examples(component, fixture, project):
     """Compile the actual guide sources rather than a second copy of the examples."""
+    if fixture == 'trusted-time-consumer':
+        source = bilingual_blocks('trusted-time', {'java': 1, 'xml': 1})['java'][0]
+        (project / 'src/main/java/TrustedTimeExample.java').write_text(source)
+        return
     if component in (COMPONENTS['concurrency'], COMPONENTS['diagnostics']):
         name = 'concurrency' if component == COMPONENTS['concurrency'] else 'diagnostics'
         names = ('KeyedGuardExample', 'KeyedExecutorExample') if name == 'concurrency' else (
@@ -834,7 +847,11 @@ def consume_fixture(metadata, component, fixture, repository, url, artifacts=Non
         command = consumer_settings(work, repository, url) + ['-Dlibrary.version=' + metadata['version']]
         env = consumer_environment()
         env['COLLECTOR_LOG_FILE'] = str(work / 'collector.ecs.json')
-        run(command + ['compile', 'org.codehaus.mojo:exec-maven-plugin:3.5.0:java'], cwd=work / 'consumer', env=env)
+        project = work / 'consumer'
+        if fixture == 'trusted-time-consumer':
+            qualify_trusted_time(command, project, env, metadata, component)
+        else:
+            run(command + ['compile', 'org.codehaus.mojo:exec-maven-plugin:3.5.0:java'], cwd=project, env=env)
         for own, descriptor in artifacts:
             verify_resolved_artifacts(own, descriptor, work / 'cache')
         if fixture in ('events-consumer', 'events-spring-consumer'):
@@ -862,6 +879,25 @@ def consume_fixture(metadata, component, fixture, repository, url, artifacts=Non
         print('Qualified ' + metadata['artifact'] + ':' + metadata['version'] + ' from ' + repository +
               ' (' + fixture + '); ' + str(4 * len(artifacts)) +
               ' resolved artifacts match their bundles and selected repository')
+
+
+def qualify_trusted_time(command, project, env, metadata, component):
+    """Run the guide and recover its checkpoint in a separate plain JVM."""
+    run(command + ['compile', 'org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath',
+                   '-DincludeScope=runtime', '-Dmdep.outputFile=target/classpath.txt'], cwd=project, env=env)
+    target = project / 'target'
+    paths = [Path(path).resolve() for path in (target / 'classpath.txt').read_text().strip().split(os.pathsep)]
+    cache = project.parent / 'cache'
+    version = metadata['version']
+    own = cache / relative_path(version, component) / f"{component['artifact']}-{version}.jar"
+    expected = {own}
+    for group, artifact, required in dependencies_for(component, version):
+        expected.add(cache / Path(*group.split('.')) / artifact / required / f'{artifact}-{required}.jar')
+    require(len(paths) == len(expected) and set(paths) == expected, 'unexpected Trusted Time runtime closure')
+    java = str(Path(env['JAVA_HOME']) / 'bin/java') if env.get('JAVA_HOME') else 'java'
+    invocation = [java, '-cp', os.pathsep.join(map(str, [target / 'classes', *paths])), 'LibraryConsumer']
+    for phase in ('seed', 'restore', 'crash', 'reconfirm'):
+        subprocess.run([*invocation, phase], cwd=project, env=env, check=True, timeout=30)
 
 
 def negative_dependency_checks(command, project, env):
