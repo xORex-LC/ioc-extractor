@@ -30,7 +30,10 @@
     "pom_sha256": "08df0b9ba848f7e7b92383f3492e17ad70c25dd1791423f5c4eaf150c1ede578"
   },
   "trusted-time": {
-    "first_release": "0.3.0"
+    "version": "0.3.0",
+    "source": "b97284778ba86f9100f70d4b5997431c192ca8fa",
+    "jar_sha256": "bb042436a9b69f9d0595c13ec6d4622b17736af63ef769e49df137aef6e50a54",
+    "pom_sha256": "50ad9132e711ebf89e7b686d94dee0b9ac2d8714232c040665cd89200ba33d96"
   },
   "events-spring": {
     "version": "0.3.0-rc.1",
