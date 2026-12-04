@@ -47,6 +47,42 @@ class TrustedTimeTest {
     }
 
     @Test
+    void unavailableProviderRetainsBoundedHoldoverUntilNewEvidenceIsAccepted() throws IOException {
+        try (var clock = open(ticks, false)) {
+            assertThat(clock.confirm(evidence(ticks, UTC))).isTrue();
+            var proof = clock.observe().proof();
+            clock.sourceUnavailable();
+            assertThat(clock.observe().trust()).isEqualTo(TimeObservation.Trust.HOLDOVER);
+            assertThat(clock.observe().proof()).isEqualTo(proof);
+            ticks.advance(Duration.ofSeconds(1));
+            assertThat(clock.confirm(evidence(ticks, UTC.plusSeconds(1)))).isTrue();
+            assertThat(clock.observe().trust()).isEqualTo(TimeObservation.Trust.CONFIRMED);
+        }
+    }
+
+    @Test
+    void repeatedEvidenceKeepsItsCheckpointAndOriginalAgeAcrossRestart() throws IOException {
+        var evidence = evidence(ticks, UTC);
+        try (var clock = open(ticks, false)) {
+            assertThat(clock.confirm(evidence)).isTrue();
+        }
+        ticks.advance(Duration.ofSeconds(30));
+        store.rejectWrites = true;
+        try (var restored = open(ticks, false)) {
+            var proof = restored.observe().proof();
+            assertThat(restored.confirm(evidence)).isTrue();
+            var observation = restored.observe();
+            assertThat(observation.proof()).isEqualTo(proof);
+            assertThat(observation.age()).contains(Duration.ofSeconds(30));
+            assertThat(observation.trust()).isEqualTo(TimeObservation.Trust.HOLDOVER);
+
+            ticks.advance(Duration.ofDays(7));
+            assertThat(restored.confirm(evidence)).isTrue();
+            assertThat(restored.observe().issue()).isEqualTo(TimeObservation.Issue.STALE_EVIDENCE);
+        }
+    }
+
+    @Test
     void rebootRequiresEvidenceAndProvisionalWallTimeCannotPoisonTheConfirmedTimeline() throws IOException {
         try (var prior = open(ticks, false)) {
             assertThat(prior.confirm(evidence(ticks, UTC))).isTrue();
@@ -114,11 +150,33 @@ class TrustedTimeTest {
             var old = evidence(ticks, UTC);
             ticks.advance(Duration.ofSeconds(16));
             assertThat(clock.confirm(old)).isFalse();
-            assertThat(clock.confirm(evidence(ticks, UTC))).isTrue();
+            var accepted = evidence(ticks, UTC);
+            assertThat(clock.confirm(accepted)).isTrue();
             ticks.value().set(0);
+            assertThat(clock.confirm(accepted)).isFalse();
             assertThat(clock.observe().issue()).isEqualTo(TimeObservation.Issue.CONTINUITY_LOST);
             ticks.advance(Duration.ofSeconds(20));
             assertThat(clock.observe().trust()).isEqualTo(TimeObservation.Trust.UNAVAILABLE);
+        }
+    }
+
+    @Test
+    void rejectsWideEvidenceAndReplacesTheTimelineOnlyOnExplicitRebase() throws IOException {
+        try (var clock = open(ticks, false)) {
+            var prior = evidence(ticks, UTC);
+            assertThat(clock.confirm(prior)).isTrue();
+            var original = clock.observe();
+            ticks.advance(Duration.ofSeconds(1));
+            var wide = new TimeEvidence(ticks.basis(), ticks.readNanos(),
+                    UTC.minusSeconds(60), UTC.plusSeconds(60), "wide");
+            assertThat(clock.confirm(wide)).isFalse();
+            assertThat(clock.observe().proof()).isEqualTo(original.proof());
+
+            var replacement = evidence(ticks, UTC.plus(Duration.ofHours(8)));
+            assertThat(clock.rebase(replacement)).isTrue();
+            assertThat(clock.observe().timeline()).isNotEqualTo(original.timeline());
+            assertThat(clock.observe().proof()).isNotEqualTo(original.proof());
+            assertThat(clock.confirm(prior)).isFalse();
         }
     }
 

@@ -549,18 +549,7 @@ ioc:
     # maximum-correction: 1s
     # drift-ppm: 50
     # slew-ppm: 500
-    # ntp:
-    #   endpoints:
-    #     - host: time.example.
-    #       port: 123
-    #       source-group: installation-clock
-    #   resolver: 192.0.2.53
-    #   quorum: 1
-    #   probe-timeout: 500ms
-    #   cycle-timeout: 2s
-    #   refresh-interval: 15s
-    #   max-backoff: 1m
-    #   max-source-error: 50ms
+    # host-evidence-file: /run/ioc-trusted-time/observation
 
   # ---- Leaf-file retention --------------------------------------------------
   maintenance:

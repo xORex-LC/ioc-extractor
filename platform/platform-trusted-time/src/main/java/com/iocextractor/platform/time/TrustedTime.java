@@ -93,6 +93,9 @@ public final class TrustedTime implements AutoCloseable {
     /**
      * Checks and stores new evidence without stepping a confirmed timeline.
      * A material disagreement suspends the timeline until an explicit rebase.
+     * Repeating the exact accepted evidence preserves its original age, proof
+     * and status without writing another checkpoint. Observe the clock to
+     * determine whether that anchor still permits an operation.
      *
      * @return whether the evidence is now the clock's accepted anchor
      * @throws IOException if a checkpoint cannot be made durable
@@ -118,6 +121,9 @@ public final class TrustedTime implements AutoCloseable {
         TimeAnchor revocation = null;
         synchronized (observations) {
             long tick = readTick();
+            if (canReuseAnchor(evidence, tick, rebase)) {
+                return true;
+            }
             if (!eligible(evidence, tick, rebase)) {
                 return false;
             }
@@ -146,6 +152,11 @@ public final class TrustedTime implements AutoCloseable {
             issue = next.revoked() ? Issue.CORRECTION_REQUIRED : Issue.NONE;
             return !next.revoked();
         }
+    }
+
+    /** Checks whether the installed confirmation can be replayed without a write. Caller holds observations. */
+    private boolean canReuseAnchor(TimeEvidence evidence, long tick, boolean rebase) {
+        return !rebase && tick >= 0 && anchor != null && !anchor.revoked() && anchor.evidence().equals(evidence);
     }
 
     private boolean eligible(TimeEvidence evidence, long tick, boolean rebase) {
@@ -274,11 +285,12 @@ public final class TrustedTime implements AutoCloseable {
                 lastAnchor.map(value -> value.evidence().source()), cause, Optional.empty(), Optional.empty());
     }
 
-    ElapsedClock elapsedClock() {
-        return elapsed;
-    }
-
-    void sourceUnavailable() {
+    /**
+     * Records that the evidence provider could not produce a usable observation.
+     * A previously accepted anchor remains available within its holdover limits.
+     * The next accepted confirmation clears the source issue.
+     */
+    public void sourceUnavailable() {
         synchronized (observations) {
             if (issue == Issue.NONE || issue == Issue.NO_EVIDENCE) {
                 issue = Issue.SOURCE_UNAVAILABLE;

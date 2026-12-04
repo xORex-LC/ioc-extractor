@@ -171,12 +171,17 @@ immutable slices have a separate retention policy and delivery guard.
 Trusted Time is an opt-in Linux runtime policy for fixed lifecycle. Enable
 `ioc.trusted-time.enabled` and specify `fresh-for`, `holdover-for`,
 `maximum-uncertainty`, `maximum-correction`, `drift-ppm` and `slew-ppm`
-under that prefix. No NTP peers are configured implicitly. To acquire evidence
-over ordinary NTP, configure the `ntp` policy with approved `endpoints` (each
-with `host`, `port` and `source-group`), `quorum`, `probe-timeout`,
-`cycle-timeout`, `refresh-interval`, `max-backoff` and `max-source-error`.
-The optional `resolver` is a numeric DNS address. Offline operation needs a
-usable checkpoint for the same Linux boot and time namespace.
+under that prefix. An optional `host-evidence-file` points to an observation
+published by the host. Bootstrap checks the file at startup and once per
+second. The library checks continuity, freshness, uncertainty and correction
+before persisting it. Offline operation needs a usable checkpoint from the
+same Linux boot and time namespace. See [host setup](../guides/configuration.md#host-time-evidence).
+The local record has five ASCII lines with a final line feed. They carry the
+version `ioc-host-time-v1`, the elapsed basis, the elapsed tick in nanoseconds,
+and inclusive lower and upper UTC bounds in nanoseconds since the Unix
+epoch. A publisher replaces the whole regular file atomically and preserves
+the original reference age across repeated reads. The host boundary and
+its rationale are described in [ADR 0051](../ADR/0051-host-managed-time-evidence.md).
 
 The SQLite checkpoint and proof identifier live together in dataframe format
 15. A process using Trusted Time holds an exclusive cooperative lease on the

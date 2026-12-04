@@ -645,8 +645,7 @@ positive.
 
 Trusted Time is disabled by default. Enable it with a fixed lifecycle and a
 file-backed canonical SQLite database on Linux. All six clock-policy values
-are required when the feature is enabled. Configure the NTP section only for
-approved sources. Ordinary NTP is unauthenticated. With no NTP section,
+are required when the feature is enabled. With no host evidence file, time
 admission requires a usable checkpoint from the same boot and time namespace.
 
 | Field | Type | Meaning |
@@ -658,19 +657,41 @@ admission requires a usable checkpoint from the same boot and time namespace.
 | `ioc.trusted-time.maximum-correction` | duration | Largest correction eligible for automatic slew. |
 | `ioc.trusted-time.drift-ppm` | integer | Upper bound on elapsed clock frequency error. |
 | `ioc.trusted-time.slew-ppm` | integer | Maximum rate of gradual correction. |
-| `ioc.trusted-time.ntp.endpoints` | list | Approved NTP peers used for confirmation. |
-| `ioc.trusted-time.ntp.endpoints[].host` | string | Numeric address or absolute DNS name. |
-| `ioc.trusted-time.ntp.endpoints[].port` | integer | UDP port for that peer. |
-| `ioc.trusted-time.ntp.endpoints[].source-group` | string | Peer group counted once toward quorum. |
-| `ioc.trusted-time.ntp.resolver` | string | Optional numeric resolver address for DNS peers. |
-| `ioc.trusted-time.ntp.quorum` | integer | Minimum number of agreeing independent sources. |
-| `ioc.trusted-time.ntp.probe-timeout` | duration | Maximum duration of one peer probe. |
-| `ioc.trusted-time.ntp.cycle-timeout` | duration | Time budget for one synchronization cycle. |
-| `ioc.trusted-time.ntp.refresh-interval` | duration | Delay between successful refresh cycles. |
-| `ioc.trusted-time.ntp.max-backoff` | duration | Maximum delay between failed cycles. |
-| `ioc.trusted-time.ntp.max-source-error` | duration | Maximum allowed error from each source. |
+| `ioc.trusted-time.host-evidence-file` | absolute path | Optional read-only observation published by the host. |
 
-During a pause, inspect lifecycle health and confirm the configured sources and the stored UTC floor. [Runtime behavior](../dev/canonical-record-lifecycle.md#trusted-time-admission).
+### Host time evidence
+
+Configure Chrony on the host with operator-approved external sources. Manage
+source selection, authentication and network policy in Chrony. Use the same
+time namespace as IOC Extractor. The publisher reads the Chrony command socket
+and hands the service a bounded UTC interval in a local file.
+[Chrony tracking](https://chrony-project.org/doc/4.5/chronyc.html#tracking).
+
+Install [the optional host publisher](../../packaging/trusted-time-chrony.py)
+from the matching project revision. Configure a host-owned local directory
+under `/run` and an account authorized to read the Chrony socket and write there.
+Give the IOC Extractor account only read access to the evidence file and
+traverse access to its directory. Keep the directory, its ancestors and the
+publisher under trusted host ownership. Run the publisher from a host timer
+with a cadence shorter than `fresh-for`. The timer runs one invocation at a
+time. For a manual check, run this command as the host publisher account
+after creating the directory.
+
+```bash
+python3 /usr/local/libexec/ioc-trusted-time-chrony.py \
+  --socket /run/chrony/chronyd.sock \
+  --output /run/ioc-trusted-time/observation
+```
+
+Set `ioc.trusted-time.host-evidence-file` to that output. Remove the former
+`ioc.trusted-time.ntp` section from development configurations before migration.
+The publisher accepts external references and preserves the age of the last
+accepted observation when Chrony cannot supply a new one. Set `fresh-for` and
+`holdover-for` for the upstream update cadence and the maximum acceptable
+uncertainty. A new boot requires fresh host evidence before canonical work.
+Check the host timer and Chrony during a pause, then inspect `utcHostEvidence`,
+`utcTrust`, `utcAgeMs`, `utcIntervalWidthMs` and the stored UTC floor.
+[Runtime behavior](../dev/canonical-record-lifecycle.md#trusted-time-admission).
 
 ## Maintenance retention
 

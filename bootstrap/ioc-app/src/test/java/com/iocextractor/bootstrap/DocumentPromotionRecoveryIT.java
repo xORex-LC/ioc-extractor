@@ -3,8 +3,6 @@ package com.iocextractor.bootstrap;
 import com.iocextractor.IocExtractorApplication;
 import com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher;
 import com.iocextractor.adapter.out.store.jdbc.JdbcConfirmationReceiptStore;
-import com.iocextractor.adapter.out.store.jdbc.JdbcTrustedTimeCheckpoint;
-import com.iocextractor.adapter.out.store.jdbc.JdbcWriterAdmission;
 import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.ObservationId;
@@ -17,10 +15,7 @@ import com.iocextractor.application.port.in.export.ExportArtifactsCommand;
 import com.iocextractor.application.port.in.export.ExportArtifactsUseCase;
 import com.iocextractor.application.tck.junit.EndToEndTest;
 import com.iocextractor.platform.events.ControlEventPublisher;
-import com.iocextractor.platform.time.CheckpointStore;
 import com.iocextractor.platform.time.LinuxElapsedClock;
-import com.iocextractor.platform.time.TimeEvidence;
-import com.iocextractor.platform.time.TrustedTime;
 import org.awaitility.core.ThrowingRunnable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -41,14 +36,11 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
-import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -62,10 +54,12 @@ class DocumentPromotionRecoveryIT {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.LINUX)
-    void daemonKeepsInboxWhileWaitingThenRecoversFromDurableProof(boolean deliverHints) throws Exception {
+    void daemonWaitsForCurrentHostEvidenceAndRestoresItsDurableProof(boolean deliverHints) throws Exception {
         var inbox = Files.createDirectories(root.resolve("inbox"));
         var source = Files.writeString(inbox.resolve("pending.txt"), "pending.example");
+        var evidenceFile = root.resolve("trusted-time");
         String[] timePolicy = {
+                "--ioc.trusted-time.host-evidence-file=" + evidenceFile,
                 "--ioc.trusted-time.enabled=true",
                 "--ioc.trusted-time.fresh-for=30s",
                 "--ioc.trusted-time.holdover-for=5m",
@@ -84,14 +78,18 @@ class DocumentPromotionRecoveryIT {
                     .doesNotContainKeys("dueRecords", "dueBacklogAgeMs");
             app.getBean(DurableDocumentDispatcher.class).handle(source.toFile());
             assertThat(source).exists();
-        }
 
-        confirmTestTime();
-        try (var app = start("fixed", "jdbc", deliverHints, timePolicy)) {
-            assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
-                    .isEqualTo(CanonicalDataAdmissionState.Phase.ADMITTED);
+            var elapsed = new LinuxElapsedClock();
+            publishEvidence(evidenceFile, "previous-linux-boot", elapsed.readNanos());
+            observe(() -> assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcHostEvidence", "REJECTED").containsEntry("utcTrust", "UNAVAILABLE"));
+            assertThat(source).exists();
+            publishEvidence(evidenceFile, elapsed.basis(), elapsed.readNanos());
+            observe(() -> assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
+                    .isEqualTo(CanonicalDataAdmissionState.Phase.ADMITTED));
             assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
                     .containsEntry("utcSource", "CONFIRMED_EVIDENCE").containsEntry("clock", "SAFE")
+                    .containsEntry("utcHostEvidence", "ACCEPTED")
                     .containsKeys("utcAgeMs", "utcIntervalWidthMs", "dueRecords");
             app.getBean(DurableDocumentDispatcher.class).handle(source.toFile());
             observe(() -> assertThat(value(url("dataframe.db"), "SELECT COUNT(*) FROM masks")).isEqualTo("1"));
@@ -103,46 +101,25 @@ class DocumentPromotionRecoveryIT {
             assertThat(Files.readString(csv)).contains("pending.example");
             assertThat(export.export(new ExportArtifactsCommand("reputation-lists")).status())
                     .isEqualTo(ExportRunStatus.SKIPPED);
+            Files.delete(evidenceFile);
+            observe(() -> assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcHostEvidence", "MISSING").containsEntry("utcTrust", "HOLDOVER"));
+        }
+        try (var restored = start("fixed", "jdbc", deliverHints, timePolicy)) {
+            assertThat(restored.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcHostEvidence", "MISSING").containsEntry("utcTrust", "HOLDOVER")
+                    .containsEntry("clock", "SAFE");
+            assertThat(restored.getBean(ExportArtifactsUseCase.class)
+                    .export(new ExportArtifactsCommand("reputation-lists")).status()).isEqualTo(ExportRunStatus.SKIPPED);
         }
     }
 
-    private void confirmTestTime() throws IOException {
-        var source = new org.sqlite.SQLiteDataSource();
-        source.setUrl(url("dataframe.db"));
-        var checkpoint = new JdbcTrustedTimeCheckpoint(source, new JdbcWriterAdmission());
-        var elapsed = new LinuxElapsedClock();
-        var policy = new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
-                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, null).policy();
-        try (var time = new TrustedTime(elapsed, Clock.systemUTC(), policy, new CheckpointStore() {
-            @Override
-            public Optional<byte[]> load() throws IOException {
-                try {
-                    return checkpoint.load();
-                } catch (SQLException failure) {
-                    throw new IOException(failure);
-                }
-            }
-
-            @Override
-            public void save(byte[] contents) {
-                checkpoint.save(contents, Optional.empty());
-            }
-
-            @Override
-            public void save(byte[] contents, Optional<UUID> proof) {
-                checkpoint.save(contents, proof);
-            }
-
-            @Override
-            public void close() {
-                // The fixture datasource opens and closes one connection per call.
-            }
-        }, false)) {
-            Instant now = Instant.now();
-            var evidence = new TimeEvidence(elapsed.basis(), elapsed.readNanos(),
-                    now.minusMillis(2), now.plusMillis(2), "controlled-integration-fixture");
-            assertThat(time.confirm(evidence)).isTrue();
-        }
+    private static void publishEvidence(Path file, String basis, long tick) throws IOException {
+        var next = file.resolveSibling("next-time");
+        long utc = Duration.between(Instant.EPOCH, Instant.now()).toNanos();
+        Files.writeString(next, "ioc-host-time-v1\n%s\n%d\n%d\n%d\n"
+                .formatted(basis, tick, utc - 2_000_000, utc + 2_000_000));
+        Files.move(next, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
     }
 
     @ParameterizedTest

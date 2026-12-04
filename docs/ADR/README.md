@@ -94,6 +94,7 @@ in relocated Russian originals, including repeated occurrences.
 | ADR-0048 | Independent library versions and reuse before duplication | [EN](0048-independent-library-versions-and-reuse.md) | [RU](ru/0048-independent-library-versions-and-reuse.md) |
 | ADR-0049 | Isolate document parsing in a release-owned worker | [EN](0049-isolated-document-parser.md) | [RU](ru/0049-isolated-document-parser.md) |
 | ADR-0050 | Compare published Java APIs with Roseau | [EN](0050-library-api-compatibility.md) | [RU](ru/0050-library-api-compatibility.md) |
+| ADR-0051 | Acquire time evidence on the host | [EN](0051-host-managed-time-evidence.md) | [RU](ru/0051-host-managed-time-evidence.md) |
 
 ## Authoring
 

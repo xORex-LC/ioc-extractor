@@ -61,12 +61,14 @@ public final class LifecycleHealthIndicator implements HealthIndicator {
                 var sample = trustedTime.inspect();
                 builder.withDetail("utcTrust", sample.trust().name())
                         .withDetail("utcIssue", sample.issue().name())
+                        .withDetail("utcHostEvidence", trustedTime.hostEvidenceStatus().name())
                         .withDetail("utcSource", sample.source().isPresent() ? "CONFIRMED_EVIDENCE" : "NONE");
                 sample.age().ifPresent(age -> builder.withDetail("utcAgeMs", age.toMillis()));
+                sample.wallOffset().ifPresent(offset -> builder.withDetail("utcWallOffsetMs", offset.toMillis()));
                 sample.bounds().ifPresent(bounds -> builder.withDetail("utcIntervalWidthMs",
                         Duration.between(bounds.earliest(), bounds.latest()).toMillis()));
                 if (status.clock().status() == LifecycleClockStatus.UNSAFE) {
-                    builder.withDetail("utcAction", "Check approved time sources and the canonical UTC floor");
+                    builder.withDetail("utcAction", "Check host time evidence and the canonical UTC floor");
                 }
             }
             status.nearestDeadline().ifPresent(value ->

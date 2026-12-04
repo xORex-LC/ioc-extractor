@@ -5,7 +5,7 @@ import com.iocextractor.adapter.out.store.jdbc.TrustedLifecycleObservation;
 import com.iocextractor.common.IocExtractorException;
 import com.iocextractor.platform.time.CheckpointStore;
 import com.iocextractor.platform.time.LinuxElapsedClock;
-import com.iocextractor.platform.time.NtpSynchronizer;
+import com.iocextractor.platform.time.TimeEvidence;
 import com.iocextractor.platform.time.TimeObservation;
 import com.iocextractor.platform.time.TrustedTime;
 
@@ -14,27 +14,35 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Owns the sole clock worker and checkpoint writer for one canonical database. */
+/** Owns host evidence refresh and the sole checkpoint writer for one canonical database. */
 final class TrustedTimeRuntime implements AutoCloseable {
     private final TrustedTime clock;
-    private final Optional<NtpSynchronizer> synchronizer;
+    private final Optional<PeriodicDaemonCycle> refresh;
+    private volatile HostEvidenceStatus hostEvidenceStatus = HostEvidenceStatus.OFFLINE;
 
     TrustedTimeRuntime(DataSource source, JdbcTrustedTimeCheckpoint checkpoint, TrustedTimeProperties config,
                        Clock wall) throws SQLException, IOException {
         var elapsed = new LinuxElapsedClock();
         var policy = config.policy();
-        var ntp = config.synchronization();
+        var evidence = config.evidencePath().map(HostTimeEvidenceFile::new);
         FileChannel lease = acquireLease(source);
         try {
             clock = new TrustedTime(elapsed, wall, policy, new DatabaseStore(checkpoint, lease), false);
-            synchronizer = ntp.map(settings -> NtpSynchronizer.start(clock, settings));
+            refresh = evidence.map(file -> new PeriodicDaemonCycle("ioc-host-time", Duration.ofSeconds(1),
+                    () -> refreshEvidence(file)));
+            refresh.ifPresent(cycle -> {
+                cycle.runOnce();
+                cycle.start();
+            });
         } catch (RuntimeException | Error failure) {
             try {
                 lease.close();
@@ -53,6 +61,44 @@ final class TrustedTimeRuntime implements AutoCloseable {
 
     TimeObservation inspect() {
         return clock.inspect();
+    }
+
+    HostEvidenceStatus hostEvidenceStatus() {
+        return hostEvidenceStatus;
+    }
+
+    private void refreshEvidence(HostTimeEvidenceFile file) {
+        TimeEvidence evidence;
+        try {
+            evidence = file.read();
+        } catch (NoSuchFileException missing) {
+            sourceUnavailable(HostEvidenceStatus.MISSING);
+            return;
+        } catch (IOException unreadable) {
+            sourceUnavailable(HostEvidenceStatus.UNREADABLE);
+            return;
+        } catch (IllegalArgumentException invalid) {
+            sourceUnavailable(HostEvidenceStatus.INVALID);
+            return;
+        }
+        try {
+            if (clock.confirm(evidence)) {
+                hostEvidenceStatus = HostEvidenceStatus.ACCEPTED;
+            } else {
+                sourceUnavailable(HostEvidenceStatus.REJECTED);
+            }
+        } catch (IOException failure) {
+            hostEvidenceStatus = HostEvidenceStatus.CHECKPOINT_FAILED;
+        }
+    }
+
+    private void sourceUnavailable(HostEvidenceStatus status) {
+        clock.sourceUnavailable();
+        hostEvidenceStatus = status;
+    }
+
+    enum HostEvidenceStatus {
+        OFFLINE, MISSING, UNREADABLE, INVALID, ACCEPTED, REJECTED, CHECKPOINT_FAILED
     }
 
     private static FileChannel acquireLease(DataSource source) throws SQLException, IOException {
@@ -86,7 +132,7 @@ final class TrustedTimeRuntime implements AutoCloseable {
     @Override
     public void close() throws IOException {
         try {
-            synchronizer.ifPresent(NtpSynchronizer::close);
+            refresh.ifPresent(PeriodicDaemonCycle::stop);
         } finally {
             clock.close();
         }

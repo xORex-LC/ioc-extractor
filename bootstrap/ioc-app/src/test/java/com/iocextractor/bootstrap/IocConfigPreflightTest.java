@@ -4,6 +4,7 @@ import com.iocextractor.domain.model.IndicatorType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -78,45 +79,22 @@ class IocConfigPreflightTest {
         assertThat(fields(validate(withTrustedTime(trustedTime(null), LifecycleValidityMode.FIXED)))).isEmpty();
     }
 
-    @Test
-    void trustedTimeRequiresApprovedPeersAndAnExplicitNumericResolverForNames() {
-        var peer = new TrustedTimeProperties.Endpoint("time.example.", 123, "test-source");
-        var loopback = new TrustedTimeProperties.Endpoint("127.0.0.1", 123, "test-source");
-        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(null, null)), LifecycleValidityMode.FIXED))))
+    @ParameterizedTest
+    @ValueSource(strings = {"", "relative/observation", "/", "/run/.."})
+    void trustedTimeRejectsRelativeOrNonFilePaths(String path) {
+        assertThat(fields(validate(withTrustedTime(trustedTime(path), LifecycleValidityMode.FIXED))))
                 .contains("trustedTime");
-        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(List.of(peer), "resolver.example.")),
-                LifecycleValidityMode.FIXED)))).contains("trustedTime");
-        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(List.of(peer), "bad:resolver")),
-                LifecycleValidityMode.FIXED)))).contains("trustedTime");
-        assertThat(trustedTime(ntp(List.of(peer), "127.0.0.1")).synchronization().orElseThrow().nameServer())
-                .hasValueSatisfying(resolver -> assertThat(resolver.getAddress().isLoopbackAddress()).isTrue());
-        assertThat(trustedTime(ntp(List.of(peer), "::1")).synchronization().orElseThrow().nameServer())
-                .hasValueSatisfying(resolver -> assertThat(resolver.getAddress().isLoopbackAddress()).isTrue());
-        assertThat(trustedTime(ntp(List.of(loopback), null)).synchronization().orElseThrow().nameServer()).isEmpty();
     }
 
     @Test
-    void trustedTimeKeepsAConfigurationSnapshotAndRejectsAnIncompletePeer() {
-        var peers = new java.util.ArrayList<TrustedTimeProperties.Endpoint>();
-        peers.add(new TrustedTimeProperties.Endpoint("127.0.0.1", 123, "test-source"));
-        var policy = ntp(peers, null);
-        peers.clear();
-        assertThat(policy.endpoints()).hasSize(1);
-        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(java.util.Collections.singletonList(null), null)),
-                LifecycleValidityMode.FIXED)))).contains("trustedTime");
-        assertThat(fields(validate(withTrustedTime(trustedTime(ntp(
-                List.of(new TrustedTimeProperties.Endpoint(null, 123, "test-source")), null)),
-                LifecycleValidityMode.FIXED)))).contains("trustedTime");
+    void trustedTimeAdmitsAnAbsoluteEvidencePathBeforeThePublisherStarts() {
+        assertThat(fields(validate(withTrustedTime(trustedTime("/run/ioc-trusted-time/observation"),
+                LifecycleValidityMode.FIXED)))).isEmpty();
     }
 
-    private TrustedTimeProperties trustedTime(TrustedTimeProperties.Ntp ntp) {
+    private TrustedTimeProperties trustedTime(String evidenceFile) {
         return new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
-                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, ntp);
-    }
-
-    private TrustedTimeProperties.Ntp ntp(List<TrustedTimeProperties.Endpoint> peers, String resolver) {
-        return new TrustedTimeProperties.Ntp(peers, resolver, 1, Duration.ofMillis(500),
-                Duration.ofSeconds(2), Duration.ofSeconds(15), Duration.ofMinutes(1), Duration.ofMillis(50));
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, evidenceFile);
     }
 
     private IocProperties withTrustedTime(TrustedTimeProperties time, LifecycleValidityMode mode) {

@@ -12,6 +12,9 @@ checkout under `/home`. The layout suite exercises the production prefix policy.
 It substitutes systemd, ownership-changing commands and the health endpoint.
 The fixture uses real SQLite files and GNU tar. The tests run without provisioning
 an account or starting the installed daemon.
+[trusted-time-chrony-test.py](trusted-time-chrony-test.py) checks observation
+publication with Python 3 and fixed Chrony reports. It covers reference age,
+clock steps during capture and atomic replacement.
 
 ## Fixtures and exercised contracts
 
@@ -42,8 +45,9 @@ Run from the repository root:
 make lint-shell
 ```
 
-For a focused rerun use `packaging/tests/packaging-contract-test.sh` or
-`packaging/tests/deploy-local-activation-test.sh`.
+For a focused rerun use `packaging/tests/packaging-contract-test.sh`,
+`packaging/tests/deploy-local-activation-test.sh` or
+`python3 -B packaging/tests/trusted-time-chrony-test.py`.
 The Make target calls [tools/ci/packaging.sh](../../tools/ci/packaging.sh): ShellCheck over
 its declared script globs including both installed CLI templates, then the
 packaging suites and tools-layer contracts.
