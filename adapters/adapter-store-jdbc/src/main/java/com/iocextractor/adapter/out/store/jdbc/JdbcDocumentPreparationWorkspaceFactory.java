@@ -67,6 +67,7 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
     private final long parserScratchBytes;
     private final long diskHeadroom;
     private final Semaphore leases;
+    private final java.util.function.Supplier<Optional<Instant>> retentionNow;
     private final Set<Path> active = new HashSet<>();
     private final int leaseLimit;
     private volatile long lastCheckedDiskBytes;
@@ -90,6 +91,16 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
     public JdbcDocumentPreparationWorkspaceFactory(Path root, DocumentPreparationLimits limits,
             ArtifactIdentityResolver identities, String fingerprint, Duration retention,
             long maximumSourceBytes, long parserScratchBytes, long diskHeadroom) {
+        this(root, limits, identities, fingerprint, retention, maximumSourceBytes, parserScratchBytes, diskHeadroom,
+                () -> Optional.of(Instant.now()));
+    }
+
+    /** Uses an optional conservative UTC cutoff for age pruning. */
+    public JdbcDocumentPreparationWorkspaceFactory(Path root, DocumentPreparationLimits limits,
+            ArtifactIdentityResolver identities, String fingerprint, Duration retention,
+            long maximumSourceBytes, long parserScratchBytes, long diskHeadroom,
+            java.util.function.Supplier<Optional<Instant>> retentionNow) {
+        this.retentionNow = Objects.requireNonNull(retentionNow, "retentionNow");
         sourceBytes = Math.min(maximumSourceBytes, limits.workspaceBytes() / SOURCE_BUDGET_DIVISOR);
         this.parserScratchBytes = parserScratchBytes;
         this.diskHeadroom = diskHeadroom;
@@ -513,7 +524,7 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
     }
 
     private void pruneExpired() throws IOException {
-        Instant cutoff = Instant.now().minus(retention);
+        var cutoff = retentionNow.get().map(now -> now.minus(retention));
         try (var paths = Files.list(root)) {
             var iterator = paths.iterator();
             while (iterator.hasNext()) {
@@ -521,7 +532,7 @@ public final class JdbcDocumentPreparationWorkspaceFactory implements DocumentPr
                 String filename = Objects.requireNonNull(path.getFileName(), "pin filename").toString();
                 if (filename.matches("\\.discarded-[a-f0-9]{64}")) {
                     deleteDiscarded(path);
-                } else if (expiredUnpinnedWorkspace(path, filename, cutoff)) {
+                } else if (cutoff.isPresent() && expiredUnpinnedWorkspace(path, filename, cutoff.orElseThrow())) {
                     discardExpiredWorkspace(path);
                 }
             }

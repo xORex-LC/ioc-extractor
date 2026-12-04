@@ -3,22 +3,30 @@ package com.iocextractor.bootstrap;
 import com.iocextractor.IocExtractorApplication;
 import com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher;
 import com.iocextractor.adapter.out.store.jdbc.JdbcConfirmationReceiptStore;
+import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.ObservationId;
+import com.iocextractor.application.export.ExportRunStatus;
 import com.iocextractor.application.ingest.admission.DocumentAdmission;
 import com.iocextractor.application.ingest.admission.DocumentAdmissionService;
 import com.iocextractor.application.ingest.admission.DocumentExecutionState;
 import com.iocextractor.application.ingest.admission.DocumentTerminalOutcome;
+import com.iocextractor.application.port.in.export.ExportArtifactsCommand;
+import com.iocextractor.application.port.in.export.ExportArtifactsUseCase;
 import com.iocextractor.application.tck.junit.EndToEndTest;
+import com.iocextractor.platform.events.ControlEventPublisher;
+import com.iocextractor.platform.time.LinuxElapsedClock;
 import org.awaitility.core.ThrowingRunnable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.MapPropertySource;
 
@@ -42,6 +50,124 @@ import static org.awaitility.Awaitility.await;
 class DocumentPromotionRecoveryIT {
 
     @TempDir Path root;
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.LINUX)
+    void daemonWaitsForCurrentHostEvidenceAndRestoresItsDurableProof(boolean deliverHints) throws Exception {
+        var inbox = Files.createDirectories(root.resolve("inbox"));
+        var source = Files.writeString(inbox.resolve("pending.txt"), "pending.example");
+        var evidenceFile = root.resolve("trusted-time");
+        var timePolicy = trustedTimeOptions(evidenceFile);
+        timePolicy.addAll(List.of(
+                "--ioc.export.enabled=true",
+                "--ioc.export.trigger.interval=1d",
+                "--ioc.export.root=" + root.resolve("exports")));
+        try (var app = start("fixed", "jdbc", deliverHints, timePolicy.toArray(String[]::new))) {
+            assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
+                    .isEqualTo(CanonicalDataAdmissionState.Phase.WAITING_FOR_TIME);
+            assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcTrust", "UNAVAILABLE").containsEntry("clock", "UNSAFE")
+                    .doesNotContainKeys("dueRecords", "dueBacklogAgeMs");
+            app.getBean(DurableDocumentDispatcher.class).handle(source.toFile());
+            assertThat(source).exists();
+
+            var elapsed = new LinuxElapsedClock();
+            publishEvidence(evidenceFile, "previous-linux-boot", elapsed.readNanos());
+            observe(() -> assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcHostEvidence", "REJECTED").containsEntry("utcTrust", "UNAVAILABLE"));
+            assertThat(source).exists();
+            publishEvidence(evidenceFile, elapsed.basis(), elapsed.readNanos());
+            observe(() -> assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
+                    .isEqualTo(CanonicalDataAdmissionState.Phase.ADMITTED));
+            assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcSource", "CONFIRMED_EVIDENCE").containsEntry("clock", "SAFE")
+                    .containsEntry("utcHostEvidence", "ACCEPTED")
+                    .containsKeys("utcAgeMs", "utcIntervalWidthMs", "dueRecords");
+            app.getBean(DurableDocumentDispatcher.class).handle(source.toFile());
+            observe(() -> assertThat(value(url("dataframe.db"), "SELECT COUNT(*) FROM masks")).isEqualTo("1"));
+
+            var export = app.getBean(ExportArtifactsUseCase.class);
+            var result = export.export(new ExportArtifactsCommand("reputation-lists"));
+            assertThat(result.status()).isEqualTo(ExportRunStatus.COMPLETED);
+            var csv = root.resolve("exports/reputation-lists").resolve(result.sliceName()).resolve("projection-0.csv");
+            assertThat(Files.readString(csv)).contains("pending.example");
+            assertThat(export.export(new ExportArtifactsCommand("reputation-lists")).status())
+                    .isEqualTo(ExportRunStatus.SKIPPED);
+            Files.delete(evidenceFile);
+            observe(() -> assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcHostEvidence", "MISSING").containsEntry("utcTrust", "HOLDOVER"));
+        }
+        try (var restored = start("fixed", "jdbc", deliverHints, timePolicy.toArray(String[]::new))) {
+            assertThat(restored.getBean(LifecycleHealthIndicator.class).health().getDetails())
+                    .containsEntry("utcHostEvidence", "MISSING").containsEntry("utcTrust", "HOLDOVER")
+                    .containsEntry("clock", "SAFE");
+            assertThat(restored.getBean(ExportArtifactsUseCase.class)
+                    .export(new ExportArtifactsCommand("reputation-lists")).status()).isEqualTo(ExportRunStatus.SKIPPED);
+        }
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.LINUX)
+    void recoveryOfRevokedUtcWaitsForFreshEvidenceCoveringTheCanonicalFloor() throws Exception {
+        var file = root.resolve("trusted-time");
+        var options = trustedTimeOptions(file);
+        var elapsed = new LinuxElapsedClock();
+        String database = url("dataframe.db");
+        String floorQuery = "SELECT safe_time_high_water_ms FROM canonical_lifecycle_control";
+        long floor;
+        String revoked;
+        try (var app = start("fixed", "jdbc", false, options.toArray(String[]::new))) {
+            var health = app.getBean(LifecycleHealthIndicator.class);
+            publishEvidence(file, elapsed.basis(), elapsed.readNanos());
+            observe(() -> assertThat(health.health().getDetails()).containsEntry("clock", "SAFE"));
+            floor = Instant.now().toEpochMilli();
+            execute(database, "UPDATE canonical_lifecycle_control SET safe_time_high_water_ms = " + floor);
+            publishEvidence(file, elapsed.basis(), elapsed.readNanos(), Instant.now().plusSeconds(60));
+            observe(() -> assertThat(health.health().getDetails())
+                    .containsEntry("utcIssue", "CORRECTION_REQUIRED")
+                    .containsEntry("clock", "UNSAFE").containsKey("utcRevokedProof"));
+            revoked = health.health().getDetails().get("utcRevokedProof").toString();
+        }
+
+        options.add("--ioc.trusted-time.recovery-proof=" + revoked);
+        try (var app = start("fixed", "jdbc", false, options.toArray(String[]::new))) {
+            var health = app.getBean(LifecycleHealthIndicator.class);
+            assertThat(health.health().getDetails()).containsEntry("utcRevokedProof", revoked);
+            publishEvidence(file, elapsed.basis(), elapsed.readNanos(), Instant.ofEpochMilli(floor - 1_000));
+            observe(() -> assertThat(health.health().getDetails())
+                    .containsEntry("utcHostEvidence", "RECOVERY_BEHIND_FLOOR").containsEntry("clock", "UNSAFE"));
+            assertThat(value(database, floorQuery)).isEqualTo(Long.toString(floor));
+            publishEvidence(file, elapsed.basis(), elapsed.readNanos());
+            observe(() -> assertThat(health.health().getDetails()).containsEntry("clock", "SAFE")
+                    .containsEntry("utcHostEvidence", "ACCEPTED").doesNotContainKey("utcRevokedProof"));
+            assertThat(Long.parseLong(value(database, floorQuery))).isGreaterThanOrEqualTo(floor);
+        }
+    }
+
+    private static ArrayList<String> trustedTimeOptions(Path evidenceFile) {
+        return new ArrayList<>(List.of(
+                "--ioc.trusted-time.host-evidence-file=" + evidenceFile,
+                "--ioc.trusted-time.enabled=true",
+                "--ioc.trusted-time.fresh-for=30s",
+                "--ioc.trusted-time.holdover-for=5m",
+                "--ioc.trusted-time.maximum-uncertainty=100ms",
+                "--ioc.trusted-time.maximum-correction=1s",
+                "--ioc.trusted-time.drift-ppm=50",
+                "--ioc.trusted-time.slew-ppm=500"));
+    }
+
+    private static void publishEvidence(Path file, String basis, long tick) throws IOException {
+        publishEvidence(file, basis, tick, Instant.now());
+    }
+
+    private static void publishEvidence(Path file, String basis, long tick, Instant time) throws IOException {
+        var next = file.resolveSibling("next-time");
+        long utc = Duration.between(Instant.EPOCH, time).toNanos();
+        Files.writeString(next, "ioc-host-time-v1\n%s\n%d\n%d\n%d\n"
+                .formatted(basis, tick, utc - 2_000_000, utc + 2_000_000));
+        Files.move(next, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+    }
 
     @ParameterizedTest
     @CsvSource({"disabled,jdbc", "fixed,file"})
@@ -241,9 +367,14 @@ class DocumentPromotionRecoveryIT {
     }
 
     private ConfigurableApplicationContext start(String lifecycle, String ledger, String... overrides) {
+        return start(lifecycle, ledger, true, overrides);
+    }
+
+    private ConfigurableApplicationContext start(String lifecycle, String ledger, boolean deliverHints,
+                                                 String... overrides) {
         var args = new ArrayList<>(List.of(
                 "--spring.main.banner-mode=off", "--server.port=0", "--logging.level.root=WARN",
-                "--ioc.runtime.mode=daemon", "--ioc.export.enabled=false",
+                "--ioc.runtime.mode=daemon",
                 "--ioc.ingestion.ledger.type=" + ledger, "--ioc.ingestion.ledger.path=" + root.resolve("ledger"),
                 "--ioc.storage.service.url=" + url("service.db"),
                 "--ioc.storage.dataframe.url=" + url("dataframe.db"),
@@ -254,11 +385,19 @@ class DocumentPromotionRecoveryIT {
                 "--ioc.ingestion.retry.max-attempts=50", "--ioc.ingestion.retry.backoff=100ms",
                 "--ioc.lifecycle.validity.mode=" + lifecycle, "--ioc.processing.workspace.directory="
                         + root.resolve("workspace")));
+        if (java.util.Arrays.stream(overrides).noneMatch(value -> value.startsWith("--ioc.export.enabled="))) {
+            args.add("--ioc.export.enabled=false");
+        }
         args.addAll(List.of(overrides));
         // Override the five projection paths while retaining the complete packaged artifact catalog.
         return new SpringApplicationBuilder(IocExtractorApplication.class)
                 .web(WebApplicationType.NONE)
                 .initializers(context -> {
+                    if (!deliverHints) {
+                        ((GenericApplicationContext) context).registerBean(
+                                "discardedControlEvents", ControlEventPublisher.class, () -> ignored -> { },
+                                definition -> definition.setPrimary(true));
+                    }
                     var environment = context.getEnvironment();
                     var properties = new LinkedHashMap<String, Object>();
                     environment.getPropertySources().forEach(source -> {

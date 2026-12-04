@@ -4,6 +4,7 @@ import com.iocextractor.domain.model.IndicatorType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -66,6 +67,56 @@ class IocConfigPreflightTest {
                 .noneMatch(field -> field.startsWith("source.execution."));
     }
 
+    @Test
+    void trustedTimeValidatesClockPolicyAndModeWithoutRequiringItWhenDisabled() {
+        var disabled = new TrustedTimeProperties(false, null, null, null, null, 0, 0, null, null, null);
+        var incomplete = new TrustedTimeProperties(true, null, null, null, null, 0, 0, null, null, null);
+        assertThat(fields(validate(withTrustedTime(disabled, LifecycleValidityMode.DISABLED)))).isEmpty();
+        assertThat(fields(validate(withTrustedTime(incomplete, LifecycleValidityMode.FIXED))))
+                .contains("trustedTime");
+        assertThat(fields(validate(withTrustedTime(trustedTime(null), LifecycleValidityMode.DISABLED))))
+                .contains("trustedTime.enabled");
+        assertThat(fields(validate(withTrustedTime(trustedTime(null), LifecycleValidityMode.FIXED)))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "relative/observation", "/", "/run/.."})
+    void trustedTimeRejectsRelativeOrNonFilePaths(String path) {
+        assertThat(fields(validate(withTrustedTime(trustedTime(path), LifecycleValidityMode.FIXED))))
+                .contains("trustedTime");
+    }
+
+    @Test
+    void trustedTimeAdmitsAnAbsoluteEvidencePathBeforeThePublisherStarts() {
+        assertThat(fields(validate(withTrustedTime(trustedTime("/run/ioc-trusted-time/observation"),
+                LifecycleValidityMode.FIXED)))).isEmpty();
+    }
+
+    @Test
+    void trustedTimeRejectsAnInvalidSourcePolicyIdentity() {
+        var invalid = new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, "/run/observation", "first\nsecond", null);
+        assertThat(fields(validate(withTrustedTime(invalid, LifecycleValidityMode.FIXED))))
+                .contains("trustedTime");
+    }
+
+    private TrustedTimeProperties trustedTime(String evidenceFile) {
+        return new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, evidenceFile, null, null);
+    }
+
+    private IocProperties withTrustedTime(TrustedTimeProperties time, LifecycleValidityMode mode) {
+        var defaults = defaults();
+        var lifecycle = defaults.lifecycle();
+        var validity = new IocProperties.Lifecycle.Validity(mode, Duration.ofHours(12), ExistingRecordsPolicy.REJECT);
+        return new IocProperties(defaults.engine(), defaults.runtime(), defaults.storage(), defaults.source(),
+                defaults.refang(), defaults.patterns(), defaults.classify(), defaults.sink(), defaults.pipeline(),
+                defaults.ingestion(), defaults.artifactIdentity(), defaults.dataframeImport(), defaults.export(),
+                defaults.sync(), defaults.maintenance(), new IocProperties.Lifecycle(validity,
+                        lifecycle.historyRetention(), lifecycle.historyCleanupInterval(), lifecycle.receiptRetention(),
+                        lifecycle.reconcile(), lifecycle.clock()), defaults.observability(), defaults.processing(), time);
+    }
+
     private IocProperties withParserExecution(IocProperties.Source.ParserExecution execution) {
         var properties = defaults();
         var source = properties.source();
@@ -79,7 +130,7 @@ class IocConfigPreflightTest {
                 properties.refang(), properties.patterns(), properties.classify(), properties.sink(),
                 properties.pipeline(), properties.ingestion(), properties.artifactIdentity(),
                 properties.dataframeImport(), properties.export(), properties.sync(), properties.maintenance(),
-                properties.lifecycle(), properties.observability(), properties.processing());
+                properties.lifecycle(), properties.observability(), properties.processing(), properties.trustedTime());
     }
 
     @Test
@@ -303,7 +354,7 @@ class IocConfigPreflightTest {
                         source.sync().enabled(), source.sync().retry(), null,
                         new IocProperties.Sync.Fetch(false, Duration.ofMinutes(1), null),
                         new IocProperties.Sync.Publish(false, Duration.ofMinutes(1), null)),
-                source.maintenance(), source.lifecycle(), source.observability(), source.processing());
+                source.maintenance(), source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
 
         var errors = validate(properties);
 
@@ -493,6 +544,6 @@ class IocConfigPreflightTest {
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), sink, source.pipeline(), ingestion,
                 artifactIdentity, dataframeImport, source.export(), sync, source.maintenance(),
-                lifecycle, source.observability(), source.processing());
+                lifecycle, source.observability(), source.processing(), source.trustedTime());
     }
 }

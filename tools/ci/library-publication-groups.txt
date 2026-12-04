@@ -38,6 +38,7 @@ io.zipkin.reporter2
 javax.annotation
 javax.inject
 junit
+net.java.dev.jna
 org.apache
 org.apache-extras.beanshell
 org.apache.activemq

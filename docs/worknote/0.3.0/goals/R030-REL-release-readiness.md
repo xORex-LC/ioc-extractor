@@ -26,17 +26,21 @@ language: "ru"
 назначения номера. Инвентарь включает три новых parser-модуля. Этот аудит
 исключён из обязательств 0.3.0; проверки фактических изменений, security,
 известные блокеры и final source/binary/target qualification сохраняются. Принятые исключения baseline — два security docs,
-OPS-10/12/15, ARCH-6/CODE-6, target-specific H5 и multi-daemon scope — сохраняются
+OPS-10/12, ARCH-6/CODE-6, target-specific H5 и multi-daemon scope — сохраняются
 в [release contract](../engineering-release.md). Они не закрывают SRC-3,
 SEC-LOG-1, actual repository controls, остальные findings и final qualification.
 
-До release checks определить application-only либо changed-library scope:
-TOOL-6 нужен до следующего library release, TOOL-9 — до первого independently
-versioned release. TOOL-8 закрыт protected recovery `46845953175` от 2026-12-02:
-оба repository consumers прошли на исходных signed files, логи/хеши/origins
-и receipt рассмотрены; rebuild/resign пропущены. TOOL-7 остаётся
-unexplained fixture finding и требует owner disposition. Local/старый pass
-не становится protected evidence. Все исходные RC immutable.
+Для 0.3.0 согласован выпуск только приложения. TOOL-6 квалифицирован в CI
+`46920546939`, TOOL-8 закрыт защищённым восстановлением `46845953175`.
+Владелец принял остаточный риск TOOL-7 для этого выпуска. Расследование
+возобновляется при повторном сбое создания временного ключа. TOOL-9 нужен
+перед первым выпуском библиотеки с независимой версией.
+[Решение по релизу](../../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03).
+
+2026-12-03 владелец перенёс оставшееся исследование ING-15 в отдельную работу
+по нагрузочному CI по TOOL-3. Текущий выпуск сохраняет измеренный профиль
+конечной пачки SRC-2. ING-16, OUT-4 и применимые проверки финального кандидата
+имеют собственные критерии.
 
 1. Завершить применимые обязательные goals [матрицы](../status-matrix.md)
    с принятым scope change QUAL-REVIEW-1: оставшиеся полные module reviews

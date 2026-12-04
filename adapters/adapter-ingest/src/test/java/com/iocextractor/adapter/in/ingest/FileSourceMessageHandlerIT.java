@@ -535,6 +535,43 @@ class FileSourceMessageHandlerIT {
     }
 
     @Test
+    void timeDeferralLeavesDocumentPendingWithoutSpendingAnExecutionAttempt() throws Exception {
+        var fixture = new Fixture(4, 100);
+        var source = fixture.file("waiting-for-utc.html", "ioc");
+        var id = new ObservationId("waiting-for-utc");
+        fixture.handler.claim(source, id, fixture.clock.instant());
+        var available = new java.util.concurrent.atomic.AtomicBoolean();
+        var deferred = new CountDownLatch(1);
+        try (var dispatcher = fixture.dispatcher(command -> new PreparedIngestion() {
+            @Override
+            public IngestSourceResult promote() {
+                if (!available.get()) {
+                    throw new com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException("UTC unavailable");
+                }
+                return fixture.prepared(command, () -> { }).promote();
+            }
+
+            @Override
+            public void close() {
+                if (!available.get()) {
+                    deferred.countDown();
+                }
+            }
+        })) {
+            dispatcher.start();
+            assertThat(deferred.await(5, TimeUnit.SECONDS)).isTrue();
+            var pending = fixture.handler.required(id);
+            assertThat(fixture.handler.linkedDocument(pending).source().processingPath()).exists();
+            assertThat(pending.execution().attempts()).isZero();
+
+            available.set(true);
+            awaitTerminal(fixture);
+            assertThat(fixture.handler.required(id).terminalOutcome()).contains(DocumentTerminalOutcome.SUCCEEDED);
+            assertThat(fixture.handler.required(id).execution().attempts()).isOne();
+        }
+    }
+
+    @Test
     void prehashFailureRejectsOwnedFileWithoutInventingContentIdentity() throws Exception {
         Fixture fixture = new Fixture(4, 100);
         Path source = fixture.file("changing.html", "ioc");

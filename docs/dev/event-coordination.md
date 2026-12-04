@@ -140,6 +140,15 @@ immutable export. Insertion, reappearance and supported public-field mutations
 can advance it. The deadline/projection hint cannot bypass the export plan/revision
 gates. See [artifact export](artifact-export.md).
 
+With Trusted Time enabled, bootstrap observes installed clock proof and emits
+`LifecycleTimeAvailabilityChanged` when eligibility or the proof changes.
+Inline listeners enqueue work and return. The deadline worker rereads the
+conservative UTC bound and indexed deadline on its own executor, uses a
+relative timer and disarms it during a pause. Startup, document, CSV and export
+lanes reuse their existing admission and periodic recovery. An old hint only
+causes a fresh check. A missed hint changes latency, while each operation still
+authorizes itself.
+
 ### Managed-import detection
 
 Local filesystem and SMB signals accelerate the source detector; listing,

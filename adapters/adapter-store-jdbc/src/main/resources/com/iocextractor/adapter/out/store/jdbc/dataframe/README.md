@@ -6,7 +6,7 @@ Canonical dataframe format resources. These tables own business/identity, lifecy
 
 The owning [DataframeFormatMigrations](../../../../../../../../java/com/iocextractor/adapter/out/store/jdbc/DataframeFormatMigrations.java) explicitly loads these
 classpath resources as UTF-8; the directory is not scanned automatically. The
-current catalog ends at version 14. A new file requires a matching catalog entry.
+current catalog ends at version 15. A new file requires a matching catalog entry.
 
 | Resource | Purpose |
 |---|---|
@@ -24,6 +24,7 @@ current catalog ends at version 14. A new file requires a matching catalog entry
 | [v12__accepted_import_warnings.sql](v12__accepted_import_warnings.sql) | Accepted import row-warning evidence |
 | [v13__document_commit_proof.sql](v13__document_commit_proof.sql) | Managed document plan identity on canonical observations and pins on reused receipts |
 | [v14__retained_confirmation_rows.sql](v14__retained_confirmation_rows.sql) | Persist receipt row selection and rebuild typed receipt tables around ordered occurrences |
+| [v15__trusted_time_checkpoint.sql](v15__trusted_time_checkpoint.sql) | Atomic canonical clock checkpoint and usable proof identity |
 
 Per-artifact business, provenance, lifecycle/history and typed receipt-row tables
 are additionally planned from configuration by `DataframeSchemaReconciler` and

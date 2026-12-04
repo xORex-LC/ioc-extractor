@@ -21,10 +21,10 @@ language: "ru"
 | Goal | State | Подтверждённое / следующий gate |
 |---|---|---|
 | R030-BASE | verified | Исходные compatibility/runtime сравнения сохранены; менять comparison contract только явно |
-| R030-DATA | verified | TTL/import/aggregate repository/package и отдельная live activation квалифицированы; H5 breadth явно deferred в OPS-8, TOOL-10 остаётся открытым |
+| R030-DATA | verified | TTL/import/aggregate repository/package и отдельная live activation квалифицированы. H5 остаётся отложенной квалификацией по OPS-8. TOOL-10 закрыт, нагрузочный профиль lifecycle проверяется по своим порогам |
 | R030-BUILD | verified | Tool adoption и ratchets приняты; required statuses активированы на main/release-0.3.0 и проверены в run 34679847573; fresh candidate gate всё равно обязателен |
 | R030-TEST global controls | verified | Lifecycle, coverage, regex, waits, external shells, pilots, Codecov и standalone consumers внедрены; полное ревью 23 module cells deferred по QUAL-REVIEW-1, проверки изменений обязательны |
-| R030-LIB | verified | Шесть 0.3.0-rc.1 библиотек опубликованы и имеют отдельные records/consumers. TOOL-8 закрыт recovery `46845953175`. TOOL-6 внедрён и проверен локально, требуется квалификация на GitHub. TOOL-9 остаётся открытым. ETL внутренний |
+| R030-LIB | verified | Шесть 0.3.0-rc.1 библиотек опубликованы и имеют отдельные records/consumers. TOOL-8 закрыт восстановлением `46845953175`. TOOL-6 квалифицирован в CI `46920546939`. TOOL-9 остаётся открытым. ETL внутренний |
 | R030-QUAL | deferred | Шесть ранее зачтённых library scopes сохранены; полное ревью остальных 23 scopes перенесено владельцем 2026-12-02 в один из патчевых релизов, без номера: [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1). Обязательные проверки изменений/кандидата сохраняются |
 | R030-RETIRE | deferred | Шесть library scopes и выполненные удаления RETIRE-APP-11/DEP-9/10 сохранены; оставшееся полное ревью 23 scopes — QUAL-REVIEW-1. Supported compatibility/history не удаляются этим решением |
 | R030-ARCH | deferred | Шесть library scopes и ARCH-LOG-1 сохранены; оставшееся полное ревью 23 scopes — QUAL-REVIEW-1. Действующие boundaries обязательны; ARCH-6/CODE-6 остаются отдельными отсрочками реализации |
@@ -100,11 +100,11 @@ findings без явного переноса ниже требуют решен
 | Repository/workflow/publication security | SEC / repository and CI owners | Проверить фактические branch/review/status/tag/environment protections, CODEOWNERS, Actions pins/permissions/triggers, untrusted-PR isolation, credentials/secrets, suppressions/expiry и immutable provenance. Исторический activation run не доказывает текущие external settings |
 | Security: SRC-3 | SEC / dependency owners | Датированная affected-version матрица сохранена; reachability/owner disposition либо qualified remediation и fresh security evidence ещё нужны |
 | SEC-LOG-1 | SEC / observability | При отложенном аудите SECURITY-ENGINEERING сверить broad redaction statement с formatter-only structured-context contract; free message/Throwable/cause/suppressed требуют producer ownership; это не доказательство новой утечки |
-| Conditional library/tooling obligations | LIB/SEC/REL | Выбрать application-only либо changed-component release scope. TOOL-6 — до следующего library release; TOOL-9 — до первого independently versioned release. TOOL-7 signing-fixture failure требует owner disposition; все три не считаются реализованными и не становятся автоматически новыми app gates |
-| TOOL-7 signing fixture | LIB/REL / publication tooling | Partial: после перепроверки 2026-12-02 исправлены timeout stderr, agent cleanup/exception precedence и CLI общей обвязкой fixture/signer; 246 тестов с регрессиями и 6 real signing scenarios прошли без retries. Старый отказ не повторился, stderr утрачен; историческая причина требует разбора либо явного принятия остаточного риска владельцем. [Доказательства](../../../.github/release-evidence/0.3.0.md#tool-7-recheck-2026-12-02) |
-| Operational/source dispositions | Owning capabilities / REL | ING-11/13, OUT-3, SRC-2, OPS-11/13/14 исправлены в согласованном scope; дополнительные ING-18 и EXP-7 закрыты. Сохранены ограничения старых ING-11 claims и профиль SRC-2. OPS-10/12/15 остаются отдельными deferred defects; перенос ревью не закрывает другие findings |
+| Conditional library/tooling obligations | LIB/SEC/REL | Владелец выбрал выпуск только приложения. При следующем выпуске библиотеки сохранить отчёт Roseau для комплекта до подписи. TOOL-9 нужен перед первым независимым выпуском библиотеки. [Решение](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
+| TOOL-7 signing fixture | LIB/REL / publication tooling | Partial. Общая GPG-обвязка проверяет очистку временного ключа и сохраняет первичную ошибку. Все 247 тестов публикации с последней правкой прошли локально. Владелец принял остаточный риск для выпуска приложения. Возобновить расследование при повторном сбое создания временного ключа. [Доказательства и решение](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
+| Operational/source dispositions | Owning capabilities / REL | ING-11/13, OUT-3, SRC-2, OPS-11/13/14/15 исправлены в согласованном объёме. ING-18 и EXP-7 закрыты. Сохраняются ограничения для старых запусков ING-11 и измеренный профиль SRC-2. Исправления OPS-10/12 отложены |
 | SRC-2 | Source/ingestion / REL | Чистый `f661de51`, архив `d8120a01…`: свежие локальные гейты, CI/security, archive/legacy smoke и три живых SMB fault-сценария прошли. Пять документов по 1 млн вхождений доставлены за 119.10–881.25s; полностью проверены CSV, миллион TXT/10 тыс. DOCX-значений в трёх артефактах и обе БД. EXP-7 закрыт по регрессиям и живому покрытию 6/1/1/6/6. JDBC health отделён от integrity; 15 активных запросов ≤0.657s, итог UP, OOM=0. Профиль 2 workers / batch 1024 / heap 2 GiB / cgroup 5/6 GiB / workspace 8/32 GiB принят для конечной пачки. Шаги 5–6 и SRC-2 verified для этого инженерного кандидата: root install/activation/откат после намеренного отказа на **этом же** архиве прошли, строки/ID и схемы 19/14 сохранены, quick_check/foreign_key_check успешны, unit удалён, основной PID 563 не менялся. Финальная версия/пересборка и другие targets сохраняют собственные гейты. [Квалификация](../../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51) |
-| Resource/harness/provenance gaps | DATA/REL / tooling and operators | ING-15/16 и OUT-4: complete-cycle capacity/clock/budget acceptance. TOOL-10: ожидание архива исправлено, 1 000 строк прошли полный smoke на dev-комплекте. Load имеет свои пороги. TOOL-11: status-only guard не подтверждает source-content identity local deploy. Проверить применимый путь либо явно ограничить claim допустимым disposition |
+| Resource/harness/provenance gaps | DATA/REL / tooling and operators | ING-15 перенесён владельцем 2026-12-03 в отдельный нагрузочный CI по TOOL-3. Измеренный профиль SRC-2 сохранён. ING-16 и OUT-4 имеют отдельные критерии. TOOL-10 закрыт, нагрузка lifecycle имеет свои пороги. По TOOL-11 проверить применимый путь либо ограничить подтверждение исходников |
 | Final comparison and target qualification | REL / operators | Повторить согласованные representative workloads; оценить latency/memory/build/test/startup/FD/DB-output changes. Квалифицировать заявленные OS/SMB families на exact bundle; OPS-8 H5 остаётся target-specific defer, import default disabled |
 | Final candidate and go/no-go | REL / release owner | Clean source/version/toolchain/targets, fresh verify/PMD/docs/lint-shell, compatibility matrix, bundle/digest/build info, install/upgrade/coordinated rollback, notes/evidence и residual risks; publication отдельно авторизуется |
 
@@ -157,7 +157,7 @@ ING-11/13, OUT-3, SRC-2 и OPS-11/13/14. Известные риски и releas
 | adapter-csv | DATA/aggregate/CSV-format checks; direct commons-io удалён | Import/export reader ownership, invalid/layout bytes и CPD-12; не выдавать CSV projection за canonical authority |
 | adapter-processing-camel | Required selected-plan routing, runtime lifecycle и budget suites | Проверить plan/admission/cancellation/partial result/resource behavior; OUT-4 остаётся отдельной workload qualification |
 | adapter-manifest-json-jackson | Manifest mapping/round-trip и export integration | Проверить independent consumer shape/unsupported versions/parse failures и port visibility; Jackson remediation — отдельный SRC-3 scope |
-| adapter-store-jdbc | DATA TCK, migration/receipt/identity/slots integration; SQL keep-history | Review authorities/transaction/resource evidence; OPS-14 закрыт, OPS-10/15 уже deferred; CPD/PMD refactoring — CODE-6, без обязательного package splitting |
+| adapter-store-jdbc | DATA TCK, migration/receipt/identity/slots integration; SQL keep-history | Review authorities/transaction/resource evidence. OPS-14 и OPS-15 закрыты. Исправление OPS-10 отложено. CPD/PMD refactoring регулируется CODE-6 |
 | adapter-transport-smb | Encryption/change-notify/protocol suites; auth helper consolidation | Пересмотреть session/stream/cancel/lease ownership, PMD-02/12/18 и external skips; OPS-8 не выдавать за live pass |
 | adapter-ingest | ING-10 ordering/guard, file-ledger and startup tests | Hash/claim/retry/terminal paths, ING-11/13 и PMD-01; RETIRE-INGEST-1 keep-supported до support-window решения |
 | adapter-cli-picocli | Command/exit-code/JSON behavior и ранний CLI help | Review stateful command failures и stream/disclosure evidence; OPS-10 remediation deferred, CPD-02 refactoring — CODE-6 |
@@ -165,9 +165,9 @@ ING-11/13, OUT-3, SRC-2 и OPS-11/13/14. Известные риски и releas
 
 Порядок после выбора патчевого scope: оставшиеся малые platform/core scopes → application
 capability slices с risk-based JDBC/ingest/sync проверками → adapters/bootstrap.
-OPS-10/12/15 остаются известными рисками, но их исправления по решению пользователя
-2026-11-17 не входят в текущую очередь 0.3.0. Наличие этих дефектов не разрешает
-механически менять соседние recovery/transaction contracts при refactoring.
+OPS-10/12 остаются известными рисками. Их исправления по решению владельца
+от 2026-11-17 отложены за 0.3.0. OPS-15 позже закрыли для версионируемых миграций
+в рамках OUT-3. При рефакторинге сохраняются соседние контракты восстановления и транзакций.
 Предложенные package/layout/helper/workflow refactorings перенесены за 0.3.0
 решением 2026-11-18. Будущие package moves и изменения поведения выполняются
 разными срезами; текущий review и final gates этим переносом не закрываются.
@@ -179,10 +179,11 @@ OPS-10/12/15 остаются известными рисками, но их и�
 | DATA-IMPORT-01 / ADR 0025 H5 / OPS-8 | Нет двухидентичного live fixture; это не pass и не расширение SMB support claim | Opt-in SmbManagedImportHardeningContractTest на конкретном family: denial, capability/namespace, claim, reconnect, disposition, exact purge |
 | Multi-daemon ingestion lease/fencing | 0.3.0 поддерживает single-daemon; process-local ING-10 guard не cross-process ownership | Реальный multi-daemon deployment requirement и отдельное durable fencing решение |
 | Security documents | По решению пользователя 2026-11-16 полный аудит/переработка/перевод SECURITY-ENGINEERING и THREAT-MODEL исключены из baseline 0.3.0 (N/A), не блокируют DOC/release closure | SDLC и модель угроз — отдельный scope одной из следующих версий; существующие security checks и отдельные findings не закрываются этим исключением |
-| OPS-10/12/15 remediation | Пользователь 2026-11-17 перенёс исправления в следующие релизы; дефекты open, impact/mitigations сохраняются; это не defer всех OPS | Отдельные исправления с regression tests по completion criteria KNOWN-ISSUES; в 0.3.0 достаточно сохранять честный residual-risk/support claim |
+| OPS-10/12 remediation | Владелец 2026-11-17 перенёс исправления в следующие релизы. Дефекты открыты с зафиксированными последствиями и ограничениями | Отдельные исправления с регрессиями по критериям KNOWN-ISSUES |
 | Structural/technical refactoring | Пользователь 2026-11-18 перенёс весь предложенный пакет за 0.3.0; QUAL-BOOT-1 из fix-now в deferred; проблема не устранена | Отдельно выбрать будущие slices по owners/risks/acceptance в [ARCH-6](../../KNOWN-ISSUES.md#arch-6) и [CODE-6](../../KNOWN-ISSUES.md#code-6); не обещание конкретной версии и не waiver release checks |
 | Internal ETL reuse / ARCH-5 | ETL остаётся внутренним; библиотечный consumer review не входит в текущую app implementation queue | Возврат до внешнего reuse/publication по [ARCH-5](../../KNOWN-ISSUES.md#arch-5); текущие внутренние contracts и tests сохраняются |
 | Diagnostic infrastructure expansion | TOOL-4 centralized external harness и TOOL-5 расширение PIT — ранее принятые отдельные scopes | Их trigger/acceptance в KNOWN-ISSUES; существующие external-skip dispositions и pilots не заменяются новыми обязательными платформами |
+| ING-15 load CI | Владелец 2026-12-03 перенёс исследование профилей SQLite и пределов нагрузки за 0.3.0. Существующий профиль конечной пачки SRC-2 сохраняется | Запланировать нагрузочный CI по TOOL-3, определить корпуса, ресурсы, интенсивность поступления и пороги. ING-16, OUT-4 и проверки финального кандидата сохраняют свои критерии |
 
 ## Свежесть и ещё не выбранный кандидат — 2026-11-18
 
@@ -757,8 +758,8 @@ pins и JDT preferences. tools не Maven-модуль; module DOC cells не м
 explicit fixture paths/config overrides, PID/JAR и limited readiness checks,
 submission versus durable acceptance, generator input counts versus canonical
 rows, command dependencies и отдельные scopes heap/process RSS. Lifecycle
-TOOL-10 сохранён открытым; ложное обещание systemd memory ceiling удалено,
-canonical allocator checks не выданы за export-slot non-reuse.
+TOOL-10 на момент этой сверки оставался открытым. Убрано обещание systemd
+memory ceiling. Проверки канонического аллокатора покрывали его собственные ID.
 
 Для fixtures сохранены actual bilingual guide extraction и independent witnesses,
 empty-cache/settings/origin/hash checks, exact POM/graph profiles, routing failure

@@ -18,6 +18,10 @@
     <dependencies>
         <dependency>
             <groupId>io.github.xorex-lc</groupId>
+            <artifactId>ioc-platform-trusted-time</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xorex-lc</groupId>
             <artifactId>ioc-events-spring</artifactId>
         </dependency>
         <dependency>

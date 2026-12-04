@@ -146,6 +146,24 @@ class ExportRunRecoveryServiceTest {
     }
 
     @Test
+    void trustedRecoveryDiscardsUnpublishedStagingAndCompletesAlreadyVisibleSlice() {
+        for (var status : List.of(ExportRunStatus.STARTED, ExportRunStatus.STAGED)) {
+            var fixture = fixture(status, SliceInspectionState.STAGED, new RecordingControlEventPublisher(), true);
+            assertThat(fixture.service.recoverIncomplete()).isEqualTo(1);
+            assertThat(fixture.status()).isEqualTo(ExportRunStatus.FAILED);
+            assertThat(fixture.writer.discards).isOne();
+            assertThat(fixture.writer.publications).isZero();
+            assertThat(fixture.events.events()).isEmpty();
+        }
+
+        var visible = fixture(ExportRunStatus.STAGED, SliceInspectionState.AVAILABLE,
+                new RecordingControlEventPublisher(), true);
+        assertThat(visible.service.recoverIncomplete()).isEqualTo(1);
+        assertThat(visible.status()).isEqualTo(ExportRunStatus.COMPLETED);
+        assertThat(visible.events.events()).singleElement().isInstanceOf(SliceCompleted.class);
+    }
+
+    @Test
     void availableBeforeProgressIsFinishedFromManifestCoverage() {
         Fixture fixture = fixture(ExportRunStatus.AVAILABLE, SliceInspectionState.AVAILABLE);
 
@@ -268,6 +286,11 @@ class ExportRunRecoveryServiceTest {
     private Fixture fixture(ExportRunStatus status,
                             SliceInspectionState filesystemState,
                             ControlEventPublisher eventPublisher) {
+        return fixture(status, filesystemState, eventPublisher, false);
+    }
+
+    private Fixture fixture(ExportRunStatus status, SliceInspectionState filesystemState,
+                            ControlEventPublisher eventPublisher, boolean requirePublicationAdmission) {
         var ledger = new ExportFixtures.FakeLedger();
         ledger.seed(ExportFixtures.run("run-recovery", status));
         var writer = new ExportFixtures.FakeWriter();
@@ -279,7 +302,7 @@ class ExportRunRecoveryServiceTest {
         var service = new ExportRunRecoveryService(
                 ledger, writer, profile -> ledger.progress,
                 new ExportChangeDetector(), observer, diagnostics::add,
-                new DiagnosticFactory(clock), clock, eventPublisher);
+                new DiagnosticFactory(clock), clock, eventPublisher, requirePublicationAdmission);
         return new Fixture(ledger, writer, diagnostics, events, service);
     }
 

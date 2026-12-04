@@ -64,6 +64,7 @@ Maven/CI остаётся задачей TOOL-9. Здесь описана де�
 | `configuration` | `ioc-config-spring-boot` | `adapters/adapter-config-spring-boot` | `org.springframework.boot:spring-boot:4.0.8` и `org.springframework:spring-core:7.0.9`, compile JAR |
 | `events` | `ioc-platform-events` | `platform/platform-events` | Нет |
 | `events-spring` | `ioc-events-spring` | `adapters/adapter-events-spring` | `ioc-platform-events` той же версии, Spring Context 7.0.9 и SLF4J API 2.0.18, compile JAR |
+| `trusted-time` | `ioc-platform-trusted-time` | `platform/platform-trusted-time` | `net.java.dev.jna:jna:5.19.1`, compile JAR |
 
 Основной репозиторий — Central; GitHub Packages получает те же файлы релиза.
 Модель публикации закрепили [ADR 0028](../../ADR/0028-pilot-library-publication.md)
@@ -84,6 +85,16 @@ Logging `0.3.0-rc.1` прошёл защищённую публикацию и �
 [Руководство потребителя](libraries/logging-slf4j.md) задаёт опубликованную зависимость,
 [справочник модуля](../../../platform/platform-logging-slf4j/README.md) — проверенные
 границы API и backend. Это не квалифицирует следующую версию.
+
+## Первый выпуск Trusted Time
+
+Селектор `trusted-time` использует общую версию приложения. Для первого
+выпуска 0.3.0 используйте тег `ioc-platform-trusted-time-v0.3.0` на
+`release-0.3.0`. Комплект содержит POM, основной JAR, исходники и Javadoc.
+Потребитель запускает отдельные JVM Java 21 на Linux и проверяет восстановление
+контрольной точки. Roseau сохраняет первоначальный API с результатом
+`FIRST_RELEASE`. После публикации закрепите хеши JAR и POM из Central в реестре
+совместимости. См. [руководство](libraries/trusted-time.md).
 
 ## Подготовка комплектов events
 
@@ -163,7 +174,7 @@ Maven-плагина и путей checkout. Это проверка точны�
 
 Обычный CI собирает оба артефакта один раз и выполняет проверки потребителей
 без учётных данных публикации; library gate требует эту job и четыре проверки
-ранее допущенных компонентов. Все шесть селекторов допущены в защищённый workflow.
+ранее допущенных компонентов. Все семь селекторов допущены в защищённый workflow.
 Пустой список тестовых проектов или нерассмотренный дескриптор всё равно
 останавливают допуск. Локальный результат не подтверждает публичный репозиторий
 или развёрнутый сервис.

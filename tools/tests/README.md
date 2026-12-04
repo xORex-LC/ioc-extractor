@@ -44,10 +44,11 @@ No daemon, systemd activation, real SMB operation or load workload is started.
 ## What the publication suite proves
 
 Publication tests use temporary bundles, mocked remote/Maven calls and disposable
-GnuPG keys. Fixture and release signer share operation diagnostics and checked
-agent-stop commands. Nonzero exits/timeouts report bounded stderr, elapsed time,
-versions and allowlisted context; stdout and complete stdin/known secret values
-are omitted or masked. Synthetic regressions cover timeout/spawn/probe failures,
+GnuPG keys. The disposable-key fixture and release signer share private-keyring
+cleanup, checked agent-stop commands and operation diagnostics. Nonzero exits
+and timeouts report bounded stderr, elapsed time, versions and allowlisted
+context. Reports omit stdout and mask complete stdin and known secrets in
+stderr. Synthetic regressions cover timeout/spawn/probe failures,
 cleanup failure alone or alongside an unchanged primary exception, private-home
 removal, unsigned metadata on cleanup failure and safe CLI rendering. Real
 temporary-key signing exercises all admitted components. A successful stop

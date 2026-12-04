@@ -47,7 +47,12 @@ public final class JdbcCanonicalMutationEngine {
 
     JdbcCanonicalMutationSession openSession(Connection connection, DataframeArtifactSchema schema,
                                              EffectiveTime asOf, ValidityDecision validity) throws SQLException {
-        return new JdbcCanonicalMutationSession(connection, schema, asOf, validity,
+        return openSession(connection, schema, LifecycleTimeWindow.exact(asOf), validity);
+    }
+
+    JdbcCanonicalMutationSession openSession(Connection connection, DataframeArtifactSchema schema,
+                                             LifecycleTimeWindow window, ValidityDecision validity) throws SQLException {
+        return new JdbcCanonicalMutationSession(connection, schema, window, validity,
                 keyResolver, matchPlanner, lifecycleArchive, orderedFields);
     }
 

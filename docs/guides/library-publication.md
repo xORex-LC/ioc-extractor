@@ -65,6 +65,7 @@ The reviewed components use Java 21 and have exact dependency contracts:
 | `configuration` | `ioc-config-spring-boot` | `adapters/adapter-config-spring-boot` | `org.springframework.boot:spring-boot:4.0.8` and `org.springframework:spring-core:7.0.9`, compile JARs |
 | `events` | `ioc-platform-events` | `platform/platform-events` | None |
 | `events-spring` | `ioc-events-spring` | `adapters/adapter-events-spring` | Same-version `ioc-platform-events`, Spring Context 7.0.9 and SLF4J API 2.0.18, compile JARs |
+| `trusted-time` | `ioc-platform-trusted-time` | `platform/platform-trusted-time` | `net.java.dev.jna:jna:5.19.1`, compile JAR |
 
 Maven Central is primary; GitHub Packages receives the identical release bytes.
 The concurrency pilot established the publication model in
@@ -88,6 +89,16 @@ Packages cold plain Java and Boot consumers in
 Its [consumer guide](libraries/logging-slf4j.md) supplies the released dependency;
 the [module reference](../../platform/platform-logging-slf4j/README.md) describes
 the qualified API/backend boundary. This does not qualify a later version.
+
+## First Trusted Time release
+
+The `trusted-time` selector shares the product version. For its first release
+use tag `ioc-platform-trusted-time-v0.3.0` on `release-0.3.0`. The bundle
+contains the POM, main JAR, sources and Javadoc. The consumer runs separate
+Linux Java 21 processes to verify checkpoint recovery. Roseau records the
+initial API with status `FIRST_RELEASE`. After publication, pin the released
+JAR and POM digests from Central in the compatibility registry.
+See the [consumer guide](libraries/trusted-time.md).
 
 ## Events packaging preparation
 
@@ -168,7 +179,7 @@ scenario fails the command, with no automatic retry.
 
 Regular CI builds both artifacts once and runs both consumers without publication
 credentials; the existing library gate requires this job and the four existing
-components' consumer jobs. All six selectors are admitted to the protected
+components' consumer jobs. All seven selectors are admitted to the protected
 workflow. An empty fixture list or an unreviewed descriptor still fails admission.
 Local results are not public-repository or deployed-service evidence.
 

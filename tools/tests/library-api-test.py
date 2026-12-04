@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -73,6 +74,32 @@ class LibraryApiTest(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, 'baseline checksum mismatch'):
             API.baseline('events', records, self.work)
         self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_first_release_retains_an_inventory_and_reports_no_historical_comparison(self):
+        jar = self.fixture('first', 'class Example {}')
+        output = self.work / 'api'
+        output.mkdir()
+        binary, _ = API.tool()
+        args = SimpleNamespace(component='trusted-time', dependency_bundle=None)
+        candidate = {'version': '0.3.0-SNAPSHOT'}
+        receipt = {'candidate': candidate}
+        with patch.object(API.PUB, 'request', return_value=None), \
+                patch.object(API, 'classpath', return_value=[]):
+            self.assertEqual(API.first_release(args, {'first_release': '0.3.0'}, binary, jar, None,
+                                               candidate, self.work, output, receipt), 0)
+        self.assertEqual(receipt['status'], 'FIRST_RELEASE')
+        self.assertIsNone(receipt['baseline'])
+        self.assertTrue((output / 'candidate-api.json').is_file())
+        self.assertFalse((output / 'report.json').exists())
+
+    def test_first_release_requires_the_exact_version_and_an_absent_central_artifact(self):
+        args = SimpleNamespace(component='trusted-time', dependency_bundle=None)
+        record = {'first_release': '0.3.0'}
+        with self.assertRaisesRegex(ValueError, 'pin the published baseline'):
+            API.first_release(args, record, None, None, None, {'version': '0.3.1'}, self.work, self.work, {})
+        with patch.object(API.PUB, 'request', return_value=b'already public'), \
+                self.assertRaisesRegex(ValueError, 'already public'):
+            API.first_release(args, record, None, None, None, {'version': '0.3.0'}, self.work, self.work, {})
 
 
 if __name__ == '__main__':

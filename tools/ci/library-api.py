@@ -128,11 +128,7 @@ def roseau(binary, args, output, label, ok_codes):
 def analyze(binary, old, new, old_cp, new_cp, output):
     """Preserve both API inventories and the unfiltered source/binary diff."""
     for label, jar, cp in (('baseline', old, old_cp), ('candidate', new, new_cp)):
-        model = output / (label + '-api.json')
-        roseau(binary, ['--api', '--v1', jar, '--api-json', model, *classpath_arg('--v1-classpath', cp)],
-               output, label, (0,))
-        types = json.loads(model.read_text())['allTypes']
-        PUB.require(any(item['visibility'] == 'PUBLIC' for item in types), f'empty {label} API')
+        inventory(binary, jar, cp, output, label)
     reports = [output / ('report.' + suffix) for suffix in ('json', 'csv', 'html')]
     code = roseau(binary, ['--diff', '--v1', old, '--v2', new, '--fail-on-bc',
                            *classpath_arg('--v1-classpath', old_cp), *classpath_arg('--v2-classpath', new_cp),
@@ -141,6 +137,33 @@ def analyze(binary, old, new, old_cp, new_cp, output):
     findings = json.loads(reports[0].read_text())
     PUB.require(isinstance(findings, list) and bool(findings) == (code == 1), 'report and exit code disagree')
     return code, len(findings)
+
+
+def inventory(binary, jar, cp, output, label):
+    model = output / (label + '-api.json')
+    roseau(binary, ['--api', '--v1', jar, '--api-json', model, *classpath_arg('--v1-classpath', cp)],
+           output, label, (0,))
+    types = json.loads(model.read_text())['allTypes']
+    PUB.require(any(item['visibility'] == 'PUBLIC' for item in types), f'empty {label} API')
+
+
+def first_release(args, record, binary, jar, pom, identity, work, output, receipt):
+    PUB.require(record.keys() == {'first_release'} and args.dependency_bundle is None,
+                'first release must have an explicit version and no component bundle')
+    version = PUB.version_check(record['first_release'], release=True)
+    PUB.require(identity['version'] in (version, version + '-SNAPSHOT'),
+                'pin the published baseline before checking another version')
+    component = PUB.COMPONENTS[args.component]
+    directory = PUB.relative_path(version, component)
+    name = f"{component['artifact']}-{version}.jar"
+    prior = PUB.request(f'{PUB.CENTRAL}/{directory.as_posix()}/{name}', missing_ok=True)
+    PUB.require(prior is None, 'first release is already public; pin its published baseline')
+    path = work / 'candidate'
+    cp = classpath(pom, path, output / 'candidate-maven.log')
+    receipt['candidate']['classpath'] = dependency_evidence(cp, path / 'cache')
+    inventory(binary, jar, cp, output, 'candidate')
+    receipt.update(status='FIRST_RELEASE', baseline=None, first_release=version)
+    return 0
 
 
 def check(args, output, receipt):
@@ -158,6 +181,9 @@ def check(args, output, receipt):
     PUB.require(needs_core == (args.dependency_bundle is not None), 'events-spring alone requires an events bundle')
     with tempfile.TemporaryDirectory(prefix='ioc-library-api-') as scratch:
         work = Path(scratch)
+        record = records[args.component]
+        if 'first_release' in record:
+            return first_release(args, record, binary, new_jar, new_pom, new_identity, work, output, receipt)
         old_jar, old_pom, old_identity = baseline(args.component, records, work)
         receipt['baseline'] = old_identity
         old_core = baseline('events', records, work) if needs_core else None

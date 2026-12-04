@@ -10,8 +10,8 @@ Maven reactor разделяет доменное поведение, прикл
 
 ## Топология реактора
 
-Корневой [pom.xml](../../pom.xml) объявляет 34 проекта: один parent/aggregator,
-29 функциональных JAR и четыре build-only report POM. Из JAR 28 содержат
+Корневой [pom.xml](../../pom.xml) объявляет 35 проектов: один parent/aggregator,
+30 функциональных JAR и четыре build-only report POM. Из JAR 29 содержат
 production code, один предназначен для общих тестовых контрактов.
 [Приложение](../../bootstrap/ioc-app/README.md) и его
 [парсер](../../bootstrap/ioc-parser-worker/README.md) запускаются отдельными JVM.
@@ -30,6 +30,7 @@ production code, один предназначен для общих тесто�
 | [platform-etl](../../platform/platform-etl/README.md) | Независимый от фреймворков Pipes-and-Filters runner; diagnostics/error contracts, без связи с domain/application |
 | [platform-events](../../platform/platform-events/README.md) † | Локальные publish-only control-event contracts и recording fixture; только JDK |
 | [platform-concurrency](../../platform/platform-concurrency/README.md) † | Keyed asynchronous serialization и synchronous exclusion; только JDK |
+| [platform-trusted-time](../../platform/platform-trusted-time/README.md) | Восстанавливаемая оценка UTC по внешним наблюдениям с явным уровнем доверия. Разработка, артефакт ещё не опубликован |
 | [platform-logging-slf4j](../../platform/platform-logging-slf4j/README.md) † | Типизированные logs, восстанавливающий MDC scope, scalar ECS profile и явные masks; SLF4J API, provider выбирает consumer |
 | [platform-observability](../../platform/platform-observability/README.md) | IOC logging catalogs/facades и ETL observer; общая logging library, ETL и SLF4J |
 | [platform-diagnostics-logging](../../platform/platform-diagnostics-logging/README.md) | Сервисный мост diagnostics → logging; IOC diagnostics и observability |

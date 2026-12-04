@@ -6,6 +6,7 @@ ioc-platform-diagnostics	none	none	Per-module ratchet only; no release-wide fixe
 ioc-platform-etl	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-events	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-concurrency	none	none	Per-module ratchet only; no release-wide fixed floor.
+ioc-platform-trusted-time	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-logging-slf4j	none	none	SLF4J library; measured per-module ratchet.
 ioc-platform-observability	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-diagnostics-logging	none	none	Per-module ratchet only; no release-wide fixed floor.

@@ -20,6 +20,8 @@ import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 
 import java.io.File;
 import java.nio.file.Path;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,6 +57,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
     private final AtomicBoolean nudged = new AtomicBoolean();
     private final ThreadPoolExecutor preparers;
     private final ThreadPoolExecutor promoter;
+    private long timeRetryAt = System.nanoTime();
     private final ScheduledExecutorService coordinator;
     private final ScheduledExecutorService probeExecutor;
     private final DocumentParserAvailability parser;
@@ -199,7 +202,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
 
     private void reconcile() {
         synchronized (monitor) {
-            if (!running) { return; }
+            if (!running || timeRetryAt - System.nanoTime() > 0) { return; }
             var pending = admissions.pending(limits.maxPendingDocuments() + 1, preparation::hasPromotionPlan);
             for (var admission : pending.subList(0, Math.min(pending.size(), preparationWindow))) {
                 if (jobs.size() >= preparationWindow) { break; }
@@ -241,6 +244,10 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             if (job.admission.rejection().isEmpty()) {
                 prepared = prepareAdmission(job);
             }
+        } catch (LifecycleTimeDeferredException deferred) {
+            deferForTime(job);
+            synchronized (monitor) { jobs.remove(job.admission.observationId()); }
+            return;
         } catch (DiagnosticException failure) {
             if (failure.diagnostic().code() instanceof SourceDiagnosticCodes code) {
                 job.sourceFailure = code;
@@ -315,9 +322,14 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
 
     private void promote(Job job) {
         Error primary = null;
+        boolean deferred = false;
         try { promoteReady(job); }
+        catch (LifecycleTimeDeferredException unavailable) {
+            deferred = true;
+            deferForTime(job);
+        }
         catch (Error fatal) { primary = fatal; failStop(fatal); throw fatal; }
-        finally { finishPromotion(job, primary); }
+        finally { finishPromotion(job, primary, deferred); }
     }
 
     private void promoteReady(Job job) {
@@ -331,6 +343,8 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             } else {
                 promotePrepared(job);
             }
+        } catch (LifecycleTimeDeferredException deferred) {
+            throw deferred;
         } catch (RuntimeException failure) {
             report(job.admission.observationId().value(), failure);
         }
@@ -340,6 +354,8 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
         com.iocextractor.application.port.in.ingest.IngestSourceResult result;
         try {
             result = job.prepared.promote();
+        } catch (LifecycleTimeDeferredException deferred) {
+            throw deferred;
         } catch (RuntimeException failure) {
             synchronized (monitor) {
                 if (failed) { return; }
@@ -358,7 +374,18 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
         }
     }
 
-    private void finishPromotion(Job job, Throwable primary) {
+    private void deferForTime(Job job) {
+        synchronized (monitor) {
+            timeRetryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+        }
+        try {
+            admissions.releaseExecutionAttempt(job.admission.observationId());
+        } catch (RuntimeException failure) {
+            report(job.admission.observationId().value(), failure);
+        }
+    }
+
+    private void finishPromotion(Job job, Throwable primary, boolean deferred) {
         PreparedIngestion owned;
         synchronized (monitor) { owned = job.prepared; job.prepared = null; }
         try { if (owned != null) { owned.close(); } }
@@ -370,7 +397,7 @@ public final class DurableDocumentDispatcher implements AutoCloseable {
             if (fatal != primary) { primary.addSuppressed(fatal); }
         }
         synchronized (monitor) { jobs.remove(job.admission.observationId()); }
-        nudge();
+        if (!deferred) { nudge(); }
     }
 
     private boolean oversize(DocumentAdmission admission) {

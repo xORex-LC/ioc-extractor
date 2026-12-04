@@ -46,6 +46,7 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
     private final Connection connection;
     private final DataframeArtifactSchema schema;
     private final EffectiveTime asOf;
+    private final LifecycleTimeWindow window;
     private final ValidityDecision validity;
     private final CanonicalArtifactKeyResolver keyResolver;
     private final JdbcCanonicalMatchSession matchPlanner;
@@ -58,7 +59,7 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
     private final String sourceSql;
 
     JdbcCanonicalMutationSession(Connection connection, DataframeArtifactSchema schema,
-                                 EffectiveTime asOf, ValidityDecision validity,
+                                 LifecycleTimeWindow window, ValidityDecision validity,
                                  CanonicalArtifactKeyResolver keyResolver,
                                  JdbcCanonicalMatchPlanner matchPlanner,
                                  JdbcLifecycleArchive lifecycleArchive,
@@ -68,10 +69,12 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
             throw new IllegalArgumentException("Mutation session requires a caller-owned transaction");
         }
         this.schema = Objects.requireNonNull(schema, "schema");
-        this.asOf = Objects.requireNonNull(asOf, "asOf");
+        this.window = Objects.requireNonNull(window, "window");
+        this.asOf = window.asOf();
         this.validity = Objects.requireNonNull(validity, "validity").requireValidAt(asOf);
         this.keyResolver = Objects.requireNonNull(keyResolver, "keyResolver");
-        this.matchPlanner = matchPlanner.openSession(connection, schema, asOf);
+        this.matchPlanner = matchPlanner.openSession(connection, schema, window.proof() == null ? asOf
+                : EffectiveTime.at(java.time.Instant.ofEpochMilli(window.lowerMs())));
         this.lifecycleArchive = lifecycleArchive;
         this.orderedFields = orderedFields;
         this.statements = new JdbcStatementScope(connection);
@@ -114,6 +117,7 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
         }
 
         StoredLifecycle current = stored.orElseThrow();
+        window.requireUnambiguous(current.validUntilEpochMs());
         if (current.validUntilEpochMs() > epochMillis(asOf)) {
             return updateFromObservation(sourceKey, current, confirmation.preparedRow(), registration, true);
         }
@@ -144,6 +148,11 @@ final class JdbcCanonicalMutationSession implements AutoCloseable {
     private CanonicalMatchPlan ordinaryMatch(List<CanonicalKeyMaterial> keys) throws SQLException {
         var plan = matchPlanner.plan(List.of(new CanonicalMatchRequest("ordinary", keys))).getFirst();
         if (plan.cardinality() == CanonicalMatchCardinality.MULTIPLE) {
+            if (window.proof() != null) {
+                for (var candidate : plan.candidates()) {
+                    window.requireUnambiguous(loadStored(candidate.canonicalRowId()).validUntilEpochMs());
+                }
+            }
             throw new IocExtractorException("Multiple active canonical matches for artifact: "
                     + schema.artifactName());
         }

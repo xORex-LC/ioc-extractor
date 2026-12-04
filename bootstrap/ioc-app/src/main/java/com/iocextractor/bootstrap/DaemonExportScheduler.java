@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -311,6 +312,8 @@ public final class DaemonExportScheduler implements SmartLifecycle, ExportNudgeT
             exporter.export(new ExportArtifactsCommand(profile));
             cadence.completed();
             return SchedulerOutcome.ATTEMPTED;
+        } catch (LifecycleTimeDeferredException deferred) {
+            return SchedulerOutcome.IDLE;
         } catch (RuntimeException failure) {
             LogEvents.error(log)
                     .action(EventAction.EXPORT_COMPLETE)

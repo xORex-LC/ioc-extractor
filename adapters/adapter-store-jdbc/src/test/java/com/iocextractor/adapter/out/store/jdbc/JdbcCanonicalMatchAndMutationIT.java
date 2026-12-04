@@ -482,6 +482,54 @@ class JdbcCanonicalMatchAndMutationIT {
         }
     }
 
+    @Test
+    void ordinaryConfirmationDefersUncertainAliasesAndStillRejectsDefiniteMultipleMatches() throws Exception {
+        var engine = new JdbcCanonicalMutationEngine(dataSource, List.of(schema), List.of(identity));
+        var validityPolicy = new FixedRecordValidityPolicy(Duration.ofHours(1));
+        var proof = java.util.UUID.randomUUID();
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            var shared = new com.iocextractor.application.artifact.PreparedArtifactRow(
+                    row("one.example", "shared"), Optional.empty());
+            var single = new com.iocextractor.application.artifact.PreparedArtifactRow(
+                    row("boundary.example", "expired"), Optional.empty());
+            var first = new com.iocextractor.application.artifact.lifecycle.CanonicalRecordConfirmation(
+                    engine.loadForImport(connection, schema, 11).rowKey(), shared);
+            var boundary = new com.iocextractor.application.artifact.lifecycle.CanonicalRecordConfirmation(
+                    engine.loadForImport(connection, schema, 13).rowKey(), single);
+            var reserved = new com.iocextractor.application.artifact.lifecycle.LifecycleId(900);
+            var definite = EffectiveTime.at(START.plusMillis(300));
+            var uncertainShared = EffectiveTime.at(START.plusMillis(1000));
+            var uncertainSingle = EffectiveTime.at(START.plusMillis(500));
+
+            for (var window : List.of(
+                    new LifecycleTimeWindow(definite, definite.value().toEpochMilli() - 1,
+                            definite.value().toEpochMilli() + 1, proof),
+                    new LifecycleTimeWindow(uncertainShared, uncertainShared.value().toEpochMilli() - 1,
+                            uncertainShared.value().toEpochMilli() + 1, proof))) {
+                try (var session = engine.openSession(connection, schema, window, validityPolicy.decide(window.asOf()))) {
+                    if (window.asOf().equals(definite)) {
+                        assertThatThrownBy(() -> session.confirm("new-feed", first, null, reserved, null))
+                                .hasMessageContaining("Multiple active canonical matches");
+                    } else {
+                        assertThatThrownBy(() -> session.confirm("new-feed", first, null, reserved, null))
+                                .isInstanceOf(com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+                    }
+                }
+            }
+
+            long deadline = uncertainSingle.value().toEpochMilli();
+            var window = new LifecycleTimeWindow(uncertainSingle, deadline - 1, deadline + 1, proof);
+            try (var session = engine.openSession(connection, schema, window, validityPolicy.decide(window.asOf()))) {
+                assertThatThrownBy(() -> session.confirm("new-feed", boundary, null, reserved, null))
+                        .isInstanceOf(com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+            }
+            assertThat(queryLong(connection, "SELECT COUNT(*) FROM masks")).isEqualTo(3);
+            assertThat(queryLong(connection, "SELECT COUNT(*) FROM masks_history")).isZero();
+            connection.rollback();
+        }
+    }
+
     private CanonicalMatchRequest request(String id,
                                           CanonicalArtifactKeyResolver resolver,
                                           ArtifactRow row,

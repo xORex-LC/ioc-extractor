@@ -23,6 +23,7 @@
     <review-trigger id="keyed-accounting-compute-change">Review when admission or release accounting mutates users outside same-key ConcurrentHashMap.compute.</review-trigger>
     <review-trigger id="lifecycle-failure-contract-change">Review when lifecycle admission, reconciliation, projection convergence, or bootstrap observation stops preserving fail-closed failure propagation.</review-trigger>
     <review-trigger id="canonical-query-boundary-change">Review when native DDL or query predicates cease to come from the adapter catalog, identifiers bypass validation and quoting, or data values bypass binding.</review-trigger>
+    <review-trigger id="canonical-time-authority-injection-change">Review when the canonical clock stops being an application-owned shared collaborator or is exposed to untrusted callers.</review-trigger>
     <finding id="SB04-089" module="adapters/adapter-cli-picocli" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="3715419b138a600afca4c34bc44a6f39" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="R030-BUILD" evidence="C2-EX-A; source=adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/ExportCommand.java; tests=adapters/adapter-cli-picocli/src/test/java/com/iocextractor/adapter/in/cli/ExportCommandTest.java" review="cli-exception-boundary-change">
         <class name="com.iocextractor.adapter.in.cli.ExportCommand" />
         <method name="call" signature="()Ljava/lang/Integer;" />
@@ -277,10 +278,10 @@
         </suppression>
         <rationale>Reviewed false positive: table and projected-column identifiers come from the validated export plan and are revalidated on quoting; profile and lifecycle values are bound.</rationale>
     </finding>
-    <finding id="DATA-IMPORT-P1-SB-001" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="eb6cb367bb6055513f4dba67783f99e3" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="DATA-IMPORT-01" evidence="P1-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcArtifactRepositoriesIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/MutableProjectionOwnershipIT.java" review="sql-schema-map-binding-change">
+    <finding id="DATA-IMPORT-P1-SB-001" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="b2b97aaf43708013eb799ed0555d0ab0" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="DATA-IMPORT-01" evidence="P1-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcArtifactRepositoriesIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/MutableProjectionOwnershipIT.java" review="sql-schema-map-binding-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalArtifactRepository" />
-        <method name="stream" signature="(Ljava/sql/Connection;Ljava/lang/String;Ljava/util/List;Lcom/iocextractor/application/artifact/lifecycle/LifecycleActivationState;Lcom/iocextractor/application/artifact/lifecycle/EffectiveTime;Lcom/iocextractor/application/port/out/artifact/CanonicalArtifactRowConsumer;)Lcom/iocextractor/application/port/out/artifact/CanonicalArtifactStreamResult;" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java" startLine="119" bytecode="106" />
+        <method name="stream" signature="(Ljava/sql/Connection;Ljava/lang/String;Ljava/util/List;Lcom/iocextractor/application/artifact/lifecycle/LifecycleActivationState;Lcom/iocextractor/adapter/out/store/jdbc/LifecycleTimeWindow;Lcom/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock;Lcom/iocextractor/application/port/out/artifact/CanonicalArtifactRowConsumer;)Lcom/iocextractor/application/port/out/artifact/CanonicalArtifactStreamResult;" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java" startLine="131" bytecode="131" />
         <suppression>
             <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalArtifactRepository" />
@@ -576,10 +577,10 @@
         </suppression>
         <rationale>Reviewed exception-policy signal: sealing is an unchecked atomic adapter boundary, and abort preserves its primary integrity or storage failure while attaching rollback and close failures as suppressed evidence.</rationale>
     </finding>
-    <finding id="DATA-IMPORT-P6-SB-001" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="ba1a865673cbd6309d17be5213c5cc53" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="DATA-IMPORT-01" evidence="P6-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java" review="sql-schema-map-binding-change">
+    <finding id="DATA-IMPORT-P6-SB-001" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="7b5318ff227045976fc057f9de037a76" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="DATA-IMPORT-01" evidence="P6-SQL-TRUST; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java" review="sql-schema-map-binding-change">
         <class name="com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalImportWriter" />
-        <method name="planActiveMatches" signature="(Ljava/sql/Connection;Lcom/iocextractor/application/artifact/lifecycle/EffectiveTime;)V" />
-        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java" startLine="454" bytecode="101" />
+        <method name="planActiveMatches" signature="(Ljava/sql/Connection;Lcom/iocextractor/adapter/out/store/jdbc/LifecycleTimeWindow;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java" startLine="532" bytecode="115" />
         <suppression>
             <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" />
             <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalImportWriter" />
@@ -821,7 +822,7 @@
     <finding id="DATA-TTL-P4-SB-006" module="bootstrap/ioc-app" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="27e3f17ea2e0d534be6093a39b4ff25" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="LIB-2-D1/P4-FAILURE-CONTRACT; source=bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java; tests=bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/PreparedDocumentPromotionIT.java,bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LifecycleRuntimeObserverTest.java" review="lifecycle-failure-contract-change">
         <class name="com.iocextractor.bootstrap.AppConfig" />
         <method name="lambda$prepareLifecycleAdmissionUseCase$12" signature="(Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionService;Lcom/iocextractor/bootstrap/LifecycleRuntimeObserver;)Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionResult;" />
-        <anchor sourcePath="com/iocextractor/bootstrap/AppConfig.java" startLine="1005" bytecode="19" />
+        <anchor sourcePath="com/iocextractor/bootstrap/AppConfig.java" startLine="1020" bytecode="26" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.bootstrap.AppConfig" />
@@ -843,7 +844,7 @@
     <finding id="DATA-TTL-P4-SB-008" module="core/ioc-application" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="1209c16458804247a9f773bffe3aa10b" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-TTL-01" evidence="P4-FAILURE-CONTRACT; source=core/ioc-application/src/main/java/com/iocextractor/application/artifact/lifecycle/LifecycleAdmissionService.java; tests=core/ioc-application/src/test/java/com/iocextractor/application/artifact/lifecycle/LifecycleRuntimeServicesTest.java" review="lifecycle-failure-contract-change">
         <class name="com.iocextractor.application.artifact.lifecycle.LifecycleAdmissionService" />
         <method name="prepare" signature="()Lcom/iocextractor/application/artifact/lifecycle/LifecycleAdmissionResult;" />
-        <anchor sourcePath="com/iocextractor/application/artifact/lifecycle/LifecycleAdmissionService.java" startLine="63" bytecode="163" />
+        <anchor sourcePath="com/iocextractor/application/artifact/lifecycle/LifecycleAdmissionService.java" startLine="66" bytecode="173" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.application.artifact.lifecycle.LifecycleAdmissionService" />
@@ -887,7 +888,7 @@
     <finding id="DATA-IMPORT-P7-SB-002" module="bootstrap/ioc-app" type="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" hash="33647f9283725fba8bd5d784ee39b0b3" occurrence="0" priority="3" rank="19" category="BAD_PRACTICE" disposition="policy-noise" owner="DATA-IMPORT-01" evidence="P7-STARTUP-BARRIER/CAP-5-OWNERSHIP; source=bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/CanonicalIntakeStartupCoordinator.java; tests=bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/CanonicalIntakeStartupCoordinatorTest.java" review="ingestion-cleanup-propagation-change">
         <class name="com.iocextractor.bootstrap.CanonicalIntakeStartupCoordinator" />
         <method name="run" signature="(Lorg/springframework/boot/ApplicationArguments;)V" />
-        <anchor sourcePath="com/iocextractor/bootstrap/CanonicalIntakeStartupCoordinator.java" startLine="106" bytecode="242" />
+        <anchor sourcePath="com/iocextractor/bootstrap/CanonicalIntakeStartupCoordinator.java" startLine="113" bytecode="310" />
         <suppression>
             <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" />
             <Class name="com.iocextractor.bootstrap.CanonicalIntakeStartupCoordinator" />
@@ -1499,5 +1500,63 @@
         <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/DocumentTextSpool.java" startLine="94" bytecode="147" />
         <suppression><Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION" /><Class name="com.iocextractor.adapter.out.store.jdbc.DocumentTextSpool" /><Method name="close" /></suppression>
         <rationale>Reviewed exception-policy signal: close attempts every owned handle and both scratch files after IO, runtime or fatal failure; fatal failure has precedence and secondary failures remain suppressed. Physical workspace fixtures qualify all three failure modes, preserving the exact primary and removal of the independent second file.</rationale>
+    </finding>
+    <finding id="TRUSTED-TIME-SB-001" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="6607516b4c39a865c476621cdc83f1e2" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="Trusted-Time" evidence="Trusted Time slice 2; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java" review="sql-schema-map-binding-change">
+        <class name="com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalImportWriter" />
+        <method name="requireUnambiguousImportMatches" signature="(Ljava/sql/Connection;Ljava/lang/String;J)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java" startLine="565" bytecode="14" />
+        <suppression>
+            <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" />
+            <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcCanonicalImportWriter" />
+            <Method name="requireUnambiguousImportMatches" />
+        </suppression>
+        <rationale>The target table comes from the immutable artifact schema and is grammar-validated and quoted. Both the artifact value and the UTC bound are bound parameters. The other tables and predicates are adapter-owned constants.</rationale>
+    </finding>
+    <finding id="TRUSTED-TIME-SB-002" module="adapters/adapter-store-jdbc" type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" hash="4d0b5d766c7b3352fcadc5d77cefbc7b" occurrence="0" priority="3" rank="15" category="SECURITY" disposition="false-positive" owner="Trusted-Time" evidence="Trusted Time slice 2; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/LifecycleTimeWindow.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleRuntimeIT.java" review="sql-schema-map-binding-change">
+        <class name="com.iocextractor.adapter.out.store.jdbc.LifecycleTimeWindow" />
+        <method name="requireUnambiguous" signature="(Ljava/sql/Connection;Ljava/lang/String;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/LifecycleTimeWindow.java" startLine="36" bytecode="42" />
+        <suppression>
+            <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" />
+            <Class name="com.iocextractor.adapter.out.store.jdbc.LifecycleTimeWindow" />
+            <Method name="requireUnambiguous" />
+        </suppression>
+        <rationale>The artifact identifier comes from canonical or export schema selection and is grammar-validated and quoted. The deadline column is adapter-owned and both UTC bounds are bound parameters.</rationale>
+    </finding>
+    <finding id="TRUSTED-TIME-SB-003" module="adapters/adapter-store-jdbc" type="EI_EXPOSE_REP2" hash="fd2af0ffcf0f05d1a2e5a2f5e00e25a6" occurrence="0" priority="2" rank="18" category="MALICIOUS_CODE" disposition="false-positive" owner="Trusted-Time" evidence="Trusted Time slice 2; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcConfirmationReceiptStore.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriterIT.java" review="canonical-time-authority-injection-change">
+        <class name="com.iocextractor.adapter.out.store.jdbc.JdbcConfirmationReceiptStore" />
+        <method name="&lt;init&gt;" signature="(Ljavax/sql/DataSource;Ljava/util/List;Ljava/time/Duration;Lcom/iocextractor/adapter/out/store/jdbc/JdbcWriterAdmission;Lcom/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcConfirmationReceiptStore.java" startLine="56" bytecode="7" />
+        <suppression>
+            <Bug pattern="EI_EXPOSE_REP2" />
+            <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcConfirmationReceiptStore" />
+            <Method name="&lt;init&gt;" />
+            <Field name="clock" />
+        </suppression>
+        <rationale>The canonical clock is an injected operation authority. Sharing the same instance preserves proof identity and the time floor across the clock and receipt store. The collaborator is held privately and no caller-owned mutable data is exposed.</rationale>
+    </finding>
+    <finding id="TRUSTED-TIME-SB-004" module="adapters/adapter-store-jdbc" type="EI_EXPOSE_REP2" hash="f4c46e823d2d21b539590af6a48da86c" occurrence="0" priority="2" rank="18" category="MALICIOUS_CODE" disposition="false-positive" owner="Trusted-Time" evidence="Trusted Time slice 2; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleActivationStore.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleStorageFoundationIT.java" review="canonical-time-authority-injection-change">
+        <class name="com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleActivationStore" />
+        <method name="&lt;init&gt;" signature="(Ljavax/sql/DataSource;Ljava/util/List;Ljava/time/Clock;Lcom/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleActivationStore.java" startLine="40" bytecode="18" />
+        <suppression>
+            <Bug pattern="EI_EXPOSE_REP2" />
+            <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleActivationStore" />
+            <Method name="&lt;init&gt;" />
+            <Field name="clock" />
+        </suppression>
+        <rationale>The canonical clock is an injected operation authority shared with startup and activation batches. It must observe the same proof at both boundaries. This field is private and is used only to admit work in the owning transaction.</rationale>
+    </finding>
+    <finding id="TRUSTED-TIME-SB-005" module="adapters/adapter-store-jdbc" type="EI_EXPOSE_REP2" hash="c45aa77d32a526d3c174ffd86f206515" occurrence="0" priority="2" rank="18" category="MALICIOUS_CODE" disposition="false-positive" owner="Trusted-Time" evidence="Trusted Time slice 2; source=adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleHistoryStore.java; tests=adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleRuntimeIT.java" review="canonical-time-authority-injection-change">
+        <class name="com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleHistoryStore" />
+        <method name="&lt;init&gt;" signature="(Ljavax/sql/DataSource;Ljava/util/List;Lcom/iocextractor/adapter/out/store/jdbc/JdbcWriterAdmission;Lcom/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock;Ljava/time/Duration;)V" />
+        <anchor sourcePath="com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleHistoryStore.java" startLine="39" bytecode="7" />
+        <suppression>
+            <Bug pattern="EI_EXPOSE_REP2" />
+            <Class name="com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleHistoryStore" />
+            <Method name="&lt;init&gt;" />
+            <Field name="clock" />
+        </suppression>
+        <rationale>The canonical clock is an injected operation authority. The store uses it privately to obtain conservative purge cutoffs and recheck proof in the owning transaction. Sharing this collaborator preserves revocation and the canonical floor.</rationale>
     </finding>
 </spotbugs-accepted-findings>

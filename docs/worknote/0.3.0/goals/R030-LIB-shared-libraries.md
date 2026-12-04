@@ -50,23 +50,18 @@ reactor parent/placeholders, sources/Javadoc разрешаются, project-own
   прошёл Central/GitHub consumers на исходных signed files без rebuild/resign.
   Реальные логи/хеши/origins и receipt рассмотрены; исходный failed consumer
   остаётся отдельно в component record. Это не новый application/security pass.
-- `TOOL-6`: Roseau сравнивает шесть публикационных JAR с выпущенными RC.
-  Локальные сравнения и контрольные сценарии прошли. Для квалификации нужен
-  запуск библиотечного CI на GitHub с отчётами всех шести модулей.
-  [Запись TOOL-6](../../../KNOWN-ISSUES.md#tool-6).
+- `TOOL-6` квалифицирован в
+  [CI 46920546939](https://github.com/xORex-LC/ioc-extractor/actions/runs/46920546939).
+  Шесть сравнений Roseau с выпущенными RC прошли. При следующем выпуске
+  библиотеки сохранить отчёт для точного комплекта до подписи.
 - `TOOL-9`: ADR 0048 принял independent library versions и exact events family.
   Maven/CI пока используют shared source version.
-- Applicability для кандидата: TOOL-6 требуется перед следующим library release,
-  TOOL-9 — перед первым independently versioned release. Application-only выпуск
-  не разрешает автоматически вводить новые automation gates или перепубликовывать
-  исходные RC; выбрать component scope и сохранить соответствующий disposition.
-- `TOOL-7`: unexplained временный signing-key fixture failure остаётся отдельным
-  publication-tooling finding; зелёный повтор без root-cause/disposition его не
-  закрывает. Перепроверка 2026-12-02: 231 тест/6 real signing scenarios прошли,
-  исходный отказ не повторился. Затем общая GPG-обвязка fixture/signer исправила
-  timeout stderr и agent cleanup/CLI с регрессиями; 246 тестов прошли без retries.
-  Статус partial: остаётся разбор исторической причины либо явный owner
-  disposition неизвестного остаточного риска. Факты и acceptance — KNOWN-ISSUES.
+- Для 0.3.0 согласован выпуск только приложения. TOOL-9 нужен перед первым
+  выпуском библиотеки с независимой версией.
+- `TOOL-7`: тест временного ключа использует общую обвязку GPG. Исторический
+  сбой не повторился. Владелец принял остаточный риск для 0.3.0 и оставил
+  расследование открытым до повторного сбоя.
+  [Решение по релизу](../../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03).
 - Второй развёрнутый service — отдельная qualification; публикация и consumer
   fixture не доказывают его operational acceptance.
 - ETL остаётся внутренним. Diagnostics/logging bridges, error root, correlation,

@@ -30,6 +30,7 @@ public final class JdbcConfirmationReceiptStore
         implements ConfirmationReceiptStore, CanonicalObservationStore, DocumentReceiptPlans {
 
     private final DataSource dataSource;
+    private final JdbcLifecycleClock clock;
     private final JdbcWriterAdmission writerAdmission;
     private final Map<String, DataframeArtifactSchema> schemas;
     private final Duration stagingRetention;
@@ -46,6 +47,13 @@ public final class JdbcConfirmationReceiptStore
 
     public JdbcConfirmationReceiptStore(DataSource dataSource, List<DataframeArtifactSchema> schemas,
             Duration stagingRetention, JdbcWriterAdmission writerAdmission) {
+        this(dataSource, schemas, stagingRetention, writerAdmission, null);
+    }
+
+    /** Creates a receipt store that checks UTC evidence for reuse and deletion. */
+    public JdbcConfirmationReceiptStore(DataSource dataSource, List<DataframeArtifactSchema> schemas,
+            Duration stagingRetention, JdbcWriterAdmission writerAdmission, JdbcLifecycleClock clock) {
+        this.clock = clock;
         this.writerAdmission = Objects.requireNonNull(writerAdmission, "writerAdmission");
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.stagingRetention = Objects.requireNonNull(stagingRetention, "stagingRetention");
@@ -72,7 +80,9 @@ public final class JdbcConfirmationReceiptStore
         Objects.requireNonNull(asOf, "asOf");
         try (Connection connection = dataSource.getConnection()) {
             Optional<ReceiptHeader> header = findHeader(
-                    connection, sourceKey, processingPolicyFingerprint, asOf);
+                    connection, sourceKey, processingPolicyFingerprint,
+                    clock == null ? asOf : EffectiveTime.at(java.time.Instant.ofEpochMilli(
+                            clock.authorizeRead(connection, asOf).upperMs())));
             if (header.isEmpty()) {
                 return Optional.empty();
             }
@@ -91,27 +101,50 @@ public final class JdbcConfirmationReceiptStore
     public Optional<ConfirmationReceiptSnapshot> pin(
             ObservationId id, String sourceKey, String policy, EffectiveTime asOf) {
         writerAdmission.execute(JdbcWriterAdmission.OperationClass.CONTROL, () -> {
-            try (Connection connection = dataSource.getConnection();
-                 PreparedStatement statement = connection.prepareStatement("""
-                         INSERT INTO document_confirmation_receipt_pin(observation_id, receipt_id)
-                         SELECT ?, receipt_id
-                         FROM confirmation_receipt
-                         WHERE source_key = ? AND processing_policy_fingerprint = ?
-                           AND payload_version = 2 AND state = 'COMPLETE' AND purge_after_ms > ?
-                         ORDER BY completed_at_ms DESC, receipt_id DESC LIMIT 1
-                         ON CONFLICT(observation_id) DO NOTHING
-                         """)) {
-                statement.setString(1, id.value());
-                statement.setString(2, sourceKey);
-                statement.setString(3, policy);
-                statement.setLong(4, asOf.value().toEpochMilli());
-                statement.executeUpdate();
-                return null;
-            } catch (SQLException e) {
-                throw new IocExtractorException("Failed to pin document receipt", e);
+            try (Connection connection = dataSource.getConnection()) {
+                boolean previousAutoCommit = connection.getAutoCommit();
+                connection.setAutoCommit(false);
+                Throwable failure = null;
+                try {
+                    var window = clock != null && clock.trustedTimeEnabled()
+                            ? clock.authorize(connection) : LifecycleTimeWindow.exact(asOf);
+                    insertPin(connection, id, sourceKey, policy, window.upperMs());
+                    if (clock != null) {
+                        clock.validateProof(connection, window);
+                    }
+                    connection.commit();
+                    return null;
+                } catch (SQLException | RuntimeException | Error cause) {
+                    failure = cause;
+                    JdbcLifecycleTransactions.rollback(connection, cause);
+                    throw cause;
+                } finally {
+                    JdbcLifecycleTransactions.restoreAutoCommit(connection, previousAutoCommit, failure);
+                }
+            } catch (SQLException cause) {
+                throw new IocExtractorException("Failed to pin document receipt", cause);
             }
         });
         return pinned(id, sourceKey, policy);
+    }
+
+    private void insertPin(Connection connection, ObservationId id, String sourceKey, String policy, long upperMs)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO document_confirmation_receipt_pin(observation_id, receipt_id)
+                SELECT ?, receipt_id
+                FROM confirmation_receipt
+                WHERE source_key = ? AND processing_policy_fingerprint = ?
+                  AND payload_version = 2 AND state = 'COMPLETE' AND purge_after_ms > ?
+                ORDER BY completed_at_ms DESC, receipt_id DESC LIMIT 1
+                ON CONFLICT(observation_id) DO NOTHING
+                """)) {
+            statement.setString(1, id.value());
+            statement.setString(2, sourceKey);
+            statement.setString(3, policy);
+            statement.setLong(4, upperMs);
+            statement.executeUpdate();
+        }
     }
 
     @Override
@@ -174,9 +207,14 @@ public final class JdbcConfirmationReceiptStore
             connection.setAutoCommit(false);
             Throwable failure = null;
             try {
-                int purged = purgeReceipts(connection, asOf, batchSize);
-                purgeObservations(connection, asOf, batchSize);
-                boolean more = hasExpiredReceipts(connection, asOf);
+                var admitted = clock == null ? JdbcLifecycleClock.AuthorizedCutoff.legacy(asOf)
+                        : clock.authorizeCutoff(connection, asOf, Duration.ZERO);
+                int purged = purgeReceipts(connection, admitted.value(), batchSize);
+                purgeObservations(connection, admitted.value(), batchSize);
+                boolean more = hasExpiredReceipts(connection, admitted.value());
+                if (clock != null) {
+                    clock.validateProof(connection, admitted.window());
+                }
                 connection.commit();
                 return new PurgeResult(purged, more);
             } catch (SQLException | RuntimeException | Error e) {

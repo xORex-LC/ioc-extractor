@@ -20,6 +20,8 @@ import com.iocextractor.platform.diagnostics.sink.DiagnosticSink;
 import com.iocextractor.platform.diagnostics.sink.NoopDiagnosticSink;
 
 import javax.sql.DataSource;
+import com.iocextractor.common.IocExtractorException;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -133,30 +135,32 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
             throw snapshotFailure(plan.profile().name(),
                     new SQLException("Canonical lifecycle activation is incomplete"));
         }
-        Instant asOf = expectedState == LifecycleActivationState.ACTIVE
-                ? activeTimeSource.now().value()
-                : clock.instant();
+        JdbcLifecycleClock lifecycleClock = activeTimeSource instanceof JdbcLifecycleClock jdbc
+                && jdbc.trustedTimeEnabled() ? jdbc : null;
+        Instant legacyAsOf = expectedState == LifecycleActivationState.ACTIVE && lifecycleClock == null
+                ? activeTimeSource.now().value() : clock.instant();
         try {
             if (expectedState == LifecycleActivationState.ACTIVE) {
-                return streamActive(plan, consumer, expectedState, asOf);
+                return streamActive(request, consumer, expectedState, legacyAsOf, lifecycleClock);
             }
-            return streamBounded(plan, consumer, expectedState, asOf);
+            return streamBounded(plan, consumer, expectedState, LifecycleTimeWindow.exact(EffectiveTime.at(legacyAsOf)), null);
         } catch (SQLException e) {
             throw snapshotFailure(plan.profile().name(), e);
         }
     }
 
-    private SnapshotMetadata streamActive(ExportPlan plan,
+    private SnapshotMetadata streamActive(SnapshotRequest request,
                                           SnapshotRowConsumer consumer,
                                           LifecycleActivationState expectedState,
-                                          Instant asOf) throws SQLException {
+                                          Instant legacyAsOf, JdbcLifecycleClock lifecycleClock) throws SQLException {
+        ExportPlan plan = request.plan();
         JdbcExportSlotRegistry.SnapshotChangedException lastRace = null;
         for (int attempt = 1; attempt <= MAX_SLOT_SNAPSHOT_ATTEMPTS; attempt++) {
+            LifecycleTimeWindow window;
             try {
-                writerAdmission.execute(JdbcWriterAdmission.OperationClass.EXPORT_SLOTS, () -> {
+                window = writerAdmission.execute(JdbcWriterAdmission.OperationClass.EXPORT_SLOTS, () -> {
                     try {
-                        reconcileExportSlots(plan, expectedState, asOf);
-                        return null;
+                        return reconcileExportSlots(plan, expectedState, legacyAsOf, lifecycleClock);
                     } catch (SQLException failure) {
                         throw new SlotReconciliationFailure(failure);
                     }
@@ -165,7 +169,11 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
                 throw failure.sqlCause();
             }
             try {
-                return streamBounded(plan, consumer, expectedState, asOf);
+                var metadata = streamBounded(plan, consumer, expectedState, window, lifecycleClock);
+                if (lifecycleClock != null) {
+                    request.onPublicationGuard().accept(() -> validatePublication(lifecycleClock, window));
+                }
+                return metadata;
             } catch (JdbcExportSlotRegistry.SnapshotChangedException changed) {
                 lastRace = changed;
             }
@@ -179,7 +187,8 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
     public int queuedReaders() { return readers.getQueueLength(); }
 
     private SnapshotMetadata streamBounded(ExportPlan plan, SnapshotRowConsumer consumer,
-                                           LifecycleActivationState state, Instant asOf) throws SQLException {
+                                           LifecycleActivationState state, LifecycleTimeWindow window,
+                                           JdbcLifecycleClock lifecycleClock) throws SQLException {
         try {
             readers.acquire();
         } catch (InterruptedException interrupted) {
@@ -187,7 +196,7 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
             throw new SQLException("Interrupted while waiting for export reader admission", interrupted);
         }
         try (Connection connection = dataSource.getConnection()) {
-            return stream(connection, plan, consumer, state, asOf);
+            return stream(connection, plan, consumer, state, window, lifecycleClock);
         } finally {
             readers.release();
         }
@@ -206,9 +215,9 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
         }
     }
 
-    private void reconcileExportSlots(ExportPlan plan,
-                                      LifecycleActivationState expectedState,
-                                      Instant asOf) throws SQLException {
+    private LifecycleTimeWindow reconcileExportSlots(ExportPlan plan,
+                                      LifecycleActivationState expectedState, Instant legacyAsOf,
+                                      JdbcLifecycleClock lifecycleClock) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             boolean previousAutoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
@@ -220,8 +229,15 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
                     throw new SQLException(
                             "Canonical lifecycle state changed while reconciling export slots");
                 }
-                exportSlots.reconcile(connection, plan, asOf);
+                LifecycleTimeWindow window = lifecycleClock == null
+                        ? LifecycleTimeWindow.exact(EffectiveTime.at(legacyAsOf)) : lifecycleClock.authorize(connection);
+                requireUnambiguous(connection, plan, window);
+                exportSlots.reconcile(connection, plan, window.asOf().value());
+                if (lifecycleClock != null) {
+                    lifecycleClock.validateProof(connection, window);
+                }
                 connection.commit();
+                return window;
             } catch (SQLException | RuntimeException | Error e) {
                 failure = e;
                 JdbcLifecycleTransactions.rollback(connection, e);
@@ -236,7 +252,9 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
                                     ExportPlan plan,
                                     SnapshotRowConsumer consumer,
                                     LifecycleActivationState expectedState,
-                                    Instant asOf) throws SQLException {
+                                    LifecycleTimeWindow window,
+                                    JdbcLifecycleClock lifecycleClock) throws SQLException {
+        Instant asOf = window.asOf().value();
         boolean previousAutoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
         Throwable failure = null;
@@ -245,15 +263,21 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
             if (lifecycleState != expectedState) {
                 throw new SQLException("Canonical lifecycle state changed while opening an export snapshot");
             }
+            if (lifecycleClock != null) {
+                lifecycleClock.validateRead(connection, window);
+                requireUnambiguous(connection, plan, window);
+            }
             List<SnapshotArtifactMetadata> artifacts = readMetadata(connection, plan, lifecycleState, asOf);
-            SnapshotMetadata metadata = new SnapshotMetadata(
-                    plan.profile().name(), plan.planHash(), asOf, artifacts);
+            SnapshotMetadata metadata = new SnapshotMetadata(plan.profile().name(), plan.planHash(), asOf, artifacts);
             consumer.begin(metadata);
             for (SnapshotArtifactMetadata artifact : artifacts) {
                 consumer.beginArtifact(artifact);
                 streamRows(
                         connection, plan.profile().name(), artifact, lifecycleState, asOf, consumer);
                 consumer.endArtifact();
+            }
+            if (lifecycleClock != null) {
+                lifecycleClock.validateProof(connection, window);
             }
             consumer.end();
             connection.commit();
@@ -264,6 +288,21 @@ public final class JdbcSnapshotSliceReader implements SnapshotSliceReader {
             throw e;
         } finally {
             JdbcLifecycleTransactions.restoreAutoCommit(connection, previousAutoCommit, failure);
+        }
+    }
+
+    private void validatePublication(JdbcLifecycleClock lifecycleClock, LifecycleTimeWindow window) {
+        try (Connection connection = dataSource.getConnection()) {
+            lifecycleClock.validateProof(connection, window);
+        } catch (SQLException failure) {
+            throw new IocExtractorException("Failed to validate publication time", failure);
+        }
+    }
+
+    private static void requireUnambiguous(Connection connection, ExportPlan plan, LifecycleTimeWindow window)
+            throws SQLException {
+        for (ExportArtifactSpec artifact : plan.artifacts()) {
+            window.requireUnambiguous(connection, artifact.artifactName());
         }
     }
 

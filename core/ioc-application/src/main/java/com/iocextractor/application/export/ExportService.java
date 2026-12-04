@@ -14,6 +14,8 @@ import com.iocextractor.application.port.out.export.SnapshotSliceReader;
 import com.iocextractor.platform.events.ControlEventPublisher;
 import com.iocextractor.platform.events.NoopControlEventPublisher;
 
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
+
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -138,7 +140,16 @@ public final class ExportService implements ExportArtifactsUseCase {
                 .orElseThrow(() -> new IllegalStateException("Another export run is already active"));
         observer.started(started);
 
-        StagedSlice staged = sliceWriter.stage(started, new SnapshotRequest(plan), snapshotReader);
+        StagedSlice staged;
+        var validatePublication = new java.util.concurrent.atomic.AtomicReference<Runnable>(() -> { });
+        try {
+            staged = sliceWriter.stage(started, new SnapshotRequest(plan, validatePublication::set), snapshotReader);
+        } catch (LifecycleTimeDeferredException deferred) {
+            sliceWriter.discardStaging(started);
+            ledger.transition(started.runId(), ExportRunStatus.STARTED, ExportRunStatus.FAILED,
+                    null, "Canonical time deferred");
+            throw deferred;
+        }
         observer.sliceWritten(started, staged);
         if (changeDetector.isRedundant(staged.manifest(), progress)) {
             sliceWriter.discardStaging(started);
@@ -152,7 +163,14 @@ public final class ExportService implements ExportArtifactsUseCase {
 
         ExportRun stagedRun = ledger.transition(started.runId(), ExportRunStatus.STARTED,
                 ExportRunStatus.STAGED, staged.manifestSha256(), null);
-        sliceWriter.makeAvailable(stagedRun);
+        try {
+            sliceWriter.makeAvailable(stagedRun, validatePublication.get());
+        } catch (LifecycleTimeDeferredException deferred) {
+            sliceWriter.discardStaging(stagedRun);
+            ledger.transition(stagedRun.runId(), ExportRunStatus.STAGED, ExportRunStatus.FAILED,
+                    null, "Canonical time deferred");
+            throw deferred;
+        }
         ledger.transition(started.runId(), ExportRunStatus.STAGED,
                 ExportRunStatus.AVAILABLE, null, null);
         List<ExportProgress> completed = changeDetector.completedProgress(

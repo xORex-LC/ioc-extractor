@@ -26,6 +26,7 @@ import java.util.Optional;
 public final class JdbcExpiredArtifactStore implements ExpiredArtifactStore {
 
     private final DataSource dataSource;
+    private final JdbcLifecycleClock clock;
     private final Map<String, DataframeArtifactSchema> schemas;
     private final JdbcLifecycleArchive lifecycleArchive;
     private final JdbcLifecycleTransactionObserver transactionObserver;
@@ -33,26 +34,33 @@ public final class JdbcExpiredArtifactStore implements ExpiredArtifactStore {
 
     /** Creates the expiration store over the configured artifact catalog. */
     public JdbcExpiredArtifactStore(DataSource dataSource, List<DataframeArtifactSchema> schemas) {
-        this(dataSource, schemas, JdbcLifecycleTransactionObserver.NOOP, new JdbcWriterAdmission());
+        this(dataSource, schemas, JdbcLifecycleTransactionObserver.NOOP, new JdbcWriterAdmission(), null);
     }
 
     /** Creates an expiration store participating in shared fair writer admission. */
     public JdbcExpiredArtifactStore(DataSource dataSource,
                                     List<DataframeArtifactSchema> schemas,
                                     JdbcWriterAdmission writerAdmission) {
-        this(dataSource, schemas, JdbcLifecycleTransactionObserver.NOOP, writerAdmission);
+        this(dataSource, schemas, writerAdmission, null);
+    }
+
+    /** Creates an expiration store that reauthorizes each destructive batch. */
+    public JdbcExpiredArtifactStore(DataSource dataSource, List<DataframeArtifactSchema> schemas,
+                                    JdbcWriterAdmission writerAdmission, JdbcLifecycleClock clock) {
+        this(dataSource, schemas, JdbcLifecycleTransactionObserver.NOOP, writerAdmission, clock);
     }
 
     JdbcExpiredArtifactStore(DataSource dataSource,
                              List<DataframeArtifactSchema> schemas,
                              JdbcLifecycleTransactionObserver transactionObserver) {
-        this(dataSource, schemas, transactionObserver, new JdbcWriterAdmission());
+        this(dataSource, schemas, transactionObserver, new JdbcWriterAdmission(), null);
     }
 
     private JdbcExpiredArtifactStore(DataSource dataSource,
                                      List<DataframeArtifactSchema> schemas,
                                      JdbcLifecycleTransactionObserver transactionObserver,
-                                     JdbcWriterAdmission writerAdmission) {
+                                     JdbcWriterAdmission writerAdmission, JdbcLifecycleClock clock) {
+        this.clock = clock;
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.schemas = schemasByName(schemas);
         this.lifecycleArchive = new JdbcLifecycleArchive();
@@ -120,15 +128,21 @@ public final class JdbcExpiredArtifactStore implements ExpiredArtifactStore {
                     schema.artifactName(),
                     JdbcLifecycleTransactionObserver.Operation.EXPIRE,
                     transactionObserver);
-            List<DueRow> dueRows = selectDueRows(connection, schema.artifactName(), cycleAsOf, batchSize);
+            var admitted = clock == null ? JdbcLifecycleClock.AuthorizedCutoff.legacy(cycleAsOf)
+                    : clock.authorizeCutoff(connection, cycleAsOf, java.time.Duration.ZERO);
+            EffectiveTime cutoff = admitted.value();
+            List<DueRow> dueRows = selectDueRows(connection, schema.artifactName(), cutoff, batchSize);
             for (DueRow row : dueRows) {
                 lifecycleArchive.archiveAndDelete(connection, schema, row.rowId(), row.lifecycleId(), cycleAsOf);
             }
             ProjectionGeneration generation = dueRows.isEmpty()
                     ? currentGeneration(connection, schema.artifactName())
                     : advanceGeneration(connection, schema.artifactName(), cycleAsOf);
-            boolean moreDue = hasDueRows(connection, schema.artifactName(), cycleAsOf);
+            boolean moreDue = hasDueRows(connection, schema.artifactName(), cutoff);
             long revision = currentRevision(connection, schema.artifactName());
+            if (clock != null) {
+                clock.validateProof(connection, admitted.window());
+            }
             connection.commit();
             return new ExpiryBatchResult(
                     schema.artifactName(), cycleAsOf, dueRows.size(), moreDue, revision, generation);

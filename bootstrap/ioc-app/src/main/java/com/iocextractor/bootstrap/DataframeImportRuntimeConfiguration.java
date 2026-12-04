@@ -406,11 +406,11 @@ class DataframeImportRuntimeConfiguration {
             IocProperties properties,
             Clock clock,
             DataframeImportObserver observer,
-            ManagedImportObservationAdmission observationAdmission) {
+            ManagedImportObservationAdmission observationAdmission, JdbcLifecycleClock lifecycleClock) {
         return new DataframeImportProcessingService(
                 ledger, staging, promotion, workspace, commits, terminals, sources, clock,
                 properties.dataframeImport().runtime().retry().delay(), observer,
-                observationAdmission);
+                observationAdmission, lifecycleClock.trustedTimeEnabled() ? lifecycleClock::now : null);
     }
 
     @Bean
@@ -458,9 +458,9 @@ class DataframeImportRuntimeConfiguration {
             ImportWorkspace workspace,
             ImportCommitEvidenceStore commits,
             IocProperties properties,
-            Clock clock) {
+            Clock clock, JdbcLifecycleClock lifecycleClock) {
         return new DataframeImportRetentionService(
-                ledger, terminals, sourceRetention, snapshots, workspace, commits, clock,
+                ledger, terminals, sourceRetention, snapshots, workspace, commits, new LifecycleRetentionClock(clock, lifecycleClock),
                 importRetentionTargets(properties.dataframeImport().runtime().retention()));
     }
 

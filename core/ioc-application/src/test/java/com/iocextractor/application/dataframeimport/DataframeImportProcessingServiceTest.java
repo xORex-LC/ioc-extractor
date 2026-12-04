@@ -465,6 +465,39 @@ class DataframeImportProcessingServiceTest {
         assertThat(ledger.retrySchedules).isZero();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = ImportDeliveryState.class,
+            names = {"CANONICAL_COMMITTED", "SNAPSHOT_PINNED"})
+    void terminalImportWaitsForAdmittedUtcAndPreservesRetryBudget(ImportDeliveryState initial) {
+        var ledger = new StatefulLedger(delivery(initial));
+        var available = new AtomicBoolean();
+        var reports = new java.util.ArrayList<PublishImportReportCommand>();
+        Instant completedAt = NOW.plusSeconds(5);
+        var service = new DataframeImportProcessingService(
+                ledger, command -> {
+                    throw new ImportRecognitionException(ImportRecognitionException.Reason.SOURCE_NOT_CONFIGURED,
+                            "safe recognition failure");
+                }, this::idle, unusedWorkspace(), commitEvidenceStore(ledger.current.id()),
+                reports::add, unusedSourceLifecycle(), CLOCK, Duration.ofSeconds(5),
+                NoopDataframeImportObserver.INSTANCE, null, () -> {
+                    if (!available.get()) {
+                        throw new com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException("UTC unavailable");
+                    }
+                    return com.iocextractor.application.artifact.lifecycle.EffectiveTime.at(completedAt);
+                });
+
+        assertThat(service.processNext().workPerformed()).isFalse();
+        assertThat(ledger.current.state()).isEqualTo(initial);
+        assertThat(ledger.retrySchedules).isZero();
+        assertThat(reports).isEmpty();
+
+        available.set(true);
+        assertThat(service.processNext().workPerformed()).isTrue();
+        assertThat(ledger.current.state()).isEqualTo(ImportDeliveryState.TERMINAL);
+        assertThat(ledger.terminalAt).isEqualTo(completedAt);
+        assertThat(reports).hasSize(1);
+    }
+
     @Test
     void replayFinalizationDoesNotCallSourceDisposition() {
         ImportDelivery forward = delivery(ImportDeliveryState.CANONICAL_COMMITTED);
@@ -782,6 +815,7 @@ class DataframeImportProcessingServiceTest {
         private boolean loseTerminalTransitionResponse;
         private boolean dueHeadAvailable = true;
         private int retrySchedules;
+        private Instant terminalAt;
         private ImportRetrySchedule lastRetry;
         private PublishImportReportCommand lastReport;
         private ImportLedgerTransitionResult retryResult = ImportLedgerTransitionResult.APPLIED;
@@ -823,6 +857,9 @@ class DataframeImportProcessingServiceTest {
                 return ImportLedgerTransitionResult.CONFLICT;
             }
             transitionStates.add(transition.nextState());
+            if (transition.nextState() == ImportDeliveryState.TERMINAL) {
+                terminalAt = transition.occurredAt();
+            }
             advance(transition.nextState(), transition.terminalOutcome(), transition.checkpoint());
             if (loseTerminalTransitionResponse
                     && transition.nextState() == ImportDeliveryState.TERMINAL) {

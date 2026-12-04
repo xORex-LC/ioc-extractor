@@ -166,6 +166,64 @@ Receipt reuse requires compatible source/policy pins and an unexpired complete
 receipt. Cleanup never resets canonical or lifecycle ID allocators. Historical
 immutable slices have a separate retention policy and delivery guard.
 
+### Trusted Time admission
+
+Trusted Time is an opt-in Linux runtime policy for fixed lifecycle. Enable
+`ioc.trusted-time.enabled` and specify `fresh-for`, `holdover-for`,
+`maximum-uncertainty`, `maximum-correction`, `drift-ppm` and `slew-ppm`
+under that prefix. An optional `host-evidence-file` points to an observation
+published by the host. Bootstrap checks the file at startup and once per
+second. The library checks continuity, freshness, uncertainty and correction
+before persisting it. Offline restart requires a usable clean checkpoint from
+the same Linux boot and time namespace under the same policy.
+See [host setup](../guides/configuration.md#host-time-evidence).
+The local record has five ASCII lines with a final line feed. They carry the
+version `ioc-host-time-v1`, the elapsed basis, the elapsed tick in nanoseconds,
+and inclusive lower and upper UTC bounds in nanoseconds since the Unix
+epoch. A publisher replaces the whole regular file atomically and preserves
+the original reference age across repeated reads. The host boundary and
+its rationale are described in [ADR 0051](../ADR/0051-host-managed-time-evidence.md).
+
+The SQLite checkpoint and proof identifier live together in dataframe format
+15. A process using Trusted Time holds an exclusive cooperative lease on the
+canonical database path. Run deployment and rollback with a single canonical
+writer and restore compatible database snapshots. Existing lifecycle high-water
+is a floor. A trusted interval wholly behind it blocks admission until the
+source catches up or the operator restores a compatible state.
+
+The checkpoint carries the remaining correction budget, the source policy
+identity and the shutdown state. Confirmation spends budget on movement of
+either bound relative to the prior evidence projected on elapsed time. The
+budget refills at `slew-ppm` up to `maximum-correction`. An over-budget
+sample preserves the previous proof and its original age. A recovered clean
+checkpoint is marked in use before its proof becomes available. After an
+unclean stop or a policy change, evidence must be measured after startup.
+An in-use checkpoint fences the previous proof on restart even if saving
+a later revocation failed.
+
+A durable material conflict suspends the timeline until a proof-bound
+operator recovery with fresh evidence. Bootstrap checks that the proposed
+interval reaches the stored floor before rebasing. Lifecycle transactions
+continue to check the current proof and floor as the final admission authority.
+
+New lifecycle writes check proof after acquiring SQLite write ownership.
+A deadline through the lower UTC bound is safe to expire. A touched deadline
+above the lower bound and at or below the upper bound defers promotion and
+materialization. Receipt reuse needs eligibility through the upper bound.
+Committed proof remains available for recovery, and a time defer retains input
+and the existing plan. Mutable projection leaves the previous complete file
+available until a new snapshot can be materialized. An unfinished export with
+unverified staging can be discarded and regenerated. Previously completed
+slices retain their delivery identity.
+
+The daemon waits with intake closed if no canonical time is available at
+startup, then retries recovery before opening intake. After startup, each
+time-sensitive operation continues to check authorization. Lifecycle health
+reports admission, UTC trust, uncertainty and evidence age where available.
+Due estimates are omitted while admission is unsafe. See
+[event coordination](event-coordination.md#lifecycle-to-deadline-and-projection)
+for timer wakeups.
+
 ### Native reservation authority
 
 Row and lifecycle ID ranges are committed independently in the authoritative

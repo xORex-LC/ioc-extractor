@@ -14,3 +14,4 @@ shellcheck -x packaging/*.sh packaging/templates/ioc{,-config} packaging/tests/*
 packaging/tests/packaging-contract-test.sh
 packaging/tests/deploy-local-activation-test.sh
 tools/tests/tools-contract-test.sh
+python3 -B packaging/tests/trusted-time-chrony-test.py

@@ -300,6 +300,48 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
     }
 
     @Test
+    void ambiguousMatchDefersSealedImportAndCommittedReplaySurvivesProofLoss() {
+        var environment = environment("trusted-import");
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(environment.dataSource, admission);
+        var proof = java.util.UUID.randomUUID();
+        var sample = new java.util.concurrent.atomic.AtomicReference<>(new TrustedLifecycleObservation(
+                proof, NOW, NOW.minusNanos(100), NOW.plusNanos(100)));
+        checkpoint.save(new byte[] {1}, Optional.of(proof));
+        var clock = new JdbcLifecycleClock(environment.dataSource, CLOCK,
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> Optional.of(sample.get()));
+        var writer = new JdbcCanonicalImportWriter(environment.dataSource, environment.schemas,
+                List.of(new ArtifactIdAllocatorDefinition("masks", ArtifactIdStrategy.ASCENDING, 1, 1)),
+                environment.identities, environment.workspaceRoot, clock,
+                new FixedRecordValidityPolicy(TTL), CLOCK, admission);
+        var first = environment.stage("trusted-first", ImportPromotionPolicy.defaults(),
+                List.of(row(2, branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                        values("mask", "clock.example"), OptionalLong.empty()))), List.of());
+        var next = environment.stage("trusted-next", ImportPromotionPolicy.defaults(),
+                List.of(row(2, branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                        values("mask", "clock.example"), OptionalLong.empty()))), List.of());
+
+        writer.promote(first);
+        Instant deadline = NOW.plus(TTL);
+        sample.set(new TrustedLifecycleObservation(proof, deadline, deadline.minusMillis(1), deadline.plusMillis(1)));
+
+        assertThatThrownBy(() -> writer.promote(next)).isInstanceOf(
+                com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+        assertThat(environment.stagePath(next)).exists();
+        assertThat(environment.count("import_commit")).isOne();
+
+        Instant certain = deadline.minusMillis(1);
+        sample.set(new TrustedLifecycleObservation(proof, certain, certain, certain));
+        writer.promote(next);
+        assertThat(environment.count("masks")).isOne();
+        assertThat(environment.count("import_commit")).isEqualTo(2);
+        checkpoint.save(new byte[] {2}, Optional.empty());
+        environment.deleteStage(next);
+        assertThat(writer.promote(next).outcome().name()).isEqualTo("ALREADY_COMMITTED");
+    }
+
+    @Test
     void orderedImportFieldUsesSharedRegistrationRankAcrossReverseCompletion() {
         Environment environment = environment("ordered-import");
         JdbcObservationRegistrationStore registrations =
