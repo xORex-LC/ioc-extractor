@@ -2,14 +2,30 @@ package com.iocextractor.adapter.out.source;
 
 import com.iocextractor.application.tck.junit.ContractTest;
 import com.iocextractor.application.tck.junit.IntegrationTest;
+import com.iocextractor.diagnostics.DiagnosticException;
+import com.iocextractor.diagnostics.codes.SourceDiagnosticCodes;
+import com.iocextractor.platform.diagnostics.DiagnosticFactory;
+import org.apache.poi.poifs.crypt.EncryptionInfo;
+import org.apache.poi.poifs.crypt.EncryptionMode;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.tika.metadata.TikaCoreProperties;
+import org.apache.tika.mime.MediaType;
+import org.apache.tika.parser.AutoDetectParser;
+import org.apache.tika.parser.txt.TXTParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -18,9 +34,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @IntegrationTest
 @ContractTest
+@Timeout(20)
 class TikaSourceReaderFormatContractIT {
 
     private static final String PDF_SENTINEL = "TIKA_PDF_SENTINEL";
@@ -35,7 +53,7 @@ class TikaSourceReaderFormatContractIT {
         Path source = tempDir.resolve("source.pdf");
         Files.write(source, minimalPdf(PDF_SENTINEL));
 
-        String text = new TikaSourceReader().readText(source);
+        String text = new TikaDocumentParser().readText(source);
 
         assertThat(text).contains(PDF_SENTINEL);
     }
@@ -45,9 +63,14 @@ class TikaSourceReaderFormatContractIT {
         Path source = tempDir.resolve("source.docx");
         writeZip(source, docxEntries(DOCX_SENTINEL));
 
-        String text = new TikaSourceReader().readText(source);
+        var parser = new TikaDocumentParser();
+        String text = parser.readText(source);
 
         assertThat(text).contains(DOCX_SENTINEL);
+        var extracted = new StringWriter();
+        assertThat(parser.readDocument(source, extracted, 64, 65536))
+                .isEqualTo(new TikaDocumentParser.Report(DocumentFormat.DOCX, false));
+        assertThat(extracted.toString()).contains(DOCX_SENTINEL);
     }
 
     @Test
@@ -55,9 +78,139 @@ class TikaSourceReaderFormatContractIT {
         Path source = tempDir.resolve("source.xlsx");
         writeZip(source, xlsxEntries(XLSX_SENTINEL));
 
-        String text = new TikaSourceReader().readText(source);
+        String text = new TikaDocumentParser().readText(source);
 
         assertThat(text).contains(XLSX_SENTINEL);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "document, Ordinary text, Ordinary text, TXT, false",
+        "report.html, Ordinary text, Ordinary text, TXT, true",
+        "report.htm, '<article>Visible text</article>', Visible text, HTML, false",
+        "report.csv, 'type,value\nprobe,visible', visible, CSV, false"
+    })
+    void workerUsesTheDetectedFormatAndReportsOnlyAnExplicitSuffixMismatch(
+            String filename, String content, String expectedText, DocumentFormat format, boolean mismatch) throws Exception {
+        Path source = Files.writeString(tempDir.resolve(filename), content);
+        var text = new StringWriter();
+
+        var report = new TikaDocumentParser().readDocument(source, text, 64, 65536);
+
+        assertThat(report).isEqualTo(new TikaDocumentParser.Report(format, mismatch));
+        assertThat(text.toString()).contains(expectedText);
+    }
+
+    @Test
+    void recognizesAWhitespacePrefixedHtmlFragmentWhenTheDetectorReportsPlainText() throws IOException {
+        Path source = Files.writeString(tempDir.resolve("report.htm"), "\t\r\n<section>visible fragment</section>");
+        var html = new StreamingHtmlParser(32768);
+        var detectedPlainText = new AutoDetectParser((input, metadata) -> {
+            String override = metadata.get(TikaCoreProperties.CONTENT_TYPE_USER_OVERRIDE);
+            return override == null ? MediaType.TEXT_PLAIN : MediaType.parse(override);
+        }, html);
+        var parser = new TikaDocumentParser(detectedPlainText, null, new DiagnosticFactory(Clock.systemUTC()));
+        var text = new StringWriter();
+
+        assertThat(parser.readDocument(source, text, 64, 65536))
+                .isEqualTo(new TikaDocumentParser.Report(DocumentFormat.HTML, false));
+        assertThat(text.toString()).contains("visible fragment").doesNotContain("<section>");
+    }
+
+    @Test
+    void treatsTheXhtmlMediaTypeAsHtml() throws IOException {
+        Path source = Files.writeString(tempDir.resolve("report.xhtml"),
+                "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>visible XHTML</body></html>");
+        var html = new StreamingHtmlParser(32768);
+        var tika = new AutoDetectParser((input, metadata) -> MediaType.application("xhtml+xml"), html);
+        var parser = new TikaDocumentParser(tika, StandardCharsets.UTF_8, new DiagnosticFactory(Clock.systemUTC()));
+        var text = new StringWriter();
+
+        assertThat(parser.readDocument(source, text, 64, 65536))
+                .isEqualTo(new TikaDocumentParser.Report(DocumentFormat.HTML, true));
+        assertThat(text.toString()).contains("visible XHTML");
+    }
+
+    @Test
+    void doesNotInferHtmlFromAnEmptyDocumentWithAnHtmlSuffix() throws IOException {
+        Path source = Files.createFile(tempDir.resolve("empty.htm"));
+        var text = new StringWriter();
+
+        assertThatThrownBy(() -> new TikaDocumentParser().readDocument(source, text, 64, 65536))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure ->
+                        assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.UNSUPPORTED_FORMAT));
+        assertThat(text.toString()).isEmpty();
+    }
+
+    @Test
+    void rejectsTheHtmlFragmentHintWhenThePreviewContainsAnUnsupportedControlCharacter() throws IOException {
+        Path source = Files.writeString(tempDir.resolve("mixed.htm"), "<p>text</p>\b");
+        var tika = new AutoDetectParser((input, metadata) -> MediaType.TEXT_PLAIN, new TXTParser());
+        var parser = new TikaDocumentParser(tika, StandardCharsets.UTF_8, new DiagnosticFactory(Clock.systemUTC()));
+        var text = new StringWriter();
+
+        assertThat(parser.readDocument(source, text, 64, 65536))
+                .isEqualTo(new TikaDocumentParser.Report(DocumentFormat.TXT, true));
+        assertThat(text.toString()).contains("<p>text</p>");
+    }
+
+    @Test
+    void keepsPlainTextClassificationWhenTheCsvHintDoesNotChangeDetectedContent() throws IOException {
+        Path source = Files.writeString(tempDir.resolve("report.csv"), "ordinary plain text");
+        var tika = new AutoDetectParser((input, metadata) -> MediaType.TEXT_PLAIN,
+                new TXTParser());
+        var parser = new TikaDocumentParser(tika, StandardCharsets.UTF_8, new DiagnosticFactory(Clock.systemUTC()));
+        var text = new StringWriter();
+
+        assertThat(parser.readDocument(source, text, 64, 65536))
+                .isEqualTo(new TikaDocumentParser.Report(DocumentFormat.TXT, true));
+        assertThat(text.toString()).contains("ordinary plain text");
+    }
+
+    @Test
+    void repetitiveOfficeXmlHasAControlledCompressionRatioRejection() throws Exception {
+        Path source = tempDir.resolve("repetitive.docx");
+        writeZip(source, docxEntries(("ordinary text ".repeat(1000)
+                + "</w:t></w:r></w:p><w:p><w:r><w:t>").repeat(1000)));
+        var parser = new TikaDocumentParser();
+        for (boolean qualified : List.of(false, true)) {
+            var output = new StringWriter();
+            assertThatThrownBy(() -> {
+                if (qualified) { parser.readDocument(source, output, 64, 33554432); }
+                else { parser.readText(source, output); }
+            }).isInstanceOfSatisfying(DiagnosticException.class, failure -> {
+                assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.DOCUMENT_ARCHIVE_REJECTED);
+                assertThat(failure.diagnostic().context()).containsOnlyKeys("source");
+                assertThat(failure).hasNoCause();
+                assertThat(failure.getSuppressed()).isEmpty();
+            });
+        }
+    }
+
+    @Test
+    void protectedOfficeContainerProducesAPasswordDiagnosticWithoutWritingText() throws Exception {
+        Path source = tempDir.resolve("protected.docx");
+        try (var plain = new ByteArrayOutputStream()) {
+            try (var document = new XWPFDocument()) {
+                document.createParagraph().createRun().setText("encrypted document text");
+                document.write(plain);
+            }
+            try (var storage = new POIFSFileSystem()) {
+                var encryptor = new EncryptionInfo(EncryptionMode.agile).getEncryptor();
+                encryptor.confirmPassword("fixture-password");
+                try (var encrypted = encryptor.getDataStream(storage)) {
+                    plain.writeTo(encrypted);
+                }
+                try (var output = Files.newOutputStream(source)) {
+                    storage.writeFilesystem(output);
+                }
+            }
+        }
+        var text = new StringWriter();
+        assertThatThrownBy(() -> new TikaDocumentParser().readDocument(source, text, 64, 65536))
+                .isInstanceOfSatisfying(DiagnosticException.class, failure ->
+                        assertThat(failure.diagnostic().code()).isEqualTo(SourceDiagnosticCodes.DOCUMENT_PASSWORD_REQUIRED));
+        assertThat(text.toString()).isEmpty();
     }
 
     private static byte[] minimalPdf(String text) throws IOException {

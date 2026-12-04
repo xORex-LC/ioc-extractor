@@ -108,7 +108,7 @@ runs only after the applicable modules.
 | Maven Enforcer | Toolchain and POM metadata | Violations block every ordinary build |
 | JUnit/Surefire/Failsafe contracts | Fast, integration, architecture, golden and documentation suites | Surefire owns `*Test`; Failsafe owns `*IT`; failures and lifecycle/report-union drift block `verify` |
 | ArchUnit | Compiled production classes | Dependency or package-boundary violation blocks `verify` |
-| JaCoCo | Test execution data and 25 production JARs | Exact universe/report integrity, aggregate/per-module no-regression ratchets and fixed aggregate/domain/application floors block `verify` |
+| JaCoCo | Test execution data and 29 production JARs | Exact universe/report integrity, aggregate/per-module no-regression ratchets and fixed aggregate/domain/application floors block `verify` |
 | Codecov | The verified reactor aggregate JaCoCo XML | Informational project/base-relative/patch reporting only; external upload failure never changes the local gate result |
 | SpotBugs | Applicable production bytecode | New, stale, moved or metadata-drifted findings block the exact ratchet; analyzer/report failures also block |
 | PMD CPD | Applicable checked-in production Java sources | Every duplicate stays visible; analyzer/scope/report failure or a change from the reviewed group-count snapshot blocks `verify` |
@@ -493,7 +493,7 @@ not an average of module percentages.
 | [coverage-ratchets.tsv](../../build-support/coverage-report/coverage-ratchets.tsv) | Exact line/branch baseline counters, missed instructions, explicit instruction policy and rationale |
 | [coverage-floors.tsv](../../build-support/coverage-report/coverage-floors.tsv) | Fixed line/branch floors, or explicit `none` for ratchet-only scopes |
 
-The scope currently contains 31 projects, 25 production groups and 24 required
+The scope currently contains 35 projects, 29 production groups and 28 required
 local reports. Root, reusable TCK and build-only POMs are outside production
 denominators; `ioc-platform-errors` is aggregate-only because it has no local
 test JVM. Its downstream execution still belongs to the production aggregate.

@@ -24,6 +24,7 @@ import com.iocextractor.application.port.out.artifact.lifecycle.CanonicalObserva
 import com.iocextractor.application.port.out.artifact.lifecycle.ConfirmationReceiptStore;
 import com.iocextractor.application.port.out.observation.ObservationRegistrationStore;
 import com.iocextractor.application.port.out.sync.PublishLedger;
+import com.iocextractor.application.sync.DownloadBudget;
 import com.iocextractor.application.sync.PublishAtomicallyRequest;
 import com.iocextractor.application.sync.PublishReceipt;
 import com.iocextractor.application.sync.PublishStatus;
@@ -107,7 +108,7 @@ class NativeDeliveryLifecycleIT {
         doAnswer(call -> {
             Files.copy(remoteSource, call.getArgument(2, Path.class), StandardCopyOption.REPLACE_EXISTING);
             return null;
-        }).when(wire).get(eq("fixture"), eq(remote.path()), any(Path.class));
+        }).when(wire).get(eq("fixture"), eq(remote.path()), any(Path.class), any(DownloadBudget.class));
         var lostReply = new AtomicBoolean(true);
         when(wire.publishAtomically(any())).thenAnswer(call -> {
             var request = call.getArgument(0, PublishAtomicallyRequest.class);

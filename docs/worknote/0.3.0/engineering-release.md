@@ -26,6 +26,8 @@ DATA-AGGREGATE-01. Они меняют lifecycle, управляемый имп�
 ## Цели и условия закрытия
 
 Все одиннадцать целей MUST в принятом scope с явными исключениями ниже.
+Полное модульное ревью оставшихся scopes исключено из 0.3.0 решением
+2026-12-02; обязательные проверки изменений и кандидата сохраняются.
 `verified` глобального инструментария не закрывает модульные cells.
 Текущие состояния и очередь находятся в
 [матрице](status-matrix.md); порядок — в [модели выполнения](execution-model.md).
@@ -90,14 +92,16 @@ claim. Общий release остаётся открытым до выполне�
 | DATA-IMPORT-H5-DEFER, 2026-09-01 | ADR 0025 H5 не пройден: target-specific two-identity qualification перенесена в OPS-8; default import disabled и ограниченный support claim сохраняются |
 | Библиотечные решения | Шесть RC опубликованы; независимые версии приняты ADR 0048, Maven/CI transition ещё TOOL-9; ETL остаётся внутренним |
 | DOC-SEC-OUT-OF-SCOPE, 2026-11-16 | По явному решению пользователя полный аудит, переработка и перевод SECURITY-ENGINEERING/THREAT-MODEL исключены из baseline 0.3.0; SDLC и модель угроз — отдельная работа одной из следующих версий. Две inventory строки сохраняются как N/A и не блокируют DOC/release closure; применимые security gates и отдельные findings не закрываются этим исключением |
-| OPS-10/12/15-DEFER, 2026-11-17 | По явному решению пользователя исправления трёх обозначенных дефектов перенесены в следующие релизы. Они остаются open в KNOWN-ISSUES с impact/mitigations и acceptance criteria; их исправление не является обязательством 0.3.0. QUAL/TEST/REL учитывают это scope change, а не заявляют defect closure или новый pass; другие OPS этим решением не исключаются |
+| OPS-10/12/15-DEFER, 2026-11-17 | Владелец перенёс исправления в следующие релизы. OPS-10 и OPS-12 остаются открытыми с эксплуатационными ограничениями и критериями приёмки. OPS-15 позже исправлен в рамках OUT-3 для версионируемых миграций |
 | ARCH/QUAL-REFACTOR-DEFER, 2026-11-18 | Пользователь отложил весь предложенный архитектурный/технический рефакторинг: QUAL-BOOT-1 из fix-now в deferred, bootstrap assembly/package moves, catalog/shutdown/logging/CSV consolidation, constructor и durable-workflow decomposition. Постоянные записи ARCH-6/CODE-6 в KNOWN-ISSUES сохраняют причины/риски/owners/return criteria. Реализация не блокирует 0.3.0; module review/dispositions, уже выполненные изменения, security и final candidate gates не исключаются |
+| MODULE-REVIEW-DEFER, 2026-12-02 | Пользователь перенёс оставшееся полное модульное ревью QUAL/RETIRE/ARCH/TEST в один из патчевых релизов без назначения номера. Инвентарь расширен до 29 функциональных JAR: шесть ранее зачтённых scopes и 23 deferred, включая три parser-модуля; их полный DOC-аудит тоже deferred. Постоянная запись [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1) сохраняет риск, owners и условия возврата. Это исключение из 0.3.0, не успешный аудит; регрессии реальных изменений, enforced checks, security/известные блокеры и final source/binary/target gates не отменяются |
+| ING-15-LOAD-CI-DEFER, 2026-12-03 | Владелец перенёс сравнение профилей SQLite и определение минимальной, рекомендуемой и предельной нагрузки за 0.3.0 в отдельную работу по нагрузочному CI по TOOL-3. ING-15 сохраняет статус отложенного исследования и измеренный конечный профиль SRC-2. ING-16, OUT-4 и финальные проверки выбранного кандидата сохраняют отдельные критерии |
 
 Изменение MUST-goal, compatibility/retirement, architecture, coverage, CI либо
 DoD оформляется review с причиной, affected goals, влиянием на evidence и новым
 disposition. MUST нельзя молча перенести в backlog.
 
-## Остаток после принятых переносов — 2026-11-18
+## Остаток после принятых переносов — 2026-12-02
 
 BASE, DATA в принятом scope, BUILD, общие TEST controls, шесть RC publications
 и DOC baseline завершены. Зачтены также QUAL/RETIRE/ARCH/TEST шести библиотек;
@@ -107,18 +111,19 @@ RETIRE-APP-11 удалён. Повторное внедрение инструм
 
 | Остаток | Что ещё не подтверждено / результат закрытия |
 |---|---|
-| Module review/dispositions | У 20 scopes не завершён полный зачёт QUAL/RETIRE/ARCH/TEST. Подтвердить remaining DoD по существующим code/tests/evidence и dispositions, не открывать новую обязательную волну отложенного refactoring. Новые конкретные gaps получают отдельное решение |
+| Module review/dispositions | Исключены из 0.3.0 по QUAL-REVIEW-1: полное ревью 23 scopes перенесено в патчевый релиз. Сохранены шесть прежних зачётов и partial evidence выполненных исправлений; при возврате сверить актуальный inventory и остаток |
 | SEC | Завершить repository/workflow/publication control review, current dependency/advisory applicability SRC-3 и SEC-LOG-1. Исключение двух security docs не исключает эти obligations; текущие external settings и fresh scan не подтверждаются старым run или текстом policy |
-| Known operational/resource risks | Для не отложенных явно ING-11/13/15/16, OUT-3/4, SRC-2, OPS-11/13/14 нужны release dispositions по supported inputs/targets, mitigation и acceptance. Наличие записи не требует автоматически исправить всё, но перенос OPS-10/12/15 не переносит остальные findings |
-| Library/tooling evidence | TOOL-8 protected configuration recovery не закрыта локальным consumer. TOOL-7 сохраняет unexplained signing-fixture failure. TOOL-6 требуется до следующего library release, TOOL-9 — до первого independent-version release; выбрать application-only/component scope и применимые obligations, не вводить новые gates автоматически |
-| Measurements/targets | Выполнить согласованное candidate comparison и applicable resource/target qualification; ING-15/16, OUT-4 и broken lifecycle runner TOOL-10 не закрываются старой калибровкой. TOOL-11 ограничивает source-provenance claim checkout-based local deploy. При ограничении маршрута/нагрузки нужен явный допустимый disposition |
+| Known operational/resource risks | ING-11/13, OUT-3, SRC-2, OPS-11/13/14/15 исправлены в согласованном объёме. ING-18 и EXP-7 также закрыты. Сохраняются ограничения для старых запусков ING-11, измеренный профиль SRC-2 и отдельная приёмка ING-15/16 и OUT-4. Исправление OPS-10/12 отложено |
+| Library/tooling evidence | Согласован выпуск только приложения. TOOL-8 закрыт восстановлением `46845953175`, TOOL-6 квалифицирован в CI `46920546939`. TOOL-7 остаётся открытым до повторного сбоя, остаточный риск принят владельцем для 0.3.0. TOOL-9 нужен перед первым независимым выпуском библиотеки. [Решение по релизу](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
+| Measurements/targets | ING-15 отложен в нагрузочный CI по TOOL-3. Сохраняются отдельные критерии ING-16 и OUT-4, проверки выбранного кандидата в принятом объёме, пороги нагрузки lifecycle и ограничение подтверждения исходников по TOOL-11 |
 | R030-REL | Выбрать clean source/version/toolchain/targets; fresh source gates, один bundle/digest, compatibility, install/upgrade/coordinated rollback, curated notes, residual risks и final go/no-go. Publication — отдельная авторизация |
 
-Текущий исходный снимок — docs/quality, `202cb334`, `0.3.0-SNAPSHOT` с
-незакоммиченными изменениями. Сохранённые verify/PMD от 2026-11-17 passed,
-но после документальных изменений stale. Итоговый release candidate/bundle
-не выбран; эта сверка не является новой security, runtime или gate qualification.
-Подробная очередь и владельцы — в [матрице](status-matrix.md).
+Сверка scope выполняется от чистого merge-коммита
+`1093ffe24ab5eadb0c42572ce6365197af7f3715` на `release-0.3.0-preparation`.
+SRC-2 имеет собственные engineering source/archive/target evidence; финальная
+продуктовая версия, архив для публикации и go/no-go остаются отдельными.
+Эта правка documentation/scope не обновляет результаты Maven/PMD/security
+проверок нового рабочего дерева. Подробная очередь — в [матрице](status-matrix.md).
 
 ## Сохранённая evidence
 

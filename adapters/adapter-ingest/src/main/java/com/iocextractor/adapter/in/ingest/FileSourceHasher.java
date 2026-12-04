@@ -21,12 +21,22 @@ public final class FileSourceHasher {
     private static final int BUFFER_SIZE = 8192;
 
     public SourceKey sha256(Path source) {
+        return sha256(source, Long.MAX_VALUE);
+    }
+
+    /** Hashes the sealed source without reading beyond its established size plus a bounded buffer. */
+    public SourceKey sha256(Path source, long maximumBytes) {
         try {
             MessageDigest digest = newDigest();
             byte[] buffer = new byte[BUFFER_SIZE];
-            try (InputStream input = Files.newInputStream(source)) {
+            try (InputStream input = Files.newInputStream(source, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 int read;
+                long bytes = 0;
                 while ((read = input.read(buffer)) >= 0) {
+                    bytes = Math.addExact(bytes, read);
+                    if (bytes > maximumBytes || Thread.currentThread().isInterrupted()) {
+                        throw new IOException("Document source exceeded its hash-read allowance");
+                    }
                     digest.update(buffer, 0, read);
                 }
             }

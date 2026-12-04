@@ -30,7 +30,7 @@ checkout's installer is not necessarily compatible with an older JAR.
 | Host | GNU/Linux with Bash, GNU coreutils/findutils/tar and systemd as PID 1. Native Windows/macOS and containers without systemd are not supported by these scripts. WSL needs systemd enabled. |
 | Privileges/tools | Root or `sudo` for activation; `curl`, CA trust, `flock` (`util-linux`), account tools (`passwd`), `systemctl`, `systemd-run`, `journalctl`. The installer checks commands; it does not install OS packages. |
 | Java | Java 21 is the qualified runtime/build baseline. The installer accepts system Java 21+ or a verified archive; accepting a higher major does not qualify it. Default archives target Linux x86-64/AArch64; other CPU/libc combinations need validation. |
-| Application | Bootable application JAR, trusted SHA-256, matched packaging files and release notes. Ordinary reactor module/library JARs are not runnable distributions. |
+| Application | Application archive (main and parser JARs), trusted SHA-256, matched packaging files and release notes. Ordinary reactor module/library JARs are not runnable distributions. |
 | Filesystem | Local storage with reliable SQLite locking and same-filesystem atomic rename for file hand-off. Budget both DBs/WAL, source snapshots/workspaces, exports, backups, JDK and retained releases. Do not put live DBs on SMB/NFS. |
 | Optional SMB | DNS/routing and outbound TCP to configured SMB ports (normally 445), an existing share, credentials and ACLs. Required encryption needs an effectively encrypted SMB3 session. The application does not provision shares/ACLs. |
 | Build host only | Git, full JDK 21 and Maven wrapper, with repositories or a prepared cache. A target running a prepared JAR needs no Maven, Git, separate Spring/Tomcat installation or library publication setup. |
@@ -38,7 +38,7 @@ checkout's installer is not necessarily compatible with an older JAR.
 SQLite is embedded through sqlite-jdbc; no DB server or system `sqlite3` command
 is needed for normal operation. Its native library needs a writable, loadable
 temporary location: a `noexec` mount or unsupported architecture/libc can prevent
-startup. See [native loader behavior](https://github.com/xerial/sqlite-jdbc/blob/3.53.2.0/src/main/java/org/sqlite/SQLiteJDBCLoader.java).
+startup. See [native loader behavior](https://github.com/xerial/sqlite-jdbc/blob/3.54.1.0/src/main/java/org/sqlite/SQLiteJDBCLoader.java).
 Document parsing needs no Office/LibreOffice installation for the supported
 HTML/PDF/DOCX/XLSX contract; [processing](../dev/processing.md) owns format limits.
 
@@ -60,26 +60,30 @@ Java and application state outside `/home`, which `ProtectHome` hides.
 
 ## Fresh installation
 
-For a released installation, obtain the selected JAR, checksum and matching
+For a released installation, obtain the selected archive, checksum and matching
 packaging files from the trusted release and review its upgrade notes. Calculating
 a new checksum for an untrusted download does not verify its origin.
 
 Developers building their own candidate run the reactor as an ordinary user:
 
 ```bash
-./mvnw -B -ntp -T 1C clean verify
+APP_COMMIT="$(git rev-parse HEAD)"
+./mvnw -B -ntp -T 1C "-Dbuild.commit=${APP_COMMIT}" clean verify
 APP_VERSION="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
-APP_JAR="bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar"
-sha256sum "${APP_JAR}" > "${APP_JAR}.sha256"
+packaging/prepare-release-artifacts.sh --development \
+  --project-version "${APP_VERSION}" --commit "${APP_COMMIT}" \
+  --jar "bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar" \
+  --worker bootstrap/ioc-app/target/ioc-parser-worker.jar --output-dir release-dist
+BUNDLE="release-dist/ioc-extractor-${APP_VERSION}.tar.gz"
 ```
 
-Install with an explicit jar and checksum:
+Supply the archive and its checksum sidecar.
 
 ```bash
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar "${APP_JAR}" \
-  --checksum "${APP_JAR}.sha256" \
+  --bundle "${BUNDLE}" \
+  --checksum "${BUNDLE}.sha256" \
   --no-start
 ```
 
@@ -87,8 +91,13 @@ The installer creates a dedicated `ioc` account, installs the pinned Temurin 21
 archive unless `--system-java` is selected, verifies it against the pinned
 SHA-256 before staged extraction, deploys an immutable release, installs the
 launcher and systemd unit. This example leaves it stopped for review. Without
-`--no-start`, installation starts it immediately and checks three local storage
+`--no-start`, installation starts it immediately and checks the local storage and document parser
 health components.
+
+For a manual run, unpack the verified archive into a directory dedicated to the
+release. Run `java -jar /path/to/release/ioc-app.jar`. The parser resolves from
+that same directory. With `documentParser=DEGRADED`, the daemon pauses document
+processing. Delivery of already prepared exports can continue.
 
 The fresh production configuration enables canonical record validity at `12h`.
 Review the [canonical record lifecycle guide](canonical-record-lifecycle.md)
@@ -99,8 +108,8 @@ For an offline host, transfer a trusted Temurin 21 tarball with the application:
 
 ```bash
 sudo packaging/install.sh \
-  --jar /tmp/ioc-extractor.jar \
-  --checksum /tmp/ioc-extractor.jar.sha256 \
+  --bundle /tmp/ioc-extractor.tar.gz \
+  --checksum /tmp/ioc-extractor.tar.gz.sha256 \
   --jdk-tarball /tmp/temurin-21.tar.gz \
   --jdk-sha256 "REPLACE_WITH_TRUSTED_SHA256" \
   --no-start
@@ -120,7 +129,11 @@ previously active service is also left stopped. Run
 ```text
 <prefix>/
 ├── current -> releases/<release-id>
-├── releases/<release-id>/ioc-app.jar
+├── releases/<release-id>/
+│   ├── ioc-app.jar
+│   ├── ioc-parser-worker.jar
+│   ├── manifest.properties
+│   └── release.properties
 ├── jdk/                 # unless using system Java
 ├── backups/
 ├── bin/
@@ -206,7 +219,7 @@ override is not inherited by that CLI: use `ioc health --port PORT`.
 
 | Check | Meaning |
 |---|---|
-| `install.sh` / `deploy-local.sh` | Service active and `jdbcStorage`, `dataframeStorage`, `artifactStorage` individually `UP`; optional remote health is not a promotion gate. |
+| `install.sh` / `deploy-local.sh` | Service active and `jdbcStorage`, `dataframeStorage`, `artifactStorage`, `documentParser` individually `UP`; optional remote health is not a promotion gate. |
 | `ioc-config apply` | Service active and aggregate `/actuator/health` reports `UP`; another component's failure can reject a valid YAML candidate. |
 | `ioc health` | Queries the daemon; exit `0` only for `UP`, `1` for another reported status, `2` for unreachable/malformed response. Does not start or repair it. |
 
@@ -243,7 +256,7 @@ only one instance of the shared `ioc-extractor.service` runs at a time:
    before accepting new input.
 8. Retain the old prefix and unit backup for the entire rollback window.
 
-Example cutover from the historical default prefix:
+Example cutover from the historical default prefix using the installer from a checkout of the `v0.2.0` tag:
 
 ```bash
 OLD_PREFIX=/opt/ioc-extractor
@@ -289,7 +302,7 @@ binary/commit, YAML/environment, both database states, lifecycle mode and artifa
 identities; compare the selected release's upgrade/rollback contract. Startup may
 migrate both schemas before intake. There is no general schema downgrade.
 
-1. Verify the new jar and checksum on a trusted build host.
+1. Verify the new archive and checksum on a trusted build host.
 2. Pause producers, optional sync and mutating CLI work; stop the service.
 3. Back up the complete prefix and unit to protected external storage: both DBs
    and sidecars, config/secrets, private intake files, exports/projections,
@@ -311,8 +324,8 @@ sudo install -o root -g root -m 0600 \
 
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar /tmp/ioc-extractor-new.jar \
-  --checksum /tmp/ioc-extractor-new.jar.sha256 \
+  --bundle /tmp/ioc-extractor-new.tar.gz \
+  --checksum /tmp/ioc-extractor-new.tar.gz.sha256 \
   --release-id v0.3.0 \
   --no-start
 ```
@@ -376,22 +389,19 @@ Run this command as an ordinary user:
 
 It rejects a dirty checkout unless `--allow-dirty` is explicit, runs the full
 Maven gate, verifies that the build did not change the checkout, creates a
-release identified by commit and build time, then uses that new jar to validate
-the effective installed configuration as the service account. A validation
-failure leaves the running service and SQLite databases untouched. Only after
-that gate does deployment back up both databases and the previous systemd unit,
-atomically switch `current`, start the service and run a local health gate. On
-failure it restores the previous symlink, unit and DB backup, including the
-database POSIX ACLs and extended attributes. `--port PORT` becomes the daemon's
-high-precedence `--server.port` value, not merely the probe address.
+release identified by commit and build time, then checks the effective installed
+configuration with the candidate JAR as the service account. The running service,
+`current`, unit, CLI helpers and databases keep their original state through
+this check. After validation, deployment stops the service, saves both databases
+and the previous active files, installs the staged files, and starts and checks
+the candidate. `--port PORT` sets the daemon's `--server.port` override and the
+probe port. Wait for deployment to finish before running `ioc-config apply`.
 
-Known pre-activation limitation (`OPS-13`): rejection leaves the process/current
-link/DBs in place, but the unit and CLI helpers may already have been refreshed.
-An explicit failure exit bypasses the unit-restoration error trap. Before the
-next restart, inspect the unit against `backups/<failed-release-id>-unit.service`
-and restore matching unit/helpers if needed; reload systemd after unit restore.
-A rejected deployment does not promise that every host file is unchanged.
-Track the fix in [known issues](../KNOWN-ISSUES.md).
+If activation fails, use the reported recovery result and attempt directory.
+Automatic recovery restores the old unit, `current` and CLI helpers and returns
+the service to its previous running or stopped state. It restores the databases
+after a candidate start attempt. A failed deployment still returns an error even
+when recovery succeeds. [Packaging reference](../../packaging/README.md#deploy-localsh)
 
 The build JVM is checked before Maven starts. If the host default is older than
 21, select a JDK 21 installation explicitly for the deployment shell:
@@ -414,39 +424,27 @@ optional synchronization before a rollback-sensitive migration.
 
 ## Manual application rollback
 
-If an `install.sh` upgrade fails but the data schema is known to be compatible:
+If an upgrade needs manual recovery, pause external writers and stop the service.
+For a local deployment, use the exact `backups/local-deploy.<release-id>.<suffix>/`
+printed by the script. Read `attempt.properties` for the previous target, service
+state and probe port. The set contains `unit.service`, the previous `current`
+symlink and any CLI helpers that existed before activation. `db.tar` is the
+verified stopped snapshot. If `candidate-start-attempted` exists, assume the
+candidate could have written data. After `SIGKILL` or loss of power, inspect the
+attempt and live files before restarting. A missing or incomplete snapshot
+requires the coordinated operator backup. An `install.sh` upgrade uses
+the operator's saved recovery set.
 
-1. stop the service;
-2. point a temporary symlink at the previous immutable release;
-3. atomically replace `current`;
-4. restore the matching DB backup if the failed release may have written data;
-5. restore the matching systemd unit and reload systemd;
-6. restore matching config/environment and required service-owned files, then
-   start and validate the service.
+1. Select the previous immutable release with a temporary symlink and atomically replace `current`.
+2. Restore both databases together if the candidate could have written data.
+3. Restore the matching unit and both CLI helpers with their recorded metadata.
+   Remove a helper if it was absent before activation. Run `systemctl daemon-reload`.
+4. Reconcile the operator configuration, environment and service-owned files.
+5. Restart the previously active service and check health on its previous port.
 
-The symlink example below assumes compatible DBs and unchanged configuration;
-otherwise keep the service stopped until coordinated restore is complete.
-The `*-unit.service` sidecar is created by local deployment. For `install.sh`,
-use the unit saved in the external backup instead; its temporary recovery copy
-does not survive installer exit. Also check restored helpers and Java selection.
-
-```bash
-sudo systemctl stop ioc-extractor
-cd /opt/ioc-extractor
-sudo ln -s "releases/<previous-release-id>" .current.rollback
-sudo mv -Tf .current.rollback current
-sudo install -o root -g root -m 0644 \
-  "backups/<failed-release-id>-unit.service" \
-  /etc/systemd/system/ioc-extractor.service
-sudo systemctl daemon-reload
-sudo systemctl start ioc-extractor
-sudo ./bin/ioc health
-```
-
-Never combine an old application release with an arbitrary newer database or
-unit. Application, unit, configuration and database backup form one rollback
-point. The unit sidecar uses the release ID of the deployment being rolled back
-because it contains that deployment's previous unit.
+Moved sources, a file-based ingestion ledger, CSV projections, export slices and
+SMB effects may need separate reconciliation. Keep the old application stopped
+until its compatible configuration and storage are ready.
 
 ## Restore databases
 
@@ -459,13 +457,13 @@ because it contains that deployment's previous unit.
 ```bash
 sudo systemctl stop ioc-extractor
 sudo mv /opt/ioc-extractor/var/db /opt/ioc-extractor/var/db.failed
-sudo tar --acls --xattrs -C /opt/ioc-extractor/var -xf \
-  "/opt/ioc-extractor/backups/<failed-release-id>-db.tar"
+sudo tar --acls --xattrs -p -C /opt/ioc-extractor/var -xf \
+  "/opt/ioc-extractor/backups/<attempt-directory>/db.tar"
 sudo systemctl start ioc-extractor
 ```
 
-This archive name belongs to local deployment. The manual upgrade example backs
-up the whole prefix in `prefix.tar`; restore its coordinated state and saved
+Select the matching archive from the reported local deployment attempt. The manual
+upgrade example backs up the whole prefix in `prefix.tar`. Restore its coordinated state and saved
 unit instead. Do not mix archive layouts or restore just one DB. Restore to an
 empty destination while stopped, preserve the failed state, and validate the
 restored ownership/ACLs rather than applying a blanket permission reset.
@@ -497,11 +495,11 @@ curl --noproxy '*' --silent --show-error --max-time 5 \
 | Schema/identity/lifecycle incompatibility | Stop before further writes; follow the selected release's migration or coordinated restore procedure. Never hand-edit version metadata or point an older binary at newer DBs. |
 | Local storage gate passed, SMB failed | Verify server/port/credentials/ACLs and effective encryption separately. A local promotion is not remote qualification. See [remote storage](remote-storage-sync.md). |
 | Import health/status fails on a pending head | Known `OPS-10` can fail nullable-deadline status reads; it is not proof of failed canonical commit. Follow [managed import](dataframe-import.md); do not patch ledger SQL. |
-| Rejected local deployment, unexpected unit/helpers | Follow the `OPS-13` preflight limitation above before restarting. Preserve the failed release ID and backup evidence. |
+| Local deployment reports incomplete recovery | Keep intake paused. Use the reported attempt directory and follow [manual application rollback](#manual-application-rollback). |
 
-Known fetch identity/landing limits (`OPS-11`/`OPS-12`) require disjoint remote
-paths/final filenames and coordinated inbox writers until fixed; see the remote
-storage guide. Record unavailable capabilities explicitly during acceptance.
+Review the [fetch ledger cutover](remote-storage-sync.md#cut-over-the-legacy-fetch-ledger)
+when upgrading a service DB with fetch history. Coordinate writers of the inbox
+for [OPS-12](../KNOWN-ISSUES.md#ops-12) and record uncovered capabilities during acceptance.
 
 ## Uninstall
 

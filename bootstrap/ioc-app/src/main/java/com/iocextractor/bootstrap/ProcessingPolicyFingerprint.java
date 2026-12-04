@@ -18,7 +18,7 @@ import java.util.Objects;
 final class ProcessingPolicyFingerprint {
 
     private static final String POLICY_EPOCH = "processing-policy:v4";
-    private static final String DOCUMENT_ROUTE_SEMANTICS = "document-route:v1";
+    private static final String DOCUMENT_ROUTE_SEMANTICS = "document-route:v2";
     private static final String PROCESSED_IMPORT_ROUTE_SEMANTICS = "processed-import-route:v1";
     private static final String EXACT_PARSE_SEMANTICS = "exact-indicator-parser:v1";
     private static final String HOST_DERIVATION_SEMANTICS = "network-host-derivation:v1";
@@ -46,6 +46,19 @@ final class ProcessingPolicyFingerprint {
         addValue(digest, properties.pipeline());
         addValue(digest, properties.artifactIdentity());
         addValue(digest, properties.processing());
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    static String forDocumentAcceptance(IocProperties properties) {
+        var digest = sha256();
+        var source = properties.source();
+        add(digest, "document-acceptance:v2");
+        addValue(digest, source.parser());
+        addValue(digest, source.execution().readTimeout());
+        addValue(digest, source.execution().noProgressTimeout());
+        addValue(digest, source.execution().scratchBytes());
+        addValue(digest, source.execution().scratchFiles());
+        addValue(digest, properties.ingestion().execution().maxSourceBytes());
         return HexFormat.of().formatHex(digest.digest());
     }
 
@@ -118,6 +131,17 @@ final class ProcessingPolicyFingerprint {
             iterable.forEach(items::add);
             add(digest, "list:" + items.size());
             items.forEach(item -> addValue(digest, item));
+            return;
+        }
+        if (value instanceof IocProperties.Source source) {
+            // Preserve the framing of existing document receipts and sealed managed CSV stages.
+            add(digest, value.getClass().getName());
+            add(digest, "type");
+            addValue(digest, source.type());
+            add(digest, "charset");
+            addValue(digest, source.charset());
+            add(digest, "sectionMarkers");
+            addValue(digest, source.sectionMarkers());
             return;
         }
         if (value instanceof IocProcessingProperties processing) {

@@ -10,6 +10,19 @@ language: "ru"
 
 # R030-TEST — Эффективность тестов и покрытие
 
+## Принятое изменение scope — 2026-12-02
+
+По решению владельца оставшееся полное модульное ревью перенесено из 0.3.0
+в один из будущих патчевых релизов, без назначения номера. Основание, риск,
+владельцы и условия возврата — [QUAL-REVIEW-1](../../../KNOWN-ISSUES.md#qual-review-1).
+Из 29 функциональных JAR шесть сохраняют прежний зачёт, 23 имеют `deferred`,
+включая `source-parser-protocol`, `adapter-source-process` и `ioc-parser-worker`.
+Детальные критерии ниже сохраняют будущий intake, а не новый gate полного
+аудита перед 0.3.0. Фактические исправления, поддерживаемая совместимость,
+регрессионные тесты, действующие quality/security/boundary checks и финальная
+source/binary/target квалификация остаются обязательными. Ранее выполненное
+зачитывается в своём исходном scope; перенос не означает успешного review.
+
 ## Результат и состояние
 
 Общие controls — `verified`: lifecycle, coverage, regex, waits, external-suite
@@ -20,8 +33,9 @@ classification, pilots, Codecov и repository consumers квалифициров
 2026-11-17 зачтены шесть библиотечных module scopes: named release-source
 qualification, unchanged production/POM, проверенные test deltas и текущие
 deterministic suites/boundaries. [Evidence и пределы](../../../../.github/release-evidence/ru/0.3.0.md#module-hardening-reconciliation-2026-11-17).
-Остальные 20 scopes требуют проверки остатка по риску, с зачётом DATA/regex/
-TCK/pilot результатов; повторное внедрение глобальных controls не требуется.
+Остальные 23 module scopes имеют `deferred` по решению 2026-12-02. При
+возврате зачесть DATA/regex/TCK/pilot/SRC-2 и другие именованные результаты;
+общие controls и проверки реальных изменений остаются обязательными.
 
 Обязательные правила и команды принадлежат [TESTING](../../../TESTING.md) и
 [build quality](../../../dev/build-quality.md); goal сохраняет объём 0.3.0.
@@ -45,7 +59,7 @@ TCK/pilot результатов; повторное внедрение глоб
 - Изолированные consumers опубликованных coordinates из каждого заявленного
   repository; local install или consumer внутри reactor их не заменяет.
 
-## Оставшаяся работа по модулю
+## Отложенная работа по модулю
 
 1. Установить критичное observable behavior и существующие tests; analyzer и
    missed-branch metrics использовать для навигации, а не как готовый finding.
@@ -59,7 +73,7 @@ TCK/pilot результатов; повторное внедрение глоб
 5. Выполнить применимые focused и полные gates; поднять ratchet после evidence,
    обновить документацию и соответствующую cell.
 
-## Критерии закрытия
+## Критерии будущего полного ревью
 
 Общие controls сохраняются; все согласованные module scopes проверены по риску,
 изменённые критичные ветви защищены meaningful tests, exclusions узкие и

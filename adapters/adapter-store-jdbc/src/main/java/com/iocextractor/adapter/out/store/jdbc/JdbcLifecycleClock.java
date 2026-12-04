@@ -6,6 +6,7 @@ import com.iocextractor.application.artifact.lifecycle.LifecycleClockSnapshot;
 import com.iocextractor.application.artifact.lifecycle.LifecycleClockStatus;
 import com.iocextractor.application.artifact.lifecycle.LifecycleClockUnsafeException;
 import com.iocextractor.application.artifact.lifecycle.LifecycleTimeSource;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import com.iocextractor.application.port.out.artifact.lifecycle.LifecycleClockInspector;
 import com.iocextractor.common.IocExtractorException;
 
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * SQLite-backed nondecreasing lifecycle clock.
@@ -36,6 +38,7 @@ public final class JdbcLifecycleClock implements LifecycleTimeSource, LifecycleC
     private final LifecycleClockPolicy policy;
     private final LongSupplier monotonicNanos;
     private final JdbcWriterAdmission writerAdmission;
+    private final Supplier<Optional<TrustedLifecycleObservation>> trusted;
     private final Object clampMonitor = new Object();
     private Long localClampStartedNanos;
 
@@ -66,6 +69,20 @@ public final class JdbcLifecycleClock implements LifecycleTimeSource, LifecycleC
                        LifecycleClockPolicy policy,
                        LongSupplier monotonicNanos,
                        JdbcWriterAdmission writerAdmission) {
+        this(dataSource, wallClock, policy, monotonicNanos, writerAdmission, null);
+    }
+
+    /** Uses trusted observations when configured. Empty evidence closes the canonical time gate. */
+    public JdbcLifecycleClock(DataSource dataSource, Clock wallClock, LifecycleClockPolicy policy,
+                              JdbcWriterAdmission writerAdmission,
+                              Supplier<Optional<TrustedLifecycleObservation>> trusted) {
+        this(dataSource, wallClock, policy, System::nanoTime, writerAdmission, trusted);
+    }
+
+    private JdbcLifecycleClock(DataSource dataSource, Clock wallClock, LifecycleClockPolicy policy,
+                               LongSupplier monotonicNanos, JdbcWriterAdmission writerAdmission,
+                               Supplier<Optional<TrustedLifecycleObservation>> trusted) {
+        this.trusted = trusted;
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.wallClock = Objects.requireNonNull(wallClock, "wallClock");
         this.policy = Objects.requireNonNull(policy, "policy");
@@ -75,16 +92,20 @@ public final class JdbcLifecycleClock implements LifecycleTimeSource, LifecycleC
 
     @Override
     public EffectiveTime now() {
+        return authorizeNow().asOf();
+    }
+
+    LifecycleTimeWindow authorizeNow() {
         return writerAdmission.execute(JdbcWriterAdmission.OperationClass.CONTROL, this::nowAdmitted);
     }
 
-    private EffectiveTime nowAdmitted() {
+    private LifecycleTimeWindow nowAdmitted() {
         try (Connection connection = dataSource.getConnection()) {
             boolean previousAutoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
             Throwable failure = null;
             try {
-                EffectiveTime result = now(connection);
+                LifecycleTimeWindow result = authorize(connection);
                 connection.commit();
                 return result;
             } catch (SQLException | RuntimeException | Error e) {
@@ -106,9 +127,22 @@ public final class JdbcLifecycleClock implements LifecycleTimeSource, LifecycleC
      * The caller controls commit or rollback.
      */
     EffectiveTime now(Connection connection) throws SQLException {
+        return authorize(connection).asOf();
+    }
+
+    LifecycleTimeWindow authorize(Connection connection) throws SQLException {
         Objects.requireNonNull(connection, "connection");
         acquireWriteOwnership(connection);
         ClockRow row = readRow(connection);
+        if (trusted == null) {
+            return LifecycleTimeWindow.exact(wallTime(connection, row));
+        }
+        LifecycleTimeWindow window = trustedWindow(connection, row);
+        updateClockState(connection, window.asOf().value().toEpochMilli(), null);
+        return window;
+    }
+
+    private EffectiveTime wallTime(Connection connection, ClockRow row) throws SQLException {
         // Ownership and the durable snapshot must precede sampling: either can wait for another writer.
         Instant raw = wallClock.instant();
         long rawMillis = raw.toEpochMilli();
@@ -139,6 +173,17 @@ public final class JdbcLifecycleClock implements LifecycleTimeSource, LifecycleC
         try (Connection connection = dataSource.getConnection()) {
             ClockRow row = readRow(connection);
             Instant raw = wallClock.instant();
+            if (trusted != null) {
+                try {
+                    var window = trustedWindow(connection, row);
+                    return snapshot(LifecycleClockStatus.SAFE, raw, window.asOf().value(),
+                            row, Duration.ZERO, Duration.ZERO);
+                } catch (LifecycleTimeDeferredException unavailable) {
+                    var fallback = Optional.ofNullable(row.highWaterMillis()).map(Instant::ofEpochMilli)
+                            .orElse(Instant.EPOCH);
+                    return snapshot(LifecycleClockStatus.UNSAFE, raw, fallback, row, Duration.ZERO, Duration.ZERO);
+                }
+            }
             if (row.highWaterMillis() == null || raw.toEpochMilli() >= row.highWaterMillis()) {
                 return snapshot(LifecycleClockStatus.SAFE, raw, raw, row, Duration.ZERO, Duration.ZERO);
             }
@@ -154,6 +199,94 @@ public final class JdbcLifecycleClock implements LifecycleTimeSource, LifecycleC
         } catch (SQLException | RuntimeException e) {
             throw new IocExtractorException("Failed to inspect lifecycle clock", e);
         }
+    }
+
+    /** Returns the conservative current cutoff without advancing the durable floor. */
+    public Optional<Instant> conservativeNow() {
+        if (trusted == null) {
+            return Optional.of(wallClock.instant());
+        }
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                return Optional.of(Instant.ofEpochMilli(trustedWindow(connection, readRow(connection)).lowerMs()));
+            } finally {
+                connection.rollback();
+            }
+        } catch (LifecycleTimeDeferredException unavailable) {
+            return Optional.empty();
+        } catch (SQLException failure) {
+            throw new IocExtractorException("Failed to inspect trusted lifecycle time", failure);
+        }
+    }
+
+    LifecycleTimeWindow authorizeRead(Connection connection, EffectiveTime asOf) throws SQLException {
+        if (trusted == null) {
+            return LifecycleTimeWindow.exact(asOf);
+        }
+        return trustedWindow(connection, readRow(connection));
+    }
+
+    /** Checks whether the configured runtime uses durable trusted-time proof. */
+    public boolean trustedTimeEnabled() {
+        return trusted != null;
+    }
+
+    /** Obtains the earliest admitted UTC bound for maintenance. */
+    public EffectiveTime conservativeTime() {
+        return EffectiveTime.at(conservativeNow().orElseThrow(() ->
+                new LifecycleTimeDeferredException("Canonical clock is waiting for trusted UTC")));
+    }
+
+    AuthorizedCutoff authorizeCutoff(Connection connection, EffectiveTime requested, Duration age) throws SQLException {
+        if (trusted == null) {
+            return AuthorizedCutoff.legacy(requested);
+        }
+        acquireWriteOwnership(connection);
+        LifecycleTimeWindow window = trustedWindow(connection, readRow(connection));
+        var lower = Instant.ofEpochMilli(window.lowerMs()).minus(age);
+        EffectiveTime cutoff = requested.value().isAfter(lower) ? EffectiveTime.at(lower) : requested;
+        return new AuthorizedCutoff(cutoff, window);
+    }
+
+    record AuthorizedCutoff(EffectiveTime value, LifecycleTimeWindow window) {
+        static AuthorizedCutoff legacy(EffectiveTime value) {
+            return new AuthorizedCutoff(value, LifecycleTimeWindow.exact(value));
+        }
+    }
+
+    void validateRead(Connection connection, LifecycleTimeWindow window) throws SQLException {
+        var row = readRow(connection);
+        if (row.highWaterMillis() != null && window.asOf().value().toEpochMilli() < row.highWaterMillis()) {
+            throw new LifecycleTimeDeferredException("Canonical time advanced before the read snapshot opened");
+        }
+        validateProof(connection, window);
+    }
+
+    void validateProof(Connection connection, LifecycleTimeWindow window) throws SQLException {
+        if (window.proof() != null
+                && !window.proof().equals(trustedWindow(connection, readRow(connection)).proof())) {
+            throw new LifecycleTimeDeferredException("Canonical clock proof changed during the operation");
+        }
+    }
+
+    private LifecycleTimeWindow trustedWindow(Connection connection, ClockRow row) throws SQLException {
+        var current = trusted.get().orElseThrow(() ->
+                new LifecycleTimeDeferredException("Canonical clock is waiting for trusted UTC"));
+        if (!JdbcTrustedTimeCheckpoint.accepts(connection, current.proof())) {
+            throw new LifecycleTimeDeferredException("Canonical clock proof does not match the durable checkpoint");
+        }
+        long lower = current.earliest().toEpochMilli();
+        long upper = current.latest().toEpochMilli();
+        if (current.latest().getNano() % 1_000_000 != 0) {
+            upper = Math.addExact(upper, 1);
+        }
+        long floor = row.highWaterMillis() == null ? lower : Math.max(lower, row.highWaterMillis());
+        if (floor > upper) {
+            throw new LifecycleTimeDeferredException("Trusted UTC is behind the durable lifecycle floor");
+        }
+        Instant estimate = Instant.ofEpochMilli(Math.clamp(current.estimate().toEpochMilli(), floor, upper));
+        return new LifecycleTimeWindow(EffectiveTime.at(estimate), lower, upper, current.proof());
     }
 
     private LifecycleClockSnapshot snapshot(LifecycleClockStatus status,

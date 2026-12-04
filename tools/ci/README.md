@@ -17,10 +17,11 @@ Environment setup is explicit and separate from gate execution.
 | [test-pilots.sh](test-pilots.sh) `mutation\|stability` | Opt-in PIT domain pilot or seeded cohort repetitions |
 | [dependency-security.sh](dependency-security.sh) `update\|scan\|report` | Explicit NVD refresh, scan without data updates, or retained report paths |
 | [library-publication.py](library-publication.py) | Component admission, bundle validation, signing, distribution and consumer execution |
+| [library-api.py](library-api.py) | Compare a prepared library bundle with a pinned published API baseline |
 | [library-publication-groups.txt](library-publication-groups.txt) | Reviewed public group allowlist for standalone consumer repository routes |
 
 Requirements follow the leaf: Java 21+/Maven wrapper for builds; ShellCheck and
-shell-contract prerequisites for packaging; lychee for links; Python 3/GnuPG for
+shell-contract prerequisites for packaging; lychee for links; Python 3.11+/GnuPG for
 publication contracts. The [root reference](../README.md) explains bootstrap and
 platform support. Analyzer internals and registries belong to
 [build-support](../../build-support/README.md).
@@ -136,9 +137,45 @@ its receipt. Recovery preserves signed bytes and deployment identity, skipping
 rebuild/re-signing. `central` may create/upload a deployment even without
 `--publish`; that flag controls automatic publication, not a dry run.
 
+Signing and disposable-key tests share `gpg_command`/`gpg_home`. GPG operations
+run once (900-second signing or 30-second fixture timeout); failures retain a
+bounded stderr report, operation/outcome, elapsed time and allowlisted context.
+Version probes run only on failure, with a separate two-second bound for each of
+GPG, agent and gpgconf. Captured stdout is never reported; complete stdin and
+known credential values are masked in stderr, not arbitrary sensitive text.
+Agent-stop has a ten-second timeout. Cleanup failure alone fails before signed
+metadata is committed; with a primary failure it becomes a visible exception
+note, including in the CLI, while preserving the original exception identity.
+Temporary homes are removed on exit; partial unsigned outputs after failure
+are not qualified recovery bundles. No automatic retry is performed.
+
 Use the [publication procedure](../../docs/guides/library-publication.md) for
 credentials, protected workflow admission, network actions and recovery. Accepted
 independent version ownership is distinct from the still-shared Maven revision
 ([TOOL-9](../../docs/KNOWN-ISSUES.md#tool-9)). Historical component evidence belongs
 to release records; a local test does not renew remote qualification or close
 [configuration CI recovery](../../docs/KNOWN-ISSUES.md#tool-8).
+
+## Library API compatibility
+
+[ADR 0050](../../docs/ADR/0050-library-api-compatibility.md) records the choice
+of standalone Roseau. Install it explicitly with `tools/dev/bootstrap.sh roseau`.
+The bootstrap checks the release archive's SHA-256 from
+[`tool-versions.env`](../tool-versions.env). The comparator checks the installed
+version and the JAR/POM hashes in [the baseline registry](library-api-baselines.json).
+Each POM resolves its compile classpath through Maven in an isolated cache.
+The events adapter uses its baseline core on the old side and the supplied
+matching core bundle on the new side.
+
+The output directory must be new. It holds JSON, CSV and HTML reports, two
+API models, stdout/stderr and a JSON receipt with the input and dependency
+digests. An unresolved input, Roseau diagnostic on stderr, invalid or missing
+report, or empty public API fails the check. Exit 0 indicates no reported
+breaking changes, exit 1 indicates an incompatibility and exit 2 indicates a
+failed check. Review the report and compatibility policy before changing an
+API baseline. The current gate rejects all reported breaks.
+
+CI checks the six bundles in the consumer jobs and the selected bundle in a
+fresh publication build. Compatibility diagnostics are retained on failure.
+The check resolves published input over the network and runs outside Maven's
+regular offline verification lifecycle.

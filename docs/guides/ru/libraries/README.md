@@ -5,7 +5,7 @@
 <a id="как-поддерживать-руководства"></a>
 
 This English-only navigation page links Russian translations of the maintained
-[canonical catalog](../../libraries/README.md). All six listed artifacts require
+[canonical catalog](../../libraries/README.md). All listed artifacts require
 Java 21 and use group io.github.xorex-lc; package names remain com.iocextractor.
 The canonical catalog owns their dependency boundaries and release-record links.
 
@@ -17,6 +17,7 @@ The canonical catalog owns their dependency boundaries and release-record links.
 | ioc-config-spring-boot | [Name inspection](config-spring-boot.md), [restricted-context recipe](config-spring-boot-check.md) |
 | ioc-platform-events | [JDK control-event contracts](events.md) |
 | ioc-events-spring | [Explicit Spring adapter](events-spring.md) |
+| ioc-platform-trusted-time | [Trusted Time](trusted-time.md) |
 
 Read [development](development.md) before adding a mechanism or changing API.
 [Publication](../library-publication.md) covers a new release and recovery from

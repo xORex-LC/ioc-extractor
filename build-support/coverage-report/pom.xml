@@ -54,6 +54,10 @@
         </dependency>
         <dependency>
             <groupId>io.github.xorex-lc</groupId>
+            <artifactId>ioc-platform-trusted-time</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xorex-lc</groupId>
             <artifactId>ioc-platform-logging-slf4j</artifactId>
         </dependency>
         <dependency>
@@ -91,6 +95,18 @@
         <dependency>
             <groupId>com.iocextractor</groupId>
             <artifactId>ioc-adapter-psl</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.iocextractor</groupId>
+            <artifactId>ioc-source-parser-protocol</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.iocextractor</groupId>
+            <artifactId>ioc-adapter-source-process</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.iocextractor</groupId>
+            <artifactId>ioc-parser-worker</artifactId>
         </dependency>
         <dependency>
             <groupId>com.iocextractor</groupId>

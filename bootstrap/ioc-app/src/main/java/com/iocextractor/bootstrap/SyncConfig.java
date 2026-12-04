@@ -108,8 +108,8 @@ public class SyncConfig {
     @Bean
     @ConditionalOnExpression("'${ioc.sync.enabled:false}' == 'true' || "
             + "'${ioc.dataframe-import.enabled:false}' == 'true'")
-    public SmbFileTransport smbFileTransport(SmbSessionPool pool) {
-        return new SmbFileTransport(pool);
+    public SmbFileTransport smbFileTransport(SmbSessionPool pool, IocProperties props) {
+        return new SmbFileTransport(pool, props.source().execution().remoteDirectoryEntries());
     }
 
     @Bean
@@ -199,10 +199,20 @@ public class SyncConfig {
             Retrier syncRetrier,
             SyncDiagnosticReporter diagnosticReporter,
             IocProperties props,
-            Clock clock) {
+            Clock clock,
+            com.iocextractor.application.ingest.admission.DocumentParserAvailability parser,
+            ParserInstallationState installation,
+            com.iocextractor.application.port.out.SourceReader reader,
+            com.iocextractor.adapter.out.store.jdbc.JdbcDocumentPreparationWorkspaceFactory workspaces) {
         return new RemoteFetchService(
                 transports, ledger, fetchSources(props), Path.of(props.ingestion().dirs().inbox()),
-                syncRetrier, clock, diagnosticReporter);
+                syncRetrier, clock, diagnosticReporter, () -> props.runtime().mode() == RuntimeMode.DAEMON
+                        ? parser.snapshot().available() : installation.allowsNewWork(reader::checkAvailability),
+                new com.iocextractor.application.sync.DownloadBudget.Limits(
+                        Math.min(props.ingestion().execution().maxSourceBytes(),
+                                props.processing().workspace().workspaceBytes() / 4),
+                        props.source().execution().downloadTimeout(), props.source().execution().downloadNoProgressTimeout()),
+                workspaces::reserveLanding);
     }
 
     @Bean

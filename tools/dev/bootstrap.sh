@@ -12,16 +12,50 @@ LOCAL_BIN_DIR="${DEV_ROOT}/tools/bin"
 
 usage() {
   cat <<'EOF'
-Usage: tools/dev/bootstrap.sh lychee
+Usage: tools/dev/bootstrap.sh lychee|roseau
 
 Downloads the project-pinned lychee release into .dev/tools/bin and verifies
-the release SHA-256. No sudo, Snap, Cargo or system-wide installation is used.
+the release SHA-256. Roseau uses .dev/tools/roseau-<version> and its bundled JVM.
+Both tools are installed only in the checkout.
 EOF
 }
+
+bootstrap_roseau() (
+  local arch sha release folder tmp
+  dev_require_command curl
+  dev_require_command sha256sum
+  dev_require_command unzip
+  case "$(uname -s):$(uname -m)" in
+    Linux:x86_64) arch=x86_64; sha="${ROSEAU_LINUX_X86_64_SHA256}" ;;
+    Linux:aarch64|Linux:arm64) arch=aarch_64; sha="${ROSEAU_LINUX_AARCH64_SHA256}" ;;
+    *) dev_die "repo-local Roseau bootstrap supports Linux x86_64 and aarch64" ;;
+  esac
+  folder="${DEV_ROOT}/tools/roseau-${ROSEAU_VERSION}"
+  if [[ -e "$folder" ]]; then
+    [[ "$("$folder/bin/roseau" --version)" == "Roseau ${ROSEAU_VERSION}" ]] \
+      || dev_die "unexpected Roseau installation at $folder"
+    dev_log "Roseau ${ROSEAU_VERSION} is installed at $folder"
+    exit 0
+  fi
+  release="roseau-${ROSEAU_VERSION}-linux-${arch}"
+  mkdir -p -- "${DEV_ROOT}/tools"
+  tmp="$(mktemp -d "${DEV_ROOT}/tools/.roseau.XXXXXXXX")"
+  trap 'rm -rf -- "$tmp"' EXIT
+  curl -fsSL --max-time 180 --output "$tmp/roseau.zip" \
+    "https://github.com/alien-tools/roseau/releases/download/v${ROSEAU_VERSION}/${release}.zip"
+  printf '%s  %s\n' "$sha" "$tmp/roseau.zip" | sha256sum --check --status \
+    || dev_die "Roseau archive checksum mismatch"
+  unzip -q "$tmp/roseau.zip" -d "$tmp"
+  [[ "$("$tmp/$release/bin/roseau" --version)" == "Roseau ${ROSEAU_VERSION}" ]] \
+    || dev_die "Roseau archive contains an unexpected version"
+  mv -T -- "$tmp/$release" "$folder"
+  dev_log "installed Roseau ${ROSEAU_VERSION} at $folder"
+)
 
 case "${COMMAND}" in
   -h|--help) usage; exit 0 ;;
   lychee) : ;;
+  roseau) bootstrap_roseau; exit ;;
   *) usage >&2; exit 2 ;;
 esac
 

@@ -78,6 +78,8 @@ public final class SmbSessionPool implements AutoCloseable {
                 telemetry.recordOperationSuccess(
                         endpoint, SmbTransportTelemetry.Role.POOLED_TRANSPORT, POOL_OWNER);
                 return result;
+            } catch (com.iocextractor.application.sync.DownloadBudget.Exceeded failure) {
+                throw failure;
             } catch (RuntimeException failure) {
                 RemoteTransportException mapped = SmbExceptionMapper.map(failure, operation, endpoint);
                 telemetry.recordOperationFailure(endpoint,
@@ -85,7 +87,11 @@ public final class SmbSessionPool implements AutoCloseable {
                 if (mapped.kind() == RemoteErrorKind.TRANSIENT
                         || mapped.kind() == RemoteErrorKind.UNREACHABLE
                         || mapped.kind() == RemoteErrorKind.RESOURCE_EXHAUSTED) {
-                    closeClient(endpoint);
+                    try {
+                        closeClient(endpoint);
+                    } catch (RuntimeException closeFailure) {
+                        SmbExceptionMapper.addCleanupFailure(mapped, closeFailure, "close", endpoint);
+                    }
                 }
                 throw mapped;
             }

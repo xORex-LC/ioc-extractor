@@ -7,7 +7,7 @@ on:
         description: 'Reviewed library with an exact dependency contract'
         required: true
         type: choice
-        options: [concurrency, diagnostics, logging, configuration, events, events-spring]
+        options: [concurrency, diagnostics, logging, configuration, events, events-spring, trusted-time]
         default: concurrency
       release_tag:
         description: 'Annotated tag: <selected artifactId>-vX.Y.Z[-rc.N]'
@@ -195,6 +195,21 @@ jobs:
           if [[ "$LIBRARY_COMPONENT" == events-spring ]]; then args+=(--dependency-bundle .dev/events-core); fi
           python3 tools/ci/library-publication.py consume --component "$LIBRARY_COMPONENT" --bundle .dev/library-bundle "${args[@]}"
           ./mvnw -B -ntp -Drevision="$LIBRARY_VERSION" -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true -Ppmd-analysis -pl build-support/pmd-report -am verify
+      - name: Compare the release bundle API before signing
+        run: |
+          tools/dev/bootstrap.sh roseau
+          args=()
+          if [[ "$LIBRARY_COMPONENT" == events-spring ]]; then args+=(--dependency-bundle .dev/events-core); fi
+          python3 tools/ci/library-api.py --component "$LIBRARY_COMPONENT" --bundle .dev/library-bundle --output .dev/library-api/release "${args[@]}"
+      - name: Retain release API compatibility reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: library-api-release
+          path: .dev/library-api/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 90
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: unsigned-library

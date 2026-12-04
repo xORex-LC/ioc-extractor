@@ -186,7 +186,7 @@ heap, parser allocations or native memory. See the
 | `ioc.processing.workspace.maximum-field-bytes` | `65536` | Maximum UTF-8 field size. |
 | `ioc.processing.workspace.workspace-bytes` | `2147483648` | Per-invocation source/database/journal disk quota. |
 | `ioc.processing.workspace.total-disk-bytes` | `8589934592` | Root-wide disk admission quota, including retained pins. |
-| `ioc.processing.workspace.batch-rows` | `128` | Maximum append group between commits/quota checks (1..4096). |
+| `ioc.processing.workspace.batch-rows` | `1024` | Maximum append group between commits (1..4096). Disk quotas are checked independently every 128 candidate rows and at commit/seal. |
 | `ioc.processing.workspace.retention` | `24h` | Expired inactive pins are pruned on the next admission; live leases are protected. |
 
 Budgets must be consistent: the field limit cannot exceed the row limit, the
@@ -296,6 +296,28 @@ imports finalize from receipts.
 | `ioc.source.type` | `auto` | `auto` | Detect the document format automatically. |
 | `ioc.source.charset` | `auto` or Java charset name | `auto` | For legacy HTML/text, force values such as `windows-1251` only when detection is wrong. DOCX/PDF ignore this setting. |
 | `ioc.source.section-markers` | list of RE2-compatible regexes | built-in Russian authority markers | A matching heading becomes the source label for following indicators. Order is preserved. |
+
+The ordinary document intake and parser use the following limits.
+
+| Property | Built-in default | Guidance |
+|---|---|---|
+| `ioc.source.parser.html-region-units` | `262144` | UTF-16 code units per retained HTML region. |
+| `ioc.source.parser.decoded-text-units` | `268435456` | UTF-16 code units per document. Workspace storage may impose a smaller limit. |
+| `ioc.source.parser.archive-entries` | `4096` | Maximum ZIP entries checked before Office parsing. |
+| `ioc.source.parser.archive-expanded-bytes` | `536870912` | Maximum declared uncompressed ZIP bytes. |
+| `ioc.source.execution.slots` | `1` | Concurrent workers per installation, shared by daemon and CLI. |
+| `ioc.source.execution.heap-mib` | `256` | Maximum Java heap in MiB per worker. |
+| `ioc.source.execution.startup-timeout` | `15s` | Time to establish the worker protocol. |
+| `ioc.source.execution.read-timeout` | `2m` | Total parsing time after the worker handshake. |
+| `ioc.source.execution.no-progress-timeout` | `30s` | Maximum parsing or spool interval without progress. |
+| `ioc.source.execution.cleanup-timeout` | `5s` | Time to confirm worker termination and clean its workspace. |
+| `ioc.source.execution.probe-interval` | `5s` | Minimum interval between independent recovery probes. |
+| `ioc.source.execution.download-timeout` | `2m` | Total ordinary SMB download time across transport attempts. |
+| `ioc.source.execution.download-no-progress-timeout` | `30s` | Maximum interval without receiving ordinary SMB bytes. |
+| `ioc.source.execution.scratch-bytes` | `134217728` | Scratch byte allowance monitored per worker. |
+| `ioc.source.execution.scratch-files` | `128` | Scratch entry allowance monitored per worker. |
+| `ioc.source.execution.storage-headroom-bytes` | `67108864` | Minimum filesystem space reserved for database and recovery writes, in bytes. |
+| `ioc.source.execution.remote-directory-entries` | `4096` | Maximum entries in an ordinary SMB source listing. Split a larger source into configured directories. |
 
 ## Refang and detection
 
@@ -618,6 +640,77 @@ positive.
 | `ioc.lifecycle.reconcile.batch-size` | positive integer | `1000` | Maximum rows in one expiry or history-retention transaction; smaller values reduce writer hold time but require more cycles. |
 | `ioc.lifecycle.clock.max-backward-skew` | positive duration | `2s` | Maximum system UTC rollback that may be clamped to the durable high-water and reported `DEGRADED`. |
 | `ioc.lifecycle.clock.max-clamp-duration` | positive duration | `30s` | Maximum continuous clamp window before lifecycle time becomes unsafe and health reports `DOWN`. |
+
+## Trusted Time
+
+Trusted Time is disabled by default. Enable it with a fixed lifecycle and a
+file-backed canonical SQLite database on Linux. All six clock-policy values
+are required when the feature is enabled. With no host evidence file, time
+admission requires a usable clean checkpoint from the same boot and time
+namespace under the same policy.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `ioc.trusted-time.enabled` | boolean | Enables time evidence admission for fixed lifecycle on Linux. |
+| `ioc.trusted-time.fresh-for` | duration | Maximum age of evidence reported as confirmed. |
+| `ioc.trusted-time.holdover-for` | duration | Maximum total age of one confirmation. |
+| `ioc.trusted-time.maximum-uncertainty` | duration | Maximum UTC uncertainty accepted for new work. |
+| `ioc.trusted-time.maximum-correction` | duration | Largest automatic correction and cap on the cumulative UTC interval correction budget. |
+| `ioc.trusted-time.drift-ppm` | integer | Upper bound on elapsed clock frequency error. |
+| `ioc.trusted-time.slew-ppm` | integer | Maximum rate of gradual correction and rate of budget refill on elapsed time. |
+| `ioc.trusted-time.host-evidence-file` | absolute path | Optional read-only observation published by the host. |
+| `ioc.trusted-time.source-policy-id` | 1–64 letters, digits, dots, underscores or hyphens | Optional revision of the host source and authentication policy. Defaults to `default`. |
+| `ioc.trusted-time.recovery-proof` | UUID | Temporary authorization to replace exactly the revoked proof shown in lifecycle health. |
+
+### Host time evidence
+
+Configure Chrony on the host with operator-approved external sources. Manage
+source selection, authentication and network policy in Chrony. Use the same
+time namespace as IOC Extractor. The publisher reads the Chrony command socket
+and hands the service a bounded UTC interval in a local file.
+[Chrony tracking](https://chrony-project.org/doc/4.5/chronyc.html#tracking).
+
+Install [the optional host publisher](../../packaging/trusted-time-chrony.py)
+from the matching project revision. Configure a host-owned local directory
+under `/run` and an account authorized to read the Chrony socket and write there.
+Give the IOC Extractor account only read access to the evidence file and
+traverse access to its directory. Keep the directory, its ancestors and the
+publisher under trusted host ownership. Run the publisher from a host timer
+with a cadence shorter than `fresh-for`. The timer runs one invocation at a
+time. For a manual check, run this command as the host publisher account
+after creating the directory.
+
+```bash
+python3 /usr/local/libexec/ioc-trusted-time-chrony.py \
+  --socket /run/chrony/chronyd.sock \
+  --output /run/ioc-trusted-time/observation
+```
+
+Set `ioc.trusted-time.host-evidence-file` to that output. Remove the former
+`ioc.trusted-time.ntp` section from development configurations before migration.
+The publisher accepts external references and preserves the age of the last
+accepted observation when Chrony cannot supply a new one. Set `fresh-for` and
+`holdover-for` for the upstream update cadence and the maximum acceptable
+uncertainty. A new boot, an unclean service stop and a changed source policy
+require an observation measured after IOC starts. Update `source-policy-id`
+when changing Chrony authorities or authentication policy. A change to the
+evidence path or clock limits also requires a fresh observation.
+Check the host timer and Chrony during a pause, then inspect `utcHostEvidence`,
+`utcTrust`, `utcIssue`, `utcAgeMs`, `utcIntervalWidthMs` and the stored UTC floor.
+[Runtime behavior](../dev/canonical-record-lifecycle.md#trusted-time-admission).
+
+If health reports `utcRevokedProof`, first verify the host source and correct
+the cause of the disagreement. Set `ioc.trusted-time.recovery-proof` to that
+UUID and restart IOC. Wait for a new observation and for lifecycle health to
+show `clock: SAFE`. `RECOVERY_BEHIND_FLOOR` indicates that the proposed
+interval still lies behind canonical progress. Investigate the source and,
+if needed, use the normal compatible-snapshot recovery procedure. Remove the
+temporary setting after recovery. A successful replacement has a new proof
+and cannot reuse the previous authorization.
+
+The first start with checkpoint format 2 requires a new observation if the
+database contains a format 1 checkpoint. For rollback to a binary that reads
+only format 1, use the matching pre-upgrade database snapshot.
 
 ## Maintenance retention
 

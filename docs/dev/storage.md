@@ -10,6 +10,14 @@ processing rules, CSV mapping, transport or scheduling cadence.
 
 ## Runtime flow
 
+Storage health reports connection availability, `user_version`, foreign-key
+enforcement and WAL policy. It does not execute SQLite `quick_check` on each
+request, scan business tables or attest database integrity. Bootstrap maps the
+adapter's metadata result to Actuator; lifecycle/admission and capacity remain
+separate contributors. Full SQLite integrity diagnostics are explicit operator
+and deployment-qualification work on consistent state, described in
+[daemon operations](../guides/daemon-operations.md#backup-and-recovery).
+
 ```text
 owned document workspace / sealed import workspace
   -> validate prepared rows and final keys
@@ -59,7 +67,8 @@ not versioned canonical publication or another storage backend.
    that only renew existing rows. An ID high-water mark is not a row count.
 4. **Checkpoint precedes side effects.** Rejected preparation does not reserve
    IDs or mutate business rows. The lifecycle writer rejects duplicate final
-   keys before reservation, including retained-observation mapping collisions.
+   keys before reservation for streams selected by unique final key.
+   Retained-observation KEEP_FIRST streams may repeat a final key.
 5. **One owned transaction samples one effective UTC.** Native obtains write
    ownership before reading lifecycle time. Every active query uses
    `_valid_until_epoch_ms > asOf`; equality is expired. This is the accepted
@@ -133,7 +142,12 @@ UTF-8 decoder per row. ABSENT, NULL, field positions and corrupt-input rejection
 are preserved. Receipt batches flush after 128 rows or 1 MiB estimated bindings;
 an individually larger binding flushes alone. Before ID reservation, duplicate
 key validation uses a disk TEMP index with a 64-KiB cache and a 65,536-page cap
-(256 MiB with 4-KiB pages).
+(256 MiB with 4-KiB pages). For retained observations it also verifies complete
+key material and detects repeats. A bounded transaction-local TEMP table
+tracks target IDs and outcomes for an artifact with repeats. Each key renews
+TTL once. The first occurrence selects the target, later occurrences record
+provenance and apply declared ordered fields. An alternate key resolving to a
+different active row, or an ambiguous match, rolls back the artifact.
 Receipt replay borrows the owning connection where required, avoiding nested
 pool acquisition even with one connection. Two ordered cursors merge receipt
 rows and field positions in one snapshot; missing, duplicate or orphan positions
@@ -179,15 +193,30 @@ See [artifact export](artifact-export.md) and
 ## Schema and recovery
 
 Versioned migrations use `user_version`, followed by configured artifact-schema
-reconciliation. Native dataframe format 12 and service format 14 remain the
+reconciliation. Native dataframe format 15 and service format 18 are the
 supported current formats. The normal migrator rejects newer/experimental
 formats; it does not reinterpret or lower their version.
 
 The migration chain preserves these ownership distinctions: dataframe v4 owns
 lifecycle/history/receipts, v5/v8 slots and sparse free ranges, v6 the bounded
 reconciliation checkpoint, v7 named match identities, v9 import receipts,
-v10 ordered registrations/field origins, and v11 ordered receipt positions/origin history and v12 accepted import warnings. Service v9 owns managed deliveries, v10 document
-admission, v11 import observation reservations v12 document-policy pins, v13 export-profile single flight and v14 bounded document execution.
+v10 ordered registrations and field origins, v11 ordered receipt positions and
+origin history, v12 accepted import warnings, v13 document commit proof and
+receipt pins, and v14 ordered typed receipts that may contain repeated keys.
+Dataframe v15 stores the optional Trusted Time checkpoint and its usable proof beside the lifecycle floor.
+The v14 migration copies installed typed receipt tables, including those of
+disabled artifacts, retaining ordinals, column data and foreign keys. Earlier
+rows retain their unique-key replay contract. The previous binary rejects the
+new format. Restore the coordinated pre-upgrade recovery point for rollback.
+Service v9 owns managed deliveries, v10 document
+admission, v11 import observation reservations, v12 document-policy pins, v13
+export-profile single flight, v14 bounded document execution, v15 source-scoped
+fetch, v16 document rejection intent including terminal outcomes without a
+content key, v17 removal of unscoped fetch history, and v18 document runs linked by
+observation with the accepted plan reference. Service v16 preserves
+prior admission rows and their ranks.
+Service v18 leaves older run identities unlinked. See
+[document recovery](ingestion.md#receipts-and-retry) for proof and retention.
 A document or import retry resumes its original rank; an unreserved legacy
 import occurrence cannot silently acquire a different rank after restart.
 
@@ -196,7 +225,7 @@ import occurrence cannot silently acquire a different rank after restart.
 | Schema/identity drift | Startup fails before business mutation; correct configuration or perform an explicit migration |
 | Canonical transaction | Roll back the owning artifact transaction or the entire import transaction; independently reserved IDs remain burned |
 | Commit before projection/finalization | Canonical truth remains; run/delivery ledgers reconcile from the canonical receipt/checkpoint |
-| Source/workspace removed after commit | A compatible complete receipt is sufficient; do not reapply the delivery |
+| Document workspace unavailable | An incomplete commit requires the exact pinned plan. Full commit proof allows projection and archive recovery without that workspace |
 | Projection rename before acknowledgement | Required generation remains pending; startup/periodic recovery repeats installation |
 | Interrupted expiry | Committed pages remain closed; reconcile resumes from truth without resurrection |
 | Unsafe UTC | Confirmation fails closed; readiness reflects clock degradation without reducing high-water |

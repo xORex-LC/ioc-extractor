@@ -170,7 +170,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [concurrency, diagnostics, logging, configuration]
+        component: [concurrency, diagnostics, logging, configuration, trusted-time]
     env:
       LIBRARY_COMPONENT: ${{ matrix.component }}
     steps:
@@ -179,7 +179,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check publication contracts and standalone consumer
+      - name: Build and check the standalone consumer
         run: |
           python3 tools/tests/library-publication-test.py
           module=$(python3 tools/ci/library-publication.py module --component "$LIBRARY_COMPONENT")
@@ -187,6 +187,18 @@ jobs:
           version=$(./mvnw -q -pl "$module" help:evaluate -Dexpression=project.version -DforceStdout)
           python3 tools/ci/library-publication.py prepare --component "$LIBRARY_COMPONENT" --bundle .dev/library-bundle --version "$version"
           python3 tools/ci/library-publication.py consume --component "$LIBRARY_COMPONENT" --bundle .dev/library-bundle
+      - name: Compare packaged API with the published baseline
+        run: |
+          tools/dev/bootstrap.sh roseau
+          python3 tools/ci/library-api.py --component "$LIBRARY_COMPONENT" --bundle .dev/library-bundle --output ".dev/library-api/$LIBRARY_COMPONENT"
+      - name: Retain API compatibility reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: library-api-${{ matrix.component }}
+          path: .dev/library-api/
+          include-hidden-files: true
+          if-no-files-found: warn
 
   library-events-consumer:
     runs-on: ubuntu-latest
@@ -207,6 +219,22 @@ jobs:
           python3 tools/ci/library-publication.py prepare --component events-spring --bundle .dev/events-spring-bundle --version "$version"
           python3 tools/ci/library-publication.py consume --component events --bundle .dev/events-bundle
           python3 tools/ci/library-publication.py consume --component events-spring --bundle .dev/events-spring-bundle --dependency-bundle .dev/events-bundle
+      - name: Compare both packaged events APIs with their published baselines
+        run: |
+          tools/dev/bootstrap.sh roseau
+          python3 tools/tests/library-api-test.py
+          status=0
+          python3 tools/ci/library-api.py --component events --bundle .dev/events-bundle --output .dev/library-api/events || status=1
+          python3 tools/ci/library-api.py --component events-spring --bundle .dev/events-spring-bundle --dependency-bundle .dev/events-bundle --output .dev/library-api/events-spring || status=1
+          exit "$status"
+      - name: Retain events API compatibility reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: library-api-events-family
+          path: .dev/library-api/
+          include-hidden-files: true
+          if-no-files-found: warn
 
   library-consumer-gate:
     name: library-consumer
@@ -215,7 +243,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require all component consumers to pass
+      - name: Require all component consumers and API comparisons to pass
         env:
           CONSUMERS_RESULT: ${{ needs.library-consumer.result }}
           EVENTS_RESULT: ${{ needs.library-events-consumer.result }}

@@ -55,6 +55,10 @@
         </dependency>
         <dependency>
             <groupId>io.github.xorex-lc</groupId>
+            <artifactId>ioc-platform-trusted-time</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xorex-lc</groupId>
             <artifactId>ioc-platform-logging-slf4j</artifactId>
         </dependency>
         <dependency>
@@ -92,6 +96,18 @@
         <dependency>
             <groupId>com.iocextractor</groupId>
             <artifactId>ioc-adapter-psl</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.iocextractor</groupId>
+            <artifactId>ioc-source-parser-protocol</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.iocextractor</groupId>
+            <artifactId>ioc-adapter-source-process</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.iocextractor</groupId>
+            <artifactId>ioc-parser-worker</artifactId>
         </dependency>
         <dependency>
             <groupId>com.iocextractor</groupId>
@@ -176,6 +192,7 @@
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-etl/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-events/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-concurrency/src/main/java</compileSourceRoot>
+                                <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-trusted-time/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-logging-slf4j/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-observability/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/platform/platform-diagnostics-logging/src/main/java</compileSourceRoot>
@@ -185,6 +202,9 @@
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-config-spring-boot/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-regex-re2j/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-psl/src/main/java</compileSourceRoot>
+                                <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/source-parser-protocol/src/main/java</compileSourceRoot>
+                                <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-source-process/src/main/java</compileSourceRoot>
+                                <compileSourceRoot>${maven.multiModuleProjectDirectory}/bootstrap/ioc-parser-worker/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-source-tika/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-csv/src/main/java</compileSourceRoot>
                                         <compileSourceRoot>${maven.multiModuleProjectDirectory}/adapters/adapter-processing-camel/src/main/java</compileSourceRoot>

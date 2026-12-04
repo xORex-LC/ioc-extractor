@@ -10,10 +10,11 @@ technical contracts, technology integrations and runtime composition.
 
 ## Reactor topology
 
-The root [pom.xml](../pom.xml) declares 31 projects: one parent/aggregator,
-26 functional JARs and four build-only report POMs. Of the JARs, 25 contain
-production code and one is reusable test support. Only
-[bootstrap/ioc-app](../bootstrap/ioc-app/README.md) is Boot-repackaged and runnable.
+The root [pom.xml](../pom.xml) declares 35 projects: one parent/aggregator,
+30 functional JARs and four build-only report POMs. Of the JARs, 29 contain
+production code and one is reusable test support. The
+[Boot application](../bootstrap/ioc-app/README.md) and its private
+[parser worker](../bootstrap/ioc-parser-worker/README.md) have separate executables.
 
 The tables are the module responsibility map. Each linked directory README owns
 its package/API reference; its POM owns exact direct dependencies.
@@ -29,6 +30,7 @@ A dagger (†) identifies one of the six separately published reusable artifacts
 | [platform-etl](../platform/platform-etl/README.md) | Framework-free Pipes-and-Filters runner; diagnostics/error contracts, without domain/application coupling |
 | [platform-events](../platform/platform-events/README.md) † | Local publish-only control-event contracts and recording fixture; JDK only |
 | [platform-concurrency](../platform/platform-concurrency/README.md) † | Keyed asynchronous serialization and synchronous exclusion; JDK only |
+| [platform-trusted-time](../platform/platform-trusted-time/README.md) | Recoverable UTC estimates from external evidence with explicit trust. Development library pending publication |
 | [platform-logging-slf4j](../platform/platform-logging-slf4j/README.md) † | Typed logs, restoring MDC, scalar ECS profile and explicit masks; SLF4J API, with the provider selected by the consumer |
 | [platform-observability](../platform/platform-observability/README.md) | IOC logging catalogs/facades and ETL observer; shared logging, ETL and SLF4J |
 | [platform-diagnostics-logging](../platform/platform-diagnostics-logging/README.md) | Service diagnostic-to-logging bridge; IOC diagnostics and observability |
@@ -59,6 +61,8 @@ business responsibility need not introduce another Maven module.
 | [adapter-events-spring](../adapters/adapter-events-spring/README.md) † | Explicit Spring control-event publication; same-version events core, Spring Context and SLF4J. Service owns dispatch configuration and recovery |
 | [adapter-regex-re2j](../adapters/adapter-regex-re2j/README.md) | Domain pattern-engine implementations; RE2/J and JDK regex fallback |
 | [adapter-psl](../adapters/adapter-psl/README.md) | Host classification; Guava Public Suffix List |
+| [source-parser-protocol](../adapters/source-parser-protocol/README.md) | Private, JDK-only framed IPC shared by the same-build parent adapter and worker |
+| [adapter-source-process](../adapters/adapter-source-process/README.md) | Parent-side SourceReader adapter; owns child supervision and installation-wide parser admission |
 | [adapter-source-tika](../adapters/adapter-source-tika/README.md) | Document text extraction; Tika parser family |
 | [adapter-csv](../adapters/adapter-csv/README.md) | Strict CSV import, artifact preparation/projection and slice output; Commons CSV |
 | [adapter-processing-camel](../adapters/adapter-processing-camel/README.md) | Bounded execution of required local processing plans; Camel, without canonical commit authority |
@@ -77,6 +81,7 @@ dependencies; they do not justify putting those dependencies into the core.
 
 | Project/directory | Responsibility |
 |---|---|
+| [ioc-parser-worker](../bootstrap/ioc-parser-worker/README.md) | Private Tika/parser-protocol composition root; separate executable paired with the application |
 | [ioc-app](../bootstrap/ioc-app/README.md) | Product composition root, typed configuration/preflight, runtime lifecycle, health and runnable Boot JAR |
 | [coverage-report](../build-support/coverage-report/README.md) | Build-only JaCoCo aggregation and integrity over production scopes |
 | [spotbugs-report](../build-support/spotbugs-report/README.md) | Build-only raw/filtered SpotBugs aggregate and exact reviewed-finding gate |

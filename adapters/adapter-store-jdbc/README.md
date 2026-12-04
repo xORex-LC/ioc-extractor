@@ -64,8 +64,8 @@ canonical/lifecycle ID ranges stay burned after rollback. Reusable sparse
 immutable-export slots are a separate `(profile, artifact)` identity contract.
 Native canonical writers roll back unsuccessful transactions, including Error
 paths, before restoring auto-commit; post-commit failures remain receipt-owned.
-This is not a blanket guarantee for every transaction helper: the migrator's
-unchecked-failure gap is [OPS-15](../../docs/KNOWN-ISSUES.md#ops-15).
+Versioned schema migrations also roll back pre-commit errors before restoring
+auto-commit.
 
 Writer admission is shared, in-process and non-preemptive. Native lifecycle writes
 sample safe UTC after SQLite write ownership; active membership uses a strict

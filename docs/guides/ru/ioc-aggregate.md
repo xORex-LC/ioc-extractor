@@ -195,7 +195,7 @@ Cross-path precedence
 
 ## Managed import
 
-Production template содержит contract `ioc-aggregate-v1` и authority
+Production template содержит contract `ioc-aggregate-v1` (версия 2) и authority
 `ioc-aggregate-feed`, а global intake выключен. Classpath defaults имеют пустые
 import catalogs. Сохраните полный нужный catalog в candidate. Daemon intake
 требует fixed lifecycle и JDBC stores.
@@ -240,13 +240,10 @@ strict structural validation и не могут направляться в др
 строки не удаляют данные. `renew-unchanged: true` разрешает обычное lifecycle
 confirmation. Imported public ID/slot здесь не используется.
 
-Известное ограничение (`OPS-14`): импортированный `name` из одних пробелов
-остаётся VALUE cell. Он может обойти ordered-field candidate handling и заменить
-существующее имя обычным merge `replace-non-null`. Это нарушает задуманное
-сохранение непустого имени; для whitespace input текущая реализация его не
-гарантирует. До исправления передавайте пустую ячейку или настроенный `NULL`,
-а не пробельное заполнение. Для атрибуции передавайте настоящее nonblank имя.
-Исправление учитывается в [известных проблемах](../../KNOWN-ISSUES.md).
+Пустая ячейка, настроенный `NULL` или пробельный `name` сохраняют прежнее имя
+при канонической записи. У новой записи в этих случаях имя остаётся пустым.
+В пределах файла `last-nonempty` выбирает последнюю строку, в чьём имени есть
+текст. Табуляция и неразрывные пробелы сами по себе считаются пустыми.
 
 Preview проверяет/maps отдельные строки, не duplicate reduction или active-DB
 matching, и не выполняет canonical import. Полный CLI может создавать storage

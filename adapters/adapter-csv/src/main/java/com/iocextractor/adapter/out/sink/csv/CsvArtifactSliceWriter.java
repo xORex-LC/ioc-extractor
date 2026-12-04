@@ -194,6 +194,11 @@ public final class CsvArtifactSliceWriter implements ArtifactSliceWriter {
 
     @Override
     public AvailableSlice makeAvailable(ExportRun run) {
+        return makeAvailable(run, () -> { });
+    }
+
+    @Override
+    public AvailableSlice makeAvailable(ExportRun run, Runnable validatePublication) {
         SliceInspection inspection = inspect(run);
         if (inspection.state() == SliceInspectionState.AVAILABLE) {
             return new AvailableSlice(run.runId(), run.sliceName(), inspection.manifestSha256(),
@@ -206,6 +211,7 @@ public final class CsvArtifactSliceWriter implements ArtifactSliceWriter {
         Path target = layout.available(run);
         try {
             createDirectoriesDurably(layout.profile(run));
+            validatePublication.run();
             fileOperations.moveAtomically(staging, target);
             fileOperations.forceDirectory(layout.profile(run));
             fileOperations.forceDirectory(layout.stagingParent());

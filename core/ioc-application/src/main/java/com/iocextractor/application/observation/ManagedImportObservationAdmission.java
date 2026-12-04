@@ -57,9 +57,14 @@ public final class ManagedImportObservationAdmission {
     }
 
     public void complete(ImportDeliveryId deliveryId, String outcome) {
+        complete(deliveryId, outcome, clock.instant());
+    }
+
+    /** Completes a registration with the time admitted for this terminal outcome. */
+    public void complete(ImportDeliveryId deliveryId, String outcome, java.time.Instant completedAt) {
         ObservationAdmissionReference current = required(observationId(deliveryId));
         if (current.terminalOutcome().isEmpty()) {
-            current = advance(current, current.terminal(outcome, clock.instant()));
+            current = advance(current, current.terminal(outcome, completedAt));
         } else if (!current.terminalOutcome().orElseThrow().equals(outcome)) {
             throw new IllegalStateException("Import terminal outcome changed on retry");
         }

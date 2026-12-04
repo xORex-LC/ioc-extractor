@@ -1,11 +1,12 @@
 # scope	line-percent	branch-percent	rationale
-reactor	75	80	Release floor for the complete 25-module production aggregate.
+reactor	75	80	Release floor for the complete 28-module production aggregate.
 ioc-platform-errors	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-diagnostics-api	none	none	JDK-only library; per-module ratchet.
 ioc-platform-diagnostics	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-etl	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-events	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-concurrency	none	none	Per-module ratchet only; no release-wide fixed floor.
+ioc-platform-trusted-time	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-logging-slf4j	none	none	SLF4J library; measured per-module ratchet.
 ioc-platform-observability	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-platform-diagnostics-logging	none	none	Per-module ratchet only; no release-wide fixed floor.
@@ -25,3 +26,6 @@ ioc-adapter-ingest	none	none	Per-module ratchet only; no release-wide fixed floo
 ioc-adapter-cli-picocli	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-app	none	none	Per-module ratchet only; no release-wide fixed floor.
 ioc-events-spring	none	none	Explicit Spring event adapter; measured per-module ratchet.
+ioc-source-parser-protocol	none	none	New private parser module participates in the aggregate and per-module ratchet.
+ioc-adapter-source-process	none	none	New private parser module participates in the aggregate and per-module ratchet.
+ioc-parser-worker	none	none	New private parser module participates in the aggregate and per-module ratchet.

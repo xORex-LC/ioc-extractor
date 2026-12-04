@@ -6,6 +6,7 @@ platform/platform-diagnostics	ioc-platform-diagnostics	analyzed	Production runti
 platform/platform-etl	ioc-platform-etl	analyzed	Production runtime Java sources
 platform/platform-events	ioc-platform-events	analyzed	Production runtime Java sources
 platform/platform-concurrency	ioc-platform-concurrency	analyzed	Production runtime Java sources
+platform/platform-trusted-time	ioc-platform-trusted-time	analyzed	Production runtime Java sources
 platform/platform-logging-slf4j	ioc-platform-logging-slf4j	analyzed	Production runtime Java sources
 platform/platform-observability	ioc-platform-observability	analyzed	Production runtime Java sources
 platform/platform-diagnostics-logging	ioc-platform-diagnostics-logging	analyzed	Production runtime Java sources
@@ -17,6 +18,9 @@ adapters/adapter-config-spring-boot	ioc-config-spring-boot	analyzed	Production r
 adapters/adapter-events-spring	ioc-events-spring	analyzed	Explicit Spring event adapter with local runtime and real-context contracts.
 adapters/adapter-regex-re2j	ioc-adapter-regex-re2j	analyzed	Production runtime Java sources
 adapters/adapter-psl	ioc-adapter-psl	analyzed	Production runtime Java sources
+adapters/source-parser-protocol	ioc-source-parser-protocol	analyzed	SRC-2 production parser boundary with independent verification.
+adapters/adapter-source-process	ioc-adapter-source-process	analyzed	SRC-2 production parser boundary with independent verification.
+bootstrap/ioc-parser-worker	ioc-parser-worker	analyzed	SRC-2 production parser boundary with independent verification.
 adapters/adapter-source-tika	ioc-adapter-source-tika	analyzed	Production runtime Java sources
 adapters/adapter-csv	ioc-adapter-csv	analyzed	Production runtime Java sources
 adapters/adapter-processing-camel	ioc-adapter-processing-camel	analyzed	Production runtime Java sources

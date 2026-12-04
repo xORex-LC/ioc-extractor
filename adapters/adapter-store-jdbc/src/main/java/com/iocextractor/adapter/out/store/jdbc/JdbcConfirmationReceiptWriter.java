@@ -80,13 +80,14 @@ final class JdbcConfirmationReceiptWriter {
             statement.executeBatch();
         }
         try (PreparedStatement statement = connection.prepareStatement("""
-                INSERT INTO confirmation_receipt_artifact(receipt_id, artifact, row_count, staged_at_ms)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO confirmation_receipt_artifact(receipt_id, artifact, row_count, staged_at_ms, row_selection)
+                VALUES (?, ?, ?, ?, ?)
                 """)) {
             statement.setString(1, receiptId);
             statement.setString(2, schema.artifactName());
             statement.setInt(3, confirmation.records().size());
             statement.setLong(4, epochMillis(asOf));
+            statement.setString(5, confirmation.rowSelection().name());
             statement.executeUpdate();
         }
         // Rows, field ranks and the marker are one receipt unit in the caller's transaction.

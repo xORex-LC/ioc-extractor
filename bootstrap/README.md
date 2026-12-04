@@ -14,6 +14,7 @@ Other reactor JARs are libraries or internal components, not standalone services
 
 | Path | Responsibility |
 |---|---|
+| [ioc-parser-worker](ioc-parser-worker/README.md) | Private executable that assembles the document parser |
 | [ioc-app](ioc-app/README.md) | Entry point, typed configuration, composition, command-specific graphs, daemon schedulers, health and logging backend |
 
 ## Dependencies

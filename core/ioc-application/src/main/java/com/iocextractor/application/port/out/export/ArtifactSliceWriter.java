@@ -21,5 +21,11 @@ public interface ArtifactSliceWriter {
 
     AvailableSlice makeAvailable(ExportRun run);
 
+    /** Checks publication authority before making staged bytes visible. */
+    default AvailableSlice makeAvailable(ExportRun run, Runnable validatePublication) {
+        validatePublication.run();
+        return makeAvailable(run);
+    }
+
     void discardStaging(ExportRun run);
 }

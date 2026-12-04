@@ -8,7 +8,7 @@
 результаты конкретных кандидатов — в release records; этот документ определяет
 оставшуюся проблему, последствия и условие завершения.
 
-Последний аудит — **2026-11-07**, по исходникам `0.3.0-SNAPSHOT` и сохранённым
+Статусы сверены **2026-12-03** по исходникам `0.3.0-SNAPSHOT` и сохранённым
 свидетельствам квалификации. Проверка кода, точечный тест или исторический
 нагрузочный результат не подтверждают свежий полный релизный gate либо другое
 развёртывание.
@@ -31,81 +31,10 @@ ID и перенесите результат со свидетельствам�
 его ID строчными буквами, например `KNOWN-ISSUES.md#ops-11`.
 
 Сначала устраняйте возможную потерю/пропуск входа и несогласованную активацию
-([OPS-11](#ops-11), [OPS-12](#ops-12), [OPS-13](#ops-13), [OPS-14](#ops-14), [OPS-15](#ops-15)),
+([OPS-12](#ops-12)),
 параллельно рассматривая безопасность [SRC-3](#src-3). Затем — отказы повторов/
 статуса и оставшуюся ресурсную/эксплуатационную квалификацию. Новое обогащение,
 форматы и инструменты не заменяют эту работу.
-
-## Дефекты ingestion и канонической записи
-
-<a id="1-демон--ингест-ing"></a>
-<a id="ing-11"></a>
-### ING-11 — Возобновление частично завершённого ingest run
-
-**Partial · владелец: ingestion/run-ledger.** Повторы сохраняют document admission,
-наблюдение/ранг и backoff, но подготовка может создать ещё один ingest run.
-После canonical commit ошибка проекции/архивации может оставить прежний run
-в `DB_COMMITTED`, пока источник ещё claimed. При fixed lifecycle receipts могут
-устранить повторный парсинг и воспроизвести принятые строки; без пригодной receipt
-повтор снова извлекает IOC. Это не полный протокол возобновления между admission,
-source ledger и run-ledger; возможны повторная работа и оставшиеся частичные runs.
-
-Закрытие: спроектированный checkpoint/resume-контракт, который после доказанного
-commit выполняет только недостающие projection/archive/finalization, согласует
-три журнала и проверяет отказы/restart с включённым/выключенным lifecycle
-и имеющимися/истёкшими receipts. Воспроизведение receipt не равно возобновлению
-только проекции. См. [ingestion](../dev/ru/ingestion.md#receipts-и-повторы) и
-[IngestionService](../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/IngestionService.java).
-
-<a id="ing-13"></a>
-### ING-13 — Физическая судьба отказов до достоверного ключа содержимого
-
-**Partial · владелец: document admission/source lifecycle.** Исчерпание повторов
-и подавление повторных terminal-логов реализованы. Отказ до резервирования может
-оставить вход в inbox; отклонение только через ledger может сохранить пути
-`unknown`. Зарезервированный отказ до хеширования, напротив, сохраняет свой token,
-блокирует дальнейшую promotion и переводит capacity health в DOWN. Общей
-поддерживаемой команды clear/requeue нет. Это разные окна отказа, а не один
-бесконечно повторяющийся poll-лог.
-
-Исследуйте исходный файл/token и используйте согласованное recovery/restore;
-не очищайте SQLite или приватные свидетельства вручную. Закрытие: явная
-идемпотентная quarantine/disposition для каждого pre-claim/pre-hash окна,
-достоверные сведения об источнике и поддерживаемый интерфейс восстановления.
-См. [эксплуатацию демона](../guides/ru/daemon-operations.md) и
-[ingestion](../dev/ru/ingestion.md#receipts-и-повторы).
-
-<a id="2-обогащение-вывода-out"></a>
-<a id="out-3"></a>
-### OUT-3 — Коллизии конечных ключей legacy-маршрута с fixed lifecycle
-
-**Open · владелец: processing/canonical writer.** Подготовка legacy KEEP_FIRST
-сохраняет принятые mapped rows. При активном lifecycle повтор конечного ключа
-может дать `SINK.WRITE_FAILED` до резервирования ID/commit: например, при
-выключенном pipeline dedup или разных retained IOC, отображённых в один ключ.
-Без lifecycle действуют прежние canonical uniqueness/provenance keep-first.
-
-Закрытие: контракт подтверждения lifecycle для повторов либо проверяемое
-ограничение конфигурации. Раннее схлопывание не должно молча менять резервирование,
-occurrences или provenance. Регрессия
-`GoldenPipelineIT.originalRouteMappedCollisionsPreserveReservationAndProvenanceInBothWritePaths`
-фиксирует текущее ограничение. См. [обработку](../dev/ru/processing.md).
-
-<a id="ops-14"></a>
-### OPS-14 — Импортируемое поле из пробелов обходит ordered guard
-
-**Open · владелец: managed import/canonical field mutation.** В
-`JdbcCanonicalImportWriter` пустой VALUE не считается ordered candidate, но обычный
-merge всё же может его записать. Воспроизведение packaged local daemon со штатным
-`ioc-aggregate-v1` заменило `Feed-A` тремя пробелами, сохранив четыре carrier-строки;
-ранг field-origin не изменился. В этой ветке обходятся ожидаемое сохранение
-прежнего значения и полномочия упорядоченного обновления поля.
-
-Для отсутствующего имени используйте пустую CSV-ячейку/NULL, не пробелы;
-preview не гарантирует результат merge. Закрытие: единая blank-политика до обычной
-мутации и тесты nonblank/blank/NULL, обоих порядков регистрации, новых/активных
-lifecycle и реального aggregate import. См. [эксплуатацию aggregate](../guides/ru/ioc-aggregate.md)
-и [import writer](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java).
 
 ## Дефекты sync, статуса и развёртывания
 
@@ -127,20 +56,6 @@ deadline и реальных CLI/health на nonterminal work. Не подмен
 в БД для сокрытия ошибки. См. [reader](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportStatusReader.java)
 и [эксплуатацию import](../guides/ru/dataframe-import.md).
 
-<a id="ops-11"></a>
-### OPS-11 — Fetch identity не включает пространство имён источника/endpoint
-
-**Open · владелец: fetch identity/ledger.** `RemoteObjectIdentity`, локальный
-in-flight registry и JDBC primary key используют только `(path,size,mtime)`.
-Два endpoint с одинаковым tuple, но разным содержимым воспроизводят тихий пропуск
-второго без GET. Polling/reconcile не исправляет неверную идентичность.
-
-До исправления используйте непересекающиеся remote paths/имена; это ограничение,
-а не межпроцессный fencing. Закрытие: явный namespace-контракт, совместимая
-миграция ledger/in-flight и регрессии двух endpoint с одинаковым tuple и restart.
-См. [identity](../../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteObjectIdentity.java)
-и [JDBC ledger](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcRemoteFetchLedger.java).
-
 <a id="ops-12"></a>
 ### OPS-12 — Fetch landing может заменить конкурентный вход
 
@@ -148,10 +63,12 @@ in-flight registry и JDBC primary key используют только `(path,
 0.3.0. Дефект остаётся открытым; согласуйте всех писателей inbox и сохраняйте
 ограничения landing ниже. Отсрочка не обеспечивает no-replace ownership.
 
-**Open · владелец: fetch/local landing.** `finalPathFor` проверяет отсутствие
-до скачивания; `Files.move(ATOMIC_MOVE)` не гарантирует no-replace при позднем
-появлении цели. На Linux две синхронизированные загрузки разных identities
-дали две записи FETCHED и один inbox-файл. Это доказанное окно потери входа.
+**Open · владелец: fetch/local landing.** До OPS-11 две синхронизированные
+загрузки с разных источников на Linux дали две записи FETCHED и один файл в
+inbox. Сейчас хеш конечного имени учитывает ID источника, поэтому одинаковые
+метаданные разных источников дают разные имена. Риск сохраняется, если другой
+писатель создаст файл по тому же пути после проверки в `finalPathFor` и до
+`Files.move(ATOMIC_MOVE)`. Перемещение может заменить этот файл.
 
 Используйте различные конечные имена и согласуйте всех inbox writers; отдельный
 CLI не разделяет полосу демона. Закрытие: атомарное владение/no-replace landing,
@@ -159,54 +76,14 @@ CLI не разделяет полосу демона. Закрытие: ато�
 идемпотентности. См. [fetch service](../../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java)
 и [remote operations](../guides/ru/remote-storage-sync.md).
 
-<a id="ops-13"></a>
-### OPS-13 — Неуспешный preflight оставляет новые host-файлы
-
-**Open · владелец: локальная активация/packaging.** `deploy-local-root.sh` обновляет
-systemd unit и `bin/ioc{,-config}` до semantic preflight. Явный `die` обходит
-ERR trap восстановления. Процесс, `current` и базы остаются прежними, но последующий
-restart/CLI может совместить новые host-файлы со старым JAR. Воспроизведение
-использовало реальный участок исходника с подменёнными привилегиями/systemd.
-
-До restart сравните unit с `backups/<failed-release-id>-unit.service`, восстановите
-соответствующие unit/helpers из rollback point и перечитайте systemd. Закрытие:
-единый путь отказа либо staging до preflight, тесты rejection/restart с проверкой
-unit/helpers/current/баз. См. [скрипт активации](../../packaging/deploy-local-root.sh)
-и [развёртывание](../guides/ru/deployment.md).
-
-<a id="ops-15"></a>
-### OPS-15 — Unchecked-сбой миграции может зафиксировать часть DDL
-
-**Решение по релизу, 2026-11-17:** владелец перенёс исправление за пределы
-0.3.0. Дефект остаётся открытым; согласованный backup/restore и описанная ниже
-обработка нештатного отказа сохраняются. Отсрочка не доказывает атомарность миграций.
-
-**Открыто · владелец: миграции SQLite schema.** `SqliteUserVersionSchemaMigrator.apply`
-откатывает `SQLException`, но в `finally` восстанавливает auto-commit без
-безусловного rollback guard. На соединении с обычным исходным auto-commit
-unchecked-исключение или Error между DDL statements может зафиксировать предыдущие
-statements при неизменном `user_version`. Локальный fault-injection probe
-2026-11-12 на файловой SQLite выбросил `AssertionError` перед вторым CREATE:
-первая таблица сохранилась при версии ноль. Дефект касается обоих каталогов
-миграций; более сильный cleanup-контракт canonical writers на него не распространяется.
-
-После нештатного сбоя миграции сохраните и проверьте schema/version evidence,
-перед повтором восстановите согласованную резервную копию; не снижайте
-`user_version` и не считайте неуспешную версию гарантированно свободной от изменений.
-Закрытие требует rollback-before-restore для любого неуспешного pre-commit выхода,
-сохранения исходной/suppressed ошибки и регрессий для SQL, unchecked и Error paths.
-Сбой observer после commit должен оставаться отличимым от rollback. См.
-[мигратор](../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java)
-и [storage adapter](../../adapters/adapter-store-jdbc/README.md).
-
 ## Ресурсы, безопасность и квалификация цели
 
 <a id="8-source-parsing--dependency-surface-src"></a>
 <a id="src-3"></a>
 ### SRC-3 — Совпадения с advisories требуют security disposition
 
-**Open · владелец: зависимости/security review и затронутые адаптеры.** Сохранённый
-JAR содержит Jackson core/databind 2.21.5 и 3.1.5, Junrar 7.6.0, Guava 33.3.1-jre
+**Open · владелец: зависимости/security review и затронутые адаптеры.** JAR из
+проверки 7 ноября содержал Jackson core/databind 2.21.5 и 3.1.5, Junrar 7.6.0, Guava 33.3.1-jre
 и jsoup 1.23.1. Обновлённый OSV screen 2026-11-07 по его 171 внешней координате
 вернул 11 advisory ID для этих семи координат. Это проверка затронутых версий,
 не доказательство достижимости каждого уязвимого API в IOC.
@@ -218,43 +95,52 @@ JAR содержит Jackson core/databind 2.21.5 и 3.1.5, Junrar 7.6.0, Guava 
 сохраняет все одиннадцать advisory ID, семь координат зависимостей и идентичность
 проверенного JAR.
 
+В исходниках релиза для этих находок выбраны Jackson 2.21.7 и 3.1.7, Junrar
+7.6.1, Guava 33.7.2-jre и jsoup 1.23.2. В [ноябрьском отчёте Dependency-Check
+по main](https://github.com/xORex-LC/ioc-extractor/actions/runs/43816366946) также
+есть находки по SQLite. В исходниках релиза выбран sqlite-jdbc 3.54.1.0 с движком
+SQLite 3.54.1, который включает исправления для десяти CVE из отчёта.
+CVE-2026-119586 относится к отдельной утилите восстановления `sqlite3`.
+Приложение использует встроенную библиотеку JDBC и не вызывает `.recover`.
+Свежая проверка безопасности кандидата остаётся открытой. См.
+[таблицу CVE SQLite](https://www.sqlite.org/cves.html).
+
 Закрытие: рассмотрение достижимости/disposition каждого совпадения владельцем
 либо совместимые обновления, regression/consumer checks и свежий релизный security
 gate. Health развёртывания не является security-результатом; бессрочный suppression
 не заменяет disposition. См. [политику безопасности](../SECURITY-ENGINEERING.md)
 и [зависимости развёртывания](../guides/ru/deployment.md).
 
-<a id="src-2"></a>
-### SRC-2 — Parser budgets покрывают не все поддерживаемые пути входа
-
-**Partial · владелец: source parsing/bootstrap security.** Старое описание
-неограниченного буфера устарело: production document path использует дисковые
-cursors, потоковые HTML/DOCX, ограниченные workspaces и daemon source admission.
-Области HTML repair также ограничены. Однако нет единого операторского контракта
-для ratio/depth распаковки и wall-clock cancellation всех Tika-форматов и путей
-oneshot/daemon. Удобный String-returning API ещё материализует текст;
-ограничения managed CSV import являются отдельным контрактом.
-
-Закрытие: budgets входа/парсера/времени, cancellation и типизированные отказы
-заявленных путей, затем проверки вредоносных/чрезмерных форматов без частичной
-канонической записи. Не обобщайте HTML/DOCX bounds на любой автоматически
-определённый формат. См. [обработку](../dev/ru/processing.md#подготовка-и-ограниченные-данные),
-[ресурсы](../dev/ru/native-capacity.md) и [модель угроз](../THREAT-MODEL.md).
-
 <a id="ing-15"></a>
 ### ING-15 — Ресурсная приёмка полного цикла больших документов
 
-**Partial · владелец: source/ingestion/private reducer/canonical storage.** Потоковая
+**Отложено владельцем 2026-12-03 · владелец: source/ingestion/private reducer/canonical storage и инструментарий нагрузочного CI.** Потоковая
 обработка устранила исторический source OOM миллионных HTML/DOCX; фатальный отказ
 dispatcher видим и восстанавливаем. На прежнем профиле 512 MiB миллионные прогоны
 затем исчерпали квоту приватного SQLite до canonical commit; 100k превысили бюджеты
 времени/writer. Поздние миллионный DOCX/серия 100 документов Native завершились
 на явно расширенном профиле: heap 2 GiB, workspace 8 GiB, cgroup 6 GiB.
 
-Это разные измеренные профили, не универсальная приёмка прежних defaults
-или любых документов. Закрытие: согласованные ресурсные/SLO-пределы полного цикла
-и квалификация их нагрузок/конкуренции. Исторические отказы остаются отказами.
+2026-12-02 [инженерный кандидат SRC-2](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51)
+доставил в Windows SMB пять документов по миллиону вхождений каждый.
+Для принятой конечной пачки использовали два воркера подготовки, пакеты по 1024
+строки, heap 2 GiB, ограничения памяти cgroup 5/6 GiB и квоты workspace 8/32 GiB.
+Доставка заняла от 119,10 до 881,25 секунды на документ. Для более широкой
+приёмки нужно согласовать ресурсные и временные пределы полного цикла и
+проверить заявленные сценарии нагрузки и параллельной обработки.
+Результаты прежних неуспешных прогонов сохраняются.
 См. [измерения](../dev/ru/native-capacity.md) и [sizing](../guides/ru/bulk-resource-sizing.md).
+
+Владелец перенёс оставшееся исследование ING-15 за пределы 0.3.0 в отдельную
+работу по нагрузочному CI в рамках [TOOL-3](#tool-3) с
+[отдельной записью backlog](#performance-ci-backlog). В неё входят сравнение
+профилей SQLite в одинаковых условиях, определение минимальных и рекомендуемых
+ресурсов, устойчивой интенсивности поступления и времени обработки и доставки.
+Сохранённые результаты SRC-2 служат исходными замерами. Возврат при планировании
+этого CI. Для завершения нужны воспроизводимые прогоны с идентичностью бинарных
+файлов, конфигурации, корпуса и хоста, согласованные пределы нагрузки, проверки
+корректности и восстановления и сохранённые отчёты. Объём текущего релиза
+ограничен измеренной конечной пачкой.
 
 <a id="ing-16"></a>
 ### ING-16 — Расхождение UTC и долговечного high-water
@@ -307,60 +193,36 @@ Polling заменяет потерянные notifications, но не ownership
 ## Действующие задачи библиотек и инструментария
 
 <a id="9-developer-tooling--build-tool"></a>
-<a id="tool-6"></a>
-### TOOL-6 — Автоматическое сравнение опубликованных API
-
-**Open · владелец: library API/Maven/CI.** Текущие потребители не сравнивают весь
-public/protected API с выпущенной версией: удаление невызванного метода может
-пройти CI и сломать другой сервис. Теперь объём включает все шесть допущенных
-библиотек, а не только concurrency/diagnostics. Начинать до следующего выпуска,
-особенно при изменении API; поведенческие review/тесты остаются отдельными
-от сравнения исходной и бинарной совместимости.
-
-Для завершения нужны:
-
-- Явная опубликованная база, проверяемый API, воспроизводимая команда и отчёт
-  исходной/бинарной совместимости каждого компонента.
-- CI/release-проверка, отвергающая неожиданную несовместимость или недоступную
-  базу; получение базы не добавляет обязательную сеть в offline `make verify`.
-- Регрессии удаления/изменения метода, даже если текущий consumer его не вызывает,
-  и успех для совместимого внутреннего изменения.
-- Рассмотренные намеренные несовместимости по [правилам версий](RELEASE-PROCESS.md#версии-переиспользуемых-библиотек),
-  включая minor/migration notes в 0.x. Нельзя молча обновлять базу ради успеха.
-  Версии POM/CI остаются общими до TOOL-9; events сохраняет точную версию семейства.
-
-[japicmp](https://github.com/siom79/japicmp) — кандидат, не принятый gate.
-См. [разработку](../guides/ru/libraries/development.md) и [публикацию](../guides/ru/library-publication.md).
-
 <a id="tool-7"></a>
-### TOOL-7 — Необъяснённый отказ временного GPG-ключа теста
+### TOOL-7 — Необъяснённый исторический отказ временного GPG-ключа
 
-**Open · владелец: publication tooling.** В E4 2026-10-25 logging signing fixture
-получил код 2 из `--quick-generate-key`, stderr был потерян. Теперь тест сохраняет
-безопасный stderr; отдельная генерация и поздние полные наборы проходили,
-но первоначальная причина неизвестна. Автоматический retry не введён.
+**Partial · владелец: publication tooling.** В E4 2026-10-25 logging signing fixture
+получил код 2 из `--quick-generate-key`, stderr был потерян. Сохранённый отказ
+набора из 176 тестов подтверждает операцию и код, но не причину. Сейчас helper
+выводит stderr при ненулевом коде; тест проверяет отсутствие stdin/закрытого stdout.
 
-Закрытие: при воспроизведении сохранить stderr/версию GnuPG/условия, найти
-и устранить причину, выполнить полный набор без retries. Одного зелёного повтора
-недостаточно. См. [offline-тесты](../../tools/tests/library-publication-test.py)
-и [свидетельства релиза](../../.github/release-notes/ioc-events-spring-0.3.0-rc.1.md#packaged-consumers-and-retained-evidence).
+Повторная проверка 2026-12-02 на `1093ffe2`: неизменённый offline-набор прошёл
+все 231 тест за 28.789s, включая шесть сценариев реальной подписи временными
+ключами, на WSL2, Python 3.12.3 и GnuPG 2.4.4/libgcrypt 1.10.3. Повторов после
+отказа и исключений не было; исходный сбой генерации не повторился. Это не
+устанавливает его причину и не доказывает дефект опубликованных подписей.
 
-<a id="tool-8"></a>
-### TOOL-8 — Нет защищённой CI-переквалификации Central configuration consumer
+Пробелы диагностики/очистки, найденные подстановкой отказов, затем исправлены:
+fixture и release signer используют общие отчёты ограниченных по времени операций
+и проверку остановки агента. Сохраняются stderr таймаута, операция/результат,
+длительность, версии и разрешённый контекст, без stdout/полного stdin и известных
+секретов. Самостоятельный отказ очистки завершает операцию ошибкой; при первичном
+отказе добавляется видимое примечание без замены исключения. Регрессии покрывают
+оба пути и CLI; реальная подпись временными ключами сохраняется в полном наборе.
+Retries и изменения релизных артефактов не добавлены. Итоговые числа/хеши —
+в датированном отчёте.
 
-**Qualification · владелец: publication tooling.** `ioc-config-spring-boot:0.3.0-rc.1`
-опубликован в обоих репозиториях. Запуск `40088095516` прошёл GitHub consumption,
-но ошибка Central routing была скрыта `tee`. Исправленный локальный consumer
-Central прошёл; routing/pipefail fixes интегрированы. Более позднего protected
-recovery result не записано; просмотр списка Actions 2026-11-07 не нашёл
-publication run после 2026-10-25.
+2026-12-03 владелец согласовал перенос расследования для выпуска только
+приложения 0.3.0. Вопрос об исторической причине остаётся открытым. К нему
+возвращаются при повторном сбое создания временного ключа.
+См. [решение по релизу](../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03)
+и [офлайн-тесты](../../tools/tests/library-publication-test.py).
 
-Закрытие: protected recovery с исходной validation `40087127800`, теми же тегом,
-подписанными файлами и deployment `90e22519-418d-4b74-ac5a-cadcc3d2c559`, без
-пересборки/переподписи. Рассмотреть реальные логи, хеши и источники обоих
-CI consumers. Локальный успех пункт не закрывает.
-См. [запись компонента](../../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md)
-и [consumer](../../tools/fixtures/configuration-consumer/README.md).
 
 <a id="tool-9"></a>
 ### TOOL-9 — Активация независимых версий в Maven и CI
@@ -376,21 +238,6 @@ CI consumers. Локальный успех пункт не закрывает.
 recovery identity, точная версия events family и потребление сервисом без подмены
 локальным кодом реактора. Триггер — до первого независимо версионированного
 выпуска. Одной правки политики недостаточно.
-
-<a id="tool-10"></a>
-### TOOL-10 — Lifecycle smoke/load ждёт устаревшее terminal filename
-
-**Open · владелец: lifecycle developer tooling.** `lifecycle-smoke.sh` ждёт
-`*-initial.html`/`*-reappearance.html`; Native архивирует sealed-вход как
-`.html.sealed`. Smoke 1000 строк 2026-11-04 остановился на первом ожидании при уже
-существующем done-файле; проверки expiry/retention/non-reuse не исполнились.
-`make lifecycle-load` использует тот же harness.
-
-Закрытие: ожидание по terminal delivery без ложного совпадения с другим файлом,
-регрессионный fixture и полный isolated smoke без retries; нагрузка отдельно
-квалифицируется со своими порогами. Точечный JUnit этого не заменяет.
-См. [harness](../../tools/dev/lifecycle-smoke.sh) и
-[эксплуатацию lifecycle](../guides/ru/canonical-record-lifecycle.md).
 
 <a id="tool-11"></a>
 ### TOOL-11 — Local deploy сравнивает Git status вместо содержимого
@@ -447,13 +294,41 @@ recovery identity, точная версия events family и потреблен
 | <a id="ops-3"></a>OPS-3 | `partial`: Generic sync не имеет полного capability gate; managed import уже имеет blocking per-source probes/health | Потребность расширить generic preflight; share/ACL принадлежат оператору, producer-denial qualification остаётся OPS-8 | SMB/sync; [import](../dev/ru/dataframe-import.md) |
 | <a id="ops-4"></a>OPS-4 | `deferred`: Базовая event/reconcile/keyed координация есть; durable outbox/broker и high/low-water hysteresis нет | Реальная межпроцессная доставка или измеренное давление; события остаются подсказками, ledgers/reconcile — источником истины | Sync/events; [координация](../dev/ru/event-coordination.md) |
 | <a id="ops-5"></a>OPS-5 | `deferred`: Retention истории fetch и targeted discovery | Ограничить рост ledger с рассмотренным idempotency retention; оптимизировать listing только по detection-duration evidence | Fetch/storage; [sync](../dev/ru/sync.md) |
-| <a id="ops-6"></a>OPS-6 | `deferred`: Внутри endpoint fetch последовательный; параллельность между endpoint есть | Измеренное нарушение SLO batch одной шары; bounded sessions/admission/health, сначала OPS-11/12. Полная parallel safety не доказана | SMB/concurrency; [sync](../dev/ru/sync.md) |
-| <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set шире квалифицированных HTML/PDF/DOCX/XLSX | Измеренная польза размера/безопасности оправдывает потерю best-effort форматов; сравнить явные modules и качество extraction | Source/packaging; [чтение источника](../../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaSourceReader.java) |
+| <a id="ops-6"></a>OPS-6 | `deferred`: Внутри endpoint fetch последовательный; параллельность между endpoint есть | Измеренное нарушение SLO batch одной шары; bounded sessions/admission/health, сначала OPS-12. Полная parallel safety не доказана | SMB/concurrency; [sync](../dev/ru/sync.md) |
+| <a id="src-1"></a>SRC-1 | `deferred`: Tika umbrella parser set шире квалифицированных HTML/PDF/DOCX/XLSX | Измеренная польза размера/безопасности оправдывает потерю best-effort форматов; сравнить явные modules и качество extraction | Source/packaging; [чтение источника](../../adapters/adapter-source-tika/src/main/java/com/iocextractor/adapter/out/source/TikaDocumentParser.java) |
 | <a id="tool-1"></a>TOOL-1 | `deferred`: Безопасный affected-test accelerator; taxonomy/module targets уже работают | Измеренная цена локального цикла; staged/unstaged/untracked и upstream/downstream closure, полный gate для unknown/shared изменений | Сборка; [тестирование](TESTING.md) |
 | <a id="tool-2"></a>TOOL-2 | `deferred`: Нет детерминированного Java formatter/fmt-check; SpotBugs/CPD/PMD существуют отдельно | Отдельный mechanical-change срез после review formatter/diff; включать check после чистого baseline | Сборка/стиль; [качество сборки](../dev/ru/build-quality.md) |
-| <a id="tool-3"></a>TOOL-3 | `partial`: Seeded fixtures, isolated runtime, smoke и lifecycle/import/aggregate load tools уже есть; нет общего контракта performance report | Сравнимые oneshot measurements: input/unique/committed counts, diagnostics, время/память, binary/config identity. TOOL-10 и load acceptance отдельно | Инструментарий разработки; [инструменты](../../tools/dev/README.md) |
+| <a id="tool-3"></a>TOOL-3 | `partial`: генераторы и изолированные инструменты smoke/load уже есть. Воспроизводимый нагрузочный CI и общий отчёт по производительности остаются будущей работой, включая отложенное исследование ING-15 | Выбрать отдельную итерацию CI с контролируемым стендом, версионируемыми корпусами, сравнением профилей SQLite и ресурсов, проверками корректности и восстановления. Сохранять идентичности бинарных файлов, конфигурации, корпуса и хоста. Расписание и пороги регрессии определить при проектировании | Инструментарий и владельцы возможностей; [backlog](#performance-ci-backlog), [ING-15](#ing-15), [инструменты](../../tools/dev/README.md) |
 | <a id="tool-4"></a>TOOL-4 | `deferred`: External suites ещё требуют fixtures оператора; общего capability/provisioning/evidence control нет | До следующего семейства интеграций или обязательного external CI status; критерии ниже | Инфраструктура интеграционных тестов; [внешние тесты](TESTING.md#внешние-и-медленные-проверки) |
 | <a id="tool-5"></a>TOOL-5 | `deferred`: PIT pilot намеренно domain-only; нет рассмотренной adoption matrix остальных production scopes | Отдельная test-quality работа или доказанный критичный assertion gap; критерии ниже | Качество тестов/владельцы модулей; [mutation pilot](TESTING.md#диагностические-пилоты) |
+
+<a id="qual-review-1"></a>
+### QUAL-REVIEW-1 — Завершить оставшееся модульное ревью в патчевом релизе
+
+**Отложено владельцем 2026-12-02 · владелец: maintainer и владельцы модулей.**
+Оставшиеся полные проверки QUAL/RETIRE/ARCH/TEST исключены из 0.3.0 и выбираются
+для одного из следующих патчевых релизов; номер патча не назначен. Инвентарь —
+29 функциональных JAR-модулей: у шести есть ранее зачтённые scoped reviews,
+у 23 сохраняется отложенное ревью. В эти 23 включены новые внутренние модули
+`source-parser-protocol`, `adapter-source-process` и `ioc-parser-worker`.
+Их полный аудит модульной документации также отложен; текущие карты и README
+продолжают сопровождаться.
+
+Риск — неполнота доказательств всестороннего ревью, а не 23 доказанных дефекта.
+Сохраняйте исходники, тесты, findings и принятые ограничения для зачёта при
+возврате. Решение не отменяет регрессии реальных изменений, обязательные проверки
+анализаторов/покрытия/границ, security disposition, известные релизные блокеры
+и итоговую квалификацию исходников/архива/окружения. Оно не разрешает удалять
+поддерживаемую совместимость, миграции или историю. Отсрочки реализации
+ARCH-6/CODE-6 сохраняют собственные границы.
+
+Возврат — выбор владельцем объёма патчевого релиза. Сверить актуальный инвентарь
+POM/README/кода/тестов с сохранёнными результатами, проверить оставшиеся риски
+поведения/ресурсов/конкурентности/API/зависимостей/retirement и назначить каждому
+finding владельца и решение fix/accepted/deferred/not-applicable. Закрывать
+проверенный scope именованными доказательствами и применимыми проверками;
+зелёная сборка или статус deferred сами по себе не завершают ревью.
+См. [карту модулей](MODULARIZATION.md) и [политику тестирования](TESTING.md).
 
 <a id="arch-5"></a>
 ### ARCH-5 — Пересмотр внутренних ETL-контрактов до внешнего использования
@@ -555,6 +430,75 @@ test integrity checks и security-обязательства релиза. Runti
 [ingestion](../dev/ru/ingestion.md), [observability](../dev/ru/observability.md) и
 [политику тестирования](TESTING.md) для поведения, сохраняемого будущими срезами.
 
+<a id="performance-ci-backlog"></a>
+
+### Performance Engineering и планирование мощности — backlog TOOL-3
+
+**Planned / Backlog, принято 2026-12-03 · владельцы: инструментарий разработки
+и сопровождающие возможности.** Возврат при выборе отдельной итерации
+нагрузочного CI. Инициатива включает отложенное исследование ING-15.
+Инструмент должен запускаться локально в Linux, на GitHub-hosted и выделенных
+или self-hosted runners. GitHub Actions управляет прогонами по требованию и
+перед релизами. Состав предрелизных проверок, расписание и обязательность
+определяются при планировании реализации.
+
+Ожидаемые результаты — воспроизводимые отчёты и сравнения, минимальные и
+рекомендуемые ресурсы, допустимая интенсивность поступления, пределы
+масштабирования, рекомендации по настройке и описание узких мест.
+Существующие замеры сохраняют привязку к бинарным файлам, нагрузке и хосту.
+
+| Исследование | Планируемый объём |
+|---|---|
+| Эталон и регрессии | Фиксированная конфигурация и корпус, повторные сравнения с выбранным эталонным выпуском |
+| Конфигурация и масштабирование | Профили SQLite, CPU, общая память, Java heap и параллельность воркеров с проверкой перспективных сочетаний |
+| Нагрузка и пропускная способность | Одиночные документы, пачки, непрерывное поступление с заданной интенсивностью, всплески и стресс |
+| Стабильность и восстановление | Длительные прогоны, недоступность цели и восстановление доставки, освобождение очереди, TTL, retention и обслуживание БД |
+
+Версионировать корпуса с фиксированным seed, форматами, размерами, числом
+вхождений и уникальных IOC и разными объёмами существующих БД. Совмещать
+обработку, экспорт, обслуживание и операторские команды. Определить моменты
+начала приёма и завершения доставки. Учитывать завершённые, отклонённые,
+отложенные и незавершённые входы. Независимо проверять канонические данные,
+происхождение, квитанции и доставленные артефакты.
+
+Сначала зафиксировать эталон и сравнить SQLite в одинаковых условиях, затем
+исследовать CPU, память и параллельность ограниченным набором экспериментов.
+Повышать интенсивность поступления, наблюдая рост очереди и время доставки.
+Проверять выбранные сочетания в смешанной нагрузке. Учитывать холодный запуск
+и прогрев отдельно, восстанавливать одинаковые БД, чередовать порядок сравнений
+и сохранять независимые повторения. Фиксировать версии генератора и инструмента,
+точные бинарные файлы, конфигурацию, зависимости, образ runner и хост.
+Проверять действующие ограничения ресурсов и PRAGMA для каждой роли SQLite.
+
+Собирать пропускную способность, распределения задержек, возраст и размер
+очереди, выделения памяти JVM и GC, память процессов и cgroup, CPU и throttling,
+дисковый I/O и объёмы, транзакции SQLite/BUSY/WAL, экспорт, доставку и отказы.
+Кандидаты инструментов — Actuator/Micrometer, Prometheus/Grafana, JFR/JMC, NMT,
+cgroups v2/systemd, sysstat, JMH и оркестрация на Python. Выбирать инструмент
+под измерение и оценивать его накладные расходы. Учитывать дочерний парсер
+и нативную память SQLite вместе с основной JVM.
+
+Передавать готовый комплект приложения тестовым jobs. По возможности сравнивать
+эталон и кандидата на одном runner. Независимые сценарии могут использовать
+matrix. Описания сценариев и анализ результатов должны работать вне Actions.
+Сохранять машиночитаемые результаты, визуальные отчёты и диагностику.
+Продумать подготовку и очистку стенда, вариативность хоста, место на диске
+и длительность jobs. Для более долгих и крупных прогонов нужна подходящая
+выделенная инфраструктура. Имена и разделение workflows остаются вариантами дизайна.
+
+До приёмочного прогона согласовать пределы ресурсов и времени доставки для
+конкретной нагрузки. Пороги регрессии выбрать после калибровки эталона.
+Устойчивая нагрузка предполагает корректный результат, ограниченный рост
+очередей и памяти, своевременный lifecycle, доступность операторских команд
+и измеренный запас для всплесков. Требования относятся к проверенным нагрузкам
+и классам оборудования. Отказ инфраструктуры и недостаточные данные получают
+собственный результат проверки.
+
+Перед реализацией изучить текущую архитектуру и существующие инструменты.
+Нагрузочный контур принадлежит tools и CI. Необходимое расширение существующей
+библиотеки явно обсуждать и планировать в её зоне ответственности.
+Инициатива сохраняется в backlog за пределами обязательных проверок 0.3.0.
+
 ### Критерии внешнего harness для TOOL-4
 
 Нужны единый registry suites с lifecycle, capabilities, ожидаемыми counts, timeout,
@@ -593,19 +537,32 @@ pilots и рассмотренной политики. Differential analysis р�
 
 | ID | Решение | Выполненный результат и свидетельства |
 |---|---|---|
+| <a id="tool-6"></a>TOOL-6 | `closed` | Библиотечный CI и сборка для новой публикации сравнивают точные подготовленные JAR с закреплёнными выпусками через Roseau. [CI 46920546939](https://github.com/xORex-LC/ioc-extractor/actions/runs/46920546939) подтвердил совместимость всех шести библиотек. Для каждого нового выпуска сохраняется отчёт для точного комплекта до подписи. [ADR 0050](../ADR/ru/0050-library-api-compatibility.md) · [Локальный запуск](../guides/ru/library-publication.md#library-api-check) |
+| <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: защищённое [восстановление 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) использовало исходные тег configuration RC, подписанные файлы, validation `40087127800` и Central deployment; сборка/подпись пропущены, среда подтверждена владельцем. Оба потребителя с пустыми кешами прошли API/рецепт, зависимости и маршруты; рассмотрены реальные хеши логов/receipt, четыре основных хеша/origins и совпадение исходного/recovered комплектов. Исходный отказ Central, скрытый `tee`, и исправленное локальное восстановление сохраняются отдельно как история. [Запись компонента](../../.github/release-notes/ru/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
+| <a id="tool-10"></a>TOOL-10 | `closed` | Lifecycle runner находит архив по имени и SHA-256 исходного файла, включая запечатанный формат. Изолированный smoke на 1000 строк подтвердил истечение, хранение истории и неповторное выделение канонических ID. У нагрузочного профиля отдельные пороги приёмки. [Скрипт](../../tools/dev/lifecycle-smoke.sh) · [Эксплуатация lifecycle](../guides/ru/canonical-record-lifecycle.md) |
+| <a id="src-2"></a>SRC-2 | `closed` | Ограниченный приём/снапшоты, отдельная парная JVM парсера, типизированные бюджеты/отклонение, долговечные повторы и восстановление после паузы. Чистый `f661de51` / архив `d8120a01…154e4` прошёл исходники/CI/security, полную доставку пяти документов и проверку содержимого, живой Windows SMB и настоящие root install/upgrade/откат после отказа. Объём ограничен измеренным конечным профилем и инженерным кандидатом; итоговый/пересобранный архив и другие targets требуют собственных применимых гейтов. [Конфигурация](../guides/ru/configuration.md), [отказ/восстановление](../dev/ru/ingestion.md), [квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
+| <a id="exp-7"></a>EXP-7 | `closed` | Ожидающий экспорт сравнивает канонические/покрытые ревизии каждого артефакта; время управляет только расписанием. Регрессии без события при записи во время среза и чистый архив `f661de51` доставили пять документов с итоговым покрытием 6/1/1/6/6. [Расписание](../dev/ru/artifact-export.md#расписание-и-retention), [датированная квалификация](../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Декларативная retention done/failed, delete/archive ports; устаревшая partition retention удалена. [retention](../dev/ru/ingestion.md) |
 | <a id="ing-2"></a>ING-2 | `out-of-scope` | Tail/offset/rotation исключён для дискретных документов. Будущему streaming source нужен новый контракт режима, не скрытое обещание. [обработка](../dev/ru/processing.md) |
 | <a id="ing-3"></a>ING-3 | `closed` | Actuator/health только в daemon на loopback; REST use-case adapter остаётся ING-8. [эксплуатация демона](../guides/ru/daemon-operations.md) |
 | <a id="ing-4"></a>ING-4 | `closed` | Service ledger и canonical JDBC dataframe truth, per-artifact identity и mutable CSV projection; partition staging удалён. [хранение](../dev/ru/storage.md) |
-| <a id="ing-4a"></a>ING-4a | `closed` | Долговечные STARTED→DB_COMMITTED→PROJECTION_COMPLETED→COMPLETED и run recovery; межжурнальный partial-run resume остаётся ING-11. [ingestion](../dev/ru/ingestion.md) |
+| <a id="ing-4a"></a>ING-4a | `closed` | Долговечные STARTED→DB_COMMITTED→PROJECTION_COMPLETED→COMPLETED и run recovery; восстановление связанных записей описано в ING-11. [ingestion](../dev/ru/ingestion.md) |
 | <a id="ing-5"></a>ING-5 | `closed` | Отдельный aggregation trigger удалён с partition staging; ingestion идёт прямо в canonical storage. [ingestion](../dev/ru/ingestion.md) |
 | <a id="ing-6"></a>ING-6 | `closed` | Partition-wrapper boundary удалён; source identity принадлежит application/adapters. [архитектура](ARCHITECTURE.md) |
 | <a id="ing-9"></a>ING-9 | `closed` | Retention archive сохраняет относительные пути через baseDir вместо схлопывания имён. [тесты retention](../../core/ioc-application/src/test/java/com/iocextractor/application/maintenance/RetentionServiceTest.java) |
 | <a id="ing-10"></a>ING-10 | `closed` | Recovery до poller, source-key guard и монотонные переходы; один daemon, не distributed fencing. Checkpoints f4f011e/c3a03e2/a44d10f/7ce5f8f. [ingestion](../dev/ru/ingestion.md) |
-| <a id="ing-12"></a>ING-12 | `closed` | Ограниченные hash retries и типизированная terminal-диагностика нечитаемого источника; физическая судьба pre-claim остаётся ING-13. [ingestion](../dev/ru/ingestion.md) |
+| <a id="1-демон--ингест-ing"></a><a id="ing-11"></a>ING-11 | `closed` для связанных с наблюдением запусков | Принятый план и сохранённые результаты позволяют продолжить запись, проекцию, архивирование и подтверждение завершения. Незавершённые запуски старого формата без идентичности принятого плана нужно завершить или разобрать вручную перед переходом. [Тесты восстановления](../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/DocumentPromotionRecoveryIT.java) · [Руководство оператора](../guides/ru/daemon-operations.md#интерпретация-результата) |
+| <a id="ing-12"></a>ING-12 | `closed` | Ограниченные hash retries и типизированная terminal-диагностика нечитаемого источника; физические исходы покрывает ING-13. [ingestion](../dev/ru/ingestion.md) |
+| <a id="ing-13"></a>ING-13 | `closed` | Проверенные файлы до хеширования и файлы сверх лимита отклоняются по ID наблюдения. Неоднозначное владение удерживается до возобновления по версии. [Ingestion](../dev/ru/ingestion.md#receipts-и-повторы) |
+| <a id="ing-18"></a>ING-18 | `closed` | Отказ при подготовке завершает перенос запечатанного файла, запись `.error` и журнал по сохранённому намерению. [Ingestion](../dev/ru/ingestion.md#receipts-и-повторы) |
 | <a id="ing-14"></a>ING-14 | `closed` | Отказы quiet-period возвращаются в WatchService retry set; полный polling остаётся штатным correctness path. [интеграционный тест фильтра](../../adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/IngestFileListFilterIT.java) |
 | <a id="ing-17"></a>ING-17 | `closed` | Эквивалентный terminal CAS принимает только неизменные authority/evidence и проверяет registration даже при finalized retry. Регрессии и записанный исправленный прогон 100 DOCX подтверждают закрытие; неуспешные load windows остаются неуспешными. [тесты completion](../../core/ioc-application/src/test/java/com/iocextractor/application/ingest/admission/DocumentAdmissionCompletionTest.java) [история](../dev/ru/native-capacity.md) |
-| <a id="ops-1"></a>OPS-1 | `closed` | Исходная проверка нескольких/новых файлов покрыта записанным intake 100 DOCX; deterministic running-daemon/watch тесты заново прошли 2026-11-07. Полный polling по умолчанию, watcher — ускоритель. Multi-endpoint identity/landing остаются OPS-11/12. [тесты демона](../../bootstrap/ioc-app/src/test/java/com/iocextractor/DaemonIngestE2EIT.java) [история batch](../dev/ru/native-capacity.md) |
+| <a id="2-обогащение-вывода-out"></a><a id="out-3"></a>OUT-3 | `closed` | Режим fixed подтверждает один жизненный цикл на итоговый ключ, сохраняет все принятые наблюдения KEEP_FIRST и воспроизводит их в порядке квитанции. Конфликт с другой активной записью откатывает транзакцию артефакта. Миграция dataframe v14 сохраняет типизированные квитанции. [Хранилище](../dev/ru/storage.md) |
+| <a id="ops-1"></a>OPS-1 | `closed` | Исходная проверка нескольких/новых файлов покрыта записанным intake 100 DOCX; deterministic running-daemon/watch тесты заново прошли 2026-11-07. Полный polling по умолчанию, watcher — ускоритель. Multi-endpoint identity/landing остаются OPS-12. [тесты демона](../../bootstrap/ioc-app/src/test/java/com/iocextractor/DaemonIngestE2EIT.java) [история batch](../dev/ru/native-capacity.md) |
+| <a id="ops-11"></a>OPS-11 | `closed` | ID источника входит в ключ детектора, in-flight и JDBC. Равные метаданные с параллельных endpoint дают отдельные файлы. Миграция v17 удаляет прежнюю историю без ID источника и сохраняет записи с ID. [Регрессия с перезапуском](../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) · [Переход](../guides/ru/remote-storage-sync.md#переход-с-прежнего-журнала-fetch) |
+| <a id="ops-13"></a>OPS-13 | `closed` | Локальное развёртывание держит unit и оба CLI-скрипта в staging до успешной проверки. При сбое активации восстанавливаются активная ссылка и предыдущие файлы. После попытки запуска восстанавливается снимок остановленных баз из этой попытки. [Регрессия активации](../../packaging/tests/deploy-local-activation-test.sh) · [Ручное восстановление](../guides/ru/deployment.md#ручной-application-rollback) |
+| <a id="ops-14"></a>OPS-14 | `closed` | Отсутствие, явный NULL и пробельная строка сохраняют значение и происхождение упорядоченного поля. CSV и документы используют одно правило пустоты для `last-nonempty`. Запечатанные стадии v2/v3 сохраняют выбранные строки. [Контракт SQLite](../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java) · [Семантика импорта](../dev/ru/dataframe-import.md) |
+| <a id="ops-15"></a>OPS-15 | `closed` для версионируемых миграций | Мигратор откатывает DDL и версию схемы при SQL-сбоях и непроверяемых исключениях, включая `Error`, перед восстановлением auto-commit. Диагностика успеха выходит после фиксации транзакции. Это исправляет частичную фиксацию DDL, наблюдавшуюся 2026-11-12. [Регрессия миграции](../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/DataframeSchemaReconcilerIT.java) |
 | <a id="obs-d1"></a>OBS-D1 | `closed` | Диагностики ADR-0017, bounded outcomes, exactly-once runner delivery и prepare→checkpoint→commit; producer ratchet пуст. [наблюдаемость](../dev/ru/observability.md) |
 | <a id="obs-d3"></a>OBS-D3 | `closed` | Локальные scalar fields события передаются типизированными SLF4J key/value; ambient correlation принадлежит MDC. Boot 4 encoder сохраняет контракт. [наблюдаемость](../dev/ru/observability.md) |
 | <a id="obs-1"></a>OBS-1 | `closed` | Шесть severity→log-level описаны/проверены, включая FATAL/ERROR→error. [наблюдаемость](../dev/ru/observability.md) |

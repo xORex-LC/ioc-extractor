@@ -2,11 +2,15 @@ package com.iocextractor.adapter.out.transport.smb;
 
 import com.hierynomus.msdtyp.AccessMask;
 import com.hierynomus.msfscc.fileinformation.FileAllInformation;
+import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation;
 import com.hierynomus.mssmb2.SMB2ShareAccess;
 import com.hierynomus.smbj.SMBClient;
 import com.hierynomus.smbj.share.DiskEntry;
 import com.hierynomus.smbj.share.DiskShare;
 import com.hierynomus.smbj.share.File;
+import com.iocextractor.application.sync.DownloadBudget;
+import com.iocextractor.application.sync.RemoteErrorKind;
+import com.iocextractor.application.sync.RemoteTransportException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,10 +20,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
+import static com.hierynomus.msdtyp.AccessMask.FILE_LIST_DIRECTORY;
+import static com.hierynomus.msdtyp.AccessMask.FILE_READ_ATTRIBUTES;
+import static com.hierynomus.msdtyp.AccessMask.FILE_READ_EA;
 import static com.hierynomus.msdtyp.AccessMask.GENERIC_READ;
 import static com.hierynomus.msdtyp.AccessMask.GENERIC_WRITE;
 import static com.hierynomus.msfscc.FileAttributes.FILE_ATTRIBUTE_DIRECTORY;
@@ -44,24 +52,44 @@ final class SmbjShareClient implements SmbShareClient {
 
     private final SMBClient client;
     private final DiskShare share;
+    private final String endpoint;
 
-    SmbjShareClient(SMBClient client, DiskShare share) {
+    SmbjShareClient(SMBClient client, DiskShare share, String endpoint) {
         this.client = client;
         this.share = share;
+        this.endpoint = endpoint;
     }
 
     @Override
     public List<SmbRemoteEntry> list(String remotePath) {
         return share.list(toSmbPath(remotePath)).stream()
                 .filter(entry -> !isSpecial(entry.getFileName()))
-                .map(entry -> new SmbRemoteEntry(
-                        SmbFileTransport.join(remotePath, entry.getFileName()),
-                        entry.getEndOfFile(),
-                        toInstant(entry.getLastWriteTime()),
-                        isDirectory(entry.getFileAttributes()),
-                        isReparsePoint(entry.getFileAttributes()),
-                        entry.getFileId()))
+                .map(entry -> remoteEntry(remotePath, entry))
                 .toList();
+    }
+
+    @Override
+    public List<SmbRemoteEntry> listForFetch(String remotePath, int maximumEntries) {
+        try (var directory = share.openDirectory(toSmbPath(remotePath),
+                EnumSet.of(FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_READ_EA),
+                null, SHARE_ALL, FILE_OPEN, null)) {
+            var entries = new ArrayList<SmbRemoteEntry>();
+            for (var entry : directory) {
+                if (isSpecial(entry.getFileName())) { continue; }
+                if (entries.size() == maximumEntries) {
+                    throw new RemoteTransportException(RemoteErrorKind.RESOURCE_EXHAUSTED,
+                            "Ordinary SMB source exceeds its directory entry allowance");
+                }
+                entries.add(remoteEntry(remotePath, entry));
+            }
+            return List.copyOf(entries);
+        }
+    }
+
+    private static SmbRemoteEntry remoteEntry(String remotePath, FileIdBothDirectoryInformation entry) {
+        return new SmbRemoteEntry(SmbFileTransport.join(remotePath, entry.getFileName()),
+                entry.getEndOfFile(), toInstant(entry.getLastWriteTime()),
+                isDirectory(entry.getFileAttributes()), isReparsePoint(entry.getFileAttributes()), entry.getFileId());
     }
 
     @Override
@@ -82,6 +110,12 @@ final class SmbjShareClient implements SmbShareClient {
 
     @Override
     public void download(String remotePath, Path localDestination) {
+        download(remotePath, localDestination, null);
+    }
+
+    @Override
+    public void download(String remotePath, Path localDestination,
+            DownloadBudget budget) {
         try (File remote = share.openFile(
                 toSmbPath(remotePath),
                 EnumSet.of(GENERIC_READ),
@@ -91,9 +125,10 @@ final class SmbjShareClient implements SmbShareClient {
                 null);
              InputStream input = remote.getInputStream();
              OutputStream output = Files.newOutputStream(localDestination)) {
-            input.transferTo(output);
+            if (budget == null) { input.transferTo(output); }
+            else { budget.copy(input, output); }
         } catch (IOException e) {
-            throw SmbExceptionMapper.map(e, "download", remotePath);
+            throw SmbExceptionMapper.map(e, "download", endpoint);
         }
     }
 
@@ -141,7 +176,7 @@ final class SmbjShareClient implements SmbShareClient {
              InputStream input = remote.getInputStream()) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw SmbExceptionMapper.map(e, "read", remotePath);
+            throw SmbExceptionMapper.map(e, "read", endpoint);
         }
     }
 
@@ -190,7 +225,7 @@ final class SmbjShareClient implements SmbShareClient {
              OutputStream output = remote.getOutputStream()) {
             Files.copy(localFile, output);
         } catch (IOException e) {
-            throw SmbExceptionMapper.map(e, "upload", remotePath);
+            throw SmbExceptionMapper.map(e, "upload", endpoint);
         }
     }
 
@@ -226,6 +261,14 @@ final class SmbjShareClient implements SmbShareClient {
 
     @Override
     public void close() {
+        try {
+            closeResources();
+        } catch (RuntimeException failure) {
+            throw SmbExceptionMapper.map(failure, "close", endpoint);
+        }
+    }
+
+    private void closeResources() {
         try {
             share.close();
         } catch (IOException ignored) {

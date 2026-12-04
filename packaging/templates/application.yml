@@ -67,7 +67,7 @@ ioc:
       maximum-field-bytes: 65536
       workspace-bytes: 2147483648
       total-disk-bytes: 8589934592
-      batch-rows: 128
+      batch-rows: 1024
       retention: 24h
     document-plan: original-document
     plans:
@@ -147,6 +147,25 @@ ioc:
   source:
     type: auto
     charset: auto             # use windows-1251 only for misdetected legacy HTML/text
+    parser:
+      html-region-units: 262144
+      decoded-text-units: 268435456
+      archive-entries: 4096
+      archive-expanded-bytes: 536870912
+    execution:
+      slots: 1
+      heap-mib: 256
+      startup-timeout: 15s
+      read-timeout: 2m
+      no-progress-timeout: 30s
+      cleanup-timeout: 5s
+      probe-interval: 5s
+      download-timeout: 2m
+      download-no-progress-timeout: 30s
+      scratch-bytes: 134217728
+      scratch-files: 128
+      storage-headroom-bytes: 67108864
+      remote-directory-entries: 4096
     section-markers:
       - "БИБ-\\d+"
       - "Письмо ФСТЭК России[^№]*№\\s*[\\d/]+"
@@ -326,7 +345,7 @@ ioc:
         allow-machine-only-formula-preserve: false
     contracts:
       - id: ioc-aggregate-v1
-        version: 1
+        version: 2
         charset: UTF-8
         dialect:
           delimiter: ";"
@@ -479,7 +498,7 @@ ioc:
       done: "./var/done"
       failed: "./var/failed"
     patterns:
-      include: [ "*.htm", "*.html", "*.docx" ]  # add "*.pdf" when required
+      include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
       exclude: [ "*.tmp", "*.part", ".*" ]
     detect:
       # Polling is the correctness baseline. WatchService remains an opt-in
@@ -519,6 +538,20 @@ ioc:
     clock:
       max-backward-skew: 2s
       max-clamp-duration: 30s
+
+  # Trusted Time requires fixed lifecycle and a qualified Linux time policy.
+  # The values below are an illustration. Select budgets and sources for the installation.
+  trusted-time:
+    enabled: false
+    # fresh-for: 30s
+    # holdover-for: 5m
+    # maximum-uncertainty: 100ms
+    # maximum-correction: 1s
+    # drift-ppm: 50
+    # slew-ppm: 500
+    # host-evidence-file: /run/ioc-trusted-time/observation
+    # source-policy-id: default
+    # recovery-proof: 00000000-0000-0000-0000-000000000000 # Use the revoked proof from health during recovery.
 
   # ---- Leaf-file retention --------------------------------------------------
   maintenance:
@@ -579,7 +612,7 @@ ioc:
   #       - name: incoming-ioc
   #         endpoint: delivery-share
   #         remote-path: /incoming
-  #         include: [ "*.htm", "*.html", "*.docx" ]
+  #         include: [ "*.htm", "*.html", "*.txt", "*.csv", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.pdf" ]
   #         exclude: [ "*.tmp", "*.part", ".*" ]
   #         change-notify:
   #           enabled: false

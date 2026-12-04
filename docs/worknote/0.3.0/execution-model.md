@@ -35,14 +35,17 @@ language: "ru"
 
 1. Сверить незакрытые cells и intake с текущим кодом/контрактами; не открывать
    заново уже устранённые regex/POM/dependency findings.
-2. Завершить оставшийся module review/dispositions с зачётом прежнего evidence
-   от platform/core к adapters/bootstrap. Реализация ARCH-6/CODE-6 исключена
-   решением 2026-11-18; OPS-10/12/15 — решением 2026-11-17. Конкретные новые
-   gaps получают отдельный disposition, не обязательный общий refactoring.
-3. Закрыть SEC и применимые publication/tooling obligations; DOC baseline уже
-   verified, обновляются только affected contracts/notes. TOOL-6 относится к
-   следующему library release, TOOL-9 — к независимому versioning; определить
-   applicability выбранного app/component scope до новой implementation.
+2. Учесть [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1): полное ревью
+   оставшихся 23 module scopes перенесено владельцем 2026-12-02 в патчевый
+   релиз без номера. Шесть прежних зачётов и результаты выполненных fixes
+   сохраняются. Реализация ARCH-6/CODE-6 отдельно исключена 2026-11-18;
+   OPS-10/12 — 2026-11-17. OPS-15 позже исправлен в рамках OUT-3 для
+   версионируемых миграций. Новые критичные findings и проверки изменений
+   и кандидата остаются обязательствами своих owners.
+3. Закрыть SEC и применимые проверки для выпуска приложения. DOC baseline
+   подтверждён, обновляются затронутые контракты и заметки. TOOL-6 закрыт
+   как интеграция. Отчёт для точного пакета требуется при следующем выпуске
+   библиотеки. TOOL-9 нужен перед первым выпуском библиотеки с независимой версией.
 4. Выполнить final compatibility/performance/packaging/upgrade/rollback,
    security и release gate R030-REL на выбранном candidate.
 

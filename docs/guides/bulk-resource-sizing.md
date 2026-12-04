@@ -30,9 +30,15 @@ distribution; one successful batch cannot establish p95/p99 latency.
 
 ## Reference resource envelope
 
-The finite bulk rehearsal uses the following application budget on a nominal
-four-vCPU / eight-GiB host. It is a starting point for deployment qualification,
-not a guaranteed latency or a change to the installation defaults.
+The supported finite bulk profile uses the following application budget.
+Qualification covers a five-document burst, each containing one million IOC
+occurrences, including one million distinct indicators in TXT and duplicate-heavy
+CSV, HTML, TXT and DOCX. The measured WSL2 host had 12 logical CPUs and about
+15.48 GiB RAM; the service was limited to four CPU equivalents and six GiB.
+This qualifies the service budget on that host, not an actual eight-GiB host,
+a sustained arrival rate or a latency guarantee. Leave capacity for the OS and
+other processes and account for tighter ancestor limits. The smaller
+installation resource limits remain unchanged.
 
 | Resource | Reference |
 |---|---|
@@ -41,6 +47,8 @@ not a guaranteed latency or a change to the installation defaults.
 | Cgroup memory | Five-GiB high / six-GiB hard limit; leave two GiB for the rest of the host |
 | Cgroup swap | Disabled for the measured service |
 | SQLite | `balanced` tuning on service and dataframe databases; shipped default is `low-memory` |
+| Preparation | Two workers, configured window four, effective window three with the default shared reservation |
+| Private workspace append batch | 1024 rows; disk checks still run every 128 candidate rows and at commit/seal boundaries |
 | Document private workspace | Eight-GiB per invocation / thirty-two-GiB root-wide disk admission ceilings |
 
 Memory limits cover native JVM memory, SQLite and filesystem cache as well as
@@ -72,7 +80,7 @@ declared input before changing the heap or workspace disk ceilings:
 | Private document disk | 2 GiB per workspace / 8 GiB root-wide; source pin at most one quarter of the per-workspace allowance |
 | Managed-import snapshot | Separate `maximum-snapshot-bytes=268435456` (256 MiB); document limits do not enlarge it |
 
-The proposed 8/32-GiB document disk profile leaves these other limits unchanged.
+The 8/32-GiB document disk profile leaves these other limits unchanged.
 In particular, increasing workspace disk does not raise the detector's 512-MiB
 source bound or enlarge encoded fields. Oversized unclaimed documents remain in
 the inbox, where full polling can see them again; they need investigation even
@@ -107,8 +115,13 @@ ioc:
         tuning: balanced
   processing:
     workspace:
+      batch-rows: 1024
       workspace-bytes: 8589934592
       total-disk-bytes: 34359738368
+  ingestion:
+    execution:
+      preparation-workers: 2
+      window: 4
 ```
 
 Preserve credentials and the existing JVM safety options in the installed
@@ -211,6 +224,31 @@ with physical DB/WAL size; never unlink a live WAL or shorten retention to force
 a capacity result. Cleanup and backup procedures belong to
 [storage](../dev/storage.md) and [daemon operations](daemon-operations.md).
 
+For this finite bulk profile, reclaim at `MemoryHigh=5G` is an accepted source
+of slowdown. It is not spare capacity for sustained input. Keep the 6-GiB hard
+limit and host headroom, require zero OOM events and verify terminal delivery,
+payload contents and both databases after the run. Inspect `memory.stat` before
+raising the heap or cgroup limit. File-backed cache can dominate the charge.
+
+Ordinary JDBC health checks connection availability and policy metadata; it
+does not execute a whole-database `quick_check`. Run integrity diagnostics
+explicitly as described in [daemon operations](daemon-operations.md#backup-and-recovery).
+The earlier full-scan contributor exceeded even ten seconds under this workload;
+those failed requests are not qualified as healthy by increasing the timeout.
+
+Use a ten-second request timeout for aggregate HTTP health on this profile.
+The installed `ioc-config apply` helper uses the same per-request allowance.
+It retains 40 attempts with one-second intervals, so an unresponsive endpoint
+can delay a failed apply and its rollback longer than the former two-second
+allowance. Ten seconds is not the whole operation's deadline.
+The lifecycle contributor counts active/history rows and can read millions of
+records after cache reclaim. A one-second request timeout is too short to
+diagnose service failure on that workload. Sample `dataProcessingCapacity`
+separately for queue/resource telemetry. A timed-out request remains failed
+evidence; record elapsed time and investigate repeated timeouts at ten seconds.
+This timeout is a monitoring allowance, not a document execution timeout or a
+claim that every contributor is cheap.
+
 ## Close the rehearsal
 
 Confirm complete canonical fields and keys, provenance, public IDs/slots,
@@ -230,11 +268,8 @@ declared scenario passes its agreed end-to-end and operational requirements;
 record remaining stack costs and unavailable evidence explicitly.
 
 The historical results are collected in [Native capacity](../dev/native-capacity.md).
-`OUT-4` resource acceptance and `TOOL-10` lifecycle harness qualification remain
-open in [known issues](../KNOWN-ISSUES.md). In particular, the current lifecycle
-smoke/load waits can time out on the archived `.html.sealed` suffix before later
-assertions run. Do not report those assertions as passed or reinterpret the
-timeout as a measured capacity limit.
+`OUT-4` resource acceptance remains open in [known issues](../KNOWN-ISSUES.md).
+Lifecycle smoke and load retain separate thresholds and target-specific evidence.
 
 ## Sources and maintenance
 

@@ -7,10 +7,10 @@ import java.sql.Statement;
 /** Private SQLite staging schema; versioned independently from service/dataframe stores. */
 final class ImportWorkspaceSchema {
 
-    static final int VERSION = 3;
+    static final int VERSION = 4;
 
     static boolean readable(int version) {
-        return version == 2 || version == VERSION;
+        return version >= 2 && version <= VERSION;
     }
 
     private static final String CREATE_META = """
@@ -40,6 +40,7 @@ final class ImportWorkspaceSchema {
                 source_row_number INTEGER PRIMARY KEY,
                 group_key_hash TEXT,
                 group_key_canonical TEXT,
+                selection_nonempty INTEGER NOT NULL CHECK (selection_nonempty IN (0, 1)),
                 status TEXT NOT NULL,
                 error_count INTEGER NOT NULL DEFAULT 0
             )

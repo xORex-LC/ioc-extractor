@@ -22,28 +22,34 @@ run a selected fetch/publish cycle against enabled JDBC-backed sync configuratio
 
 ### Identity, repeats and current limits
 
-Fetch recognizes `(path, size, modifiedAt)`, not file contents. Re-uploading the
-same bytes or different bytes is new only when this tuple changes. Polling cannot
-recover a file removed before it was listed: agree how long producers retain
-completed files and how long outages may last.
+Fetch recognizes `(sourceId, remotePath, size, modifiedAt)`. Keep
+`ioc.sync.fetch.sources[].name` stable for the same logical input even if you
+rotate credentials or change its network address. Give a different input a new
+name. Within a source, a replacement is distinct when the path, size or mtime
+changes. Agree on producer retention so polling can observe completed files.
 
-Two current defects matter when using multiple sources/writers:
+Landed names include a deterministic suffix before the original extension.
+Review exact filename filters in ingestion and any external consumer of the inbox.
+Extension globs such as `*.docx` continue to match. Coordinate inbox writers,
+including manual fetch and the daemon. Concurrent attempts using the same scoped
+destination can still race after the existence check. A crash between landing
+and the ledger update can cause another delivery if ingest already moved the
+first file. [OPS-12](../KNOWN-ISSUES.md#ops-12)
 
-- `OPS-11`: the fetch key has no endpoint/source namespace. Equal tuples on two
-  shares can cause the second download to be skipped entirely.
-- `OPS-12`: name selection and atomic landing are separate. Concurrent writers
-  choosing the same inbox filename can replace a landed source while both fetches
-  are recorded as successful on Linux.
+### Cut over the legacy fetch ledger
 
-See [known issues](../KNOWN-ISSUES.md). Use disjoint remote paths and unique final
-filenames across producers; that reduces these specific collisions but does not
-replace a fix or provide general cross-process fencing. Do not run manual fetch
-alongside the daemon without coordinating writers. Never clear ledger rows as a
-routine resubmission procedure.
+Before upgrading, preserve a stopped recovery point with the old binary and
+both databases. Rehearse the migration on a copy of the service database.
+Schema v17 removes the former fetch history without a source ID and any replay
+approvals for that history. Existing fetch entries with a source ID are
+preserved.
 
-Even without these defects, fetch is at-least-once: a crash after local landing
-but before the ledger update can download again. Canonical deduplication does not
-make repeated observations equivalent to no operation under every lifecycle policy.
+After upgrade, any eligible file still listed on a share can be downloaded
+if its source-scoped key lacks a successful record. This includes files
+recorded only in the former journal. A repeat download can create a new
+observation, renew TTL or change fields ordered by admission. Review the
+source listings before enabling fetch. For rollback, restore the coordinated
+pre-upgrade recovery point. [Deployment recovery](deployment.md#manual-application-rollback)
 
 ### Producer handoff and push notifications
 
@@ -426,7 +432,6 @@ follow [TESTING](../TESTING.md); an offline skip is not live SMB qualification.
 
 | Symptom | First checks |
 |---|---|
-| Silent second-source skip | `OPS-11`: compare path/size/mtime across endpoints and durable fetch identity |
 | Two fetched outcomes, one inbox file | `OPS-12`: same final name and concurrent writers; retain logs/ledger before retry |
 | Persistent DOWN | Component details, failed delivery pairs, credentials/ACL/encryption and local slice integrity |
 | Resource exhaustion / smbTransport DEGRADED | Planned vs owned demand and server quotas/current usage; avoid reconnect storms |

@@ -74,6 +74,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=packaging/release-bundle.sh
+. "${script_dir}/release-bundle.sh"
+"${script_dir}/prepare-release-artifacts.sh" \
+  --tag "${release_tag}" \
+  --project-version "${release_version}" \
+  --validate-only
+
 "${script_dir}/prepare-release-artifacts.sh" \
   --tag "${release_tag}" \
   --project-version "${release_version}" \
@@ -91,17 +98,17 @@ checksum_file=$(realpath "${checksum_file}")
 notes_file=$(realpath "${notes_file}")
 asset_name=$(basename "${asset_file}")
 checksum_name=$(basename "${checksum_file}")
-expected_asset_name="ioc-extractor-${release_version}.jar"
+expected_asset_name="ioc-extractor-${release_version}.tar.gz"
 
 [[ "${asset_name}" == "${expected_asset_name}" ]] \
   || die "unexpected asset name ${asset_name}; expected ${expected_asset_name}"
 [[ "${checksum_name}" == "${expected_asset_name}.sha256" ]] \
   || die "unexpected checksum name ${checksum_name}; expected ${expected_asset_name}.sha256"
 
-(
-  cd "$(dirname "${asset_file}")"
-  sha256sum --check --strict "${checksum_file}" >/dev/null
-) || die 'checksum sidecar does not verify the release asset'
+asset_digest="$(ioc_read_sidecar "${checksum_file}" "${asset_name}")" \
+  || die 'checksum sidecar must name the supplied archive exactly once'
+ioc_verify_archive "${asset_file}" "${asset_digest}" \
+  || die 'checksum sidecar does not verify the release asset'
 
 if [[ "${release_version}" == *-rc.* ]]; then
   expected_prerelease=true

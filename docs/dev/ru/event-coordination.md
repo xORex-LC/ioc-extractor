@@ -75,8 +75,8 @@ work -> durable idempotency ledger / authoritative state
 
 Backstop зависит от durable state и сохранённых входов. Он не восстанавливает
 необнаруженный remote file, удалённый до следующего scan, и не исправляет неверный
-ключ идемпотентности. Текущие fetch namespace/collision defects — `OPS-11`/`OPS-12`
-в [известных проблемах](../../KNOWN-ISSUES.md); event architecture их не устраняет.
+ключ идемпотентности. Детекция, admission и журнал fetch используют ключ с ID
+источника. Конкурентные писатели всё ещё могут выбрать один путь. [OPS-12](../../KNOWN-ISSUES.md#ops-12)
 
 ## Контракт keyed execution
 
@@ -136,6 +136,15 @@ Expiry и TTL-only renewal не увеличивают public-data revision и �
 immutable export. Insertion, reappearance и поддерживаемые public-field mutations
 могут увеличивать её. Deadline/projection hint не обходит export plan/revision
 gates. См. [artifact export](artifact-export.md).
+
+При включённом Trusted Time bootstrap отслеживает установленное
+подтверждение и публикует `LifecycleTimeAvailabilityChanged`, когда меняется
+доступность времени или подтверждение. Слушатель ставит работу в очередь.
+Планировщик на своём потоке повторно читает нижнюю границу UTC и ближайший
+дедлайн, использует относительную задержку и снимает таймер на паузе.
+Запуск, документы, CSV и экспорт сохраняют свои проверки допуска и
+периодическое восстановление. Устаревший сигнал вызывает свежую проверку.
+Потеря сигнала влияет на задержку, каждая операция заново проверяет допуск.
 
 ### Обнаружение managed import
 

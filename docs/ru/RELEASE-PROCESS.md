@@ -269,12 +269,12 @@ Tags выбирают исходники релиза; ветки описыва
 
 | Семейство | Обязательные идентичность и содержимое |
 |---|---|
-| Приложение | Аннотированный source tag, curated notes, `ioc-extractor-X.Y.Z.jar` и sidecar `.sha256` |
+| Приложение | Аннотированный source tag, curated notes, `ioc-extractor-X.Y.Z.tar.gz` и sidecar `.sha256` |
 | Библиотека | Допущенные coordinate/tag, независимый от родителя POM, main/sources/Javadoc и license, manifest/checksums, требуемые подписи и repository qualification |
 
 Дескрипторы компонентов и [руководство публикации](../guides/library-publication.md)
 владеют точными файлами/зависимостями библиотек. Source archives дополняют
-проверенный JAR приложения и не заменяют его. Дополнительные signing, SBOM
+проверенный комплект приложения. Дополнительные signing, SBOM
 и attestation приложения обязательны после принятия с определёнными
 trust/consumer и verification workflow. Требования signing репозитория
 библиотек остаются в своём publication contract.
@@ -283,6 +283,13 @@ trust/consumer и verification workflow. Требования signing репоз
 draft, release, стендом и production. Несколько development-сборок допустимы;
 новому комплекту нужны собственные применимые бинарные свидетельства.
 Одинаковые source/version не доказывают воспроизводимость байтов разных запусков.
+
+Архив приложения содержит `ioc-app.jar`, `ioc-parser-worker.jar` и
+`manifest.properties`. В манифесте указаны полный commit исходников, версия,
+время сборки, версия протокола парсера и SHA-256 каждого исполняемого файла.
+Отдельный файл контрольной суммы проверяет байты архива. В установленном
+релизе оба исполняемых файла находятся в одном неизменяемом каталоге.
+[Контракт packaging](../../packaging/README.md).
 
 ## Контракт release notes
 
@@ -407,8 +414,9 @@ Source gates могут собирать development-артефакты. Фин�
 source/tag/version, проверяет annotation и commit selection для draft,
 внедряет source identity, выполняет один `clean verify`, отклоняет изменение
 дерева исходников и сверяет packaged build metadata с лёгким выводом версии.
-Он один раз подготавливает JAR/checksum и передаёт байты отдельной write-enabled
-job без Maven-сборки.
+После ограниченной smoke-проверки парсера он один раз подготавливает архив
+и контрольную сумму. Отдельная write-enabled job сверяет ожидаемую контрольную
+сумму и использует полученные байты без повторной Maven-сборки.
 
 Ручной build-only dispatch проверяет/собирает выбранный ref и сохраняет workflow
 artifacts, не создавая release. Draft mode требует совпадения существующего
@@ -433,8 +441,8 @@ Source/tag admission принадлежит workflow. Имеющиеся обя�
 если это предусмотрено планом; продвигайте на цели те же одобренные байты.
 Используйте поддерживаемый [протокол packaging](../../packaging/README.md),
 проверяйте checksum до изменения host и сравнивайте установленную версию,
-полный commit исходников, deployment ID, digest, build information и локальное
-здоровье storage/artifacts.
+полный commit исходников, deployment ID, SHA-256 архива и исполняемых файлов,
+build information и готовность хранилищ, артефактов и парсера документов.
 
 Версия релиза сама по себе не доказывает совместимость installation layout,
 конфигурации или схемы. Явно согласуйте operator configuration, проверьте
@@ -462,7 +470,7 @@ degradation от локального отказа активации по deplo
 репрезентативном прежнем состоянии; additive migration или здоровый startup
 сами по себе не доказывают поддержку.
 
-Recovery point приложения включает согласованные приложение, operator configuration,
+Recovery point приложения включает согласованные исполняемые файлы приложения, operator configuration,
 systemd/unit state и обе SQLite БД с консистентной процедурой резервирования.
 Сохраняйте соответствующие side files, permissions и ownership по packaging.
 Не копируйте живой SQLite-файл обычным filesystem copy в предположении,
@@ -477,7 +485,7 @@ Configuration reconciliation, перемещённые входные файлы
 Для hotfix воспроизведите/классифицируйте дефект, исправьте поддерживаемую линию,
 выполните обычные gates, выпустите новый совместимый patch или подходящую
 breaking version и опишите исправление уже обновлённых data/configuration.
-Не заменяйте JAR или Maven-файлы существующей версии.
+Не заменяйте архив приложения или Maven-файлы существующей версии.
 
 ## Критерии завершения
 

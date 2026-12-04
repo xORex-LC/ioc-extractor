@@ -4,6 +4,7 @@ import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.LifecycleActivationState;
 import com.iocextractor.application.artifact.lifecycle.LifecycleArtifactStatistics;
 import com.iocextractor.application.artifact.lifecycle.LifecycleClockSnapshot;
+import com.iocextractor.application.artifact.lifecycle.LifecycleClockStatus;
 import com.iocextractor.application.artifact.lifecycle.LifecycleControlState;
 import com.iocextractor.application.artifact.lifecycle.LifecycleReconcileCycleState;
 import com.iocextractor.application.artifact.lifecycle.LifecycleStatusSnapshot;
@@ -44,7 +45,8 @@ public final class JdbcLifecycleStatusReader implements LifecycleStatusReader {
     @Override
     public LifecycleStatusSnapshot read() {
         LifecycleClockSnapshot clock = clockInspector.inspect();
-        long asOf = clock.effectiveTime().value().toEpochMilli();
+        Long asOf = clock.status() == LifecycleClockStatus.UNSAFE ? null
+                : clock.effectiveTime().value().toEpochMilli();
         try (Connection connection = dataSource.getConnection()) {
             LifecycleControlState control = readControl(connection);
             List<LifecycleArtifactStatistics> statistics = new ArrayList<>(artifacts.size());
@@ -53,7 +55,9 @@ public final class JdbcLifecycleStatusReader implements LifecycleStatusReader {
             for (String artifact : artifacts) {
                 statistics.add(readArtifactStatistics(connection, artifact, asOf));
                 nearest = minimum(nearest, minimum(connection, artifact, null));
-                oldestDue = minimum(oldestDue, minimum(connection, artifact, asOf));
+                if (asOf != null) {
+                    oldestDue = minimum(oldestDue, minimum(connection, artifact, asOf));
+                }
             }
             LatestCycle latest = readLatestCycle(connection);
             long pending = countPendingProjections(connection);
@@ -101,9 +105,9 @@ public final class JdbcLifecycleStatusReader implements LifecycleStatusReader {
 
     private LifecycleArtifactStatistics readArtifactStatistics(Connection connection,
                                                                 String artifact,
-                                                                long asOf) throws SQLException {
+                                                                Long asOf) throws SQLException {
         long stored = count(connection, artifact);
-        long due = countDue(connection, artifact, asOf);
+        long due = asOf == null ? 0 : countDue(connection, artifact, asOf);
         long history = count(connection, artifact + "_history");
         return new LifecycleArtifactStatistics(artifact, stored, due, history);
     }

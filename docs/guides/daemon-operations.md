@@ -65,9 +65,9 @@ The daemon processes whole files, not an appended byte stream:
 inbox -> stability wait -> durable order -> atomic claim -> private sealed source
       -> bounded preparation -> ordered promotion -> canonical commit
       -> CSV projection -> done
-verified source rejection -> failed
-pre-hash retry exhaustion -> blocked admission, owned token retained
-pre-reservation failure -> may remain in inbox (ING-13)
+verified pre-promotion rejection -> failed file + .error
+uncertain ownership or possible canonical effects -> held admission
+metadata failure before reservation -> inbox with backoff
 ```
 
 Default accepted suffixes are `.htm`, `.html` and `.docx`; `.tmp`, `.part` and
@@ -108,22 +108,65 @@ With `collect-and-continue`, valid rows may commit despite item diagnostics.
 `COMPLETED_WITH_ERRORS` therefore needs review even when the source reaches
 `done`. Document writes commit per artifact: a later artifact/projection failure
 does not roll back earlier canonical writes. Health is not a per-source commit
-report. The partial-run resume limitation is tracked as `ING-11` in
-[known issues](../KNOWN-ISSUES.md).
+report. The daemon uses canonical commit markers to resume missing writes,
+projection and archive for a linked run.
 
 | Situation | Where to look / action |
 |---|---|
-| Verified source rejected after bounded attempts | `var/failed`, its `.error` sidecar and diagnostics; retain the source for investigation |
-| Failure before a trustworthy content key, attempts exhausted | Owned token/admission can remain in `processing`; `dataProcessingCapacity` is `DOWN` and later promotions wait behind the blocked head |
-| Unclaimed oversized input or admission count/byte saturation | File remains in `inbox`; full polling retries admission after pressure changes |
-| Pre-reservation failure | May remain in `inbox` (`ING-13`); preserve logs and file |
-| Interrupted claim, promotion or projection | Keep journals and owned files intact for startup recovery |
+| Verified file exceeds `ioc.ingestion.execution.max-source-bytes` | It moves to `var/failed` with a `SOURCE_TOO_LARGE` sidecar without reading its payload |
+| Verified file fails before hashing or during preparation | After retries, look for a `__rejected` file and its `.error` in `var/failed`. For keyed inputs the source ledger records the same failed path |
+| Queue count or byte limit reached | The file stays in `inbox`. Full polling retries after capacity frees up |
+| Metadata or claim cannot be verified | Check permissions and file stability. An unclaimed input stays in the inbox and inspection retries with backoff |
+| Held admission | Earlier evidence or a possible canonical write needs review. Inspect the head with `ioc ingest status`; later promotions wait and `dataProcessingCapacity` is `DOWN` |
 
-There is no supported document queue clear/requeue command. Moving a terminal
-source back to the inbox or deleting ledger/SQLite records is not a supported
-retry; identical content can remain terminally deduplicated. Fix the cause and
-use a reviewed recovery or coordinated restore. Do not use the managed-import
-`replay` command for document ingestion.
+Use the installed launcher with the same configuration and service account as
+the daemon. Check a specific admission and use its current version to resume
+after addressing the reported cause:
+
+```bash
+sudo /opt/ioc-extractor/bin/ioc ingest status
+sudo /opt/ioc-extractor/bin/ioc ingest status --observation <id>
+sudo /opt/ioc-extractor/bin/ioc ingest resume --observation <id> --at-version <version>
+```
+
+Resume requests a new attempt of the same admission. The daemon alone performs
+file moves. It rechecks the evidence and can hold the request again. A
+`PROMOTION_RECOVERY_FAILED` result calls for checking the pinned plan, dataframe
+proof, projection or archive. `PROMOTION_OUTCOME_UNKNOWN` identifies an older
+claim with insufficient proof and requires investigation or coordinated restore. Older terminal rejections may require inspection of files retained in
+`processing` because they predate durable rejection intent. Preserve the
+journals and files. Submit a corrected terminal document as a new delivery with
+a fresh filename.
+
+Before upgrading an existing daemon, drain or account for unfinished runs tied
+to the old journal format. For rollback, restore the matching binary,
+configuration, both SQLite databases and service-owned files, including the
+admission journal for the file backend and any pinned workspaces. Restoring an
+unfinished claim from a file copy can change its identity. Preserve the private
+files with a filesystem snapshot when unfinished claims must survive rollback.
+
+### Parser pause and document limits
+
+The `documentParser` health component reports when the daemon is checking or
+waiting for its parser. Ordinary document preparation and new SMB downloads
+wait while the parser is unavailable. Already pinned work can recover and
+independent publication can continue. `ioc sync fetch` reports deferred
+transfers so the next discovery cycle can pick them up.
+
+Inspect `ioc ingest status` and the failed file's `.error` for the reason
+and budget. Supply a readable copy for a password-protected or textless
+document. PDF extraction covers the available text layer. For an oversized
+report, split it into complete smaller documents and submit each through the
+normal inbox. Each submitted part receives its own observation, rank and
+lifecycle timing. Review the settings under `ioc.source.parser` and
+`ioc.source.execution` in the production configuration template.
+
+`SOURCE.DOCUMENT_ARCHIVE_REJECTED` / `ARCHIVE_COMPRESSION_RATIO` means an Office
+container exceeded the parser's compression-ratio protection. The same file is
+rejected without another parser attempt. Split its content into smaller complete
+documents, such as TXT or CSV, and submit those through the inbox. This does not
+require changing the parser's safety limit. Keep the `.error` and original source
+when investigating a rejection.
 
 ## Health checks
 
@@ -149,6 +192,12 @@ response bodies for diagnosis; its exit code alone does not validate JSON health
 `dataProcessingCapacity` is `DOWN` if dispatch stopped or an admission is blocked;
 its details expose queue age/bytes, phase counts and writer/workspace pressure.
 `UP` does not certify a capacity budget or successful processing of every source.
+
+`jdbcStorage` and `dataframeStorage` check connection availability, the reported
+schema version, foreign-key enforcement and WAL mode. They do not run a full
+database integrity scan and no longer return a `quickCheck` detail. A healthy
+connection does not certify stored data; use the explicit checks in
+[backup and recovery](#backup-and-recovery) for that purpose.
 
 An optional sync component can be `UNKNOWN` before its first observation or
 `DEGRADED` during recovery/backlog. Inspect individual components instead of
@@ -244,6 +293,38 @@ use a separately qualified SQLite backup procedure for an online backup.
 Generated mutable CSV projections can be rebuilt, whereas pinned immutable slices
 and recovery inputs must survive with their ledgers. Do not mix database files
 or journals from different backup instants.
+
+Run integrity diagnostics explicitly on the coordinated backup or isolated
+restore, after confirming the state is consistent. They are separate from
+ordinary health and may read the entire database. With Python's standard SQLite
+module, check both configured database paths (including any retained sidecars):
+
+```bash
+python3 - /path/to/consistent-backup/var/db/ioc-service.db \
+  /path/to/consistent-backup/var/db/ioc-dataframe.db <<'PYTHON'
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
+
+failed = False
+for value in sys.argv[1:]:
+    path = Path(value).resolve(strict=True)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        quick_ok = db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+        foreign_keys_ok = db.execute("PRAGMA foreign_key_check").fetchone() is None
+    healthy = quick_ok and foreign_keys_ok
+    print(f"{path.name}: {'ok' if healthy else 'failed'}")
+    failed = failed or not healthy
+raise SystemExit(int(failed))
+PYTHON
+```
+
+An `ok` result is the named check's result, not a proof of every application
+invariant. SQLite `quick_check` does not replace the deeper `integrity_check`,
+and foreign-key violations need their separate check. See the
+[SQLite PRAGMA reference](https://www.sqlite.org/pragma.html#pragma_quick_check).
+Retain these results with install, upgrade and rollback qualification.
 
 Follow the [deployment guide](deployment.md) for upgrade/rollback compatibility;
 a copied DB directory alone is not a complete rollback point. Test the coordinated

@@ -26,6 +26,15 @@ public final class ServiceSchemaMigrations {
     private static final String V13 = "com/iocextractor/adapter/out/store/jdbc/service/v13__export_profile_single_flight.sql";
 
     private static final String V14 = "com/iocextractor/adapter/out/store/jdbc/service/v14__document_execution_admission.sql";
+    private static final String V15 = "com/iocextractor/adapter/out/store/jdbc/service/v15__source_scoped_remote_fetch.sql";
+
+    private static final String V16 = "com/iocextractor/adapter/out/store/jdbc/service/v16__document_rejection.sql";
+
+    private static final String V17 = "com/iocextractor/adapter/out/store/jdbc/service/v17__remove_unscoped_remote_fetch.sql";
+
+    private static final String V18 = "com/iocextractor/adapter/out/store/jdbc/service/v18__document_run_recovery.sql";
+
+    private static final String V19 = "com/iocextractor/adapter/out/store/jdbc/service/v19__document_parser_attempt.sql";
 
     private ServiceSchemaMigrations() {
     }
@@ -45,7 +54,12 @@ public final class ServiceSchemaMigrations {
                 new SqliteSchemaMigration(11, "import observation reservation", resource(V11)),
                 new SqliteSchemaMigration(12, "document processing policy", resource(V12)),
                 new SqliteSchemaMigration(13, "export profile single-flight", resource(V13)),
-                new SqliteSchemaMigration(14, "document execution admission", resource(V14)));
+                new SqliteSchemaMigration(14, "document execution admission", resource(V14)),
+                new SqliteSchemaMigration(15, "source-scoped remote fetch", resource(V15)),
+                new SqliteSchemaMigration(16, "document rejection", resource(V16)),
+                new SqliteSchemaMigration(17, "remove unscoped remote fetch", resource(V17)),
+                new SqliteSchemaMigration(18, "document run recovery", resource(V18)),
+                new SqliteSchemaMigration(19, "document parser attempt", resource(V19)));
     }
 
     private static String resource(String name) {

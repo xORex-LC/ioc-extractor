@@ -43,7 +43,7 @@ class ConfigRegistryPreflightIT {
                 source.refang(), source.patterns(), source.classify(), source.sink(), source.pipeline(),
                 source.ingestion(), source.artifactIdentity(), source.dataframeImport(), source.export(),
                 source.sync(), source.maintenance(), source.lifecycle(), source.observability(),
-                new IocProcessingProperties(null, source.processing().plans()));
+                new IocProcessingProperties(null, source.processing().plans()), null);
         contextRunner(missing).run(context -> assertRegistryFailure(context.getStartupFailure(),
                 "ioc.processing.document-plan is required"));
     }
@@ -158,7 +158,7 @@ class ConfigRegistryPreflightIT {
                 source.source(), source.refang(), source.patterns(), source.classify(), source.sink(),
                 source.pipeline(), source.ingestion(), source.artifactIdentity(), imports,
                 source.export(), source.sync(), source.maintenance(), source.lifecycle(),
-                source.observability(), new IocProcessingProperties("selected", List.of(plan)));
+                source.observability(), new IocProcessingProperties("selected", List.of(plan)), null);
     }
 
     private static IocProperties withDataframeImport(IocProperties source,
@@ -167,7 +167,7 @@ class ConfigRegistryPreflightIT {
                 source.source(), source.refang(), source.patterns(), source.classify(), source.sink(),
                 source.pipeline(), source.ingestion(), source.artifactIdentity(), replacement,
                 source.export(), source.sync(), source.maintenance(), source.lifecycle(),
-                source.observability(), source.processing());
+                source.observability(), source.processing(), source.trustedTime());
     }
 
     @Test
@@ -407,7 +407,7 @@ class ConfigRegistryPreflightIT {
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), classify, source.sink(), source.pipeline(), source.ingestion(),
                 source.artifactIdentity(), source.dataframeImport(), source.export(), source.sync(), source.maintenance(),
-                source.lifecycle(), source.observability(), source.processing());
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
     }
 
     private IocProperties withSink(IocProperties source, IocProperties.Sink sink) {
@@ -415,7 +415,7 @@ class ConfigRegistryPreflightIT {
                 source.engine(), source.runtime(), source.storage(), source.source(), source.refang(),
                 source.patterns(), source.classify(), sink, source.pipeline(), source.ingestion(),
                 source.artifactIdentity(), source.dataframeImport(), source.export(), source.sync(), source.maintenance(),
-                source.lifecycle(), source.observability(), source.processing());
+                source.lifecycle(), source.observability(), source.processing(), source.trustedTime());
     }
 
     @Configuration(proxyBeanMethods = false)

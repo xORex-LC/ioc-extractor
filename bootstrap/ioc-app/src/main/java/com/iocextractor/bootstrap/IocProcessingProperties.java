@@ -39,7 +39,7 @@ public record IocProcessingProperties(String documentPlan, List<Plan> plans,
         private static final int DEFAULT_FIELD_BYTES = 64 * KIB;
         private static final long DEFAULT_WORKSPACE_BYTES = 2 * GIB;
         private static final long DEFAULT_DISK_BYTES = 8 * GIB;
-        private static final int DEFAULT_BATCH_ROWS = 128;
+        private static final int DEFAULT_BATCH_ROWS = 1024;
         private static final int MAXIMUM_ROW_BYTES = 16 * KIB * KIB;
         private static final long MINIMUM_WORKSPACE_BYTES = 64 * KIB;
         private static final long WORKING_ROW_ALLOWANCE = 64;

@@ -33,12 +33,43 @@ final class IocConfigPreflight implements Validator {
         if (!(target instanceof IocProperties props)) {
             return;
         }
+        validateParser(props.source(), errors);
         validateIngestion(props, errors);
         validateCsv(props, errors);
         validateLifecycle(props.lifecycle(), errors);
+        validateTrustedTime(props, errors);
         validateArtifactIdentityReferences(props, errors);
         validateSync(props, errors);
         validateDataframeImport(props, errors);
+    }
+
+    private void validateParser(IocProperties.Source source, Errors errors) {
+        if (source == null) { return; }
+        var execution = source.execution();
+        Map<String, Duration> durations = new LinkedHashMap<>();
+        durations.put("startupTimeout", execution.startupTimeout());
+        durations.put("readTimeout", execution.readTimeout());
+        durations.put("noProgressTimeout", execution.noProgressTimeout());
+        durations.put("cleanupTimeout", execution.cleanupTimeout());
+        durations.put("probeInterval", execution.probeInterval());
+        durations.put("downloadTimeout", execution.downloadTimeout());
+        durations.put("downloadNoProgressTimeout", execution.downloadNoProgressTimeout());
+        durations.forEach((field, value) -> {
+            if (!isPositive(value) || value.compareTo(Duration.ofDays(1)) > 0) {
+                reject(errors, "source.execution." + field, value,
+                        "Parser time budgets must be positive and at most one day");
+            }
+        });
+        if (isPositive(execution.noProgressTimeout()) && isPositive(execution.readTimeout())
+                && execution.noProgressTimeout().compareTo(execution.readTimeout()) > 0) {
+            reject(errors, "source.execution.noProgressTimeout", execution.noProgressTimeout(),
+                    "Parser no-progress timeout must not exceed read timeout");
+        }
+        if (isPositive(execution.downloadNoProgressTimeout()) && isPositive(execution.downloadTimeout())
+                && execution.downloadNoProgressTimeout().compareTo(execution.downloadTimeout()) > 0) {
+            reject(errors, "source.execution.downloadNoProgressTimeout", execution.downloadNoProgressTimeout(),
+                    "Download no-progress timeout must not exceed download timeout");
+        }
     }
 
     private void validateCsv(IocProperties props, Errors errors) {
@@ -71,6 +102,22 @@ final class IocConfigPreflight implements Validator {
                 "dataframeImport",
                 null,
                 "ioc.dataframe-import.%s: %s".formatted(violation.path(), violation.message())));
+    }
+
+    private void validateTrustedTime(IocProperties props, Errors errors) {
+        var trusted = props.trustedTime();
+        if (trusted == null || !trusted.enabled()) {
+            return;
+        }
+        if (props.lifecycle().validity() == null || props.lifecycle().validity().mode() != LifecycleValidityMode.FIXED) {
+            reject(errors, "trustedTime.enabled", true, "Trusted Time requires fixed canonical lifecycle");
+        }
+        try {
+            trusted.policy();
+            trusted.restartPolicy();
+        } catch (IllegalArgumentException invalid) {
+            reject(errors, "trustedTime", null, "Invalid or incomplete Trusted Time policy");
+        }
     }
 
     private void validateLifecycle(IocProperties.Lifecycle lifecycle, Errors errors) {

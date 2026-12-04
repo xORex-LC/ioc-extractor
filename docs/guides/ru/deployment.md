@@ -30,7 +30,7 @@ DB backup. Перед production upgrade создайте и проверьте 
 | Хост | GNU/Linux с Bash, GNU coreutils/findutils/tar и systemd как PID 1. Native Windows/macOS и containers без systemd этими scripts не поддерживаются. В WSL нужно включить systemd. |
 | Права и инструменты | Root или `sudo` для активации; `curl`, доверенные CA, `flock` (`util-linux`), account tools (`passwd`), `systemctl`, `systemd-run`, `journalctl`. Установщик проверяет команды, но не устанавливает OS packages. |
 | Java | Проверенная runtime/build baseline — Java 21. Установщик принимает system Java 21+ либо проверенный archive; это не квалифицирует более новый major. Default archives предназначены для Linux x86-64/AArch64; другие CPU/libc требуют проверки. |
-| Приложение | Bootable JAR приложения, доверенный SHA-256, matching packaging files и release notes. Обычные module/library JAR реактора не являются исполняемой поставкой. |
+| Приложение | Архив приложения (основной JAR и парсер), доверенный SHA-256, matching packaging files и release notes. Обычные module/library JAR реактора не являются исполняемой поставкой. |
 | Файловая система | Локальное хранилище с надёжными SQLite locks и atomic rename в одной файловой системе для передачи файлов. Учтите обе DB/WAL, source snapshots/workspaces, exports, backups, JDK и сохраняемые releases. Не размещайте live DB на SMB/NFS. |
 | Необязательный SMB | DNS/routing и outbound TCP к настроенным SMB ports (обычно 445), существующая share, credentials и ACLs. Required encryption требует фактически зашифрованной SMB3 session. Приложение не создаёт shares/ACLs. |
 | Только build host | Git, полный JDK 21, Maven wrapper и доступные repositories либо подготовленный cache. Хосту с готовым JAR не нужны Maven, Git, отдельная установка Spring/Tomcat или настройка публикации библиотек. |
@@ -38,7 +38,7 @@ DB backup. Перед production upgrade создайте и проверьте 
 SQLite встроен через sqlite-jdbc; для штатной работы не нужны DB server или
 системная команда `sqlite3`. Native library нужен доступный для записи и загрузки
 временный каталог. Mount с `noexec` или неподдерживаемые CPU/libc могут сорвать
-старт; см. [native loader](https://github.com/xerial/sqlite-jdbc/blob/3.53.2.0/src/main/java/org/sqlite/SQLiteJDBCLoader.java).
+старт; см. [native loader](https://github.com/xerial/sqlite-jdbc/blob/3.54.1.0/src/main/java/org/sqlite/SQLiteJDBCLoader.java).
 Для поддерживаемых HTML/PDF/DOCX/XLSX не нужны установленные Office/LibreOffice;
 границы форматов описаны в [processing](../../dev/ru/processing.md).
 
@@ -60,26 +60,30 @@ Prefix должен быть нормализованным выделенным
 
 ## Новая установка
 
-Для установки релиза получите выбранный JAR, checksum и соответствующие packaging
+Для установки релиза получите выбранный архив, checksum и соответствующие packaging
 files из доверенного выпуска; прочитайте upgrade notes. Новый самостоятельно
 вычисленный checksum недоверенного файла не подтверждает его происхождение.
 
 Разработчики собирают свой candidate от обычного пользователя:
 
 ```bash
-./mvnw -B -ntp -T 1C clean verify
+APP_COMMIT="$(git rev-parse HEAD)"
+./mvnw -B -ntp -T 1C "-Dbuild.commit=${APP_COMMIT}" clean verify
 APP_VERSION="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
-APP_JAR="bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar"
-sha256sum "${APP_JAR}" > "${APP_JAR}.sha256"
+packaging/prepare-release-artifacts.sh --development \
+  --project-version "${APP_VERSION}" --commit "${APP_COMMIT}" \
+  --jar "bootstrap/ioc-app/target/ioc-app-${APP_VERSION}.jar" \
+  --worker bootstrap/ioc-app/target/ioc-parser-worker.jar --output-dir release-dist
+BUNDLE="release-dist/ioc-extractor-${APP_VERSION}.tar.gz"
 ```
 
-Устанавливайте с явными JAR и checksum:
+Укажите архив и файл контрольной суммы.
 
 ```bash
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar "${APP_JAR}" \
-  --checksum "${APP_JAR}.sha256" \
+  --bundle "${BUNDLE}" \
+  --checksum "${BUNDLE}.sha256" \
   --no-start
 ```
 
@@ -87,7 +91,12 @@ sudo packaging/install.sh \
 если не выбран `--system-java`, проверяет archive по pinned SHA-256 до staged
 extraction, размещает immutable release, launcher и unit. Пример оставляет
 сервис остановленным для проверки; без `--no-start` он запускается сразу,
-после чего проверяются три локальных storage-компонента.
+после чего проверяется готовность локальных хранилищ и парсера документов.
+
+Для ручного запуска распакуйте проверенный архив в отдельный каталог для этой
+версии. Запускайте `java -jar /путь/к/релизу/ioc-app.jar`. Парсер загружается из
+того же каталога. При `documentParser=DEGRADED` daemon приостанавливает обработку
+документов. Доставка уже подготовленных выгрузок может продолжаться.
 
 Новая production configuration включает canonical validity на `12h`.
 Перед изменением прочитайте [lifecycle guide](canonical-record-lifecycle.md).
@@ -97,8 +106,8 @@ extraction, размещает immutable release, launcher и unit. Пример
 
 ```bash
 sudo packaging/install.sh \
-  --jar /tmp/ioc-extractor.jar \
-  --checksum /tmp/ioc-extractor.jar.sha256 \
+  --bundle /tmp/ioc-extractor.tar.gz \
+  --checksum /tmp/ioc-extractor.tar.gz.sha256 \
   --jdk-tarball /tmp/temurin-21.tar.gz \
   --jdk-sha256 "REPLACE_WITH_TRUSTED_SHA256" \
   --no-start
@@ -116,7 +125,11 @@ Custom `--jdk-url` также требует `--jdk-sha256` и HTTPS. Default UR
 ```text
 <prefix>/
 ├── current -> releases/<release-id>
-├── releases/<release-id>/ioc-app.jar
+├── releases/<release-id>/
+│   ├── ioc-app.jar
+│   ├── ioc-parser-worker.jar
+│   ├── manifest.properties
+│   └── release.properties
 ├── jdk/                 # unless using system Java
 ├── backups/
 ├── bin/
@@ -199,7 +212,7 @@ CLI не передаётся: используйте `ioc health --port PORT`.
 
 | Проверка | Смысл |
 |---|---|
-| `install.sh` / `deploy-local.sh` | Сервис active, а `jdbcStorage`, `dataframeStorage`, `artifactStorage` по отдельности `UP`; optional remote health не является promotion gate. |
+| `install.sh` / `deploy-local.sh` | Сервис active, а `jdbcStorage`, `dataframeStorage`, `artifactStorage`, `documentParser` по отдельности `UP`; optional remote health не является promotion gate. |
 | `ioc-config apply` | Сервис active и aggregate `/actuator/health` имеет `UP`; сбой другого компонента может отклонить корректный YAML candidate. |
 | `ioc health` | Опрашивает daemon: exit `0` только при `UP`, `1` при другом сообщённом status, `2` при недоступном/некорректном ответе. Не запускает и не чинит сервис. |
 
@@ -237,6 +250,8 @@ layout. `--force` не обходит эту границу, а generated CSV ar
 8. Храните старый prefix и backup unit в течение всего rollback window.
 
 Пример cutover с исторического default prefix:
+
+Используйте установщик из checkout тега `v0.2.0` для этого исторического перехода.
 
 ```bash
 OLD_PREFIX=/opt/ioc-extractor
@@ -282,7 +297,7 @@ binary/commit, YAML/environment, обе DB, lifecycle mode и artifact identitie
 сверьте upgrade/rollback contract выбранного релиза. Startup может мигрировать
 обе схемы ещё до intake. Общего schema downgrade нет.
 
-1. Проверьте новый JAR и checksum на доверенном build host.
+1. Проверьте новый архив и checksum на доверенном build host.
 2. Приостановите producers, optional sync и mutating CLI; остановите сервис.
 3. Создайте внешний защищённый backup prefix и unit: обе DB с sidecars,
    config/secrets, private intake files, exports/projections, helpers и Java/runtime
@@ -304,8 +319,8 @@ sudo install -o root -g root -m 0600 \
 
 sudo packaging/install.sh \
   --prefix /opt/ioc-extractor \
-  --jar /tmp/ioc-extractor-new.jar \
-  --checksum /tmp/ioc-extractor-new.jar.sha256 \
+  --bundle /tmp/ioc-extractor-new.tar.gz \
+  --checksum /tmp/ioc-extractor-new.tar.gz.sha256 \
   --release-id v0.3.0 \
   --no-start
 ```
@@ -354,20 +369,19 @@ notes, не заменяйте operator YAML целиком fresh template.
 ```
 
 Скрипт отвергает dirty checkout без `--allow-dirty`, выполняет полный Maven gate,
-проверяет неизменность дерева после build, создаёт commit/time release и новым
-JAR проверяет effective installed config от service account. При отказе running
-process и DB не меняются. После проверки создаёт backup обеих DB и старого unit,
-переключает `current`, запускает и проверяет local health. При ошибке activation
-возвращает symlink, unit и DB с POSIX ACLs/xattrs. `--port PORT` становится
-high-precedence `--server.port`, а не только адресом probe.
+проверяет состояние дерева после сборки и проверяет действующую конфигурацию JAR
+кандидата от имени службы. До завершения проверки процесс, `current`, unit,
+CLI-скрипты и базы находятся в исходном состоянии. После успешной проверки
+скрипт останавливает службу, сохраняет обе базы и предыдущие активные файлы,
+устанавливает подготовленные файлы и проверяет здоровье новой службы.
+`--port PORT` задаёт `--server.port` и порт проверки. Дождитесь завершения
+развёртывания перед запуском `ioc-config apply`.
 
-Известное ограничение `OPS-13`: preflight rejection оставляет process/current/DB,
-но unit и CLI helpers могли уже обновиться. Явный failure exit обходит error trap
-восстановления unit. До следующего restart сравните unit с
-`backups/<failed-release-id>-unit.service`, при необходимости восстановите matching
-unit/helpers и выполните reload systemd. Отказ deployment не гарантирует
-неизменности всех host files. Исправление учитывается в
-[известных проблемах](../../KNOWN-ISSUES.md).
+При сбое активации используйте результат восстановления и путь к каталогу
+попытки из вывода. Автоматическое восстановление возвращает unit, `current`,
+оба CLI-скрипта и предыдущее состояние службы. Если кандидат мог запуститься,
+скрипт восстанавливает обе базы. Сбой развёртывания возвращает код ошибки даже
+при успешном восстановлении. [Справочник упаковки](../../../packaging/README.md#deploy-localsh)
 
 Build JVM проверяется до Maven; если default старше по возрасту и имеет major
 ниже 21, явно выберите JDK 21:
@@ -386,38 +400,26 @@ make doctor-core
 
 ## Ручной application rollback
 
-Если upgrade неуспешен и schema compatibility известна:
+Приостановите внешних писателей и остановите службу. При локальном развёртывании
+используйте точный путь `backups/local-deploy.<release-id>.<suffix>/` из вывода.
+В `attempt.properties` указаны предыдущая цель, состояние службы и порт.
+Каталог содержит старые `unit.service`, ссылку `current` и существовавшие
+CLI-скрипты. `db.tar` — проверенный снимок остановленных баз. При наличии
+`candidate-start-attempted` учитывайте возможные записи кандидата. После `SIGKILL`
+или потери питания до запуска проверьте каталог попытки и активные файлы.
+Если снимок неполный, требуется согласованная резервная копия оператора.
+Для `install.sh` используйте копию оператора.
 
-1. Остановите сервис.
-2. Создайте временный symlink на предыдущий immutable release.
-3. Атомарно замените `current`.
-4. Восстановите matching DB backup, если новый binary мог писать.
-5. Восстановите matching unit и перечитайте systemd.
-6. Восстановите config/environment и нужные service-owned files, затем запустите
-   и проверьте сервис.
+1. Создайте временный symlink на предыдущий релиз и атомарно замените `current`.
+2. Восстановите обе базы вместе, если кандидат мог писать.
+3. Восстановите unit и оба CLI-скрипта с исходными атрибутами. Удалите скрипт,
+   если ранее его не было. Выполните `systemctl daemon-reload`.
+4. Согласуйте конфигурацию, окружение и файлы службы с возвращаемым релизом.
+5. Запустите ранее работавшую службу и проверьте её здоровье на прежнем порту.
 
-Пример symlink предполагает совместимые DB и неизменённую конфигурацию; иначе
-оставьте сервис остановленным до полного restore. Sidecar `*-unit.service`
-создаёт local deployment. Для `install.sh` берите unit из внешнего backup:
-временная recovery copy не сохраняется после завершения installer. Проверьте
-также helpers и выбранную Java.
-
-```bash
-sudo systemctl stop ioc-extractor
-cd /opt/ioc-extractor
-sudo ln -s "releases/<previous-release-id>" .current.rollback
-sudo mv -Tf .current.rollback current
-sudo install -o root -g root -m 0644 \
-  "backups/<failed-release-id>-unit.service" \
-  /etc/systemd/system/ioc-extractor.service
-sudo systemctl daemon-reload
-sudo systemctl start ioc-extractor
-sudo ./bin/ioc health
-```
-
-Не сочетайте старый binary со случайными новыми DB/unit. Application, unit,
-configuration и DB — одна rollback point. Имя unit sidecar содержит ID failed
-deployment, потому что файл хранит unit, предшествовавший этому deployment.
+Перемещённые документы, файловый журнал, проекции, экспорт и действия на SMB
+могут потребовать отдельной сверки. Оставьте службу остановленной до готовности
+совместимых конфигурации и хранилищ.
 
 ## Восстановление DB
 
@@ -430,12 +432,12 @@ deployment, потому что файл хранит unit, предшество
 ```bash
 sudo systemctl stop ioc-extractor
 sudo mv /opt/ioc-extractor/var/db /opt/ioc-extractor/var/db.failed
-sudo tar --acls --xattrs -C /opt/ioc-extractor/var -xf \
-  "/opt/ioc-extractor/backups/<failed-release-id>-db.tar"
+sudo tar --acls --xattrs -p -C /opt/ioc-extractor/var -xf \
+  "/opt/ioc-extractor/backups/<attempt-directory>/db.tar"
 sudo systemctl start ioc-extractor
 ```
 
-Это имя archive относится к local deployment. В ручном upgrade создан полный
+Выберите архив из каталога нужной попытки развёртывания. При ручном upgrade создаётся полный
 `prefix.tar`: восстанавливайте согласованное состояние и сохранённый unit из
 него. Не смешивайте layouts архивов и не восстанавливайте одну DB отдельно.
 Извлекайте в пустое место при остановленном сервисе, сохраняйте failed state
@@ -468,11 +470,11 @@ curl --noproxy '*' --silent --show-error --max-time 5 \
 | Schema/identity/lifecycle incompatibility | Прекратите дальнейшие записи; выполните migration или coordinated restore выбранного релиза. Не правьте version metadata вручную и не открывайте новые DB старым binary. |
 | Storage gate прошёл, SMB нет | Отдельно проверьте server/port/credentials/ACLs и effective encryption. Local promotion не квалифицирует remote endpoint; см. [remote storage](remote-storage-sync.md). |
 | Import health/status падает при pending head | Известный `OPS-10` касается nullable-deadline reader, а не доказывает failed canonical commit. Следуйте [managed import](dataframe-import.md), не исправляйте ledger SQL вручную. |
-| Local deployment отклонён, unit/helpers изменены | До restart следуйте ограничению `OPS-13` выше. Сохраните failed release ID и backup evidence. |
+| Локальное развёртывание сообщает о незавершённом восстановлении | Оставьте приём приостановленным. Используйте каталог попытки и [процедуру ручного восстановления](#ручной-application-rollback). |
 
-До исправления fetch identity/landing `OPS-11`/`OPS-12` используйте непересекающиеся
-remote paths/final filenames и согласованных inbox writers; см. remote storage.
-При приёмке явно указывайте недоступные capabilities.
+При обновлении service DB с историей fetch пройдите [переход журнала](remote-storage-sync.md#переход-с-прежнего-журнала-fetch).
+Согласуйте писателей inbox для [OPS-12](../../KNOWN-ISSUES.md#ops-12).
+При приёмке явно указывайте недоступные возможности.
 
 ## Удаление
 

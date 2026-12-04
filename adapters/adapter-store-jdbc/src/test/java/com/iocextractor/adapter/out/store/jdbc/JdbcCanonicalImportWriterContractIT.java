@@ -56,6 +56,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -175,22 +176,31 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
         assertThat(environment.count("import_row_warning")).isOne();
     }
 
-    @Test
-    void promotesPinnedVersionTwoStageWithoutAWarningTable() throws Exception {
-        Environment environment = environment("version-two-stage");
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    void adoptsPromotesAndReplaysPinnedStagesWithoutSelectionColumn(int schemaVersion) throws Exception {
+        Environment environment = environment("prior-stage");
+        ImportRowWarning warning = new ImportRowWarning(2, "masks", "IMPORT.VIEW_FALLBACK");
         CanonicalImportCommand command = environment.stage(
-                "delivery-version-two", ImportPromotionPolicy.defaults(),
+                "delivery-prior-stage", ImportPromotionPolicy.defaults(),
                 List.of(row(2, branch(environment, "masks", ImportArtifactRole.PRIMARY,
-                        values("mask", "old.example"), OptionalLong.empty()))), List.of());
+                        values("mask", "old.example"), OptionalLong.empty()))), List.of(), List.of(warning));
         Path sealed = environment.stagePath(command);
         try (Connection connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + sealed);
              var statement = connection.createStatement()) {
-            statement.execute("DROP TABLE stage_row_warning");
-            statement.execute("PRAGMA user_version=2");
-            statement.execute("""
-                    UPDATE stage_meta SET schema_version=2,
-                    plan_hash='9ab1998b7e0d179935dfedf374f6011d609d6db6bafed535deee771626524d64'
-                    """);
+            statement.execute("ALTER TABLE stage_input_row DROP COLUMN selection_nonempty");
+            if (schemaVersion == 2) {
+                statement.execute("DROP TABLE stage_row_warning");
+            }
+            statement.execute("PRAGMA user_version=" + schemaVersion);
+            try (PreparedStatement metadata = connection.prepareStatement(
+                    "UPDATE stage_meta SET schema_version=?, plan_hash=?")) {
+                metadata.setInt(1, schemaVersion);
+                metadata.setString(2, schemaVersion == 2
+                        ? "9ab1998b7e0d179935dfedf374f6011d609d6db6bafed535deee771626524d64"
+                        : "287a556334d75797f7ab9c4f270a9b032f849c49594ed78dd569016c275dc8e3");
+                metadata.executeUpdate();
+            }
         }
         ImportStage oldStage = new ImportStage(command.stage().reference(),
                 ImportFileDigests.sha256(sealed), command.stage().sourceRows(),
@@ -199,10 +209,21 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
                 command.deliveryId(), command.sequence(), command.sourceId(),
                 command.snapshot(), command.contract(), oldStage);
 
-        environment.writer(JdbcCanonicalImportObserver.NOOP).promote(resumed);
+        var workspace = new JdbcImportWorkspace(environment.workspaceRoot, workspaceLimits(), CLOCK);
+        assertThat(workspace.adoptSealed(command.deliveryId(), command.snapshot(), command.contract()))
+                .contains(oldStage);
+        CreateImportWorkspaceCommand originalPlan = new CreateImportWorkspaceCommand(command.deliveryId(),
+                command.snapshot(), command.contract(), ImportDuplicatePolicy.COALESCE,
+                ImportPromotionPolicy.defaults());
+        assertThat(workspace.verifySealed(originalPlan, oldStage)).isEqualTo(oldStage);
+
+        var writer = environment.writer(JdbcCanonicalImportObserver.NOOP);
+        assertThat(writer.promote(resumed).acceptedRows()).isOne();
+        environment.deleteStage(resumed);
+        assertThat(writer.promote(resumed).outcome().name()).isEqualTo("ALREADY_COMMITTED");
 
         assertThat(environment.count("masks")).isOne();
-        assertThat(environment.count("import_row_warning")).isZero();
+        assertThat(environment.count("import_row_warning")).isEqualTo(schemaVersion == 2 ? 0 : 1);
     }
 
     @Test
@@ -279,6 +300,48 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
     }
 
     @Test
+    void ambiguousMatchDefersSealedImportAndCommittedReplaySurvivesProofLoss() {
+        var environment = environment("trusted-import");
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(environment.dataSource, admission);
+        var proof = java.util.UUID.randomUUID();
+        var sample = new java.util.concurrent.atomic.AtomicReference<>(new TrustedLifecycleObservation(
+                proof, NOW, NOW.minusNanos(100), NOW.plusNanos(100)));
+        checkpoint.save(new byte[] {1}, Optional.of(proof));
+        var clock = new JdbcLifecycleClock(environment.dataSource, CLOCK,
+                new LifecycleClockPolicy(Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> Optional.of(sample.get()));
+        var writer = new JdbcCanonicalImportWriter(environment.dataSource, environment.schemas,
+                List.of(new ArtifactIdAllocatorDefinition("masks", ArtifactIdStrategy.ASCENDING, 1, 1)),
+                environment.identities, environment.workspaceRoot, clock,
+                new FixedRecordValidityPolicy(TTL), CLOCK, admission);
+        var first = environment.stage("trusted-first", ImportPromotionPolicy.defaults(),
+                List.of(row(2, branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                        values("mask", "clock.example"), OptionalLong.empty()))), List.of());
+        var next = environment.stage("trusted-next", ImportPromotionPolicy.defaults(),
+                List.of(row(2, branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                        values("mask", "clock.example"), OptionalLong.empty()))), List.of());
+
+        writer.promote(first);
+        Instant deadline = NOW.plus(TTL);
+        sample.set(new TrustedLifecycleObservation(proof, deadline, deadline.minusMillis(1), deadline.plusMillis(1)));
+
+        assertThatThrownBy(() -> writer.promote(next)).isInstanceOf(
+                com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+        assertThat(environment.stagePath(next)).exists();
+        assertThat(environment.count("import_commit")).isOne();
+
+        Instant certain = deadline.minusMillis(1);
+        sample.set(new TrustedLifecycleObservation(proof, certain, certain, certain));
+        writer.promote(next);
+        assertThat(environment.count("masks")).isOne();
+        assertThat(environment.count("import_commit")).isEqualTo(2);
+        checkpoint.save(new byte[] {2}, Optional.empty());
+        environment.deleteStage(next);
+        assertThat(writer.promote(next).outcome().name()).isEqualTo("ALREADY_COMMITTED");
+    }
+
+    @Test
     void orderedImportFieldUsesSharedRegistrationRankAcrossReverseCompletion() {
         Environment environment = environment("ordered-import");
         JdbcObservationRegistrationStore registrations =
@@ -311,6 +374,84 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
         assertThat(environment.queryLong(
                 "SELECT revision FROM artifact_revision WHERE artifact = 'masks'"))
                 .isOne();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void emptyOrderedCellsPreserveActiveValuesAndOrigins(boolean renewUnchanged) {
+        Environment environment = environment("empty-ordered-update");
+        CanonicalImportCommand seed = environment.stage(
+                "empty-ordered-seed", ImportPromotionPolicy.defaults(), List.of(row(2,
+                        branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                                values("mask", "ordered.example", "source", "Feed-A"), OptionalLong.empty()),
+                        branch(environment, "hashes", ImportArtifactRole.RELATED,
+                                values("hash", "HASH", "source", "Feed-B"), OptionalLong.empty()))), List.of());
+        RegisteredObservation seedRegistration = environment.register(seed);
+        environment.orderedWriter(NOW).promote(withRegistration(seed, seedRegistration));
+
+        ImportPromotionPolicy policy = new ImportPromotionPolicy(
+                ImportRowFailurePolicy.ACCEPT_VALID, renewUnchanged, Optional.empty());
+        CanonicalImportCommand update = environment.stage("empty-ordered-update", policy, List.of(row(3,
+                branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                        values("mask", "ordered.example", "source", "   \t"),
+                        Map.of("mask", ImportMergePolicy.AUTHORITATIVE, "source", ImportMergePolicy.REJECT_CONFLICT),
+                        OptionalLong.empty()),
+                branch(environment, "hashes", ImportArtifactRole.RELATED,
+                        cells("hash", ImportCell.value("HASH"), "source", ImportCell.nullValue()), OptionalLong.empty()))),
+                List.of());
+        Instant updateAt = NOW.plus(Duration.ofHours(1));
+        JdbcCanonicalImportWriter writer = environment.orderedWriter(updateAt);
+        CanonicalImportCommand registeredUpdate = withRegistration(update, environment.register(update));
+
+        var result = writer.promote(registeredUpdate);
+
+        assertThat(result.acceptedRows()).isOne();
+        assertThat(result.rejectedRows()).isZero();
+        assertThat(result.publicMutations()).isZero();
+        assertThat(result.affectedArtifacts()).isEmpty();
+        assertThat(writer.promote(registeredUpdate).outcome().name()).isEqualTo("ALREADY_COMMITTED");
+        assertThat(environment.queryString("SELECT source FROM masks")).isEqualTo("Feed-A");
+        assertThat(environment.queryString("SELECT source FROM hashes")).isEqualTo("Feed-B");
+        assertThat(environment.queryLong("SELECT COUNT(*) FROM canonical_lifecycle_field_origin"
+                + " WHERE field_name = 'source' AND admission_order = " + seedRegistration.admissionOrder().value()))
+                .isEqualTo(2);
+        assertThat(environment.queryLong("SELECT COUNT(*) FROM artifact_revision WHERE revision = 1")).isEqualTo(2);
+        long deadline = (renewUnchanged ? updateAt : NOW).plus(TTL).toEpochMilli();
+        assertThat(environment.queryLong("SELECT _valid_until_epoch_ms FROM masks")).isEqualTo(deadline);
+        assertThat(environment.queryLong("SELECT _valid_until_epoch_ms FROM hashes")).isEqualTo(deadline);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void emptyOrderedCellsLeaveNewLifecycleFieldsUnset(boolean replaceExpired) {
+        Environment environment = environment("empty-ordered-insert");
+        if (replaceExpired) {
+            CanonicalImportCommand seed = environment.stage(
+                    "expired-ordered-seed", ImportPromotionPolicy.defaults(), List.of(row(2,
+                            branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                                    values("mask", "ordered.example", "source", "Feed-A"), OptionalLong.empty()))),
+                    List.of());
+            environment.orderedWriter(NOW).promote(withRegistration(seed, environment.register(seed)));
+        }
+        CanonicalImportCommand delivery = environment.stage(
+                "empty-ordered-insert", ImportPromotionPolicy.defaults(), List.of(row(3,
+                        branch(environment, "masks", ImportArtifactRole.PRIMARY,
+                                values("mask", "ordered.example", "source", "   ", "description", "fresh"),
+                                Map.of("mask", ImportMergePolicy.AUTHORITATIVE, "source", ImportMergePolicy.REPLACE_NON_NULL,
+                                        "description", ImportMergePolicy.AUTHORITATIVE), OptionalLong.empty()),
+                        branch(environment, "hashes", ImportArtifactRole.RELATED,
+                                cells("hash", ImportCell.value("HASH"), "source", ImportCell.absent()),
+                                OptionalLong.empty()))), List.of());
+        Instant importAt = replaceExpired ? NOW.plus(TTL) : NOW;
+
+        var result = environment.orderedWriter(importAt).promote(withRegistration(delivery, environment.register(delivery)));
+
+        assertThat(result.acceptedRows()).isOne();
+        assertThat(environment.queryString("SELECT source FROM masks")).isNull();
+        assertThat(environment.queryLong("SELECT id FROM masks")).isEqualTo(replaceExpired ? 2 : 1);
+        assertThat(environment.queryString("SELECT description FROM masks")).isEqualTo("fresh");
+        assertThat(environment.queryString("SELECT source FROM hashes")).isNull();
+        assertThat(environment.count("canonical_lifecycle_field_origin")).isZero();
     }
 
     @Test
@@ -1146,15 +1287,15 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
         }
 
         private JdbcCanonicalImportWriter orderedWriter() {
+            return orderedWriter(NOW);
+        }
+
+        private JdbcCanonicalImportWriter orderedWriter(Instant effectiveAt) {
             ArtifactWritePolicy policy = new ArtifactWritePolicy(
                     ArtifactWritePolicy.DuplicateSelection.KEEP_FIRST,
                     null,
                     Map.of("source",
                             ArtifactWritePolicy.FieldUpdatePolicy.LATEST_REGISTERED_KEEP_EXISTING));
-            return policyWriter(Map.of("masks", policy));
-        }
-
-        private JdbcCanonicalImportWriter policyWriter(Map<String, ArtifactWritePolicy> policies) {
             return new JdbcCanonicalImportWriter(
                     dataSource, schemas,
                     List.of(
@@ -1163,10 +1304,15 @@ class JdbcCanonicalImportWriterContractIT extends CanonicalImportWriterContractT
                             new ArtifactIdAllocatorDefinition(
                                     "hashes", ArtifactIdStrategy.ASCENDING, 1, 1)),
                     identities, workspaceRoot,
-                    ignored -> EffectiveTime.at(NOW),
+                    ignored -> EffectiveTime.at(effectiveAt),
                     new FixedRecordValidityPolicy(TTL), CLOCK,
                     new JdbcWriterAdmission(), JdbcCanonicalImportObserver.NOOP,
-                    Duration.ofDays(90), policies);
+                    Duration.ofDays(90), Map.of("masks", policy, "hashes", policy));
+        }
+
+        private RegisteredObservation register(CanonicalImportCommand command) {
+            return new JdbcObservationRegistrationStore(dataSource, CLOCK).registerNew(
+                    new ObservationId(command.deliveryId().value()), ObservationOrigin.MANAGED_IMPORT);
         }
 
         private void deleteStage(CanonicalImportCommand command) {

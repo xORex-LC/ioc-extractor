@@ -28,21 +28,27 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
 
     private final SmbSessionPool sessions;
     private final boolean ownsSessions;
+    private final int maximumFetchEntries;
 
     public SmbFileTransport(List<SmbEndpointSettings> endpoints) {
-        this(new SmbSessionPool(endpoints), true);
+        this(new SmbSessionPool(endpoints), true, 4096);
     }
 
     SmbFileTransport(List<SmbEndpointSettings> endpoints, SmbShareClientFactory clientFactory, Clock clock) {
-        this(new SmbSessionPool(endpoints, clientFactory, clock), true);
+        this(new SmbSessionPool(endpoints, clientFactory, clock), true, 4096);
     }
 
     /** Creates a stateless sync transport over the application-shared SMB pool. */
     public SmbFileTransport(SmbSessionPool sessions) {
-        this(sessions, false);
+        this(sessions, 4096);
     }
 
-    private SmbFileTransport(SmbSessionPool sessions, boolean ownsSessions) {
+    public SmbFileTransport(SmbSessionPool sessions, int maximumFetchEntries) {
+        this(sessions, false, maximumFetchEntries);
+    }
+
+    private SmbFileTransport(SmbSessionPool sessions, boolean ownsSessions, int maximumFetchEntries) {
+        this.maximumFetchEntries = maximumFetchEntries;
         this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.ownsSessions = ownsSessions;
     }
@@ -50,7 +56,7 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     @Override
     public List<RemoteObject> list(String endpoint, String remotePath) {
         String normalizedPath = normalizeRemotePath(remotePath);
-        return sessions.withClient(endpoint, "list", client -> client.list(normalizedPath).stream()
+        return sessions.withClient(endpoint, "list", client -> client.listForFetch(normalizedPath, maximumFetchEntries).stream()
                 .filter(entry -> !entry.directory())
                 .map(entry -> new RemoteObject(entry.path(), entry.size(), entry.modifiedAt()))
                 .toList());
@@ -70,6 +76,16 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
         String normalizedPath = normalizeRemotePath(remotePath);
         sessions.withClient(endpoint, "get", client -> {
             client.download(normalizedPath, localDestination);
+            return null;
+        });
+    }
+
+    @Override
+    public void get(String endpoint, String remotePath, Path localDestination,
+            com.iocextractor.application.sync.DownloadBudget budget) {
+        String normalizedPath = normalizeRemotePath(remotePath);
+        sessions.withClient(endpoint, "get", client -> {
+            client.download(normalizedPath, localDestination, budget);
             return null;
         });
     }
@@ -124,7 +140,11 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
                 .filter(file -> file.leafName().equals(request.commitMarkerName()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("commit marker is not a regular file: " + localMarker));
-        cleanup(client, temporaryPath);
+        try {
+            cleanup(client, temporaryPath);
+        } catch (RuntimeException ignored) {
+            // Preflight cleanup is best-effort. The upload below owns its failure outcome.
+        }
         try {
             client.createDirectories(temporaryPath);
             for (UploadFile file : files) {
@@ -149,8 +169,13 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
             }
             return new PublishReceipt(remotePath, "committed marker " + localMarkerValue + ", files=" + files.size());
         } catch (RuntimeException failure) {
-            cleanup(client, temporaryPath, failure);
-            throw failure;
+            RemoteTransportException mapped = SmbExceptionMapper.map(failure, "publish", request.endpoint());
+            try {
+                cleanup(client, temporaryPath);
+            } catch (RuntimeException cleanupFailure) {
+                SmbExceptionMapper.addCleanupFailure(mapped, cleanupFailure, "publish cleanup", request.endpoint());
+            }
+            throw mapped;
         }
     }
 
@@ -209,21 +234,8 @@ public final class SmbFileTransport implements FileTransport, AutoCloseable {
     }
 
     private static void cleanup(SmbShareClient client, String remotePath) {
-        cleanup(client, remotePath, null);
-    }
-
-    private static void cleanup(SmbShareClient client,
-                                String remotePath,
-                                RuntimeException primaryFailure) {
-        try {
-            if (client.directoryExists(remotePath)) {
-                client.deleteTree(remotePath);
-            }
-        } catch (RuntimeException cleanupFailure) {
-            if (primaryFailure != null && cleanupFailure != primaryFailure) {
-                primaryFailure.addSuppressed(cleanupFailure);
-            }
-            // Preflight cleanup is best-effort; failure cleanup is retained on the primary error.
+        if (client.directoryExists(remotePath)) {
+            client.deleteTree(remotePath);
         }
     }
 

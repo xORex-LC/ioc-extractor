@@ -34,7 +34,7 @@ public final class ArtifactOccurrenceSelector {
                                      Function<T, String> selectedField) {
         if (policy.duplicateSelection() == ArtifactWritePolicy.DuplicateSelection.LAST_NONEMPTY) {
             String value = selectedField.apply(candidate);
-            if (value != null && !value.isBlank()) {
+            if (!ArtifactFieldText.isEmpty(value)) {
                 return candidate;
             }
         }

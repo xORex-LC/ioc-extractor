@@ -3,6 +3,7 @@ package com.iocextractor.bootstrap;
 import com.iocextractor.application.cadence.CadenceSource;
 import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
+import com.iocextractor.application.export.ArtifactRevision;
 import com.iocextractor.application.export.ExportPlan;
 import com.iocextractor.application.export.ExportProgress;
 import com.iocextractor.application.port.in.export.ExportArtifactsCommand;
@@ -18,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -43,7 +45,8 @@ import java.util.function.Supplier;
  * first scheduled poll. Two workers share a queue bounded by the configured profile catalog.
  * At most one queued/running attempt exists per profile; cadence checks and formation run on
  * workers so a blocked profile cannot hold the detection timer. Durable per-profile single-flight
- * and profile file leases remain authoritative across processes.
+ * and profile file leases remain authoritative across processes. Per-artifact revision coverage
+ * determines pending work; timestamps control cadence only, never export completeness.
  */
 public final class DaemonExportScheduler implements SmartLifecycle, ExportNudgeTrigger {
 
@@ -286,18 +289,22 @@ public final class DaemonExportScheduler implements SmartLifecycle, ExportNudgeT
             if (coversCurrentPlan(plan, progress)) {
                 List<String> artifacts = plan.artifacts().stream()
                         .map(spec -> spec.artifactName()).toList();
-                Instant activity = revisionReader.read(artifacts).stream()
-                        .map(revision -> revision.changedAt())
-                        .filter(Objects::nonNull)
-                        .max((left, right) -> left.compareTo(right))
-                        .orElse(null);
+                Map<String, Long> covered = new LinkedHashMap<>();
+                progress.forEach(item -> covered.put(item.artifactName(), item.lastRevision()));
+                List<ArtifactRevision> pending = revisionReader.read(artifacts).stream()
+                        .filter(revision -> revision.revision() > covered.get(revision.artifactName()))
+                        .toList();
+                if (pending.isEmpty()) {
+                    return SchedulerOutcome.IDLE;
+                }
+                Instant activity = pending.stream()
+                        .map(ArtifactRevision::changedAt)
+                        .max(Instant::compareTo)
+                        .orElseThrow();
                 Instant checkpoint = progress.stream()
                         .map(item -> item.updatedAt())
                         .max((left, right) -> left.compareTo(right))
                         .orElse(null);
-                if (nudgePolicy.enabled() && !hasPendingActivity(activity, checkpoint)) {
-                    return SchedulerOutcome.IDLE;
-                }
                 if (!cadence.isDue(activity, checkpoint)) {
                     return SchedulerOutcome.PENDING_NOT_DUE;
                 }
@@ -305,6 +312,8 @@ public final class DaemonExportScheduler implements SmartLifecycle, ExportNudgeT
             exporter.export(new ExportArtifactsCommand(profile));
             cadence.completed();
             return SchedulerOutcome.ATTEMPTED;
+        } catch (LifecycleTimeDeferredException deferred) {
+            return SchedulerOutcome.IDLE;
         } catch (RuntimeException failure) {
             LogEvents.error(log)
                     .action(EventAction.EXPORT_COMPLETE)
@@ -338,10 +347,6 @@ public final class DaemonExportScheduler implements SmartLifecycle, ExportNudgeT
             ExportProgress item = byArtifact.get(spec.artifactName());
             return item != null && item.planHash().equals(planHash);
         });
-    }
-
-    private boolean hasPendingActivity(Instant activity, Instant checkpoint) {
-        return activity != null && (checkpoint == null || activity.isAfter(checkpoint));
     }
 
     @Override

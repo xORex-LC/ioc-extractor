@@ -10,11 +10,24 @@ language: "ru"
 
 # R030-RETIRE — Удаление устаревших поверхностей
 
+## Принятое изменение scope — 2026-12-02
+
+По решению владельца оставшееся полное модульное ревью перенесено из 0.3.0
+в один из будущих патчевых релизов, без назначения номера. Основание, риск,
+владельцы и условия возврата — [QUAL-REVIEW-1](../../../KNOWN-ISSUES.md#qual-review-1).
+Из 29 функциональных JAR шесть сохраняют прежний зачёт, 23 имеют `deferred`,
+включая `source-parser-protocol`, `adapter-source-process` и `ioc-parser-worker`.
+Детальные критерии ниже сохраняют будущий intake, а не новый gate полного
+аудита перед 0.3.0. Фактические исправления, поддерживаемая совместимость,
+регрессионные тесты, действующие quality/security/boundary checks и финальная
+source/binary/target квалификация остаются обязательными. Ранее выполненное
+зачитывается в своём исходном scope; перенос не означает успешного review.
+
 ## Результат и состояние
 
 Доказанно dead/unwired/obsolete surfaces удаляются целиком; supported compatibility,
 accepted migrations и recovery/audit history сохраняются. Модульные cells
-[матрицы](../status-matrix.md) остаются открытыми у 20 модулей; шесть библиотек
+[матрицы](../status-matrix.md) отложены у 23 модулей; шесть библиотек
 зачтены 2026-11-17 с `keep-supported` для опубликованного API и без новых
 remove-now candidates. [Evidence](../../../../.github/release-evidence/ru/0.3.0.md#module-hardening-reconciliation-2026-11-17).
 Исходные support obligations и
@@ -35,9 +48,9 @@ remove-now candidates. [Evidence](../../../../.github/release-evidence/ru/0.3.0.
 | `RETIRE-TCK-8` | `ioc-application-tck`: `keep-supported`; contracts исполняются adapter consumers, artifact вне production denominator | `R030-TEST`; отсутствие собственных suites не делает reusable TCK dead code |
 | `RETIRE-DEP-9` | Direct `ioc-application → ioc-platform-errors`: `removed`, POM remediation завершена | `R030-BUILD`; не переоткрывать исходный declared-unused candidate |
 | `RETIRE-DEP-10` | Direct `adapter-csv → commons-io`: `removed`, POM remediation завершена | `R030-BUILD`; не путать удаление direct edge с отсутствием transitive library |
-| `RETIRE-APP-11` | `application.artifact.StableArtifactId`: `removed`, 2026-11-17; declaration и obsolete README reference удалены после tracked source/resource/metadata/consumer проверки | Application/artifact; internal unpublished module, ID/SQL/CSV behavior не менялся; clean rebuild, application tests и reactor gates; полный RETIRE модуля остаётся открытым |
+| `RETIRE-APP-11` | `application.artifact.StableArtifactId`: `removed`, 2026-11-17; declaration и obsolete README reference удалены после tracked source/resource/metadata/consumer проверки | Application/artifact; internal unpublished module, ID/SQL/CSV behavior не менялся; clean rebuild, application tests и reactor gates; полный RETIRE модуля deferred по QUAL-REVIEW-1 |
 
-## Оставшаяся работа
+## Отложенная работа
 
 1. Для каждого модуля сверить candidates, supported source versions, external
    consumers и operational/persistence/history роль. Сравнение с released
@@ -49,7 +62,7 @@ remove-now candidates. [Evidence](../../../../.github/release-evidence/ru/0.3.0.
    `deprecate-first` или `defer-uncertain`. Для последних двух нужны owner,
    transition plan либо точное missing evidence и условие возврата.
 
-## Критерии закрытия
+## Критерии будущего полного ревью
 
 У каждого candidate есть обоснованное disposition. Все согласованные
 `remove-now` slices удалены вместе с exclusive wiring/resources/configuration,

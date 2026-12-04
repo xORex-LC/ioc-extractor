@@ -55,6 +55,7 @@ class RouterSelectedImportDeliveryIT {
 
     @DynamicPropertySource
     static void isolateStorage(DynamicPropertyRegistry registry) {
+        registry.add("ioc.processing.workspace.directory", () -> root.resolve("document-workspaces").toString());
         registry.add("selected.import.root", () -> root.toAbsolutePath().toString());
         registry.add("golden.output-dir", () -> root.toAbsolutePath().toString());
     }

@@ -4,7 +4,7 @@
 #
 # Provisions the host from scratch: installs a JDK 21 from a tarball for a
 # portable runtime baseline, creates a dedicated system user and the
-# runtime directory layout, deploys the application jar + config, installs and
+# runtime directory layout, deploys the application bundle + config, installs and
 # starts the systemd service.
 #
 # Self-contained single-directory layout under the chosen prefix:
@@ -16,11 +16,11 @@
 #                                 import/{inbox,processing,snapshots,staging,terminal,quarantine}/
 #   <prefix>/dataframe/           generated CSV projections
 #
-# Idempotent: re-running upgrades the jar and unit; existing config is preserved
+# Idempotent: re-running installs the verified release bundle and unit; existing config is preserved
 # (a *.new is written instead) unless --force is given.
 #
 # Usage:
-#   sudo ./install.sh [--prefix DIR] [--jar PATH] [--checksum PATH]
+#   sudo ./install.sh [--prefix DIR] --bundle PATH [--checksum PATH]
 #                     [--release-id ID] [--user NAME]
 #                     [--jdk-tarball PATH | --jdk-url URL] [--jdk-sha256 HEX]
 #                     [--system-java] [--server-port PORT]
@@ -34,7 +34,7 @@ SERVICE="ioc-extractor"
 DEFAULT_PREFIX="/opt/ioc-extractor"
 PREFIX=""
 RUN_USER="ioc"
-JAR=""
+BUNDLE=""
 CHECKSUM=""
 JDK_TARBALL=""
 JDK_URL=""
@@ -49,8 +49,10 @@ HEALTH_ATTEMPTS="15"
 HEALTH_INTERVAL="2"
 SYSTEMD_AVAILABLE="false"
 SERVICE_WAS_ACTIVE="false"
+CANDIDATE_START_ATTEMPTED="false"
 CLEANUP_TARBALL=""
 CLEANUP_JDK_STAGE=""
+CLEANUP_RELEASE_STAGE=""
 RECOVERY_ARMED="false"
 PREVIOUS_TARGET=""
 UNIT_BACKUP=""
@@ -60,6 +62,8 @@ CLEANUP_UNIT_STAGE=""
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 # shellcheck source=packaging/install-layout.sh
 . "${SCRIPT_DIR}/install-layout.sh"
+# shellcheck source=packaging/release-bundle.sh
+. "${SCRIPT_DIR}/release-bundle.sh"
 
 # ---- output helpers --------------------------------------------------------
 log()  { printf '\033[1;34m[install]\033[0m %s\n' "$*"; }
@@ -76,6 +80,10 @@ recover_install() {
   local failed_line="${1:-?}" status="${2:-1}"
   trap - ERR
   warn "installation failed at line ${failed_line}"
+  if [[ "${CANDIDATE_START_ATTEMPTED}" == "true" ]] && ! systemctl stop "${SERVICE}"; then
+    warn "could not stop the candidate; manual recovery is required"
+    exit "${status}"
+  fi
   if [[ "${RECOVERY_ARMED}" == "true" ]]; then
     if [[ -n "${PREVIOUS_TARGET}" ]]; then
       local current_tmp="${PREFIX}/.current.install-rollback.$$"
@@ -100,6 +108,7 @@ trap 'recover_install "$LINENO" "$?"' ERR
 cleanup_install_temporary_files() {
   [[ -z "${CLEANUP_TARBALL:-}" ]] || rm -f -- "${CLEANUP_TARBALL}"
   [[ -z "${CLEANUP_JDK_STAGE:-}" ]] || rm -rf -- "${CLEANUP_JDK_STAGE}"
+  [[ -z "${CLEANUP_RELEASE_STAGE:-}" ]] || rm -rf -- "${CLEANUP_RELEASE_STAGE}"
   [[ -z "${UNIT_BACKUP:-}" ]] || rm -f -- "${UNIT_BACKUP}"
   [[ -z "${CLEANUP_UNIT_STAGE:-}" ]] || rm -f -- "${CLEANUP_UNIT_STAGE}"
 }
@@ -111,7 +120,7 @@ usage() { sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --prefix)       PREFIX="${2:?}"; shift 2 ;;
-    --jar)          JAR="${2:?}"; shift 2 ;;
+    --bundle)       BUNDLE="${2:?}"; shift 2 ;;
     --checksum)     CHECKSUM="${2:?}"; shift 2 ;;
     --release-id)   RELEASE_ID="${2:?}"; shift 2 ;;
     --user)         RUN_USER="${2:?}"; shift 2 ;;
@@ -131,7 +140,7 @@ done
 
 # ---- preflight -------------------------------------------------------------
 for command in awk chmod chown cmp cp curl date find flock getent grep head id install ln mkdir mktemp \
-    mv ps readlink realpath rm sed sha256sum sleep tar uname useradd; do
+    mv ps readlink realpath rm runuser sed sha256sum sleep tar timeout uname useradd; do
   command -v "${command}" >/dev/null 2>&1 || die "required command not found: ${command}"
 done
 
@@ -177,59 +186,19 @@ if ioc_is_inside_source_tree "${PREFIX}"; then
   die "refusing to install inside a source tree: ${PREFIX}"
 fi
 
-# Locate the application jar. Explicit selection is preferred; autodiscovery is
-# deliberately strict so stale artifacts can never win by name or mtime.
-if [[ -z "${JAR}" ]]; then
-  JAR_CANDIDATES=()
-  for candidate_dir in \
-      "${SCRIPT_DIR}" \
-      "${SCRIPT_DIR}/lib" \
-      "${SCRIPT_DIR}/../bootstrap/ioc-app/target"; do
-    [[ -d "${candidate_dir}" ]] || continue
-    while IFS= read -r -d '' cand; do
-      JAR_CANDIDATES+=("${cand}")
-    done < <(find "${candidate_dir}" -maxdepth 1 -type f \
-      \( -name 'ioc-app-*.jar' -o -name 'ioc-extractor-*.jar' \) \
-      ! -name '*.original' -print0)
-  done
-  case "${#JAR_CANDIDATES[@]}" in
-    0) die "application jar not found; pass --jar PATH" ;;
-    1) JAR="${JAR_CANDIDATES[0]}" ;;
-    *)
-      printf '%s\n' "${JAR_CANDIDATES[@]}" >&2
-      die "multiple application jars found; pass --jar PATH explicitly"
-      ;;
-  esac
-fi
-[[ -f "${JAR}" && ! -L "${JAR}" ]] || die "application jar must be a regular non-symlink file: ${JAR}"
-log "using jar: ${JAR}"
-
-JAR_SHA256="$(sha256sum "${JAR}" | awk '{print $1}')"
-if [[ -z "${CHECKSUM}" && -f "${JAR}.sha256" ]]; then
-  CHECKSUM="${JAR}.sha256"
-fi
-if [[ -n "${CHECKSUM}" ]]; then
-  [[ -f "${CHECKSUM}" && ! -L "${CHECKSUM}" ]] \
-    || die "checksum must be a regular non-symlink file: ${CHECKSUM}"
-  mapfile -t CHECKSUM_LINES < <(sed '/^[[:space:]]*$/d' "${CHECKSUM}")
-  [[ "${#CHECKSUM_LINES[@]}" -eq 1 ]] \
-    || die "checksum file must contain exactly one non-empty line: ${CHECKSUM}"
-  read -r EXPECTED_SHA256 _ <<< "${CHECKSUM_LINES[0]}"
-  [[ "${EXPECTED_SHA256}" =~ ^[0-9a-fA-F]{64}$ ]] \
-    || die "checksum file does not start with a SHA-256 digest: ${CHECKSUM}"
-  [[ "${EXPECTED_SHA256,,}" == "${JAR_SHA256}" ]] \
-    || die "application jar checksum mismatch: ${JAR}"
-  log "verified checksum: ${CHECKSUM}"
-fi
-
-RELEASE_ID="${RELEASE_ID:-sha256-${JAR_SHA256:0:12}}"
+[[ -f "${BUNDLE}" && ! -L "${BUNDLE}" ]] || die 'supply a regular archive with --bundle PATH'
+[[ -n "${CHECKSUM}" ]] || CHECKSUM="${BUNDLE}.sha256"
+BUNDLE_SHA256="$(ioc_read_sidecar "${CHECKSUM}" "${BUNDLE##*/}")" \
+  || die 'release checksum must name the supplied archive exactly once'
+ioc_verify_archive "${BUNDLE}" "${BUNDLE_SHA256}" || die 'release archive checksum mismatch'
+RELEASE_ID="${RELEASE_ID:-sha256-${BUNDLE_SHA256:0:12}}"
 [[ "${RELEASE_ID}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] \
   || die "release id must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}: ${RELEASE_ID}"
 
 log "install prefix : ${PREFIX}"
 log "service user   : ${RUN_USER}"
 log "release id    : ${RELEASE_ID}"
-log "artifact sha256: ${JAR_SHA256}"
+log "archive sha256 : ${BUNDLE_SHA256}"
 
 # Artifact selection and checksum validation are intentionally safe to run
 # before privilege validation. No host state is changed above this boundary.
@@ -373,6 +342,16 @@ case "${JAVA_BIN}" in
   /home/*) die "Java under /home is hidden by systemd ProtectHome" ;;
 esac
 
+# Make the immutable release traversable to the service identity for the probe.
+chown root:"${RUN_GROUP}" "${PREFIX}" "${PREFIX}/releases"
+chmod 0750 "${PREFIX}" "${PREFIX}/releases"
+RELEASE_DIR="${PREFIX}/releases/${RELEASE_ID}"
+CLEANUP_RELEASE_STAGE="$(mktemp -d "${PREFIX}/releases/.install.XXXXXX")"
+ioc_stage_bundle "${BUNDLE}" "${BUNDLE_SHA256}" "${RELEASE_DIR}" "${CLEANUP_RELEASE_STAGE}" "${RUN_GROUP}" "${RELEASE_ID}" \
+  || die 'invalid release bundle or release ID collision'
+ioc_check_staged_parser "${JAVA_BIN}" "${RELEASE_DIR}" "${RUN_USER}" "${RUN_GROUP}" "${SYSTEMD_AVAILABLE}" \
+  || die 'staged parser pair failed its smoke check'
+
 # 0011/0012 consolidate both SQLite stores under var/db. Move the complete
 # database family only while the service is stopped; never guess if both layouts
 # contain a primary DB.
@@ -394,32 +373,7 @@ migrate_sqlite() { # legacy-path new-path
 migrate_sqlite "${PREFIX}/var/ioc-service.db" "${PREFIX}/var/db/ioc-service.db"
 migrate_sqlite "${PREFIX}/dataframe/ioc-dataframe.db" "${PREFIX}/var/db/ioc-dataframe.db"
 
-# ---- 4. deploy immutable release + config ---------------------------------
-RELEASE_DIR="${PREFIX}/releases/${RELEASE_ID}"
-if [[ -e "${RELEASE_DIR}" ]]; then
-  [[ -f "${RELEASE_DIR}/ioc-app.jar" ]] \
-    || die "release path exists but has no application jar: ${RELEASE_DIR}"
-  [[ "${JAR_SHA256}" == \
-     "$(sha256sum "${RELEASE_DIR}/ioc-app.jar" | awk '{print $1}')" ]] \
-    || die "release id already exists with different bytes: ${RELEASE_ID}"
-  log "reusing immutable release ${RELEASE_ID}"
-else
-  log "deploying immutable release ${RELEASE_ID}"
-  RELEASE_STAGING="${PREFIX}/releases/.${RELEASE_ID}.tmp"
-  rm -rf -- "${RELEASE_STAGING}"
-  mkdir -p "${RELEASE_STAGING}"
-  install -m 0644 "${JAR}" "${RELEASE_STAGING}/ioc-app.jar"
-  INSTALLED_SHA256="$(sha256sum "${RELEASE_STAGING}/ioc-app.jar" | awk '{print $1}')"
-  [[ "${INSTALLED_SHA256}" == "${JAR_SHA256}" ]] \
-    || die "installed application jar checksum mismatch"
-  printf '%s  ioc-app.jar\n' "${INSTALLED_SHA256}" \
-    > "${RELEASE_STAGING}/ioc-app.jar.sha256"
-  mv "${RELEASE_STAGING}" "${RELEASE_DIR}"
-fi
-CURRENT_LINK="${PREFIX}/.current.$$"
-ln -s "releases/${RELEASE_ID}" "${CURRENT_LINK}"
-mv -Tf "${CURRENT_LINK}" "${PREFIX}/current"
-
+# ---- 4. prepare configuration and launchers --------------------------------
 deploy_config() {  # src dst
   local src="$1" dst="$2"
   if [[ -f "${dst}" ]] && cmp -s "${src}" "${dst}"; then
@@ -473,6 +427,15 @@ chmod 0640 "${MARKER}"
 [[ ! -f "${PREFIX}/etc/application.yml.new" ]] || chmod 0640 "${PREFIX}/etc/application.yml.new"
 [[ ! -f "${PREFIX}/etc/ioc-extractor.env.new" ]] || chmod 0640 "${PREFIX}/etc/ioc-extractor.env.new"
 
+if [[ "${SYSTEMD_AVAILABLE}" == "true" ]]; then
+  ioc_check_installed_config "${JAVA_BIN}" "${RELEASE_DIR}" "${PREFIX}" "${RUN_USER}" "${RUN_GROUP}" "${SERVER_PORT}" \
+    || die 'new release rejected the effective installed configuration before activation'
+fi
+
+CURRENT_LINK="${PREFIX}/.current.$$"
+ln -s "releases/${RELEASE_ID}" "${CURRENT_LINK}"
+mv -Tf "${CURRENT_LINK}" "${PREFIX}/current"
+
 # ---- 6. systemd unit -------------------------------------------------------
 log "rendering ${UNIT}"
 SERVER_PORT_ARG=""
@@ -482,6 +445,7 @@ sed -e "s|@PREFIX@|${PREFIX}|g" \
     -e "s|@JAVA_BIN@|${JAVA_BIN}|g" \
     -e "s|@USER@|${RUN_USER}|g" \
     -e "s|@GROUP@|${RUN_GROUP}|g" \
+    -e "s|@RELEASE_DIR@|${RELEASE_DIR}|g" \
     -e "s|@SERVER_PORT_ARG@|${SERVER_PORT_ARG}|g" \
     "${SCRIPT_DIR}/templates/ioc-extractor.service" > "${CLEANUP_UNIT_STAGE}"
 install -o root -g root -m 0644 "${CLEANUP_UNIT_STAGE}" "${UNIT}"
@@ -489,20 +453,10 @@ UNIT_WRITTEN="true"
 rm -f -- "${CLEANUP_UNIT_STAGE}"
 CLEANUP_UNIT_STAGE=""
 
-install_health_ready() {
-  local base="http://127.0.0.1:${SERVER_PORT}/actuator/health" component body
-  for component in jdbcStorage dataframeStorage artifactStorage; do
-    body="$(curl --noproxy '*' --silent --fail --max-time 2 \
-      "${base}/${component}")" || return 1
-    grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"' \
-      <<< "${body}" || return 1
-  done
-}
-
 wait_for_install_health() {
   local attempt
   for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
-    systemctl is-active --quiet "${SERVICE}" && install_health_ready && return 0
+    systemctl is-active --quiet "${SERVICE}" && ioc_release_health "${SERVER_PORT}" "${RELEASE_DIR}" && return 0
     (( attempt == HEALTH_ATTEMPTS )) || sleep "${HEALTH_INTERVAL}"
   done
   return 1
@@ -517,6 +471,7 @@ if [[ "${SYSTEMD_AVAILABLE}" == "true" ]]; then
     log "installed (not started; --no-start). Start with: systemctl start ${SERVICE}"
   else
     systemctl enable "${SERVICE}" >/dev/null
+    CANDIDATE_START_ATTEMPTED="true"
     systemctl start "${SERVICE}"
     if ! wait_for_install_health; then
       systemctl --no-pager --full status "${SERVICE}" || true

@@ -5,6 +5,7 @@ import com.iocextractor.application.artifact.ArtifactIdentityDefinition;
 import com.iocextractor.application.artifact.CanonicalArtifactKeyResolver;
 import com.iocextractor.application.artifact.CanonicalKeyDefinition;
 import com.iocextractor.application.artifact.CanonicalKeyMode;
+import com.iocextractor.application.artifact.policy.ArtifactWritePolicy;
 import com.iocextractor.application.dataframeimport.contract.CompiledDataframeImportContract;
 import com.iocextractor.application.dataframeimport.contract.DataframeImportCatalogDraft;
 import com.iocextractor.application.dataframeimport.model.DelimitedDialect;
@@ -26,6 +27,8 @@ import com.iocextractor.application.dataframeimport.model.ImportRowIssue;
 import com.iocextractor.application.dataframeimport.model.ImportRowWarning;
 import com.iocextractor.application.dataframeimport.model.ImportDelimitedRecord;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.List;
 import java.util.Map;
@@ -78,6 +81,52 @@ class DataframeImportRowMapperTest {
             assertThat(row.branches().get(1).artifactName()).isEqualTo("hashes");
             assertThat(row.branches().get(1).requestedSlot()).isEmpty();
         });
+    }
+
+    @ParameterizedTest
+    @EnumSource(ImportProcessingMode.class)
+    void appliesEmptyPolicyToMappedMetadataInBothPreparationModes(ImportProcessingMode mode) {
+        var mapper = new DataframeImportRowMapper((specification, value) -> value,
+                (rule, value) -> true, keys,
+                (contract, record, admitted) -> ImportRowMappingResult.accepted(admitted),
+                Map.of("ip_list", orderedDescription(), "hashes", ArtifactWritePolicy.keepFirst()));
+        var contract = contract(ImportFormulaPolicy.REJECT, mode);
+        try (var session = mapper.openSession(contract)) {
+            for (var entry : Map.of(" \t\u00A0\u202F", ImportCell.absent(),
+                    "NULL", ImportCell.nullValue(), " Feed A ", ImportCell.value(" Feed A ")).entrySet()) {
+                var result = session.map(new ImportDelimitedRecord(7, Map.of(
+                        "address", "192.0.2.1", "md5", "A".repeat(32),
+                        "score", "\t", "note", entry.getKey())));
+
+                assertThat(result.row()).hasValueSatisfying(row ->
+                        assertThat(row.branches().getFirst().cells())
+                                .containsEntry("description", entry.getValue())
+                                .containsEntry("score", ImportCell.value("\t")));
+            }
+        }
+    }
+
+    @Test
+    void normalizesWhitespaceProducedByProcessedPreparation() {
+        var mapper = new DataframeImportRowMapper((specification, value) -> value,
+                (rule, value) -> true, keys, (contract, record, admitted) ->
+                ImportRowMappingResult.accepted(replacePrimary(admitted, branch -> {
+                    var cells = new java.util.LinkedHashMap<>(branch.cells());
+                    cells.put("description", ImportCell.value("\u00A0"));
+                    return new ImportArtifactBranch(branch.artifactName(), branch.role(), cells,
+                            branch.mergePolicies(), branch.requestedSlot(), branch.recordKey(), branch.matchKeys());
+                })), Map.of("ip_list", orderedDescription()));
+
+        var result = mapper.map(contract(ImportFormulaPolicy.REJECT, ImportProcessingMode.PROCESSED),
+                record(7, "192.0.2.1", "10", "A".repeat(32), "1"));
+
+        assertThat(result.row()).hasValueSatisfying(row ->
+                assertThat(row.branches().getFirst().cells()).containsEntry("description", ImportCell.absent()));
+    }
+
+    private ArtifactWritePolicy orderedDescription() {
+        return new ArtifactWritePolicy(ArtifactWritePolicy.DuplicateSelection.KEEP_FIRST, null,
+                Map.of("description", ArtifactWritePolicy.FieldUpdatePolicy.LATEST_REGISTERED_KEEP_EXISTING));
     }
 
     @Test

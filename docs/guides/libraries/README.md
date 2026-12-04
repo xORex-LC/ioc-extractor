@@ -14,8 +14,9 @@ keep their existing `com.iocextractor` names. All listed releases require Java 2
 | `ioc-config-spring-boot` | Record-schema property-name inspection and migration observations | Spring Boot and Spring Core; service prepares sources and decides policy | [Configuration](config-spring-boot.md), [restricted-context recipe](config-spring-boot-check.md) |
 | `ioc-platform-events` | Local control-event metadata, publication contract and recording fixture | JDK only | [JDK contracts](events.md) |
 | `ioc-events-spring` | Explicit publication through a service-owned Spring publisher | Same-version events core, Spring Context and SLF4J API | [Spring adapter](events-spring.md) |
+| `ioc-platform-trusted-time` | Recoverable UTC estimates with explicit trust | Linux elapsed clock via JNA | [Trusted Time](trusted-time.md) |
 
-All six artifacts have immutable `0.3.0-rc.1` release records and paired
+The first six components have immutable `0.3.0-rc.1` release records and paired
 English/Russian guides here. [Publication records](../../../.github/release-notes/README.md)
 own the signed identities and historical repository results. Each page states
 its published version and qualification limits. ETL remains an internal module;

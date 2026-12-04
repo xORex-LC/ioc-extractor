@@ -1,6 +1,9 @@
 package com.iocextractor.bootstrap;
 
+import com.iocextractor.adapter.out.store.jdbc.JdbcLifecycleClock;
+import com.iocextractor.adapter.out.store.jdbc.TrustedLifecycleObservation;
 import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeAvailabilityChanged;
 import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.LifecycleActivationState;
 import com.iocextractor.application.artifact.lifecycle.LifecycleAdmissionResult;
@@ -17,15 +20,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -67,6 +74,7 @@ class LifecycleDeadlineSchedulerTest {
                     return executor;
                 });
 
+        scheduler.start();
         scheduler.start();
         assertThat(executorCreations).hasValue(0);
 
@@ -276,6 +284,94 @@ class LifecycleDeadlineSchedulerTest {
         assertThat(reconciliations).hasValue(1);
     }
 
+    @Test
+    void duplicateHintsOnlyQueueOneReadAndRereadTimeAfterLossAndRecovery() {
+        var admission = new CanonicalDataAdmissionState();
+        var now = new AtomicReference<>(Optional.of(START.plusNanos(999_999)));
+        var reconciliations = new AtomicInteger();
+        var lookups = new AtomicInteger();
+        var executor = new RecordingExecutor();
+        ExpiredArtifactStore deadlines = new ExpiredArtifactStore() {
+            @Override
+            public Optional<LifecycleDeadline> nearestDeadline() {
+                lookups.incrementAndGet();
+                return Optional.of(new LifecycleDeadline(START.plusMillis(1)));
+            }
+
+            @Override
+            public com.iocextractor.application.artifact.lifecycle.ExpiryBatchResult expireDue(
+                    String artifactName, EffectiveTime cycleAsOf, int batchSize) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        var scheduler = new LifecycleDeadlineScheduler(admission, deadlines, () -> {
+            reconciliations.incrementAndGet();
+            throw new com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException("time lost");
+        }, Duration.ofSeconds(5), now::get,
+                new LifecycleRuntimeObserver(NoopDiagnosticSink.INSTANCE, new DiagnosticFactory(CLOCK)), () -> executor);
+        scheduler.start();
+        try {
+            admission.admitted(activeAdmission());
+            assertThat(executor.deadlineDelayNanos).isOne();
+
+            scheduler.nudge();
+            scheduler.nudge();
+            assertThat(executor.immediate).hasSize(1);
+            assertThat(lookups).hasValue(1);
+
+            now.set(Optional.empty());
+            executor.immediate.removeFirst().run();
+            assertThat(lookups).hasValue(1);
+            assertThat(executor.scheduledDeadline.isCancelled()).isTrue();
+
+            now.set(Optional.of(START.plusMillis(1)));
+            executor.runBackstop();
+            assertThat(lookups).hasValue(2);
+            assertThat(executor.deadlineDelayNanos).isZero();
+            executor.runDeadline();
+            assertThat(reconciliations).hasValue(1);
+            assertThat(lookups).hasValue(2);
+        } finally {
+            scheduler.stop();
+        }
+    }
+
+    @Test
+    void timeSignalRetriesFailedInlineDispatchAndReflectsLossAndNewProof() throws InterruptedException {
+        var runtime = org.mockito.Mockito.mock(TrustedTimeRuntime.class);
+        var clock = org.mockito.Mockito.mock(JdbcLifecycleClock.class);
+        var proof = new AtomicReference<>(Optional.of(new TrustedLifecycleObservation(
+                UUID.randomUUID(), START, START, START)));
+        org.mockito.Mockito.when(runtime.observe()).thenAnswer(invocation -> proof.get());
+        org.mockito.Mockito.when(clock.conservativeNow()).thenReturn(Optional.of(START));
+        var events = new LinkedBlockingQueue<LifecycleTimeAvailabilityChanged>();
+        var deliveries = new AtomicInteger();
+        var signal = new LifecycleTimeSignal(runtime, clock, event -> {
+            if (deliveries.getAndIncrement() == 0) {
+                throw new IllegalStateException("inline listener did not accept notification");
+            }
+            events.add((LifecycleTimeAvailabilityChanged) event);
+        }, CLOCK);
+        signal.start();
+        signal.start();
+        try {
+            var recovered = events.poll(5, TimeUnit.SECONDS);
+            assertThat(recovered).isNotNull();
+            assertThat(deliveries).hasValue(2);
+
+            proof.set(Optional.empty());
+            var lost = events.poll(5, TimeUnit.SECONDS);
+            assertThat(lost).isNotNull().isNotEqualTo(recovered);
+
+            proof.set(Optional.of(new TrustedLifecycleObservation(UUID.randomUUID(), START, START, START)));
+            assertThat(events.poll(5, TimeUnit.SECONDS)).isNotNull().isNotEqualTo(lost);
+        } finally {
+            signal.stop();
+            signal.stop();
+        }
+        assertThat(signal.isRunning()).isFalse();
+    }
+
     private LifecycleAdmissionResult activeAdmission() {
         return new LifecycleAdmissionResult(
                 LifecycleActivationState.ACTIVE, EffectiveTime.at(START), 0, 0);
@@ -283,7 +379,10 @@ class LifecycleDeadlineSchedulerTest {
 
     private static final class RecordingExecutor extends ScheduledThreadPoolExecutor {
 
+        private final ArrayDeque<Runnable> immediate = new ArrayDeque<>();
         private volatile long deadlineDelayMillis = -1;
+        private volatile long deadlineDelayNanos = -1;
+        private volatile ScheduledFuture<?> scheduledDeadline;
         private volatile Runnable backstop;
         private volatile Runnable deadline;
 
@@ -292,10 +391,17 @@ class LifecycleDeadlineSchedulerTest {
         }
 
         @Override
+        public void execute(Runnable command) {
+            immediate.addLast(command);
+        }
+
+        @Override
         public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
             deadlineDelayMillis = unit.toMillis(delay);
+            deadlineDelayNanos = unit.toNanos(delay);
             deadline = command;
-            return super.schedule(command, Duration.ofDays(1).toMillis(), TimeUnit.MILLISECONDS);
+            scheduledDeadline = super.schedule(command, Duration.ofDays(1).toMillis(), TimeUnit.MILLISECONDS);
+            return scheduledDeadline;
         }
 
         @Override

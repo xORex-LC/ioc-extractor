@@ -31,9 +31,15 @@ p95/p99 latency.
 
 ## Эталонный ресурсный профиль
 
-Конечная bulk rehearsal использует следующий бюджет приложения на номинальном
-host four-vCPU / eight-GiB. Это отправная точка deployment qualification,
-а не гарантия latency или изменение installation defaults.
+Поддерживаемый профиль конечной массовой обработки задаёт следующие бюджеты
+сервиса. Проверяемый сценарий — пять документов по миллиону вхождений IOC,
+включая миллион уникальных индикаторов в TXT и CSV, HTML, TXT и DOCX с большим
+числом повторов. Измеряемый WSL2-host имел 12 логических CPU и около 15.48 GiB
+RAM; сервис был ограничен четырьмя CPU equivalents и шестью GiB. Это квалификация
+бюджета сервиса на указанном host, а не физической машины с восемью GiB,
+устойчивой скорости поступления или гарантии задержки. Оставляйте ресурсы для
+ОС и других процессов, учитывайте более строгие ограничения родительских cgroup.
+Меньшие установочные ограничения ресурсов сохраняются.
 
 | Ресурс | Ориентир |
 |---|---|
@@ -42,6 +48,8 @@ host four-vCPU / eight-GiB. Это отправная точка deployment qual
 | Cgroup memory | High 5 GiB / hard limit 6 GiB; оставить 2 GiB остальным процессам host |
 | Cgroup swap | Выключен для измеряемого сервиса |
 | SQLite | `balanced` tuning для service и dataframe БД; штатный default — `low-memory` |
+| Подготовка | Два workers, настроенное окно четыре, фактическое окно три при штатном общем резервировании |
+| Пакет добавления в private workspace | 1024 строки; проверки диска сохраняются каждые 128 candidate rows и на границах commit/seal |
 | Private workspace документа | Disk admission ceilings: 8 GiB на invocation / 32 GiB на весь root |
 
 Memory limits охватывают native JVM memory, SQLite и filesystem cache вместе
@@ -74,7 +82,7 @@ inputs, retained history и coordinated backup. Увеличение ceilings н
 | Private document disk | 2 GiB на workspace / 8 GiB на root; source pin — не более четверти per-workspace allowance |
 | Managed-import snapshot | Отдельный `maximum-snapshot-bytes=268435456` (256 MiB); document limits его не увеличивают |
 
-Предлагаемый document disk profile 8/32 GiB сохраняет остальные ограничения.
+Профиль document disk 8/32 GiB сохраняет остальные ограничения.
 В частности, увеличение workspace disk не поднимает source bound детектора
 512 MiB и не увеличивает encoded fields. Oversized unclaimed documents остаются
 в inbox, где full polling может увидеть их снова; их нужно исследовать даже при
@@ -109,8 +117,13 @@ ioc:
         tuning: balanced
   processing:
     workspace:
+      batch-rows: 1024
       workspace-bytes: 8589934592
       total-disk-bytes: 34359738368
+  ingestion:
+    execution:
+      preparation-workers: 2
+      window: 4
 ```
 
 Сохраняйте credentials и существующие JVM safety options в установленном
@@ -213,6 +226,31 @@ collector/agent, если они разделяют cgroup. Счётчики о�
 capacity result. Процедуры cleanup и backup принадлежат
 [storage](../../dev/storage.md) и [daemon operations](../daemon-operations.md).
 
+Для этого конечного профиля reclaim при `MemoryHigh=5G` считается допустимым
+источником замедления. Это не запас для непрерывного потока. Сохраняйте жёсткий
+предел 6 GiB и резерв host, требуйте нулевое число OOM и проверяйте завершение
+доставки, содержимое файлов и обе БД. Перед увеличением heap или cgroup limit
+проверяйте `memory.stat`. Основную часть памяти может занимать файловый кэш.
+
+Обычный JDBC health проверяет доступность соединения и метаданные политики,
+а не выполняет `quick_check` всей БД. Диагностика целостности запускается явно,
+как описано в [эксплуатации демона](daemon-operations.md#резервное-копирование-и-восстановление).
+Прежняя проверка всей БД превышала даже десять секунд под этой нагрузкой;
+увеличение таймаута не превращает такие неудачные запросы в успешные.
+
+Для общего HTTP health используйте таймаут запроса десять секунд.
+Установленный `ioc-config apply` использует такой же допуск на один запрос.
+Сохраняются 40 попыток с секундными интервалами: неотвечающий endpoint может
+задержать отказ apply и его откат дольше прежнего двухсекундного допуска.
+Десять секунд — не общий срок выполнения операции. Компонент lifecycle считает
+активные и исторические строки, что после вытеснения кэша
+может потребовать чтения миллионов записей. Одной секунды недостаточно для
+диагностики отказа при такой нагрузке. Телеметрию очередей и ресурсов запрашивайте
+отдельно через `dataProcessingCapacity`. Запрос с истёкшим таймаутом остаётся
+неудачным замером. Сохраняйте длительность и исследуйте повторные превышения
+десяти секунд. Этот допуск мониторинга не меняет таймаут исполнения документа
+и не означает, что все компоненты health обходятся дёшево.
+
 ## Завершите репетицию
 
 Проверьте полные canonical fields и keys, provenance, public IDs/slots,
@@ -232,11 +270,8 @@ operational requirements; явно фиксируйте оставшиеся sta
 evidence.
 
 Исторические результаты собраны в [Native capacity](../../dev/ru/native-capacity.md).
-`OUT-4` resource acceptance и `TOOL-10` lifecycle harness qualification остаются
-открытыми в [known issues](../../KNOWN-ISSUES.md). В частности, текущий lifecycle
-smoke/load может завершиться timeout при ожидании архивного суффикса
-`.html.sealed`, до последующих assertions. Не объявляйте эти assertions
-пройденными и не считайте timeout измеренным capacity limit.
+Приёмка ресурсов `OUT-4` остаётся открытой в [known issues](../../KNOWN-ISSUES.md).
+Для lifecycle smoke и load действуют отдельные пороги и доказательства по стенду.
 
 ## Источники и сопровождение
 

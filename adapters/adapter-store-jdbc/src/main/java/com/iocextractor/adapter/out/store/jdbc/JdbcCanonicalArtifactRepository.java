@@ -87,13 +87,15 @@ public final class JdbcCanonicalArtifactRepository
         List<String> header = header(schema);
         try {
             LifecycleActivationState state = activationState();
-            EffectiveTime asOf = state != LifecycleActivationState.DISABLED_COMPATIBLE
-                    ? Objects.requireNonNull(activeTimeSource.now(), "lifecycle effective time")
-                    : null;
+            var lifecycleClock = activeTimeSource instanceof JdbcLifecycleClock jdbc && jdbc.trustedTimeEnabled()
+                    ? jdbc : null;
+            LifecycleTimeWindow window = state == LifecycleActivationState.DISABLED_COMPATIBLE ? null
+                    : lifecycleClock == null ? LifecycleTimeWindow.exact(activeTimeSource.now())
+                    : lifecycleClock.authorizeNow();
             // Safe time can lease a connection and acquire writer admission. Finish it before
             // opening the read lease, including when the configured pool contains one connection.
             try (Connection connection = dataSource.getConnection()) {
-                return stream(connection, artifactName, header, state, asOf, consumer);
+                return stream(connection, artifactName, header, state, window, lifecycleClock, consumer);
             }
         } catch (SQLException e) {
             throw new IocExtractorException("Failed to stream JDBC artifact: " + artifactName, e);
@@ -104,7 +106,8 @@ public final class JdbcCanonicalArtifactRepository
                                                 String artifactName,
                                                 List<String> header,
                                                 LifecycleActivationState expectedState,
-                                                EffectiveTime asOf,
+                                                LifecycleTimeWindow window,
+                                                JdbcLifecycleClock lifecycleClock,
                                                 CanonicalArtifactRowConsumer consumer) throws SQLException {
         boolean previousAutoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
@@ -113,6 +116,10 @@ public final class JdbcCanonicalArtifactRepository
             LifecycleActivationState state = JdbcLifecycleTransactions.readActivationState(connection);
             if (state != expectedState) {
                 throw new IocExtractorException("Canonical lifecycle state changed while opening a read");
+            }
+            if (lifecycleClock != null && window != null) {
+                lifecycleClock.validateRead(connection, window);
+                window.requireUnambiguous(connection, artifactName);
             }
             ProjectionGeneration generation = projectionGeneration(connection, artifactName);
             String activePredicate = state != LifecycleActivationState.DISABLED_COMPATIBLE
@@ -123,7 +130,7 @@ public final class JdbcCanonicalArtifactRepository
             int rows = 0;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 if (state != LifecycleActivationState.DISABLED_COMPATIBLE) {
-                    statement.setLong(1, Objects.requireNonNull(asOf, "asOf").value().toEpochMilli());
+                    statement.setLong(1, Objects.requireNonNull(window, "window").asOf().value().toEpochMilli());
                 }
                 try (ResultSet resultSet = statement.executeQuery()) {
                     while (resultSet.next()) {
@@ -135,6 +142,9 @@ public final class JdbcCanonicalArtifactRepository
                         rows = Math.incrementExact(rows);
                     }
                 }
+            }
+            if (lifecycleClock != null && window != null) {
+                lifecycleClock.validateProof(connection, window);
             }
             connection.commit();
             return new CanonicalArtifactStreamResult(rows, generation);

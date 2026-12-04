@@ -30,7 +30,7 @@ public final class ObservationOrderedExtractionDecorator implements ExtractIocsU
         RegisteredObservation registration = registrations.registerNew(
                 observationId, ObservationOrigin.ONESHOT);
         ExtractionCommand ordered = new ExtractionCommand(command.runId(), command.source(), false,
-                command.lifecycleWriteContext(), registration);
+                command.lifecycleWriteContext(), registration, command.sourceFilename());
         try (var ignored = new RegistrationFinalizer(registrations, registration)) {
             return delegate.extract(ordered);
         }

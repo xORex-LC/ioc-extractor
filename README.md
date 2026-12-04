@@ -86,6 +86,8 @@ An `extract` run adds new rows to the existing canonical database; it does not
 replace the accumulated dataset. Use `--dry-run` to execute extraction without a
 durable write. Exit code `3` means the run completed with error diagnostics and
 may still have committed valid rows under `collect-and-continue` policy.
+Local builds stage `ioc-parser-worker.jar` next to the application JAR. Keep
+the pair together for document extraction.
 
 Run `java -jar "${APP_JAR}" --help` or `<prefix>/bin/ioc --help` after installation for the
 current command surface. Main commands are `extract`, `export`, `sync`, `import`
@@ -197,7 +199,7 @@ belong to the same integration family.
 platform/   generic cross-cutting libraries plus IOC-specific support
 core/       pure IOC domain/processing, application use cases, ports and test support
 adapters/   Tika, RE2/J, CSV, JDBC/SQLite, SMB, ingest and CLI boundaries
-bootstrap/  Spring Boot composition root and the only runnable module
+bootstrap/  Spring Boot application and its private document parser executable
 build-support/ build-only aggregate reports; never a runtime dependency
 packaging/  host installer, deployment scripts and systemd templates
 tools/      reproducible developer, smoke, security and CI leaf commands

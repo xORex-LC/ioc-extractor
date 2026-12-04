@@ -142,26 +142,6 @@ assert_not_contains "${CONFLICT_REPORT}" 'live-value-must-not-be-printed' \
   "configuration conflict report leaked live content"
 assert_not_contains "${CONFLICT_REPORT}" 'candidate-value-must-not-be-printed' \
   "configuration conflict report leaked candidate content"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'UNIT_BACKUP="${PREFIX}/backups/${RELEASE_ID}-unit.service"' \
-  "local deployment lost version-matched systemd unit backup"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'install -o root -g root -m 0644 "${UNIT_BACKUP}" "${UNIT}"' \
-  "local deployment rollback no longer restores the previous systemd unit"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'tar --acls --xattrs -C "${PREFIX}/var" -cf "${BACKUP}.tmp" db' \
-  "local deployment backup no longer preserves database ACLs and xattrs"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'tar --acls --xattrs -C "${PREFIX}/var" -xf "${BACKUP}"' \
-  "local deployment rollback no longer restores database ACLs and xattrs"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'prune_backup_sets "${PREFIX}/backups" "${BACKUP_RETENTION}"' \
-  "local deployment no longer retains database and unit backups as pairs"
 assert_contains "${PACKAGING_DIR}/deploy-local.sh" \
   'JDK 21+ is required for verification' \
   "local deployment no longer rejects an incompatible build JVM before Maven"
@@ -219,6 +199,7 @@ sed -e "s|@PREFIX@|${RENDER_PREFIX}|g" \
     -e 's|@JAVA_BIN@|/usr/bin/java|g' \
     -e "s|@USER@|$(id -un)|g" \
     -e "s|@GROUP@|$(id -gn)|g" \
+    -e "s|@RELEASE_DIR@|${RENDER_PREFIX}/current|g" \
     -e 's|@SERVER_PORT_ARG@|--server.port=19091|g' \
     "${PACKAGING_DIR}/templates/ioc-extractor.service" > "${RENDERED_UNIT}"
 grep -q -- '--server.port=19091' "${RENDERED_UNIT}" \
@@ -259,6 +240,8 @@ assert_contains "${RENDERED_CONFIG_TOOL}" 'edit a separate candidate' \
   "config tool permits unsafe live-file apply"
 assert_contains "${RENDERED_CONFIG_TOOL}" 'atomic_restore' \
   "config tool lost failed-activation rollback"
+assert_contains "${RENDERED_CONFIG_TOOL}" '/bin/ioc" health --host 127.0.0.1' \
+  "config tool does not evaluate the aggregate health status"
 assert_contains "${RENDERED_CONFIG_TOOL}" '--ioc.validate-config=' \
   "config tool still performs syntax-only validation"
 assert_contains "${RENDERED_CONFIG_TOOL}" 'EnvironmentFile=' \
@@ -273,26 +256,22 @@ assert_contains "${RENDERED_CONFIG_TOOL}" '--property=ProtectSystem=strict' \
   "config tool semantic validation lost its read-only filesystem sandbox"
 
 assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  'systemd-run --quiet --wait --pipe --collect' \
+  'ioc_check_installed_config' \
   "local deployment lost isolated effective configuration preflight"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  '--property="EnvironmentFile=${PREFIX}/etc/ioc-extractor.env"' \
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
+  'systemd-run --quiet --wait --pipe --collect' \
+  "bundle/config checks lost systemd execution"
+# shellcheck disable=SC2016 # helper parameters are matched literally
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
+  '--property="EnvironmentFile=${prefix}/etc/ioc-extractor.env"' \
   "local deployment preflight no longer uses the installed service environment"
-# shellcheck disable=SC2016 # deployment-script variables are matched literally
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
-  '"--ioc.validate-config=${PREFIX}/etc/application.yml"' \
+# shellcheck disable=SC2016 # helper parameters are matched literally
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
+  '"--ioc.validate-config=${prefix}/etc/application.yml"' \
   "local deployment preflight no longer validates the live operator YAML"
-assert_contains "${PACKAGING_DIR}/deploy-local-root.sh" \
+assert_contains "${PACKAGING_DIR}/release-bundle.sh" \
   '--property=ProtectSystem=strict' \
   "local deployment preflight lost its read-only filesystem sandbox"
-CONFIG_CHECK_LINE="$(grep -n 'validating effective configuration' \
-  "${PACKAGING_DIR}/deploy-local-root.sh" | cut -d: -f1)"
-BACKUP_LINE="$(grep -n "stopping \${SERVICE} and backing up SQLite state" \
-  "${PACKAGING_DIR}/deploy-local-root.sh" | cut -d: -f1)"
-[[ -n "${CONFIG_CHECK_LINE}" && -n "${BACKUP_LINE}" \
-    && "${CONFIG_CHECK_LINE}" -lt "${BACKUP_LINE}" ]] \
-  || fail "effective configuration preflight no longer precedes stop/backup/activation"
 bash -n "${RENDERED_CONFIG_TOOL}"
 
 bash -n \

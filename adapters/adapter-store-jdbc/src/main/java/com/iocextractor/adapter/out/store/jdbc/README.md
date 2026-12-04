@@ -29,10 +29,10 @@ Java package, not separate Maven modules or new layer boundaries.
 | [SqliteSynchronousMode.java](SqliteSynchronousMode.java) | SQLite `PRAGMA synchronous` modes ordered by durability strength |
 | [SqliteTempStore.java](SqliteTempStore.java) | SQLite `PRAGMA temp_store` values |
 | [SqliteTuningPreset.java](SqliteTuningPreset.java) | Host-tunable SQLite performance presets. Correctness PRAGMAs are not part of the preset surface and are fixed by `SqlitePragmaPolicy` |
-| [SqliteUserVersionSchemaMigrator.java](SqliteUserVersionSchemaMigrator.java) | Apply explicitly cataloged versions using user_version; unchecked rollback gap is OPS-15 |
+| [SqliteUserVersionSchemaMigrator.java](SqliteUserVersionSchemaMigrator.java) | Apply explicitly cataloged versions using user_version and rollback before restoring auto-commit |
 | [JdbcSql.java](JdbcSql.java) | Shared, grammar-safe SQL construction primitives for the JDBC adapter |
 | [JdbcStorageHealth.java](JdbcStorageHealth.java) | Snapshot returned by `JdbcStorageHealthProbe`. It is intentionally a storage VO, not an Actuator type, so bootstrap remains the only web/Actuator integration point |
-| [JdbcStorageHealthProbe.java](JdbcStorageHealthProbe.java) | Connectivity, foreign keys, WAL and quick_check observation; returns a VO without Actuator |
+| [JdbcStorageHealthProbe.java](JdbcStorageHealthProbe.java) | Connection availability, foreign keys, WAL and schema-version metadata; no integrity scan or Actuator dependency |
 
 ## Canonical rows, identity, mutation and projection
 
@@ -65,10 +65,12 @@ Java package, not separate Maven modules or new layer boundaries.
 | File | Responsibility |
 |---|---|
 | [JdbcActiveArtifactReader.java](JdbcActiveArtifactReader.java) | SQLite active-only lifecycle snapshot reader for one explicit effective time |
+| [JdbcCanonicalDocumentCommits.java](JdbcCanonicalDocumentCommits.java) | Reads verified per-artifact document outcomes in one dataframe snapshot |
 | [JdbcCanonicalLifecycleWriter.java](JdbcCanonicalLifecycleWriter.java) | One-artifact lifecycle confirmation transaction after non-reusable ID reservation |
-| [JdbcConfirmationReceiptStore.java](JdbcConfirmationReceiptStore.java) | SQLite complete-receipt reader, retention reaper and observation acknowledgement |
+| [JdbcConfirmationReceiptStore.java](JdbcConfirmationReceiptStore.java) | Complete-receipt reader, receipt pinning, retention and observation acknowledgement |
 | [JdbcConfirmationReceiptWriter.java](JdbcConfirmationReceiptWriter.java) | Stages typed prepared rows and publishes only structurally complete receipts |
 | [JdbcConfirmationValidator.java](JdbcConfirmationValidator.java) | Disk-backed duplicate validation before any canonical ID reservation |
+| [JdbcDocumentCommitMarkers.java](JdbcDocumentCommitMarkers.java) | Shared SQL for canonical observation identity and per-artifact transaction proof |
 | [JdbcExpiredArtifactStore.java](JdbcExpiredArtifactStore.java) | SQLite indexed deadline lookup and bounded archive/delete transaction |
 | [JdbcLifecycleActivationStore.java](JdbcLifecycleActivationStore.java) | SQLite resumable batches for the named `existing-records: expire` policy |
 | [JdbcLifecycleArchive.java](JdbcLifecycleArchive.java) | Atomic typed snapshot, compact provenance copy and active-row deletion |
@@ -165,7 +167,7 @@ and active-row decisions. They reserve non-reusable IDs independently before
 canonical ownership, and roll back before restoring pooled auto-commit on
 unsuccessful work. An explicit commit remains durable if later observation or
 cleanup fails; receipts decide replay. This strong cleanup contract belongs to
-those writers, not every helper: [OPS-15](../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-15) records the migrator's partial-DDL unchecked-failure path.
+those writers and the versioned format migrator.
 
 `JdbcStatementScope` caches at most 32 statements per thread-confined scope.
 Leases clear parameters/batches, while the scope owns statement close. Match and
@@ -253,15 +255,20 @@ or historical-SQL checksum enforcement is implemented by the normal migrator.
 Service ledgers implement local CAS/idempotency facts; application schedules and
 recovers them. Document/import admission references retain dataframe registration
 identity without becoming the rank authority. Export terminal progress commits
-with its ledger checkpoint. Fetch namespace isolation (OPS-11), nullable import
-status handling (OPS-10) and ordered-field whitespace validation (OPS-14) remain
-[open issues](../../../../../../../../../../../docs/KNOWN-ISSUES.md), not solved by table constraints.
+with its ledger checkpoint. Fetch v15 scopes idempotency by source. Migration
+v17 drops unscoped fetch history and preserves scoped records. Document admission
+v16 records durable rejection
+intent and supports rejected occurrences without a content key.
+Nullable import status handling (OPS-10) remains an
+[open issue](../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-10).
 
-`JdbcStorageHealthProbe` observes connection access, foreign keys, WAL, quick_check
-and reported user_version. It returns `JdbcStorageHealth`, not an Actuator object.
-Its healthy flag does not verify the expected migration target, every schema
-object, lifecycle clock or all application checkpoint invariants. Bootstrap maps
-that observation alongside separate readiness contributors.
+`JdbcStorageHealthProbe` observes connection access, foreign keys, WAL and
+reported user_version. It returns `JdbcStorageHealth`, not an Actuator object.
+It does not scan table contents or run `quick_check`; its healthy flag does not
+attest database integrity, the expected migration target, every schema object,
+lifecycle clock or all application checkpoint invariants. Bootstrap maps that
+observation alongside separate readiness contributors. Full integrity diagnostics
+are explicit operations on a coordinated backup or during deployment qualification.
 
 See the [test package](../../../../../../../../test/java/com/iocextractor/adapter/out/store/jdbc/README.md) for local coverage and opt-in
 limits. [Storage](../../../../../../../../../../../docs/dev/storage.md),

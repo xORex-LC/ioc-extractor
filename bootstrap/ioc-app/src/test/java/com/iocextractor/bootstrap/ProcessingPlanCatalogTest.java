@@ -806,7 +806,7 @@ class ProcessingPlanCatalogTest {
         return new IocProperties(source.engine(), source.runtime(), source.storage(), source.source(),
                 source.refang(), source.patterns(), source.classify(), sink, source.pipeline(),
                 source.ingestion(), source.artifactIdentity(), source.dataframeImport(), source.export(),
-                source.sync(), source.maintenance(), source.lifecycle(), source.observability(), processing);
+                source.sync(), source.maintenance(), source.lifecycle(), source.observability(), processing, null);
     }
 
     private static IocProperties.Sink replacingMasks(IocProperties source,

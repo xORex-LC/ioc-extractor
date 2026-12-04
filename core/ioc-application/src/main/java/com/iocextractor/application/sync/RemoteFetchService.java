@@ -5,12 +5,15 @@ import com.iocextractor.application.port.in.sync.RemoteFetchCommand;
 import com.iocextractor.application.port.in.sync.RemoteFetchResult;
 import com.iocextractor.application.port.in.sync.RemoteFetchUseCase;
 import com.iocextractor.application.port.out.sync.FileTransport;
+import com.iocextractor.application.port.out.sync.LandingCapacity;
 import com.iocextractor.application.port.out.sync.RemoteFetchLedger;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -27,6 +30,7 @@ import java.util.Objects;
 public final class RemoteFetchService implements RemoteFetchUseCase {
 
     private static final String STAGING_DIR = ".sync-staging";
+    private static final int MAX_INBOX_NAME_BYTES = 255;
 
     private final FileTransport transport;
     private final RemoteFetchLedger ledger;
@@ -35,6 +39,9 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
     private final Retrier retrier;
     private final Clock clock;
     private final SyncDiagnosticReporter diagnosticReporter;
+    private final java.util.function.BooleanSupplier mayStart;
+    private final DownloadBudget.Limits downloadLimits;
+    private final LandingCapacity landingCapacity;
 
     /** Creates a framework-free read-only remote fetch use case. */
     public RemoteFetchService(FileTransport transport,
@@ -44,6 +51,23 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
                               Retrier retrier,
                               Clock clock,
                               SyncDiagnosticReporter diagnosticReporter) {
+        this(transport, ledger, sources, inbox, retrier, clock, diagnosticReporter, () -> true);
+    }
+
+    /** Admits each transfer independently so a pause takes effect within an already queued batch. */
+    public RemoteFetchService(FileTransport transport, RemoteFetchLedger ledger, List<RemoteFetchSource> sources,
+                              Path inbox, Retrier retrier, Clock clock, SyncDiagnosticReporter diagnosticReporter,
+                              java.util.function.BooleanSupplier mayStart) {
+        this(transport, ledger, sources, inbox, retrier, clock, diagnosticReporter, mayStart, null, (directory, bytes) -> java.util.Optional.of(() -> { }));
+    }
+
+    public RemoteFetchService(FileTransport transport, RemoteFetchLedger ledger, List<RemoteFetchSource> sources,
+                              Path inbox, Retrier retrier, Clock clock, SyncDiagnosticReporter diagnosticReporter,
+                              java.util.function.BooleanSupplier mayStart, DownloadBudget.Limits downloadLimits,
+                              LandingCapacity landingCapacity) {
+        this.landingCapacity = Objects.requireNonNull(landingCapacity, "landingCapacity");
+        this.downloadLimits = downloadLimits;
+        this.mayStart = Objects.requireNonNull(mayStart, "mayStart");
         this.transport = Objects.requireNonNull(transport, "transport");
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.sources = List.copyOf(Objects.requireNonNull(sources, "sources"));
@@ -82,9 +106,9 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
     }
 
     private void fetchOne(RemoteFetchSource source, RemoteObject object, boolean dryRun, FetchCounters counters) {
-        RemoteObjectIdentity identity = object.identity();
+        RemoteObjectIdentity identity = object.identity(source.sourceId());
         if (ledger.find(identity)
-                .filter(record -> record.status() == RemoteFetchStatus.FETCHED)
+                .filter(RemoteFetchRecord::settled)
                 .isPresent()) {
             counters.skipped++;
             return;
@@ -93,34 +117,79 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
             counters.skipped++;
             return;
         }
-        Path staging = null;
+        if (!mayStart.getAsBoolean()) {
+            counters.deferred++;
+            return;
+        }
+        if (downloadLimits != null && object.size() > downloadLimits.sourceBytes()) {
+            ledger.markSkipped(identity, DownloadBudget.Limit.SOURCE_BYTES.name(), clock.instant());
+            counters.skipped++;
+            return;
+        }
         try {
-            Path finalPath = finalPathFor(object);
-            Files.createDirectories(inbox);
+            long reserved = downloadLimits == null ? object.size() : downloadLimits.sourceBytes();
             Path stagingDir = inbox.resolve(STAGING_DIR);
+            var lease = landingCapacity.reserve(stagingDir, reserved);
+            if (lease.isEmpty()) {
+                counters.deferred++;
+                return;
+            }
+            var reservation = lease.orElseThrow();
+            try (reservation) {
+                fetchAdmitted(source, object, identity, stagingDir, reservation, counters);
+            }
+        } catch (IOException failure) {
+            if (ledger.find(identity).filter(RemoteFetchRecord::settled).isEmpty()) {
+                ledger.markFailed(identity, "LANDING_CAPACITY_IO", clock.instant());
+                counters.failed++;
+            }
+        }
+    }
+
+    private void fetchAdmitted(RemoteFetchSource source, RemoteObject object, RemoteObjectIdentity identity,
+                               Path stagingDir, LandingCapacity.Reservation reservation, FetchCounters counters) {
+        try {
+            Path finalPath = finalPathFor(identity);
+            Files.createDirectories(inbox);
             Files.createDirectories(stagingDir);
-            staging = Files.createTempFile(stagingDir, "fetch-", ".part");
-            Path target = staging;
-            retrier.run(() -> transport.get(source.endpoint(), object.path(), target));
-            forceFile(staging);
-            forceDirectory(stagingDir);
-            Files.move(staging, finalPath, StandardCopyOption.ATOMIC_MOVE);
+            try (var staging = new StagedDownload(reservation.stage(stagingDir))) {
+                download(source, object, staging.path());
+                forceFile(staging.path());
+                forceDirectory(stagingDir);
+                Files.move(staging.path(), finalPath, StandardCopyOption.ATOMIC_MOVE);
+            }
             forceDirectory(inbox);
             ledger.markFetched(identity, finalPath.toString(), clock.instant());
             counters.fetched++;
+        } catch (DownloadBudget.Exceeded failure) {
+            if (failure.limit() == DownloadBudget.Limit.SOURCE_BYTES) {
+                ledger.markSkipped(identity, failure.limit().name(), clock.instant());
+                counters.skipped++;
+            } else {
+                ledger.markFailed(identity, failure.limit().name(), clock.instant());
+                counters.failed++;
+            }
         } catch (RemoteTransportException failure) {
-            cleanup(staging, failure);
             ledger.markFailed(identity, failure.getMessage(), clock.instant());
             diagnosticReporter.report(failure, source.endpoint(), object.path(), "fetch");
             counters.failed++;
         } catch (IOException | UncheckedIOException failure) {
-            cleanup(staging, failure);
             ledger.markFailed(identity, failure.getMessage(), clock.instant());
             counters.failed++;
-        } catch (RuntimeException failure) {
-            cleanup(staging, failure);
-            throw failure;
         }
+    }
+
+    private void download(RemoteFetchSource source, RemoteObject object, Path staging) throws IOException {
+        if (downloadLimits == null) {
+            retrier.run(() -> transport.get(source.endpoint(), object.path(), staging));
+            return;
+        }
+        var budget = new DownloadBudget(downloadLimits);
+        budget.run(() -> retrier.run(() -> {
+            budget.verifyTime();
+            transport.get(source.endpoint(), object.path(), staging, budget);
+        }));
+        if (Files.size(staging) != object.size()) { throw new IOException("Remote source size changed during fetch"); }
     }
 
     private List<RemoteObject> list(RemoteFetchSource source) {
@@ -142,43 +211,43 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
                         "No sync fetch source matches detected batch: " + command.source()));
     }
 
-    private Path finalPathFor(RemoteObject object) {
-        String leaf = RemoteFetchSources.leafName(object.path());
-        Path candidate = inbox.resolve(leaf).normalize();
+    private Path finalPathFor(RemoteObjectIdentity identity) throws IOException {
+        String leaf = RemoteFetchSources.leafName(identity.path());
+        Path candidate = inbox.resolve(landingName(leaf, identity)).normalize();
         if (!inbox.equals(candidate.getParent())) {
-            throw new IllegalArgumentException("remote object leaf escapes inbox: " + object.path());
+            throw new IllegalArgumentException("remote object leaf escapes inbox");
         }
-        if (!Files.exists(candidate)) {
-            return candidate;
+        if (Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Remote fetch landing name is occupied");
         }
-        String suffixed = suffix(leaf, object.identity());
-        Path suffixedCandidate = inbox.resolve(suffixed).normalize();
-        if (!inbox.equals(suffixedCandidate.getParent())) {
-            throw new IllegalArgumentException("remote object suffix escapes inbox: " + object.path());
-        }
-        if (Files.exists(suffixedCandidate)) {
-            throw new IllegalStateException("Inbox file already exists for remote identity: " + suffixedCandidate);
-        }
-        return suffixedCandidate;
+        return candidate;
     }
 
-    private String suffix(String leaf, RemoteObjectIdentity identity) {
-        String digest = stableDigest(identity).substring(0, 12);
+    private String landingName(String leaf, RemoteObjectIdentity identity) {
+        String digest = stableDigest(identity).substring(0, 32);
         int dot = leaf.lastIndexOf('.');
-        if (dot <= 0) {
-            return leaf + "__" + digest;
+        String stem = dot <= 0 ? leaf : leaf.substring(0, dot);
+        String extension = dot <= 0 ? "" : leaf.substring(dot);
+        String suffixed = stem + "__" + digest + extension;
+        if (suffixed.getBytes(StandardCharsets.UTF_8).length <= MAX_INBOX_NAME_BYTES) {
+            return suffixed;
         }
-        return leaf.substring(0, dot) + "__" + digest + leaf.substring(dot);
+        // SMB can return names that fit the filesystem limit only before suffixing.
+        String shortName = (leaf.startsWith(".") ? "." : "") + digest;
+        return (shortName + extension).getBytes(StandardCharsets.UTF_8).length <= MAX_INBOX_NAME_BYTES
+                ? shortName + extension : shortName;
     }
 
     private String stableDigest(RemoteObjectIdentity identity) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update(identity.path().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            digest.update(identity.sourceId().getBytes(StandardCharsets.UTF_8));
             digest.update((byte) 0);
-            digest.update(Long.toString(identity.size()).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            digest.update(identity.path().getBytes(StandardCharsets.UTF_8));
             digest.update((byte) 0);
-            digest.update(identity.modifiedAt().toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            digest.update(Long.toString(identity.size()).getBytes(StandardCharsets.US_ASCII));
+            digest.update((byte) 0);
+            digest.update(identity.modifiedAt().toString().getBytes(StandardCharsets.US_ASCII));
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
@@ -200,15 +269,10 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
         }
     }
 
-    private void cleanup(Path staging, Throwable originalFailure) {
-        if (staging == null) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(staging);
-        } catch (IOException e) {
-            originalFailure.addSuppressed(new UncheckedIOException(
-                    "Failed to cleanup remote fetch staging file", e));
+    private record StagedDownload(Path path) implements AutoCloseable {
+        @Override
+        public void close() throws IOException {
+            Files.deleteIfExists(path);
         }
     }
 
@@ -216,9 +280,10 @@ public final class RemoteFetchService implements RemoteFetchUseCase {
         private int fetched;
         private int skipped;
         private int failed;
+        private int deferred;
 
         private RemoteFetchResult toResult() {
-            return new RemoteFetchResult(fetched, skipped, failed);
+            return new RemoteFetchResult(fetched, skipped, failed, deferred);
         }
     }
 

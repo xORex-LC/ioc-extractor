@@ -20,7 +20,7 @@ or production [deployment](../../packaging/README.md).
 | [logs.sh](logs.sh) | Raw or jq-based ECS queries by level, action, run and diagnostic |
 | [fixture.sh](fixture.sh), [GenerateIocFixture.java](GenerateIocFixture.java) | Deterministic JDK-source-launched HTML/text input and manifest |
 | [smoke.sh](smoke.sh) | `cli`, `oneshot`, `daemon`, local managed `import`, or `all` scenarios |
-| [lifecycle-smoke.sh](lifecycle-smoke.sh) | Intended expiry/history/projection/export/ID reference workload; current TOOL-10 limitation below |
+| [lifecycle-smoke.sh](lifecycle-smoke.sh) | Expiry/history/projection/export and canonical ID reference workload |
 | [dataframe-import-load.sh](dataframe-import-load.sh) | Opt-in Native JDBC managed-import test workload and metrics |
 | [ioc-aggregate-load.sh](ioc-aggregate-load.sh) | Duplicate-heavy daemon aggregate workload with optional baseline comparison |
 | [release-notes-context.sh](release-notes-context.sh) | Read-only Git inventory and optional authenticated GitHub PR reads |
@@ -111,7 +111,7 @@ moves, not one transaction. Defaults stay under `.dev/fixtures`.
 |---|---|
 | `make smoke` / `make smoke-cli`, `make smoke-oneshot`, `make smoke-daemon` | Public help/identity, oneshot SQLite/projection/export, daemon terminal/health; `all` also includes local CSV import |
 | `make dataframe-import-smoke` | Local managed import terminal source/report, canonical result and projection; no SMB qualification |
-| `make lifecycle-smoke`, `make lifecycle-load` | Intended active/expiry/history retention and allocator checks; currently blocked by obsolete terminal-name wait ([TOOL-10](../../docs/KNOWN-ISSUES.md#tool-10)) |
+| `make lifecycle-smoke`, `make lifecycle-load` | Active membership, expiry, history retention and canonical ID checks |
 | `make dataframe-import-load-100k`, `make dataframe-import-load-1m` | Opt-in `JdbcManagedImportLoadProfileIT` with temporary Native JDBC data; reports under a timestamped `.dev/dataframe-import-load/` workspace |
 | `make ioc-aggregate-load` | Same generated document through public daemon intake; candidate fields/origins, timing/RSS/query plans and optional pre-feature JAR comparison |
 
@@ -119,8 +119,8 @@ Lifecycle load selects at least 100k canonical rows and a deadline-wave/throughp
 reference envelope. The launcher uses Xms128m/Xmx512m and the harness checks
 VmHWM against a 1-GiB ceiling; it does not install a systemd/cgroup memory limit.
 Its SQL allocator checks concern canonical IDs, not the reusable immutable-export
-slots. TOOL-10 prevents treating the current harness as completed expiry/retention
-or non-reuse evidence; focused JUnit and a help/syntax pass do not close it.
+slots. The harness resolves each terminal archive by the submitted filename and
+content digest. Qualify load with its own thresholds.
 
 Import load caps input at 1m rows. The mixed profile requires divisibility by four,
 seeds 3/4 SIZE active rows, then supplies equal insert/update/no-op/conflict shares.

@@ -3,6 +3,7 @@ package com.iocextractor.bootstrap;
 import com.iocextractor.application.artifact.lifecycle.CanonicalDataAdmissionState;
 import com.iocextractor.application.artifact.lifecycle.LifecycleHistoryRetentionResult;
 import com.iocextractor.application.port.in.artifact.lifecycle.RunLifecycleHistoryRetentionUseCase;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import org.springframework.context.SmartLifecycle;
 
 import java.time.Duration;
@@ -69,6 +70,9 @@ public final class LifecycleHistoryRetentionScheduler implements SmartLifecycle 
             LifecycleHistoryRetentionResult result = retention.run();
             moreEligible = result.moreEligible();
             observer.retentionCompleted(result);
+        } catch (LifecycleTimeDeferredException deferred) {
+            // Retry on the next maintenance cycle.
+            return;
         } catch (RuntimeException failure) {
             observer.retentionFailed(failure);
         } finally {
@@ -81,10 +85,6 @@ public final class LifecycleHistoryRetentionScheduler implements SmartLifecycle 
 
     private synchronized void openAfterAdmission() {
         if (!active || executor != null) {
-            return;
-        }
-        var result = admission.snapshot().result();
-        if (result == null || !result.lifecycleActive()) {
             return;
         }
         executor = Objects.requireNonNull(executorFactory.get(), "executor");

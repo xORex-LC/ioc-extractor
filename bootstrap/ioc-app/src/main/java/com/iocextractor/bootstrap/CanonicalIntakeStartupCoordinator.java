@@ -4,6 +4,7 @@ import com.iocextractor.adapter.in.ingest.IngestionLifecycleState;
 import com.iocextractor.adapter.in.ingest.IngestionStartupObserver;
 import com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher;
 import com.iocextractor.application.artifact.IngestRunRecoveryService;
+import com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException;
 import com.iocextractor.application.port.in.artifact.lifecycle.PrepareLifecycleAdmissionUseCase;
 import com.iocextractor.application.port.in.ingest.RecoverIngestionUseCase;
 import org.springframework.boot.ApplicationArguments;
@@ -14,9 +15,14 @@ import org.springframework.core.Ordered;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.TimeUnit;
 
 /** One recovery-before-intake barrier shared by ordinary and dataframe ingestion. */
-final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Ordered {
+final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Ordered, AutoCloseable {
 
     private final IngestRunRecoveryService runRecovery;
     private final RecoverIngestionUseCase sourceRecovery;
@@ -25,11 +31,16 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
     private final DataframeImportRuntimeLifecycle importRuntime;
     private final IngestionLifecycleState lifecycleState;
     private final IngestionStartupObserver observer;
-    private final OrderedDocumentStartupRecovery documentRecovery;
     private final Clock clock;
     private DurableDocumentDispatcher documents;
+    private final ScheduledThreadPoolExecutor recovery = new ScheduledThreadPoolExecutor(1,
+            Thread.ofPlatform().daemon().name("ioc-startup-recovery").factory());
+    private volatile boolean waiting;
+    private ScheduledFuture<?> retry;
+    private final AtomicBoolean nudged = new AtomicBoolean();
+    private boolean closed;
 
-    CanonicalIntakeStartupCoordinator withDocuments(DurableDocumentDispatcher dispatcher) {
+    synchronized CanonicalIntakeStartupCoordinator withDocuments(DurableDocumentDispatcher dispatcher) {
         documents = Objects.requireNonNull(dispatcher, "dispatcher");
         return this;
     }
@@ -43,20 +54,6 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
             IngestionLifecycleState lifecycleState,
             IngestionStartupObserver observer,
             Clock clock) {
-        this(runRecovery, sourceRecovery, lifecycleAdmission, intakeFlow, importRuntime,
-                lifecycleState, observer, clock, null);
-    }
-
-    CanonicalIntakeStartupCoordinator(
-            IngestRunRecoveryService runRecovery,
-            RecoverIngestionUseCase sourceRecovery,
-            PrepareLifecycleAdmissionUseCase lifecycleAdmission,
-            Lifecycle intakeFlow,
-            DataframeImportRuntimeLifecycle importRuntime,
-            IngestionLifecycleState lifecycleState,
-            IngestionStartupObserver observer,
-            Clock clock,
-            OrderedDocumentStartupRecovery documentRecovery) {
         this.runRecovery = Objects.requireNonNull(runRecovery, "runRecovery");
         this.sourceRecovery = Objects.requireNonNull(sourceRecovery, "sourceRecovery");
         this.lifecycleAdmission = Objects.requireNonNull(lifecycleAdmission, "lifecycleAdmission");
@@ -65,7 +62,7 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
         this.lifecycleState = Objects.requireNonNull(lifecycleState, "lifecycleState");
         this.observer = Objects.requireNonNull(observer, "observer");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.documentRecovery = documentRecovery;
+        recovery.setRemoveOnCancelPolicy(true);
     }
 
     @Override
@@ -74,14 +71,22 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
     }
 
     @Override
-    public void run(ApplicationArguments args) {
+    public synchronized void run(ApplicationArguments args) {
+        if (closed) {
+            return;
+        }
+        waiting = false;
+        if (retry != null) {
+            retry.cancel(false);
+            retry = null;
+        }
         Instant startedAt = clock.instant();
         lifecycleState.recoveryStarted(startedAt);
         observe(() -> observer.recoveryStarted(startedAt));
         try {
             requireClosedIntake();
             int recoveredRuns = runRecovery.recover();
-            int recoveredDocuments = documentRecovery == null ? 0 : documentRecovery.recover();
+            int recoveredDocuments = documents == null ? 0 : documents.recoverBeforeIntake();
             int recoveredSources = Math.addExact(
                     recoveredDocuments, sourceRecovery.recoverIncomplete().size());
             lifecycleAdmission.prepare();
@@ -98,6 +103,9 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
             lifecycleState.running(completedAt, recoveredRuns, recoveredSources);
             observe(() -> observer.recoveryCompleted(
                     startedAt, completedAt, recoveredRuns, recoveredSources));
+        } catch (LifecycleTimeDeferredException deferred) {
+            waiting = true;
+            retry = recovery.schedule(this::retryIfWaiting, 5, TimeUnit.SECONDS);
         } catch (RuntimeException failure) {
             stopAfterFailure(failure);
             Instant failedAt = clock.instant();
@@ -105,6 +113,32 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
             observeFailure(() -> observer.recoveryFailed(startedAt, failedAt, failure), failure);
             throw failure;
         }
+    }
+
+    void nudge() {
+        if (!waiting || !nudged.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            recovery.execute(() -> {
+                nudged.set(false);
+                retryIfWaiting();
+            });
+        } catch (RejectedExecutionException stopped) {
+            nudged.set(false);
+        }
+    }
+
+    private synchronized void retryIfWaiting() {
+        if (waiting) {
+            run(null);
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        closed = true;
+        recovery.shutdownNow();
     }
 
     private void requireClosedIntake() {

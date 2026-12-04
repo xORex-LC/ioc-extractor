@@ -168,6 +168,108 @@ class DataframeSchemaReconcilerIT {
     }
 
     @Test
+    void upgrades_typed_receipts_from_v13_including_disabled_artifacts() throws Exception {
+        var migrations = legacyReceiptTables();
+        var previous = migrations.subList(0, 13);
+        new DataframeSchemaReconciler(dataSource).reconcile(List.of(schema("current", column("value"))));
+        execute("CREATE INDEX former_lookup ON former_receipt_rows(former_column)");
+        execute("CREATE TABLE receipt_insert_audit(ordinal INTEGER NOT NULL)");
+        execute("""
+                CREATE TRIGGER former_receipt_audit AFTER INSERT ON former_receipt_rows
+                BEGIN INSERT INTO receipt_insert_audit VALUES (NEW.ordinal); END
+                """);
+        assertThatThrownBy(() -> execute("""
+                INSERT INTO former_receipt_rows VALUES ('legacy', 1, 'key', 'source', 0, 'second')
+                """)).isInstanceOf(SQLException.class);
+
+        assertThat(new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate().appliedVersions())
+                .containsExactly(14, 15);
+
+        assertThat(columnNames("current_receipt_rows")).contains("value");
+        assertThat(queryString("SELECT former_column FROM former_receipt_rows WHERE ordinal=0")).isEqualTo("kept");
+        assertThat(queryString("SELECT row_selection FROM confirmation_receipt_artifact")).isEqualTo("UNIQUE_KEYS");
+        assertThat(queryLong("SELECT occurrence_position FROM confirmation_receipt_field_position")).isEqualTo(37);
+        execute("INSERT INTO former_receipt_rows VALUES ('legacy', 1, 'key', 'source', 0, 'second')");
+        assertThat(rowCount("former_receipt_rows")).isEqualTo(2);
+        assertThat(indexExists("former_lookup")).isTrue();
+        assertThat(rowCount("receipt_insert_audit")).isOne();
+        assertThat(queryLong("SELECT ordinal FROM receipt_insert_audit")).isOne();
+        assertThatThrownBy(() -> new SqliteUserVersionSchemaMigrator(dataSource, previous).migrate())
+                .hasMessageContaining("STORAGE.MIGRATION_DOWNGRADE");
+        execute("DELETE FROM confirmation_receipt WHERE receipt_id='legacy'");
+        assertThat(rowCount("former_receipt_rows")).isZero();
+        assertThat(rowCount("confirmation_receipt_field_position")).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"sql", "runtime", "error"})
+    void rolls_back_receipt_table_rebuild_and_version_if_migration_is_interrupted(String failureType) throws Exception {
+        var migrations = new java.util.ArrayList<>(legacyReceiptTables().subList(0, 14));
+        var migration = migrations.removeLast();
+        migrations.add(new SqliteSchemaMigration(migration.version(), migration.name(), migration.sql(), connection -> {
+            migration.catalogStep().apply(connection);
+            switch (failureType) {
+                case "sql" -> throw new SQLException("interrupted rebuild");
+                case "runtime" -> throw new IllegalStateException("interrupted rebuild");
+                case "error" -> throw new AssertionError("interrupted rebuild");
+                default -> throw new AssertionError(failureType);
+            }
+        }));
+
+        assertThatThrownBy(() -> new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate())
+                .hasMessageContaining("interrupted rebuild");
+        assertThat(queryLong("PRAGMA user_version")).isEqualTo(13);
+        assertThat(columnNames("confirmation_receipt_artifact")).doesNotContain("row_selection");
+        assertThat(queryString("SELECT former_column FROM former_receipt_rows")).isEqualTo("kept");
+        assertThatThrownBy(() -> execute("""
+                INSERT INTO former_receipt_rows VALUES ('legacy', 1, 'key', 'source', 0, 'second')
+                """)).isInstanceOf(SQLException.class);
+    }
+
+    @Test
+    void refuses_to_publish_the_new_version_with_an_orphan_typed_receipt() throws Exception {
+        var migrations = legacyReceiptTables();
+        execute("PRAGMA foreign_keys=OFF");
+        execute("INSERT INTO former_receipt_rows VALUES ('missing-header', 0, 'key', 'source', 0, 'old')");
+        try {
+            assertThatThrownBy(() -> new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate())
+                    .hasMessageContaining("Invalid typed receipt foreign key");
+            assertThat(queryLong("PRAGMA user_version")).isEqualTo(13);
+            assertThat(rowCount("former_receipt_rows")).isEqualTo(2);
+        } finally {
+            execute("PRAGMA foreign_keys=ON");
+        }
+    }
+
+    private List<SqliteSchemaMigration> legacyReceiptTables() throws Exception {
+        dataSource = dataSource("legacy-receipts.db");
+        var migrations = DataframeFormatMigrations.sqlite();
+        new SqliteUserVersionSchemaMigrator(dataSource, migrations.subList(0, 13)).migrate();
+        execute("""
+                CREATE TABLE "former_receipt_rows" (
+                    "receipt_id" TEXT NOT NULL,
+                    "ordinal" INTEGER NOT NULL CHECK ("ordinal" >= 0),
+                    "row_key" TEXT NOT NULL,
+                    "source_key" TEXT NOT NULL,
+                    "observed_at_ms" INTEGER NOT NULL,
+                    "former_column" TEXT,
+                    PRIMARY KEY ("receipt_id", "ordinal"),
+                    UNIQUE ("receipt_id", "row_key"),
+                    FOREIGN KEY ("receipt_id") REFERENCES "confirmation_receipt"("receipt_id") ON DELETE CASCADE
+                )
+                """);
+        execute("""
+                INSERT INTO confirmation_receipt(receipt_id, source_key, processing_policy_fingerprint,
+                        state, expected_artifacts, row_count, completed_at_ms, purge_after_ms)
+                VALUES ('legacy', 'source', 'policy', 'COMPLETE', 1, 1, 10, 20)
+                """);
+        execute("INSERT INTO confirmation_receipt_artifact VALUES ('legacy', 'former', 1, 10)");
+        execute("INSERT INTO former_receipt_rows VALUES ('legacy', 0, 'key', 'source', 0, 'kept')");
+        execute("INSERT INTO confirmation_receipt_field_position VALUES ('legacy', 'former', 0, 'former_column', 37)");
+        return migrations;
+    }
+
+    @Test
     void format_migration_sets_dataframe_user_version() throws Exception {
         dataSource = dataSource("format.db");
 
@@ -175,7 +277,7 @@ class DataframeSchemaReconcilerIT {
                 dataSource,
                 DataframeFormatMigrations.sqlite()).migrate();
 
-        assertThat(result.currentVersion()).isEqualTo(12);
+        assertThat(result.currentVersion()).isEqualTo(15);
         assertThat(tableExists("dataframe_schema_format")).isTrue();
         assertThat(tableExists("artifact_identity")).isTrue();
         assertThat(tableExists("artifact_revision")).isTrue();
@@ -226,8 +328,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(2);
-        assertThat(result.currentVersion()).isEqualTo(12);
-        assertThat(result.appliedVersions()).containsExactly(3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(tableExists("artifact_revision")).isTrue();
         assertThat(tableExists("canonical_lifecycle_control")).isTrue();
         try (Connection connection = dataSource.getConnection();
@@ -247,8 +349,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(4);
-        assertThat(result.currentVersion()).isEqualTo(12);
-        assertThat(result.appliedVersions()).containsExactly(5, 6, 7, 8, 9, 10, 11, 12);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(tableExists("export_slot_assignment")).isTrue();
         assertThat(tableExists("export_slot_free_range")).isTrue();
         assertThat(tableExists("export_slot_free")).isFalse();
@@ -275,8 +377,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(5);
-        assertThat(result.currentVersion()).isEqualTo(12);
-        assertThat(result.appliedVersions()).containsExactly(6, 7, 8, 9, 10, 11, 12);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(queryString("""
                 SELECT state FROM lifecycle_reconcile_state WHERE singleton_id = 1
                 """)).isEqualTo("COMPLETED");
@@ -318,8 +420,8 @@ class DataframeSchemaReconcilerIT {
         SchemaMigrationResult result = new SqliteUserVersionSchemaMigrator(dataSource, migrations).migrate();
 
         assertThat(result.previousVersion()).isEqualTo(7);
-        assertThat(result.currentVersion()).isEqualTo(12);
-        assertThat(result.appliedVersions()).containsExactly(8, 9, 10, 11, 12);
+        assertThat(result.currentVersion()).isEqualTo(15);
+        assertThat(result.appliedVersions()).containsExactly(8, 9, 10, 11, 12, 13, 14, 15);
         assertThat(tableExists("export_slot_free")).isFalse();
         assertThat(queryString("""
                 SELECT group_concat(range_start || '-' || range_end, ',')

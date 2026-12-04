@@ -33,6 +33,14 @@ public final class DataframeFormatMigrations {
             "com/iocextractor/adapter/out/store/jdbc/dataframe/v11__ordered_field_provenance.sql";
     private static final String V12 =
             "com/iocextractor/adapter/out/store/jdbc/dataframe/v12__accepted_import_warnings.sql";
+    private static final String V13 =
+            "com/iocextractor/adapter/out/store/jdbc/dataframe/v13__document_commit_proof.sql";
+
+    private static final String V14 =
+            "com/iocextractor/adapter/out/store/jdbc/dataframe/v14__retained_confirmation_rows.sql";
+
+    private static final String V15 =
+            "com/iocextractor/adapter/out/store/jdbc/dataframe/v15__trusted_time_checkpoint.sql";
 
     private DataframeFormatMigrations() {
     }
@@ -50,7 +58,11 @@ public final class DataframeFormatMigrations {
                 new SqliteSchemaMigration(9, "managed dataframe import commit", resource(V9)),
                 new SqliteSchemaMigration(10, "registered observation order", resource(V10)),
                 new SqliteSchemaMigration(11, "ordered field provenance", resource(V11)),
-                new SqliteSchemaMigration(12, "accepted import warnings", resource(V12)));
+                new SqliteSchemaMigration(12, "accepted import warnings", resource(V12)),
+                new SqliteSchemaMigration(13, "document commit proof", resource(V13)),
+                new SqliteSchemaMigration(14, "retained confirmation rows", resource(V14),
+                        JdbcReceiptRowMigration::apply),
+                new SqliteSchemaMigration(15, "trusted time checkpoint", resource(V15)));
     }
 
     private static String resource(String name) {

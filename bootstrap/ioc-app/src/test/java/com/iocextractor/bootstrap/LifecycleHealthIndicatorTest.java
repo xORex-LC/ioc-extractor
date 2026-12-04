@@ -62,6 +62,28 @@ class LifecycleHealthIndicatorTest {
     }
 
     @Test
+    void reportsIndependentCausesOfReadinessLagWithAnAvailableClock() {
+        var waiting = new CanonicalDataAdmissionState();
+        waiting.waitingForTime();
+        var expected = new Status("DEGRADED");
+
+        var startup = new LifecycleHealthIndicator(
+                () -> status(LifecycleClockStatus.SAFE, 0, Duration.ZERO, LifecycleReconcileCycleState.COMPLETED),
+                waiting, Duration.ofSeconds(5));
+        assertThat(startup.health().getStatus()).isEqualTo(expected);
+        assertThat(startup.health().getDetails()).containsEntry("admission", "WAITING_FOR_TIME");
+
+        for (var lagging : List.of(
+                status(LifecycleClockStatus.SAFE, 1, Duration.ZERO, LifecycleReconcileCycleState.COMPLETED),
+                status(LifecycleClockStatus.SAFE, 0, Duration.ofSeconds(6), LifecycleReconcileCycleState.COMPLETED),
+                status(LifecycleClockStatus.SAFE, 0, Duration.ZERO, LifecycleReconcileCycleState.STARTED),
+                status(LifecycleClockStatus.SAFE, 0, Duration.ZERO, LifecycleReconcileCycleState.FAILED))) {
+            var indicator = new LifecycleHealthIndicator(() -> lagging, admitted(), Duration.ofSeconds(5));
+            assertThat(indicator.health().getStatus()).isEqualTo(expected);
+        }
+    }
+
+    @Test
     void reportsDownForUnsafeClockOrAdmissionFailure() {
         var unsafe = new LifecycleHealthIndicator(
                 () -> status(LifecycleClockStatus.UNSAFE, 0, Duration.ZERO,

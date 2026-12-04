@@ -6,7 +6,7 @@ Durable coordination format resources. These tables own service checkpoints and 
 
 The owning [ServiceSchemaMigrations](../../../../../../../../java/com/iocextractor/adapter/out/store/jdbc/ServiceSchemaMigrations.java) explicitly loads these
 classpath resources as UTF-8; the directory is not scanned automatically. The
-current catalog ends at version 14. A new file requires a matching catalog entry.
+current catalog ends at version 18. A new file requires a matching catalog entry.
 
 | Resource | Purpose |
 |---|---|
@@ -24,23 +24,26 @@ current catalog ends at version 14. A new file requires a matching catalog entry
 | [v12__document_processing_policy.sql](v12__document_processing_policy.sql) | Pinned document processing policy and unfinalized-admission lookup |
 | [v13__export_profile_single_flight.sql](v13__export_profile_single_flight.sql) | Replace global export single-flight with per-profile active-run uniqueness |
 | [v14__document_execution_admission.sql](v14__document_execution_admission.sql) | Durable document execution attempts, retry deadline/failure and ordered lookup |
+| [v15__source_scoped_remote_fetch.sql](v15__source_scoped_remote_fetch.sql) | Scope fetch identity by source and introduce the historical cutover tables |
+| [v16__document_rejection.sql](v16__document_rejection.sql) | Preserve admission rows and store physical rejection evidence, allowing rejection without a content key |
+| [v17__remove_unscoped_remote_fetch.sql](v17__remove_unscoped_remote_fetch.sql) | Drop unscoped fetch history and its replay approvals |
+| [v18__document_run_recovery.sql](v18__document_run_recovery.sql) | Bind a document run to an observation and accepted plan while preserving unlinked history |
 
 Historical table names describe upgrade steps, not supported current aggregation
 or partition-staging features. Keep the chain so older supported DBs can advance.
 The nullable `import_delivery.public_mutations` column is not populated/read by
 the current delivery ledger; canonical mutation evidence is dataframe-owned.
-The remote-fetch key still lacks endpoint/source namespace isolation (OPS-11).
+See the [fetch cutover](../../../../../../../../../../../../docs/guides/remote-storage-sync.md#cut-over-the-legacy-fetch-ledger) for upgrade behavior.
 
 ## Execution and failure boundaries
 
 [SqliteUserVersionSchemaMigrator](../../../../../../../../java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java)
 requires contiguous versions from one, skips applied versions and refuses a
-database newer than its target. Each version's SQL and user_version advance are
-intended to commit together; separate versions and the two database roles do not
-form one transaction. SQL failures have a rollback path. Unchecked/Error exits
-currently have a demonstrated partial-DDL gap:
-[OPS-15](../../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-15). A failed migration
-must not be assumed to have left schema/version unchanged.
+database newer than its target. Each version commits its SQL, catalog-dependent
+step and user_version together. The two database roles and separate versions
+have independent transactions. SQL, unchecked exceptions and Error exits
+before commit roll back before auto-commit is restored. Applied diagnostics
+run after commit.
 
 Scripts use a simple semicolon splitter after line-comment removal. Do not add
 trigger/BEGIN-END blocks or semicolons inside literals without replacing that
@@ -51,8 +54,7 @@ Never lower user_version to force an incompatible binary to open a database.
 
 The [migration suite](../../../../../../../../../test/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigratorIT.java)
 checks ordered application, current-version skip, supported upgrade preservation,
-SQL rollback and downgrade refusal. It does not currently cover OPS-15's
-unchecked/Error rollback gap. Configured artifact reconciliation has its own
-tests. See [the other database family](../dataframe/README.md), the
+SQL rollback and downgrade refusal. The dataframe v14 upgrade suite also
+checks unchecked and Error rollback while rebuilding receipt tables. See [the other database family](../dataframe/README.md), the
 [production package](../../../../../../../../java/com/iocextractor/adapter/out/store/jdbc/README.md) and
 [storage capability](../../../../../../../../../../../../docs/dev/storage.md) for ownership/recovery.

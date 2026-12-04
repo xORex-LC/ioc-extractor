@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @IntegrationTest
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
@@ -30,6 +31,78 @@ class IngestFileListFilterIT {
 
     @TempDir
     Path tempDir;
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void boundedScannerContinuesFromItsLastDirectoryPosition(boolean watchHints) throws Exception {
+        for (int index = 0; index < 5; index++) {
+            Files.writeString(tempDir.resolve("source-" + index + ".html"), "fixture");
+        }
+        try (var scanner = new BoundedInboxScanner(2, watchHints)) {
+            var first = scanner.listFiles(tempDir.toFile());
+            var second = scanner.listFiles(tempDir.toFile());
+            var third = scanner.listFiles(tempDir.toFile());
+            assertThat(first).hasSize(2);
+            assertThat(second).hasSize(2).doesNotContainAnyElementsOf(first);
+            assertThat(third).hasSize(1).doesNotContainAnyElementsOf(first).doesNotContainAnyElementsOf(second);
+
+            var arrived = Files.writeString(tempDir.resolve("next-cycle.html"), "fixture").toFile();
+            var nextCycle = new ArrayList<File>();
+            for (int slice = 0; slice < 3; slice++) {
+                nextCycle.addAll(scanner.listFiles(tempDir.toFile()));
+            }
+            assertThat(nextCycle).containsExactly(arrived);
+        }
+    }
+
+    @Test
+    void aMissingInboxLeavesTheNextPollUsable() throws Exception {
+        Path later = tempDir.resolve("later");
+        try (var scanner = new BoundedInboxScanner(2)) {
+            assertThatThrownBy(() -> scanner.listEligibleFiles(later.toFile()))
+                    .isInstanceOf(java.io.UncheckedIOException.class).hasMessage("Cannot scan ordinary inbox");
+            Files.createDirectory(later);
+            Path input = Files.createFile(later.resolve("received.txt"));
+            assertThat(scanner.listFiles(later.toFile())).containsExactly(input.toFile());
+        }
+    }
+
+    @Test
+    void watchHintRevisitsAModifiedFileBeforeTheBoundedTraversalCanWrap() throws Exception {
+        for (int index = 0; index < 1024; index++) {
+            Files.createFile(tempDir.resolve("existing-" + index + ".txt"));
+        }
+        try (var scanner = new BoundedInboxScanner(2, true)) {
+            File modified = scanner.listEligibleFiles(tempDir.toFile())[0];
+            Files.writeString(modified.toPath(), "changed after watch registration");
+            var observed = new java.util.concurrent.CompletableFuture<File[]>();
+            var scans = new java.util.concurrent.atomic.AtomicInteger();
+            var poller = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+            var polling = poller.scheduleWithFixedDelay(() -> {
+                if (observed.isDone()) { return; }
+                try {
+                    File[] candidates = scanner.listEligibleFiles(tempDir.toFile());
+                    assertThat(candidates).hasSizeLessThanOrEqualTo(2);
+                    if (java.util.Arrays.asList(candidates).contains(modified)) {
+                        observed.complete(candidates);
+                    } else if (scans.incrementAndGet() >= 100) {
+                        observed.completeExceptionally(new AssertionError("No hint within 100 bounded scans"));
+                    }
+                } catch (Throwable failure) {
+                    observed.completeExceptionally(failure);
+                }
+            }, 0, 20, TimeUnit.MILLISECONDS);
+            try {
+                // Polls traverse at most 200 additional entries out of 1024. A revisit
+                // therefore proves hint delivery, independently of native event timing.
+                assertThat(observed.get(5, TimeUnit.SECONDS)).contains(modified);
+            } finally {
+                polling.cancel(true);
+                poller.shutdownNow();
+                assertThat(poller.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+            }
+        }
+    }
 
     @Test
     void accepts_only_included_non_excluded_files_after_quiet_period() throws Exception {

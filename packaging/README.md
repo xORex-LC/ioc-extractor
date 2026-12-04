@@ -3,14 +3,13 @@
 ## Purpose and boundary
 
 Host installation, local delivery and application-release asset tooling. This
-is a shell/template directory, not a Maven module. It installs the bootable JAR
-from `bootstrap/ioc-app`; it does not reimplement IOC extraction, canonical
+is a shell/template directory, not a Maven module. It installs the application and its private parser worker; it does not reimplement IOC extraction, canonical
 storage or synchronization. Reusable-library publication tooling lives elsewhere.
 
 [Deployment, upgrade and rollback](../docs/guides/deployment.md) owns operator
 procedures, prerequisites and troubleshooting. This reference maps the local
 scripts and their actual boundaries. Use packaging files from the selected
-application source release, together with its matching JAR and release notes.
+application source release, together with its matching archive, checksum and release notes.
 
 ## Contents and entry points
 
@@ -18,8 +17,9 @@ application source release, together with its matching JAR and release notes.
 |---|---|
 | [install.sh](install.sh) | Root installer: validate prefix/artifact, provision account/JDK/layout, render helpers/unit and optionally start |
 | [install-layout.sh](install-layout.sh) | Sourced prefix, source-tree, marker, user and config-candidate safety helpers; no work when executed alone |
+| [release-bundle.sh](release-bundle.sh) | Sourced archive, manifest, executable pairing and local readiness checks |
 | [deploy-local.sh](deploy-local.sh) | Ordinary-user checkout build and delegation of privileged activation |
-| [deploy-local-root.sh](deploy-local-root.sh) | Internal root activation, stopped-DB backup, storage health gate and bounded rollback |
+| [deploy-local-root.sh](deploy-local-root.sh) | Internal root activation, stopped-DB backup, local storage/parser readiness gate and bounded rollback |
 | [uninstall.sh](uninstall.sh) | Remove the fixed service unit; preserve prefix by default, purge only explicitly |
 | [prepare-release-artifacts.sh](prepare-release-artifacts.sh) | Validate application release identity/packaged metadata and create immutable public asset names |
 | [publish-release-draft.sh](publish-release-draft.sh) | Create/repair a GitHub draft using supplied assets; compare existing asset bytes |
@@ -33,7 +33,7 @@ hosts, CPU/libc combinations and Java majors require target qualification.
 The scripts check required commands; they do not install OS packages. A target
 needs Bash, GNU filesystem/archive tools, curl/CA trust, account tools and systemd
 utilities. GNU tar ACL/xattr support is required for deployment DB preservation.
-No Maven, DB server or Office installation is needed to run a prepared JAR.
+No Maven, DB server or Office installation is needed to run a prepared application bundle.
 A source build additionally needs Git, the Maven wrapper and full JDK 21.
 
 The installer can use system Java 21+ or a SHA-256-verified archive. Built-in
@@ -54,11 +54,11 @@ operator: their locks do not provide one shared host-lifecycle transaction.
 ```text
 <prefix>/
 ├── jdk/                         # private Java unless system Java is selected
-├── releases/<release-id>/       # root-owned JAR and checksum; local deploy adds metadata
+├── releases/<release-id>/       # root-owned executable pair, manifest and deployment identity
 ├── current -> releases/<id>     # relative active-release link
 ├── bin/ioc, bin/ioc-config      # rendered root-owned helpers
 ├── etc/                        # operator YAML/env and installation marker
-├── backups/                    # local deployment DB archives and unit sidecars
+├── backups/                    # per-attempt local deployment recovery sets
 ├── var/
 │   ├── db/                     # canonical/service SQLite DBs and WAL/SHM
 │   ├── document-preparation/   # private streamed-source/preparation scratch, created by runtime
@@ -77,10 +77,10 @@ CSV projections do not replace them. See [storage](../docs/dev/storage.md).
 
 ## `install.sh`
 
-The script's `--help` is the flag reference. `--prefix`, explicit `--jar` and
-matching `--checksum` avoid ambiguity; absent `--jar`, autodiscovery requires
-exactly one candidate. An adjacent `.sha256` is used automatically when present.
-A checksum compares bytes; use a trusted source for it and for the JAR.
+The script's `--help` is the flag reference. Pass `--bundle PATH` and its
+trusted `--checksum` sidecar. When the option is omitted, the sidecar must exist
+next to the archive and name that archive. Use the packaging of the selected
+version for older single-JAR releases.
 
 Prefix validation rejects protected roots/subtrees, symlink traversal, source
 checkouts and unrelated nonempty directories. The marker binds prefix, service
@@ -89,9 +89,9 @@ the 0.1.0 single-directory layout requires the documented side-by-side transitio
 `--force` permits live config replacement, not a bypass of these safety checks.
 
 Installation stops an existing active instance before changing Java/release/state,
-moves recognized legacy SQLite families only while stopped, stages the JDK/JAR,
-and atomically switches `current`. An existing release ID is reused only for equal
-JAR bytes. Unknown schema/layout combinations require manual reconciliation.
+moves recognized legacy SQLite families only while stopped, stages the Java runtime and executable pair, checks the staged parser and
+effective config, and atomically switches `current`. Reusing an existing release
+ID requires the same archive identity and verified executable bytes. Unknown schema/layout combinations require manual reconciliation.
 
 Existing YAML/env remain operator-owned; changed templates become `.new` candidates.
 A different unreconciled `.new` causes `PACKAGING.CONFIG_CANDIDATE_CONFLICT` with
@@ -101,7 +101,7 @@ configuration and must not be used merely to bypass reconciliation.
 The installer writes the systemd unit even when systemd is not PID 1, but cannot
 start or qualify the service then. `--no-start` skips startup; an existing service
 stopped by the installer remains stopped. Normal startup requires the service to
-be active and all three local storage health components `UP`. Failure recovery
+be active with local storage and `documentParser` health components `UP`. Failure recovery
 attempts to restore the previous link/unit and restart a previously active service.
 It does **not** restore databases, changed config, Java or runtime permissions;
 it is not the local-deployment DB rollback transaction.
@@ -110,8 +110,8 @@ it is not the local-deployment DB rollback transaction.
 
 Run from a separate checkout as an ordinary user. It rejects a build JVM older
 than 21, holds a per-user local deployment lock and always runs Maven `clean verify`.
-There is no skip-tests deployment mode. Exactly one bootable application JAR must
-result. `--allow-dirty` permits a dirty checkout with a visible timestamped identity;
+There is no skip-tests deployment mode. The verified build produces a main JAR
+and one separate worker. The script assembles the same archive layout as CI. `--allow-dirty` permits a dirty checkout with a visible timestamped identity;
 otherwise the initial checkout must be clean. Defaults retain five releases and
 five DB/unit backup sets; health polling defaults to 15 attempts at two-second
 intervals, plus request execution time.
@@ -120,31 +120,35 @@ The before/after source check compares porcelain status, not content fingerprint
 or final `HEAD`. It can miss edits to an already-dirty file or a commit during the
 build. Freeze the checkout throughout build/activation; `--allow-dirty` does not
 provide source provenance. See [TOOL-11](../docs/KNOWN-ISSUES.md#tool-11).
-The privileged phase verifies supplied/staged JAR checksums and writes local
-release metadata; it does not itself verify embedded commit identity or a tag.
+The privileged phase verifies the supplied archive digest, internal executable
+digests and the staged pair’s embedded build and protocol identity. Local
+archives carry the base commit and dirty flag.
 
-For an existing installation, the root phase prepares config candidates, refreshes
-unit/helpers and stages the release. It then validates effective installed config
-with the new JAR as the service account, before stopping the active process. This
-is configuration-only validation, not DB migration or transport qualification.
-The stop/backup/activation path archives the complete `var/db` with ACLs/xattrs,
-switches `current`, starts and checks storage health. Unit and DB sidecars share
-the incoming release ID; retention prunes those backup files as pairs.
+For an existing installation, the root phase holds the deployment lock and the
+`ioc-config apply` lock. It stages the immutable pair, unit and both CLI helpers. It runs the bounded
+parser smoke and independently checks the effective config as the service account. Only
+after validation can it stop the service and replace active files. The check
+exercises configuration binding and semantics. Proposed `.new` templates and
+the versioned candidate bundle directory may remain available after a rejected preflight.
 
-The armed ERR path restores the previous link, previous unit and DB archive when
-available, preserves failed DB state separately and attempts restart/health.
-That rollback scope does not include refreshed CLI helpers, Java, operator YAML,
-source moves, projections, export slices or remote effects. Explicit preflight
-`die` exits can bypass restoration and leave new host files beside the old JAR:
-[OPS-13](../docs/KNOWN-ISSUES.md#ops-13) remains open. Inspect/reconcile the saved
-unit and matching helpers before a later restart. Initial bootstrap has no prior
-release to restore and stops an unhealthy first deployment.
+Each attempt records the old link, unit, CLI helpers and service state in
+`backups/local-deploy.<release-id>.<suffix>/`. After confirming the service is
+stopped, the script archives and compares the full `var/db` with ACLs and xattrs.
+It replaces active files individually, reloads systemd, starts the new release
+and checks storage and document parser readiness. Recovery restores the old files and verifies health
+if the service had been active. If candidate start was attempted, recovery first
+confirms the candidate stopped, restores this attempt's DB archive and preserves
+the candidate DB files separately. An incomplete recovery reports the attempt
+path and retains its evidence. Retention prunes completed
+`local-deploy.*` attempts. It protects the immediately previous release and
+keeps incomplete attempts. See the [operator rollback procedure](../docs/guides/deployment.md#manual-application-rollback)
+for scope and interrupted recovery. Initial bootstrap stops an unhealthy first
+deployment.
 
 `--port` always becomes the unit's CLI `--server.port` override and the probe port.
 Installer `--server-port` renders that override only when explicitly supplied;
 its probes/config helper still use the chosen/default port. Keep unit, YAML,
-helper and health-client ports aligned. Remote sync is not a storage promotion
-gate. Full accepted service behavior still requires an operator smoke scenario.
+helper and health-client ports aligned. Remote sync is not a promotion gate. Full accepted service behavior still requires an operator smoke scenario.
 
 ## `uninstall.sh`
 
@@ -178,7 +182,9 @@ through installer flags. Binary/key compatibility windows are release-specific;
 ## Systemd contract
 
 The unit forces daemon/servlet mode, loads the environment file, runs configuration
-validation in `ExecCondition` and grants writes only to `var`/`dataframe`. JVM and
+validation in `ExecCondition`, launches the immutable release path and grants
+writes only to `var`/`dataframe`. The CLI pins the resolved release path before
+starting its transient unit. JVM and
 cgroup bounds, capabilities, address families and filesystem restrictions live in
 the [unit/template reference](templates/README.md). Deterministic config
 rejection can skip startup rather than enter a restart loop; inspect condition
@@ -187,12 +193,21 @@ operator-owned SMB endpoint addresses. The environment owns network segmentation
 
 ## Release helper contracts
 
-`prepare-release-artifacts.sh` accepts only `vX.Y.Z` / `vX.Y.Z-rc.N` matching the
-non-SNAPSHOT project version. Validate-only mode checks that pair; preparation
-also checks embedded version/commit/UTC build time and exact lightweight `--version`
-output. It writes the public JAR and SHA-256 sidecar without overwriting existing
-asset paths. Key/value metadata goes to stdout; progress/errors go to stderr.
-The helper consumes caller-supplied source identity; it does not validate Git tags.
+`prepare-release-artifacts.sh` accepts `vX.Y.Z` or `vX.Y.Z-rc.N` matching the
+non-SNAPSHOT project version. Validate-only mode checks that pair. Preparation
+checks the packaged version, full commit and UTC build time, verifies lightweight
+`--version` and exercises a bounded HTML parser probe through the internal
+protocol. It writes `ioc-extractor-VERSION.tar.gz` and its SHA-256 sidecar.
+Key/value metadata goes to stdout and diagnostics go to stderr. Local builds
+use `--development`, with `--dirty` when appropriate.
+
+The archive contains three regular files at its root. `ioc-app.jar` and
+`ioc-parser-worker.jar` run from the same directory. `manifest.properties`
+records format version, archive name, build version/full commit/UTC time/dirty
+flag, parser protocol and both SHA-256 digests. The installation records its
+release ID and archive digest in `release.properties` beside the manifest.
+Activation repeats the bounded parser check as the service account. Help,
+version and configuration-only validation work independently of the parser.
 
 `publish-release-draft.sh` checks names, supplied notes and checksum before GitHub
 operations. `--dry-run` stops after local checks and does not verify a remote tag or

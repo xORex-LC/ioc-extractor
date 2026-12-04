@@ -45,19 +45,23 @@ reactor parent/placeholders, sources/Javadoc разрешаются, project-own
 
 ## Оставшиеся границы и принятые отсрочки
 
-- Configuration `TOOL-8`: corrected local Central consumer не заменяет отдельную
-  protected CI requalification; исходный failed consumer остаётся в record.
-- `TOOL-6/9`: ADR 0048 принял independent library versions и exact events family,
-  но Maven/CI пока используют shared source version. Автоматизированное API
-  comparison и активация новой versioning scheme остаются отдельными задачами в
-  [KNOWN-ISSUES](../../../KNOWN-ISSUES.md).
-- Applicability для кандидата: TOOL-6 требуется перед следующим library release,
-  TOOL-9 — перед первым independently versioned release. Application-only выпуск
-  не разрешает автоматически вводить новые automation gates или перепубликовывать
-  исходные RC; выбрать component scope и сохранить соответствующий disposition.
-- `TOOL-7`: unexplained временный signing-key fixture failure остаётся отдельным
-  publication-tooling finding; зелёный повтор без root-cause/disposition его не
-  закрывает. Факты и acceptance сохранены в KNOWN-ISSUES.
+- Configuration `TOOL-8` закрыт 2026-12-02: protected recovery
+  [46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
+  прошёл Central/GitHub consumers на исходных signed files без rebuild/resign.
+  Реальные логи/хеши/origins и receipt рассмотрены; исходный failed consumer
+  остаётся отдельно в component record. Это не новый application/security pass.
+- `TOOL-6` квалифицирован в
+  [CI 46920546939](https://github.com/xORex-LC/ioc-extractor/actions/runs/46920546939).
+  Шесть сравнений Roseau с выпущенными RC прошли. При следующем выпуске
+  библиотеки сохранить отчёт для точного комплекта до подписи.
+- `TOOL-9`: ADR 0048 принял independent library versions и exact events family.
+  Maven/CI пока используют shared source version.
+- Для 0.3.0 согласован выпуск только приложения. TOOL-9 нужен перед первым
+  выпуском библиотеки с независимой версией.
+- `TOOL-7`: тест временного ключа использует общую обвязку GPG. Исторический
+  сбой не повторился. Владелец принял остаточный риск для 0.3.0 и оставил
+  расследование открытым до повторного сбоя.
+  [Решение по релизу](../../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03).
 - Второй развёрнутый service — отдельная qualification; публикация и consumer
   fixture не доказывают его operational acceptance.
 - ETL остаётся внутренним. Diagnostics/logging bridges, error root, correlation,

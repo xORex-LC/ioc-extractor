@@ -26,6 +26,10 @@ public final class JdbcCanonicalMutationEngine {
     private final JdbcLifecycleArchive lifecycleArchive;
     private final JdbcOrderedFieldStore orderedFields;
 
+    CanonicalArtifactKeyResolver keyResolver() {
+        return keyResolver;
+    }
+
     /** Creates a kernel for one immutable schema and key catalog. */
     public JdbcCanonicalMutationEngine(javax.sql.DataSource dataSource,
                                        List<DataframeArtifactSchema> schemas,
@@ -43,7 +47,12 @@ public final class JdbcCanonicalMutationEngine {
 
     JdbcCanonicalMutationSession openSession(Connection connection, DataframeArtifactSchema schema,
                                              EffectiveTime asOf, ValidityDecision validity) throws SQLException {
-        return new JdbcCanonicalMutationSession(connection, schema, asOf, validity,
+        return openSession(connection, schema, LifecycleTimeWindow.exact(asOf), validity);
+    }
+
+    JdbcCanonicalMutationSession openSession(Connection connection, DataframeArtifactSchema schema,
+                                             LifecycleTimeWindow window, ValidityDecision validity) throws SQLException {
+        return new JdbcCanonicalMutationSession(connection, schema, window, validity,
                 keyResolver, matchPlanner, lifecycleArchive, orderedFields);
     }
 

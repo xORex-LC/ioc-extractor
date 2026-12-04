@@ -2,8 +2,14 @@ package com.iocextractor.adapter.out.store.jdbc;
 
 import com.iocextractor.application.tck.junit.IntegrationTest;
 import com.iocextractor.application.artifact.ArtifactIdStrategy;
+import com.iocextractor.application.artifact.ArtifactIdentityDefinition;
+import com.iocextractor.application.artifact.CanonicalArtifactIdentityResolver;
+import com.iocextractor.application.artifact.CanonicalKeyDefinition;
+import com.iocextractor.application.artifact.CanonicalKeyMode;
 import com.iocextractor.application.artifact.ArtifactRow;
 import com.iocextractor.application.artifact.ArtifactRowKey;
+import com.iocextractor.application.artifact.DocumentArtifactCommit;
+import com.iocextractor.application.artifact.DocumentWriteIdentity;
 import com.iocextractor.application.artifact.PreparedArtifactRow;
 import com.iocextractor.application.artifact.lifecycle.CanonicalArtifactConfirmation;
 import com.iocextractor.application.artifact.lifecycle.CanonicalRecordConfirmation;
@@ -13,9 +19,11 @@ import com.iocextractor.application.artifact.lifecycle.EffectiveTime;
 import com.iocextractor.application.artifact.lifecycle.FixedRecordValidityPolicy;
 import com.iocextractor.application.artifact.lifecycle.LifecycleTimeSource;
 import com.iocextractor.application.artifact.lifecycle.ObservationId;
+import com.iocextractor.application.artifact.lifecycle.ProjectionGeneration;
 import com.iocextractor.application.observation.ObservationOrigin;
 import com.iocextractor.application.observation.OccurrencePosition;
 import com.iocextractor.application.observation.RegisteredObservation;
+import com.iocextractor.application.port.out.artifact.RowSource;
 import com.iocextractor.common.IocExtractorException;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -279,6 +287,57 @@ class JdbcCanonicalLifecycleWriterIT {
     }
 
     @Test
+    void openManagedDocumentKeepsItsProofAndStagedReceiptUntilTheMissingArtifactCommits() throws Exception {
+        var id = new ObservationId("managed-fixed");
+        var registration = new JdbcObservationRegistrationStore(dataSource, ALLOCATOR_CLOCK)
+                .registerNew(id, ObservationOrigin.DOCUMENT);
+        var identity = new DocumentWriteIdentity(registration, "source-key", "workspace:seal", true);
+        var receipt = receipt("receipt:" + id.value(), 2);
+        var first = new CanonicalArtifactConfirmation(id, identity.sourceKey(), receipt, "masks", publicHeader(),
+                RowSource.of(List.of(row("managed", "managed.example"))), registration, identity);
+        var empty = new CanonicalArtifactConfirmation(id, identity.sourceKey(), receipt, "hashes", publicHeader(),
+                RowSource.of(List.of()), registration, identity);
+        var store = new JdbcConfirmationReceiptStore(dataSource, schemas, Duration.ofDays(30));
+
+        writer(JdbcLifecycleTransactionObserver.NOOP).confirm(first);
+        var resumedAt = START.plus(Duration.ofDays(31));
+        assertThat(store.purgeExpired(EffectiveTime.at(resumedAt), 10))
+                .satisfies(outcome -> {
+                    assertThat(outcome.purged()).isZero();
+                    assertThat(outcome.moreEligible()).isFalse();
+                });
+        var proof = new JdbcCanonicalDocumentCommits(dataSource);
+        assertThat(proof.find(identity)).containsExactlyEntriesOf(Map.of(
+                "masks", new DocumentArtifactCommit(1, 0, 0, 1, new ProjectionGeneration(1))));
+        assertThatThrownBy(() -> proof.find(
+                new DocumentWriteIdentity(registration, identity.sourceKey(), "workspace:different", true)))
+                .hasMessage("Canonical observation plan or lifecycle mode differs");
+        assertThatThrownBy(() -> writer(JdbcLifecycleTransactionObserver.NOOP).confirm(
+                new CanonicalArtifactConfirmation(id, identity.sourceKey(), receipt, "masks", publicHeader(),
+                        first.records(), registration,
+                        new DocumentWriteIdentity(registration, identity.sourceKey(), "workspace:different", true))))
+                .hasMessage("Canonical observation plan or lifecycle mode differs");
+
+        timeSource.set(resumedAt);
+        var restarted = writer(JdbcLifecycleTransactionObserver.NOOP);
+        assertThat(restarted.confirm(first).replayed()).isTrue();
+        assertThat(restarted.confirm(empty).publicRowsChanged()).isZero();
+        assertThat(proof.find(identity)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "masks", new DocumentArtifactCommit(1, 0, 0, 1, new ProjectionGeneration(1)),
+                "hashes", new DocumentArtifactCommit(0, 0, 0, 0, new ProjectionGeneration(1))));
+        assertThat(queryLong("SELECT _valid_until_epoch_ms FROM masks"))
+                .isEqualTo(START.plus(TTL).toEpochMilli());
+        assertThat(store.findComplete(identity.sourceKey(), "policy-v1", EffectiveTime.at(resumedAt)))
+                .get().satisfies(snapshot -> assertThat(snapshot.artifacts()).hasSize(2));
+
+        var afterRetention = EffectiveTime.at(resumedAt.plus(Duration.ofDays(31)));
+        assertThat(store.purgeExpired(afterRetention, 10).purged()).isZero();
+        store.markTerminal(id, EffectiveTime.at(resumedAt), Duration.ofDays(30));
+        assertThat(store.purgeExpired(afterRetention, 10).purged()).isOne();
+        assertThat(proof.find(identity)).isEmpty();
+    }
+
+    @Test
     void openReceiptCursorPinsRowsAndPositionsAcrossPhysicalRetirement() {
         var original = row("pinned", "pinned.example");
         var record = new CanonicalRecordConfirmation(original.rowKey(), new PreparedArtifactRow(
@@ -440,6 +499,183 @@ class JdbcCanonicalLifecycleWriterIT {
         assertThat(writer.confirm(replay).renewed()).isOne();
         assertThat(original.records().snapshot()).hasSize(1);
         assertThat(dataSource.getHikariPoolMXBean().getActiveConnections()).isZero();
+    }
+
+    @Test
+    void retained_rows_create_renew_and_restart_one_lifecycle_and_replay_every_occurrence() throws Exception {
+        var identity = retainedIdentity();
+        var writer = retainedWriter(identity);
+        var rows = RowSource.of(List.of(retainedRow(identity, "a", "first"),
+                retainedRow(identity, "b", "another"), retainedRow(identity, "a", "second")));
+        var first = retainedCommand("retained-first", rows);
+
+        assertThat(writer.confirm(first).created()).isEqualTo(2);
+        assertThat(writer.confirm(first).replayed()).isTrue();
+        assertThat(queryLong("SELECT SUM(occurrences) FROM masks_sources")).isEqualTo(3);
+        assertThat(queryString("SELECT source FROM masks WHERE value='a'")).isEqualTo("first");
+        assertThat(queryLong("SELECT next_value FROM artifact_id_allocator WHERE artifact='masks'")).isEqualTo(4);
+
+        var stored = new JdbcConfirmationReceiptStore(dataSource, schemas, Duration.ofDays(30))
+                .findComplete("source-key", "policy-v1", EffectiveTime.at(START)).orElseThrow().artifacts().getFirst();
+        assertThat(stored.rowSelection()).isEqualTo(CanonicalArtifactConfirmation.RowSelection.RETAINED_OBSERVATIONS);
+        assertThat(stored.records().snapshot()).extracting(row -> row.preparedRow().template().value("source"))
+                .containsExactly("first", "another", "second");
+
+        dataSource.getHikariConfigMXBean().setMaximumPoolSize(1);
+        dataSource.getHikariConfigMXBean().setMinimumIdle(1);
+        timeSource.set(START.plusSeconds(1));
+        var renewed = writer.confirm(retainedCommand("retained-replay", stored.records()));
+        assertThat(renewed.renewed()).isEqualTo(2);
+        assertThat(renewed.artifactRevision()).isEqualTo(1);
+        assertThat(queryLong("SELECT occurrences FROM masks_sources WHERE row_id=1")).isEqualTo(4);
+        assertThat(queryLong("SELECT _valid_until_epoch_ms FROM masks WHERE id=1"))
+                .isEqualTo(START.plus(TTL).plusSeconds(1).toEpochMilli());
+
+        timeSource.set(START.plus(TTL).plusSeconds(1));
+        assertThat(writer.confirm(retainedCommand("retained-restart", stored.records())).restarted()).isEqualTo(2);
+        assertThat(queryLong("SELECT COUNT(*) FROM masks_history")).isEqualTo(2);
+        assertThat(queryLong("SELECT SUM(occurrences) FROM masks_history_sources")).isEqualTo(6);
+        assertThat(queryLong("SELECT SUM(occurrences) FROM masks_sources")).isEqualTo(3);
+        assertThat(queryLong("SELECT id FROM masks WHERE value='a'")).isEqualTo(7);
+    }
+
+    @Test
+    void retained_rows_matching_another_active_lifecycle_roll_back_the_artifact() throws Exception {
+        var identity = retainedIdentity();
+        var writer = retainedWriter(identity);
+        writer.confirm(retainedCommand("seed", RowSource.of(List.of(
+                retainedRow(identity, "a", "first"), retainedRow(identity, "b", "second")))));
+        timeSource.set(START.plusSeconds(1));
+
+        var conflict = retainedCommand("conflict", RowSource.of(List.of(
+                retainedRow(identity, "a", "first"), retainedRow(identity, "a", "second"))));
+        assertThatThrownBy(() -> writer.confirm(conflict))
+                .hasMessage("Retained confirmation matches another active record for artifact: masks");
+        assertThat(queryLong("SELECT SUM(occurrences) FROM masks_sources")).isEqualTo(2);
+        assertThat(queryLong("SELECT MAX(_valid_until_epoch_ms) FROM masks"))
+                .isEqualTo(START.plus(TTL).toEpochMilli());
+        assertThat(queryLong("SELECT COUNT(*) FROM canonical_observation_commit")).isOne();
+        assertThat(queryLong("SELECT COUNT(*) FROM masks_receipt_rows")).isEqualTo(2);
+        assertThat(queryLong("SELECT next_value FROM artifact_id_allocator WHERE artifact='masks'")).isEqualTo(5);
+    }
+
+    @Test
+    void retained_rows_carry_ordered_fields_for_an_artifact_without_a_public_id() throws Exception {
+        var schema = new DataframeArtifactSchema("labels", List.of(
+                new DataframeColumn("value", "TEXT"), new DataframeColumn("name", "TEXT")));
+        new DataframeSchemaReconciler(dataSource).reconcile(List.of(schema));
+        var identity = new ArtifactIdentityDefinition("labels", List.of("value"), false, 1);
+        var resolver = new CanonicalArtifactIdentityResolver(List.of(identity));
+        var writer = new JdbcCanonicalLifecycleWriter(dataSource, List.of(schema), List.of(), timeSource,
+                new FixedRecordValidityPolicy(TTL), ALLOCATOR_CLOCK, List.of(identity));
+        var registrations = new JdbcObservationRegistrationStore(dataSource, ALLOCATOR_CLOCK);
+        var registered = registrations.registerNew(new ObservationId("ordered-repeat"), ObservationOrigin.DOCUMENT);
+        var firstRow = ArtifactRow.ordered(new LinkedHashMap<>(Map.of("value", "key", "name", "first")));
+        var key = resolver.keyOf("labels", firstRow).orElseThrow();
+        var outcome = writer.confirm(orderedRetainedCommand(registered, key, firstRow, "first", "later"));
+
+        assertThat(outcome.created()).isOne();
+        assertThat(outcome.publicRowsUpdated()).isZero();
+        assertThat(queryString("SELECT name FROM labels")).isEqualTo("later");
+        assertThat(queryLong("SELECT occurrences FROM labels_sources")).isEqualTo(2);
+        assertThat(queryLong("SELECT occurrence_position FROM canonical_lifecycle_field_origin")).isEqualTo(10);
+        assertThat(queryLong("SELECT COUNT(*) FROM artifact_id_allocator WHERE artifact='labels'")).isZero();
+
+        var same = registrations.registerNew(new ObservationId("ordered-same"), ObservationOrigin.DOCUMENT);
+        var renewed = writer.confirm(orderedRetainedCommand(same, key, firstRow, "later", "later"));
+        assertThat(renewed.renewed()).isOne();
+        assertThat(renewed.metadataOnlyRows()).isOne();
+        assertThat(renewed.artifactRevision()).isEqualTo(outcome.artifactRevision());
+
+        var changed = registrations.registerNew(new ObservationId("ordered-changed"), ObservationOrigin.DOCUMENT);
+        var updated = writer.confirm(orderedRetainedCommand(changed, key, firstRow, "changed", "last"));
+        assertThat(updated.publicRowsUpdated()).isOne();
+        assertThat(updated.renewed()).isZero();
+        assertThat(updated.artifactRevision()).isEqualTo(outcome.artifactRevision() + 1);
+        assertThat(queryString("SELECT name FROM labels")).isEqualTo("last");
+        assertThat(queryLong("SELECT occurrences FROM labels_sources")).isEqualTo(6);
+    }
+
+    private CanonicalArtifactConfirmation orderedRetainedCommand(RegisteredObservation registration, ArtifactRowKey key,
+            ArtifactRow template, String first, String later) {
+        var records = RowSource.of(List.of(
+                new CanonicalRecordConfirmation(key, new PreparedArtifactRow(template.withValue("name", first),
+                        Optional.empty(), Map.of("name", new OccurrencePosition(0)))),
+                new CanonicalRecordConfirmation(key, new PreparedArtifactRow(template.withValue("name", later),
+                        Optional.empty(), Map.of("name", new OccurrencePosition(10))))));
+        return new CanonicalArtifactConfirmation(registration.observationId(), "source-key",
+                receipt(registration.observationId().value(), 1), "labels", List.of("value", "name"), records, registration,
+                null, CanonicalArtifactConfirmation.RowSelection.RETAINED_OBSERVATIONS);
+    }
+
+    @Test
+    void retained_confirmation_rejects_missing_or_mismatched_key_material_before_reserving() throws Exception {
+        var identity = retainedIdentity();
+        var writer = retainedWriter(identity);
+        var first = retainedRow(identity, "a", "source");
+        var absent = new CanonicalRecordConfirmation(first.rowKey(), new PreparedArtifactRow(
+                first.preparedRow().template().withValue("value", null), Optional.of("id")));
+        var mismatched = new CanonicalRecordConfirmation(first.rowKey(), new PreparedArtifactRow(
+                first.preparedRow().template().withValue("value", "b"), Optional.of("id")));
+
+        assertThatThrownBy(() -> writer.confirm(retainedCommand("missing-key", RowSource.of(List.of(absent)))))
+                .hasMessageContaining("Missing retained confirmation identity");
+        assertThatThrownBy(() -> writer.confirm(retainedCommand("mismatched-key", RowSource.of(List.of(first, mismatched)))))
+                .hasMessageContaining("row key does not match");
+        assertThat(queryLong("SELECT next_value FROM artifact_id_allocator WHERE artifact='masks'")).isOne();
+        assertThat(queryLong("SELECT COUNT(*) FROM masks")).isZero();
+    }
+
+    @Test
+    void retained_confirmation_requires_the_public_id_allocator_before_mutation() throws Exception {
+        var identity = retainedIdentity();
+        var writer = new JdbcCanonicalLifecycleWriter(dataSource, schemas, List.of(), timeSource,
+                new FixedRecordValidityPolicy(TTL), ALLOCATOR_CLOCK, List.of(identity));
+        var row = retainedRow(identity, "a", "source");
+
+        assertThatThrownBy(() -> writer.confirm(retainedCommand("missing-allocator", RowSource.of(List.of(row, row)))))
+                .hasMessage("Public id allocator is not configured for artifact: masks");
+        assertThat(queryLong("SELECT COUNT(*) FROM masks")).isZero();
+        assertThat(queryLong("SELECT COUNT(*) FROM canonical_observation_commit")).isZero();
+    }
+
+    @Test
+    void retained_rows_can_match_the_same_active_target_through_an_alternate_key() throws Exception {
+        var identity = retainedIdentity();
+        var writer = retainedWriter(identity);
+        var row = retainedRow(identity, "a", "first");
+        writer.confirm(retainedCommand("seed-same", RowSource.of(List.of(row))));
+
+        var result = writer.confirm(retainedCommand("same-target", RowSource.of(List.of(row, row))));
+
+        assertThat(result.renewed()).isOne();
+        assertThat(queryLong("SELECT occurrences FROM masks_sources")).isEqualTo(3);
+        assertThat(queryLong("SELECT COUNT(*) FROM masks")).isOne();
+    }
+
+    private ArtifactIdentityDefinition retainedIdentity() {
+        return new ArtifactIdentityDefinition("masks",
+                new CanonicalKeyDefinition("retained-value", CanonicalKeyMode.COMPOSITE, List.of("value")),
+                List.of(new CanonicalKeyDefinition("retained-source", CanonicalKeyMode.COMPOSITE, List.of("source"))),
+                1);
+    }
+
+    private JdbcCanonicalLifecycleWriter retainedWriter(ArtifactIdentityDefinition identity) {
+        new JdbcArtifactIdentityStore(dataSource, ALLOCATOR_CLOCK).ensure(identity);
+        return new JdbcCanonicalLifecycleWriter(dataSource, schemas, List.of(
+                new ArtifactIdAllocatorDefinition("masks", ArtifactIdStrategy.ASCENDING, 1, 1)),
+                timeSource, new FixedRecordValidityPolicy(TTL), ALLOCATOR_CLOCK, List.of(identity));
+    }
+
+    private CanonicalArtifactConfirmation retainedCommand(String id, RowSource<CanonicalRecordConfirmation> records) {
+        return new CanonicalArtifactConfirmation(new ObservationId(id), "source-key", receipt(id, 1),
+                "masks", publicHeader(), records, null, null, CanonicalArtifactConfirmation.RowSelection.RETAINED_OBSERVATIONS);
+    }
+
+    private CanonicalRecordConfirmation retainedRow(ArtifactIdentityDefinition identity, String value, String source) {
+        var row = row("unused", value).preparedRow().template().withValue("source", source);
+        var key = new CanonicalArtifactIdentityResolver(List.of(identity)).keyOf("masks", row).orElseThrow();
+        return new CanonicalRecordConfirmation(key, new PreparedArtifactRow(row, Optional.of("id")));
     }
 
     @Test
@@ -1165,6 +1401,89 @@ class JdbcCanonicalLifecycleWriterIT {
                 EffectiveTime.at(START.plus(TTL).plus(Duration.ofDays(31))), 1).purged())
                 .isOne();
         assertThat(registrations.purgeTerminal(first)).isTrue();
+    }
+
+    @Test
+    void committedReceiptIsReplayableDuringPauseButNewObservationWaits() throws Exception {
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        var proof = java.util.UUID.randomUUID();
+        checkpoint.save(new byte[] {1}, java.util.Optional.of(proof));
+        var clock = new JdbcLifecycleClock(dataSource, ALLOCATOR_CLOCK,
+                new com.iocextractor.application.artifact.lifecycle.LifecycleClockPolicy(
+                        Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> java.util.Optional.of(new TrustedLifecycleObservation(
+                        proof, START, START.minusMillis(1), START.plusMillis(1))));
+        var writer = new JdbcCanonicalLifecycleWriter(dataSource, schemas,
+                List.of(new ArtifactIdAllocatorDefinition("masks", ArtifactIdStrategy.ASCENDING, 1, 1)),
+                clock, new FixedRecordValidityPolicy(TTL), ALLOCATOR_CLOCK, List.of(), admission);
+        var committed = command("trusted-first", "masks", receipt("trusted-first-receipt", 1),
+                row("trusted", "trusted.example"));
+        var next = command("trusted-next", "masks", receipt("trusted-next-receipt", 1),
+                row("trusted", "trusted.example"));
+
+        assertThat(writer.confirm(committed).publicRowsChanged()).isOne();
+        checkpoint.save(new byte[] {2}, java.util.Optional.empty());
+        assertThat(writer.confirm(committed).replayed()).isTrue();
+        assertThatThrownBy(() -> writer.confirm(next)).isInstanceOf(
+                com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
+        assertThat(queryLong("SELECT COUNT(*) FROM canonical_observation_commit")).isOne();
+
+        checkpoint.save(new byte[] {3}, java.util.Optional.of(proof));
+        assertThat(writer.confirm(next).renewed()).isOne();
+        assertThat(queryLong("SELECT COUNT(*) FROM canonical_observation_commit")).isEqualTo(2);
+    }
+
+    @Test
+    void receiptReuseChecksUpperBoundAndAnExistingPinSurvivesRevocation() throws Exception {
+        writer(JdbcLifecycleTransactionObserver.NOOP).confirm(
+                command("confirm-for-pin", "masks", receipt("pin-receipt", 1), row("pinned", "pinned.example")));
+        long expiryMillis = queryLong("SELECT purge_after_ms FROM confirmation_receipt WHERE receipt_id='pin-receipt'");
+        Instant expiry = Instant.ofEpochMilli(expiryMillis);
+        var admission = new JdbcWriterAdmission();
+        var checkpoint = new JdbcTrustedTimeCheckpoint(dataSource, admission);
+        var proof = java.util.UUID.randomUUID();
+        var sample = new AtomicReference<>(new TrustedLifecycleObservation(
+                proof, expiry.minusMillis(2), expiry.minusMillis(5), expiry));
+        checkpoint.save(new byte[] {1}, java.util.Optional.of(proof));
+        var clock = new JdbcLifecycleClock(dataSource, ALLOCATOR_CLOCK,
+                new com.iocextractor.application.artifact.lifecycle.LifecycleClockPolicy(
+                        Duration.ofSeconds(2), Duration.ofSeconds(30)), admission,
+                () -> java.util.Optional.of(sample.get()));
+        var store = new JdbcConfirmationReceiptStore(dataSource, schemas, Duration.ofDays(30), admission, clock);
+        var id = new ObservationId("reuse-pinned");
+        new JdbcObservationRegistrationStore(dataSource, ALLOCATOR_CLOCK).registerNew(id, ObservationOrigin.DOCUMENT);
+        var requested = EffectiveTime.at(expiry.minusMillis(4));
+
+        assertThat(store.findComplete("source-key", "policy-v1", requested)).isEmpty();
+        assertThat(store.pin(id, "source-key", "policy-v1", requested)).isEmpty();
+
+        sample.set(new TrustedLifecycleObservation(proof, expiry.minusMillis(1),
+                expiry.minusMillis(2), expiry.minusNanos(1_000_000)));
+        var pinned = store.pin(id, "source-key", "policy-v1", requested);
+        assertThat(pinned).isPresent();
+        var legacy = new JdbcConfirmationReceiptStore(dataSource, schemas);
+        assertThat(legacy.pin(id, "source-key", "policy-v1", requested)).isPresent();
+
+        execute("UPDATE confirmation_receipt SET payload_version=1 WHERE receipt_id='pin-receipt'");
+        assertThatThrownBy(() -> store.pinned(id, "source-key", "policy-v1"))
+                .hasMessage("Pinned document receipt identity conflict");
+        execute("UPDATE confirmation_receipt SET payload_version=2, state='STAGING', "
+                + "completed_at_ms=NULL, purge_after_ms=NULL WHERE receipt_id='pin-receipt'");
+        assertThatThrownBy(() -> store.pinned(id, "source-key", "policy-v1"))
+                .hasMessage("Pinned document receipt identity conflict");
+        execute("UPDATE confirmation_receipt SET state='COMPLETE', completed_at_ms="
+                + START.toEpochMilli() + ", purge_after_ms=" + expiryMillis + " WHERE receipt_id='pin-receipt'");
+        assertThatThrownBy(() -> store.pinned(id, "other-source", "policy-v1"))
+                .hasMessage("Pinned document receipt identity conflict");
+        assertThatThrownBy(() -> store.pinned(id, "source-key", "other-policy"))
+                .hasMessage("Pinned document receipt identity conflict");
+
+        checkpoint.save(new byte[] {2}, java.util.Optional.empty());
+        assertThat(store.pinned(id, "source-key", "policy-v1"))
+                .hasValueSatisfying(snapshot -> assertThat(snapshot.id()).isEqualTo(pinned.orElseThrow().id()));
+        assertThatThrownBy(() -> store.findComplete("source-key", "policy-v1", requested))
+                .isInstanceOf(com.iocextractor.application.artifact.lifecycle.LifecycleTimeDeferredException.class);
     }
 
     private JdbcCanonicalLifecycleWriter writer(JdbcLifecycleTransactionObserver observer) {

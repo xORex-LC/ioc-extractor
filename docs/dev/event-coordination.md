@@ -77,8 +77,8 @@ work -> durable idempotency ledger / authoritative state
 
 A backstop depends on durable state and retained inputs. It cannot recover an
 unlisted remote file deleted before the next scan or repair a wrong idempotency
-key. Current fetch namespace/collision defects are `OPS-11`/`OPS-12` in
-[known issues](../KNOWN-ISSUES.md); the event architecture does not resolve them.
+key. Fetch uses a source-scoped key across detection, admission and the ledger.
+Concurrent writers can still race on one local target. [OPS-12](../KNOWN-ISSUES.md#ops-12)
 
 ## Keyed execution contract
 
@@ -139,6 +139,15 @@ Expiry and TTL-only renewal do not advance public-data revision and do not force
 immutable export. Insertion, reappearance and supported public-field mutations
 can advance it. The deadline/projection hint cannot bypass the export plan/revision
 gates. See [artifact export](artifact-export.md).
+
+With Trusted Time enabled, bootstrap observes installed clock proof and emits
+`LifecycleTimeAvailabilityChanged` when eligibility or the proof changes.
+Inline listeners enqueue work and return. The deadline worker rereads the
+conservative UTC bound and indexed deadline on its own executor, uses a
+relative timer and disarms it during a pause. Startup, document, CSV and export
+lanes reuse their existing admission and periodic recovery. An old hint only
+causes a fresh check. A missed hint changes latency, while each operation still
+authorizes itself.
 
 ### Managed-import detection
 
