@@ -137,6 +137,15 @@ immutable export. Insertion, reappearance и поддерживаемые public
 могут увеличивать её. Deadline/projection hint не обходит export plan/revision
 gates. См. [artifact export](artifact-export.md).
 
+При включённом Trusted Time bootstrap отслеживает установленное
+подтверждение и публикует `LifecycleTimeAvailabilityChanged`, когда меняется
+доступность времени или подтверждение. Слушатель ставит работу в очередь.
+Планировщик на своём потоке повторно читает нижнюю границу UTC и ближайший
+дедлайн, использует относительную задержку и снимает таймер на паузе.
+Запуск, документы, CSV и экспорт сохраняют свои проверки допуска и
+периодическое восстановление. Устаревший сигнал вызывает свежую проверку.
+Потеря сигнала влияет на задержку, каждая операция заново проверяет допуск.
+
 ### Обнаружение managed import
 
 Local filesystem и SMB signals ускоряют source detector; listing, capability gates

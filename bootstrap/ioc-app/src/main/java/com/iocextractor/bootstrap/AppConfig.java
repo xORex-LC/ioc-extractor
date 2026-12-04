@@ -783,6 +783,14 @@ public class AppConfig {
     }
 
     @Bean
+    @ConditionalOnExpression("'${ioc.runtime.mode}' == 'daemon' && "
+            + "'${ioc.trusted-time.enabled:false}' == 'true'")
+    LifecycleTimeSignal lifecycleTimeSignal(TrustedTimeRuntime time, JdbcLifecycleClock lifecycleClock,
+                                            ControlEventPublisher publisher, Clock clock) {
+        return new LifecycleTimeSignal(time, lifecycleClock, publisher, clock);
+    }
+
+    @Bean
     public JdbcLifecycleClock lifecycleClock(
             @Qualifier("dataframeStorageDataSource") HikariDataSource dataframeStorageDataSource,
             DataframeSchemaPlan dataframeSchemaReconciliation,
@@ -1280,9 +1288,24 @@ public class AppConfig {
     public LifecycleControlEventListener lifecycleControlEventListener(
             LifecycleDeadlineScheduler lifecycleDeadlineScheduler,
             LifecycleProjectionScheduler lifecycleProjectionScheduler,
-            ControlEventObserver observer) {
+            ControlEventObserver observer,
+            CanonicalIntakeStartupCoordinator startup,
+            com.iocextractor.adapter.in.ingest.DurableDocumentDispatcher documents,
+            ObjectProvider<ManagedDataframeImportRuntime> importRuntime,
+            ObjectProvider<DaemonExportScheduler> exportScheduler) {
+        var imports = importRuntime.getIfAvailable();
+        var exports = exportScheduler.getIfAvailable();
         return new LifecycleControlEventListener(
-                lifecycleDeadlineScheduler, lifecycleProjectionScheduler, observer);
+                lifecycleDeadlineScheduler, lifecycleProjectionScheduler, observer, () -> {
+                    startup.nudge();
+                    documents.nudge();
+                    if (imports != null) {
+                        imports.nudgeTimeRecovery();
+                    }
+                    if (exports != null) {
+                        exports.nudge();
+                    }
+                });
     }
 
     @Bean

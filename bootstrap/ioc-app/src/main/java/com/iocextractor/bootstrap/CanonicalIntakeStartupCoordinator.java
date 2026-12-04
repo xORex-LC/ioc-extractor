@@ -15,8 +15,10 @@ import org.springframework.core.Ordered;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.TimeUnit;
 
 /** One recovery-before-intake barrier shared by ordinary and dataframe ingestion. */
@@ -35,6 +37,7 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
             Thread.ofPlatform().daemon().name("ioc-startup-recovery").factory());
     private volatile boolean waiting;
     private ScheduledFuture<?> retry;
+    private final AtomicBoolean nudged = new AtomicBoolean();
     private boolean closed;
 
     synchronized CanonicalIntakeStartupCoordinator withDocuments(DurableDocumentDispatcher dispatcher) {
@@ -109,6 +112,20 @@ final class CanonicalIntakeStartupCoordinator implements ApplicationRunner, Orde
             lifecycleState.failed(failedAt, failure);
             observeFailure(() -> observer.recoveryFailed(startedAt, failedAt, failure), failure);
             throw failure;
+        }
+    }
+
+    void nudge() {
+        if (!waiting || !nudged.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            recovery.execute(() -> {
+                nudged.set(false);
+                retryIfWaiting();
+            });
+        } catch (RejectedExecutionException stopped) {
+            nudged.set(false);
         }
     }
 

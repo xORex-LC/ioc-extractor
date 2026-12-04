@@ -199,7 +199,9 @@ The daemon waits with intake closed if no canonical time is available at
 startup, then retries recovery before opening intake. After startup, each
 time-sensitive operation continues to check authorization. Lifecycle health
 reports admission, UTC trust, uncertainty and evidence age where available.
-Due estimates are omitted while admission is unsafe.
+Due estimates are omitted while admission is unsafe. See
+[event coordination](event-coordination.md#lifecycle-to-deadline-and-projection)
+for timer wakeups.
 
 ### Native reservation authority
 

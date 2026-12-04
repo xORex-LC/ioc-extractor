@@ -135,6 +135,13 @@ final class ManagedDataframeImportRuntime implements DataframeImportRuntimeLifec
         }
     }
 
+    void nudgeTimeRecovery() {
+        if (started.get() && !closed.get()) {
+            recoveryCoordinator.nudge();
+            drain.nudge();
+        }
+    }
+
     @Override
     public boolean recoveryComplete() {
         return state.recoveryComplete();

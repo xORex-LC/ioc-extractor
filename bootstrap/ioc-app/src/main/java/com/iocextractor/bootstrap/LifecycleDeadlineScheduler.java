@@ -12,11 +12,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
@@ -33,6 +33,7 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
     private final LifecycleRuntimeObserver observer;
     private final Supplier<ScheduledExecutorService> executorFactory;
     private final AtomicBoolean reconciling = new AtomicBoolean();
+    private final AtomicBoolean nudgePending = new AtomicBoolean();
 
     private volatile boolean active;
     private volatile ScheduledExecutorService executor;
@@ -94,9 +95,20 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
         admission.whenAdmitted(this::openAfterAdmission);
     }
 
-    /** Re-queries durable deadline state and reschedules the aggregate timer. */
+    /** Coalesces hints into one queued read of current time and durable deadline state. */
     public void nudge() {
-        scheduleNearestDeadline();
+        var current = executor;
+        if (current == null || !nudgePending.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            current.execute(() -> {
+                nudgePending.set(false);
+                scheduleNearestDeadline();
+            });
+        } catch (RejectedExecutionException stopped) {
+            nudgePending.set(false);
+        }
     }
 
     /** Runs one idempotent due-record reconciliation attempt without overlap. */
@@ -171,14 +183,17 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
     }
 
     @Override
-    public synchronized void stop() {
-        active = false;
-        if (deadlineTask != null) {
-            deadlineTask.cancel(false);
-            deadlineTask = null;
+    public void stop() {
+        ScheduledExecutorService current;
+        synchronized (this) {
+            active = false;
+            if (deadlineTask != null) {
+                deadlineTask.cancel(false);
+                deadlineTask = null;
+            }
+            current = executor;
+            executor = null;
         }
-        ScheduledExecutorService current = executor;
-        executor = null;
         if (current == null) {
             return;
         }
@@ -204,8 +219,10 @@ public final class LifecycleDeadlineScheduler implements SmartLifecycle {
     }
 
     private static ScheduledExecutorService newExecutor() {
-        return Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform()
-                .name("ioc-lifecycle-deadline-").daemon(true).factory());
+        var executor = new ScheduledThreadPoolExecutor(1,
+                Thread.ofPlatform().name("ioc-lifecycle-deadline-").daemon(true).factory());
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
     }
 
     private static Duration requirePositive(Duration value) {

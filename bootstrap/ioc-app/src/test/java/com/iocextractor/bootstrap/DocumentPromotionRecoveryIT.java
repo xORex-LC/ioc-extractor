@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -58,9 +59,10 @@ class DocumentPromotionRecoveryIT {
 
     @TempDir Path root;
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
     @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.LINUX)
-    void daemonKeepsInboxWhileWaitingThenRecoversFromDurableProof() throws Exception {
+    void daemonKeepsInboxWhileWaitingThenRecoversFromDurableProof(boolean deliverHints) throws Exception {
         var inbox = Files.createDirectories(root.resolve("inbox"));
         var source = Files.writeString(inbox.resolve("pending.txt"), "pending.example");
         String[] timePolicy = {
@@ -74,7 +76,7 @@ class DocumentPromotionRecoveryIT {
                 "--ioc.export.enabled=true",
                 "--ioc.export.trigger.interval=1d",
                 "--ioc.export.root=" + root.resolve("exports")};
-        try (var app = start("fixed", "jdbc", false, timePolicy)) {
+        try (var app = start("fixed", "jdbc", deliverHints, timePolicy)) {
             assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
                     .isEqualTo(CanonicalDataAdmissionState.Phase.WAITING_FOR_TIME);
             assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())
@@ -85,7 +87,7 @@ class DocumentPromotionRecoveryIT {
         }
 
         confirmTestTime();
-        try (var app = start("fixed", "jdbc", false, timePolicy)) {
+        try (var app = start("fixed", "jdbc", deliverHints, timePolicy)) {
             assertThat(app.getBean(CanonicalDataAdmissionState.class).snapshot().phase())
                     .isEqualTo(CanonicalDataAdmissionState.Phase.ADMITTED);
             assertThat(app.getBean(LifecycleHealthIndicator.class).health().getDetails())

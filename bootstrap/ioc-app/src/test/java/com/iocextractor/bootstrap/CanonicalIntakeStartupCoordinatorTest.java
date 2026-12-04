@@ -11,6 +11,8 @@ import com.iocextractor.application.artifact.lifecycle.LifecycleAdmissionResult;
 import com.iocextractor.application.port.in.dataframeimport.RecoverDataframeImportsResult;
 import com.iocextractor.application.port.out.artifact.RunLedger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.Lifecycle;
 import org.springframework.core.Ordered;
 
@@ -117,9 +119,10 @@ class CanonicalIntakeStartupCoordinatorTest {
         assertThat(state.snapshot().phase()).isEqualTo(IngestionLifecycleState.Phase.FAILED);
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
     @org.junit.jupiter.api.Timeout(15)
-    void startupPausesWithIntakeClosedAndResumesOnBackstop() throws InterruptedException {
+    void startupPausesWithIntakeClosedAndResumesWithOrWithoutHint(boolean deliverHint) throws InterruptedException {
         var events = new java.util.concurrent.CopyOnWriteArrayList<String>();
         var intake = new RecordingLifecycle(events);
         var admitted = new AtomicBoolean();
@@ -145,6 +148,9 @@ class CanonicalIntakeStartupCoordinatorTest {
             assertThat(intake.isRunning()).isFalse();
             assertThat(state.snapshot().phase()).isEqualTo(IngestionLifecycleState.Phase.RECOVERING);
             admitted.set(true);
+            if (deliverHint) {
+                runner.nudge();
+            }
             assertThat(recovered.await(10, TimeUnit.SECONDS)).isTrue();
             assertThat(intake.isRunning()).isTrue();
             assertThat(state.snapshot().phase()).isEqualTo(IngestionLifecycleState.Phase.RUNNING);

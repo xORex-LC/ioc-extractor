@@ -92,6 +92,31 @@ class ManagedDataframeImportRuntimeTest {
         assertThat(state.snapshot().phase()).isEqualTo(DataframeImportRuntimeState.Phase.FAILED);
     }
 
+    @Test
+    @org.junit.jupiter.api.Timeout(10)
+    void timeHintSubmitsRecoveryAndDrainOnlyWhileImportRuntimeIsRunning() {
+        var detection = org.mockito.Mockito.mock(DataframeImportDetectionCoordinator.class);
+        var drain = org.mockito.Mockito.mock(DataframeImportDrainCoordinator.class);
+        var recovery = org.mockito.Mockito.mock(DataframeImportRecoveryCoordinator.class);
+        var lanes = org.mockito.Mockito.mock(KeyedSerialExecutor.class);
+        var runtime = new ManagedDataframeImportRuntime(
+                limit -> new RecoverDataframeImportsResult(0, 0, 0),
+                detection, drain, recovery, limit -> 0, List.of(), lanes, new DataframeImportRuntimeState(),
+                NoopDiagnosticSink.INSTANCE, CLOCK, 1, 1, Duration.ofDays(1), Duration.ofDays(1), Duration.ofSeconds(1));
+
+        try (runtime) {
+            runtime.nudgeTimeRecovery();
+            org.mockito.Mockito.verifyNoInteractions(drain, recovery);
+            runtime.start();
+            runtime.nudgeTimeRecovery();
+            org.mockito.Mockito.verify(drain, org.mockito.Mockito.times(2)).nudge();
+            org.mockito.Mockito.verify(recovery).nudge();
+        }
+
+        runtime.nudgeTimeRecovery();
+        org.mockito.Mockito.verifyNoMoreInteractions(drain, recovery);
+    }
+
     private static final class EmptySourceLifecycle implements ManagedImportSourceLifecycle {
         @Override
         public List<ImportSourceCandidate> detect(ImportSourceId sourceId, Instant observedAt) {
