@@ -34,12 +34,26 @@ On reopening the same boot/namespace, the saved anchor retains its original age.
 A different continuous scale requires new evidence. A material correction on
 a continuous timeline requires an explicit `rebase` with independently accepted
 evidence. Remaining effects in other stores are the consumer's responsibility.
+Automatic confirmation spends a persisted budget on the larger absolute change
+of either UTC bound, measured against the previous evidence advanced by elapsed
+time. `maximumCorrection` caps the budget and `slewPpm` replenishes it by
+elapsed time. An over-budget confirmation retains the previous proof and its
+original age.
+
+The constructor with a restart policy identity requires an unchanged policy and
+a clean checkpoint before reusing a proof offline. It marks that checkpoint as
+in use before exposing the proof. A prior in-use checkpoint, a legacy checkpoint
+without a policy identity or a changed policy requires evidence measured after
+the new clock opens. A durable revocation survives a reboot. The proof-bound
+`rebase` overload applies only to the named revoked proof.
+
 The file adapter targets an owner-private mode-0700 directory on a local Linux
 filesystem supporting atomic replacement and directory sync. The checksum
 detects damaged state. It supplies no replay protection against an actor with
 write access. A checkpoint survives only within the storage guarantees actually
-provided by the host. A process-local loss indication not persisted before a
-crash is not a durable revocation.
+provided by the host. Use the same library version family for readers of a
+checkpoint. Version 2 preserves the correction budget and restart policy
+metadata. Version 1 is readable with an initially empty correction budget.
 
 ## Verification
 

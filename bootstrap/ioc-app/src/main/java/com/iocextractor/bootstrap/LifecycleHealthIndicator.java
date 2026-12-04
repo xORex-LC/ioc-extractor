@@ -67,6 +67,7 @@ public final class LifecycleHealthIndicator implements HealthIndicator {
                 sample.wallOffset().ifPresent(offset -> builder.withDetail("utcWallOffsetMs", offset.toMillis()));
                 sample.bounds().ifPresent(bounds -> builder.withDetail("utcIntervalWidthMs",
                         Duration.between(bounds.earliest(), bounds.latest()).toMillis()));
+                trustedTime.revokedProof().ifPresent(proof -> builder.withDetail("utcRevokedProof", proof.toString()));
                 if (status.clock().status() == LifecycleClockStatus.UNSAFE) {
                     builder.withDetail("utcAction", "Check host time evidence and the canonical UTC floor");
                 }

@@ -26,7 +26,7 @@ module POMs and local READMEs provide the exact closure.
 | [platform-etl](platform-etl/README.md) | Internal Pipes-and-Filters runner, envelope and observer contracts |
 | [platform-events](platform-events/README.md) | Published JDK-only event metadata and publish-only contract; no broker |
 | [platform-concurrency](platform-concurrency/README.md) | Published JDK-only keyed execution and exclusion primitives |
-| [platform-trusted-time](platform-trusted-time/README.md) | Recoverable UTC estimates, explicit trust and optional NTP. Development library pending publication |
+| [platform-trusted-time](platform-trusted-time/README.md) | Recoverable UTC estimates from external evidence with explicit trust. Development library pending publication |
 | [platform-logging-slf4j](platform-logging-slf4j/README.md) | Published SLF4J records, restoring MDC, scalar ECS descriptors and explicit masking |
 | [platform-observability](platform-observability/README.md) | Internal IOC action/field catalogs, logging wrappers and ETL observer |
 | [platform-diagnostics-logging](platform-diagnostics-logging/README.md) | Internal diagnostic-to-operational-logging bridge |

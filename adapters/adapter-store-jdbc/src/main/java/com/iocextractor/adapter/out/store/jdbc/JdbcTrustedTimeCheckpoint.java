@@ -5,6 +5,7 @@ import com.iocextractor.common.IocExtractorException;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,24 @@ public final class JdbcTrustedTimeCheckpoint {
                      "SELECT checkpoint FROM canonical_time_checkpoint WHERE singleton_id = 1");
              var row = statement.executeQuery()) {
             return row.next() ? Optional.of(row.getBytes(1)) : Optional.empty();
+        }
+    }
+
+    /**
+     * Checks whether a replacement UTC interval reaches durable lifecycle progress.
+     * Canonical reads and writes recheck the floor and proof within their own transactions.
+     */
+    public boolean coversLifecycleFloor(Instant latest) throws SQLException {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement("""
+                     SELECT safe_time_high_water_ms FROM canonical_lifecycle_control WHERE singleton_id = 1
+                     """);
+             var row = statement.executeQuery()) {
+            if (!row.next()) {
+                throw new SQLException("Lifecycle clock control row is missing");
+            }
+            long floor = row.getLong(1);
+            return row.wasNull() || !latest.isBefore(Instant.ofEpochMilli(floor));
         }
     }
 

@@ -174,8 +174,9 @@ Trusted Time is an opt-in Linux runtime policy for fixed lifecycle. Enable
 under that prefix. An optional `host-evidence-file` points to an observation
 published by the host. Bootstrap checks the file at startup and once per
 second. The library checks continuity, freshness, uncertainty and correction
-before persisting it. Offline operation needs a usable checkpoint from the
-same Linux boot and time namespace. See [host setup](../guides/configuration.md#host-time-evidence).
+before persisting it. Offline restart requires a usable clean checkpoint from
+the same Linux boot and time namespace under the same policy.
+See [host setup](../guides/configuration.md#host-time-evidence).
 The local record has five ASCII lines with a final line feed. They carry the
 version `ioc-host-time-v1`, the elapsed basis, the elapsed tick in nanoseconds,
 and inclusive lower and upper UTC bounds in nanoseconds since the Unix
@@ -189,6 +190,21 @@ canonical database path. Run deployment and rollback with a single canonical
 writer and restore compatible database snapshots. Existing lifecycle high-water
 is a floor. A trusted interval wholly behind it blocks admission until the
 source catches up or the operator restores a compatible state.
+
+The checkpoint carries the remaining correction budget, the source policy
+identity and the shutdown state. Confirmation spends budget on movement of
+either bound relative to the prior evidence projected on elapsed time. The
+budget refills at `slew-ppm` up to `maximum-correction`. An over-budget
+sample preserves the previous proof and its original age. A recovered clean
+checkpoint is marked in use before its proof becomes available. After an
+unclean stop or a policy change, evidence must be measured after startup.
+An in-use checkpoint fences the previous proof on restart even if saving
+a later revocation failed.
+
+A durable material conflict suspends the timeline until a proof-bound
+operator recovery with fresh evidence. Bootstrap checks that the proposed
+interval reaches the stored floor before rebasing. Lifecycle transactions
+continue to check the current proof and floor as the final admission authority.
 
 New lifecycle writes check proof after acquiring SQLite write ownership.
 A deadline through the lower UTC bound is safe to expire. A touched deadline

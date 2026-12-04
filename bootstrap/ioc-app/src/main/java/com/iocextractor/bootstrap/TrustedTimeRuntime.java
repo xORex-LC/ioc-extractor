@@ -36,9 +36,10 @@ final class TrustedTimeRuntime implements AutoCloseable {
         var evidence = config.evidencePath().map(HostTimeEvidenceFile::new);
         FileChannel lease = acquireLease(source);
         try {
-            clock = new TrustedTime(elapsed, wall, policy, new DatabaseStore(checkpoint, lease), false);
+            clock = new TrustedTime(elapsed, wall, policy, new DatabaseStore(checkpoint, lease), false,
+                    config.restartPolicy());
             refresh = evidence.map(file -> new PeriodicDaemonCycle("ioc-host-time", Duration.ofSeconds(1),
-                    () -> refreshEvidence(file)));
+                    () -> refreshEvidence(file, checkpoint, config.recoveryProof())));
             refresh.ifPresent(cycle -> {
                 cycle.runOnce();
                 cycle.start();
@@ -67,7 +68,11 @@ final class TrustedTimeRuntime implements AutoCloseable {
         return hostEvidenceStatus;
     }
 
-    private void refreshEvidence(HostTimeEvidenceFile file) {
+    Optional<UUID> revokedProof() {
+        return clock.revokedProof();
+    }
+
+    private void refreshEvidence(HostTimeEvidenceFile file, JdbcTrustedTimeCheckpoint checkpoint, UUID recoveryProof) {
         TimeEvidence evidence;
         try {
             evidence = file.read();
@@ -82,14 +87,24 @@ final class TrustedTimeRuntime implements AutoCloseable {
             return;
         }
         try {
-            if (clock.confirm(evidence)) {
-                hostEvidenceStatus = HostEvidenceStatus.ACCEPTED;
-            } else {
-                sourceUnavailable(HostEvidenceStatus.REJECTED);
+            hostEvidenceStatus = acceptEvidence(evidence, checkpoint, recoveryProof);
+            if (hostEvidenceStatus == HostEvidenceStatus.REJECTED) {
+                clock.sourceUnavailable();
             }
-        } catch (IOException failure) {
+        } catch (IOException | SQLException failure) {
             hostEvidenceStatus = HostEvidenceStatus.CHECKPOINT_FAILED;
         }
+    }
+
+    private HostEvidenceStatus acceptEvidence(TimeEvidence evidence, JdbcTrustedTimeCheckpoint checkpoint,
+                                              UUID recoveryProof) throws SQLException, IOException {
+        if (recoveryProof != null && clock.revokedProof().filter(recoveryProof::equals).isPresent()) {
+            if (!checkpoint.coversLifecycleFloor(evidence.latest())) {
+                return HostEvidenceStatus.RECOVERY_BEHIND_FLOOR;
+            }
+            return clock.rebase(evidence, recoveryProof) ? HostEvidenceStatus.ACCEPTED : HostEvidenceStatus.REJECTED;
+        }
+        return clock.confirm(evidence) ? HostEvidenceStatus.ACCEPTED : HostEvidenceStatus.REJECTED;
     }
 
     private void sourceUnavailable(HostEvidenceStatus status) {
@@ -98,7 +113,7 @@ final class TrustedTimeRuntime implements AutoCloseable {
     }
 
     enum HostEvidenceStatus {
-        OFFLINE, MISSING, UNREADABLE, INVALID, ACCEPTED, REJECTED, CHECKPOINT_FAILED
+        OFFLINE, MISSING, UNREADABLE, INVALID, ACCEPTED, REJECTED, RECOVERY_BEHIND_FLOOR, CHECKPOINT_FAILED
     }
 
     private static FileChannel acquireLease(DataSource source) throws SQLException, IOException {

@@ -9,9 +9,9 @@ import java.util.Objects;
  * @param freshFor age above which a confirmed sample becomes holdover
  * @param holdoverFor maximum total age of the same confirmation, including the fresh interval
  * @param maximumUncertainty largest supported elapsed UTC error about the returned estimate
- * @param maximumCorrection largest offset eligible for automatic slew
+ * @param maximumCorrection largest offset eligible for automatic slew and cap on the interval correction budget
  * @param driftPpm upper bound on the magnitude of the elapsed clock's frequency error
- * @param slewPpm maximum correction per unit of elapsed time, in parts per million
+ * @param slewPpm automatic slew and budget refill rate per unit of elapsed time, in parts per million
  */
 public record TimePolicy(Duration freshFor, Duration holdoverFor, Duration maximumUncertainty,
                          Duration maximumCorrection, int driftPpm, int slewPpm) {

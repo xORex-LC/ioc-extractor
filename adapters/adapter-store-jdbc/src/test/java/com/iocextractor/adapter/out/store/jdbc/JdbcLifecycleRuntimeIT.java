@@ -337,6 +337,7 @@ class JdbcLifecycleRuntimeIT {
         assertThat(clock.inspect().status()).isEqualTo(LifecycleClockStatus.UNSAFE);
         assertThat(clock.conservativeNow()).isEmpty();
         assertThat(queryNullableLong("SELECT safe_time_high_water_ms FROM canonical_lifecycle_control")).isNull();
+        assertThat(checkpoint.coversLifecycleFloor(NOW.minusSeconds(1))).isTrue();
 
         checkpoint.save(new byte[] {1}, Optional.of(firstProof));
         assertThat(checkpoint.load().orElseThrow()).containsExactly(1);
@@ -345,6 +346,8 @@ class JdbcLifecycleRuntimeIT {
 
         checkpoint.save(new byte[] {2}, Optional.empty());
         assertThatThrownBy(clock::now).isInstanceOf(LifecycleTimeDeferredException.class);
+        assertThat(checkpoint.coversLifecycleFloor(NOW.minusNanos(1))).isFalse();
+        assertThat(checkpoint.coversLifecycleFloor(NOW)).isTrue();
         UUID secondProof = UUID.randomUUID();
         checkpoint.save(new byte[] {3}, Optional.of(secondProof));
         evidence.set(Optional.of(new TrustedLifecycleObservation(

@@ -5,10 +5,22 @@ import java.time.Instant;
 import java.util.UUID;
 
 record TimeAnchor(TimeEvidence evidence, Instant initialEstimate, UUID timeline, UUID proof,
-                  TimePolicy policy, boolean revoked) {
+                  TimePolicy policy, boolean revoked, long correctionRemainingNanos) {
 
     TimeAnchor revoke() {
-        return new TimeAnchor(evidence, initialEstimate, timeline, proof, policy, true);
+        return new TimeAnchor(evidence, initialEstimate, timeline, proof, policy, true, correctionRemainingNanos);
+    }
+
+    Duration correctionCost(TimeEvidence replacement) {
+        long elapsed = age(replacement.tickNanos());
+        var lower = Duration.between(evidence.earliest().plusNanos(elapsed), replacement.earliest()).abs();
+        var upper = Duration.between(evidence.latest().plusNanos(elapsed), replacement.latest()).abs();
+        return lower.compareTo(upper) >= 0 ? lower : upper;
+    }
+
+    long correctionAvailable(TimeEvidence replacement, TimePolicy current) {
+        long refill = scale(age(replacement.tickNanos()), Math.min(policy.slewPpm(), current.slewPpm()));
+        return Math.min(current.maximumCorrection().toNanos(), correctionRemainingNanos + refill);
     }
 
     long age(long tick) {
@@ -24,7 +36,8 @@ record TimeAnchor(TimeEvidence evidence, Instant initialEstimate, UUID timeline,
         long adjustment = Duration.between(midpointAtAnchor(), initialEstimate).toNanos();
         long remaining = Math.max(0, Math.abs(adjustment) - scale(elapsed, policy.slewPpm()));
         Instant estimate = midpoint.plusNanos(adjustment < 0 ? -remaining : remaining);
-        return new BoundsAtTick(lower, upper, estimate);
+        return new BoundsAtTick(lower.isAfter(estimate) ? estimate : lower,
+                upper.isBefore(estimate) ? estimate : upper, estimate);
     }
 
     Instant midpointAtAnchor() {

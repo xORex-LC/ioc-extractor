@@ -23,11 +23,13 @@ public final class TrustedTime implements AutoCloseable {
     private final TimePolicy policy;
     private final CheckpointStore store;
     private final String basis;
+    private final String restartPolicy;
     private final Object observations = new Object();
     private final Optional<Provisional> provisional;
     private TimeAnchor anchor;
     private Instant floor;
     private long lastTick;
+    private long minimumEvidenceTick = -1;
     private boolean continuityFailed;
     private Issue issue = Issue.NO_EVIDENCE;
 
@@ -43,10 +45,31 @@ public final class TrustedTime implements AutoCloseable {
      */
     public TrustedTime(ElapsedClock elapsed, Clock wall, TimePolicy policy,
                        CheckpointStore store, boolean allowProvisional) {
+        this(elapsed, wall, policy, store, allowProvisional, "");
+    }
+
+    /**
+     * Opens a clock with checkpoint reuse bound to a restart policy identity.
+     * A nonempty identity requires a clean shutdown and unchanged policy for
+     * offline restoration. Otherwise confirmation must be measured after open.
+     *
+     * @param elapsed trusted elapsed-time provider for the current process
+     * @param wall clock used for diagnostics and optional provisional initialization
+     * @param policy accuracy and age policy
+     * @param store dedicated single-writer checkpoint store
+     * @param allowProvisional whether to project an initial, unverified estimate from wall UTC
+     * @param restartPolicy stable caller-owned identity, or empty for continuity-only restoration
+     */
+    public TrustedTime(ElapsedClock elapsed, Clock wall, TimePolicy policy,
+                       CheckpointStore store, boolean allowProvisional, String restartPolicy) {
         this.elapsed = Objects.requireNonNull(elapsed, "elapsed");
         this.wall = Objects.requireNonNull(wall, "wall");
         this.policy = Objects.requireNonNull(policy, "policy");
         this.store = Objects.requireNonNull(store, "store");
+        this.restartPolicy = Objects.requireNonNull(restartPolicy, "restartPolicy");
+        if (guardedRestart()) {
+            TimeEvidence.requireLabel(restartPolicy);
+        }
         basis = elapsed.basis();
         TimeEvidence.requireLabel(basis);
         lastTick = elapsed.readNanos();
@@ -61,17 +84,59 @@ public final class TrustedTime implements AutoCloseable {
     private void restore() {
         try {
             var bytes = store.load();
-            if (bytes.isPresent()) {
-                var saved = CheckpointCodec.decode(bytes.orElseThrow());
-                if (saved.evidence().basis().equals(basis) && saved.age(lastTick) >= 0) {
-                    anchor = saved;
-                    issue = saved.revoked() ? Issue.CORRECTION_REQUIRED : Issue.NONE;
-                } else {
-                    issue = Issue.CONTINUITY_LOST;
-                }
+            if (bytes.isEmpty()) {
+                return;
             }
+            restore(CheckpointCodec.decode(bytes.orElseThrow()));
         } catch (IOException failure) {
             issue = Issue.CHECKPOINT_READ_FAILED;
+            requireFreshEvidence();
+        }
+    }
+
+    private void restore(CheckpointCodec.SavedAnchor saved) {
+        var prior = saved.anchor();
+        boolean continuous = prior.evidence().basis().equals(basis) && prior.age(lastTick) >= 0;
+        if (prior.revoked()) {
+            anchor = prior;
+            issue = Issue.CORRECTION_REQUIRED;
+            requireFreshEvidence();
+        } else if (!continuous) {
+            issue = Issue.CONTINUITY_LOST;
+            requireFreshEvidence();
+        } else {
+            anchor = prior;
+            issue = Issue.NONE;
+            if (guardedRestart()) {
+                armRestartGuard(saved);
+            }
+        }
+    }
+
+    private void armRestartGuard(CheckpointCodec.SavedAnchor saved) {
+        if (!restartPolicy.equals(saved.restartPolicy()) || !policy.equals(saved.anchor().policy())) {
+            issue = Issue.POLICY_CHANGED;
+            requireFreshEvidence();
+        } else if (!saved.clean()) {
+            issue = Issue.RECONFIRMATION_REQUIRED;
+            requireFreshEvidence();
+        } else {
+            try {
+                persist(saved.anchor(), false);
+            } catch (IOException failure) {
+                issue = Issue.CHECKPOINT_WRITE_FAILED;
+                requireFreshEvidence();
+            }
+        }
+    }
+
+    private boolean guardedRestart() {
+        return !restartPolicy.isEmpty();
+    }
+
+    private void requireFreshEvidence() {
+        if (guardedRestart()) {
+            minimumEvidenceTick = lastTick;
         }
     }
 
@@ -115,6 +180,24 @@ public final class TrustedTime implements AutoCloseable {
         return update(evidence, true);
     }
 
+    /**
+     * Replaces a suspended timeline only if it still has the expected revoked proof.
+     *
+     * @return whether the new timeline was admitted
+     * @throws IOException if the checkpoint could not be made durable
+     */
+    public synchronized boolean rebase(TimeEvidence evidence, UUID expectedRevokedProof) throws IOException {
+        Objects.requireNonNull(expectedRevokedProof, "expectedRevokedProof");
+        return revokedProof().filter(expectedRevokedProof::equals).isPresent() && update(evidence, true);
+    }
+
+    /** Returns the proof identifying the suspended timeline, including after a write failure. */
+    public Optional<UUID> revokedProof() {
+        synchronized (observations) {
+            return Optional.ofNullable(anchor).filter(TimeAnchor::revoked).map(TimeAnchor::proof);
+        }
+    }
+
     private boolean update(TimeEvidence evidence, boolean rebase) throws IOException {
         Objects.requireNonNull(evidence, "evidence");
         TimeAnchor next;
@@ -128,9 +211,13 @@ public final class TrustedTime implements AutoCloseable {
                 return false;
             }
             next = nextAnchor(evidence, tick, rebase);
+            if (next == null) {
+                return false;
+            }
             if (next.revoked()) {
                 anchor = next;
                 issue = Issue.CORRECTION_REQUIRED;
+                requireFreshEvidence();
             } else if (rebase && anchor != null && !anchor.revoked()) {
                 revocation = anchor.revoke();
                 anchor = revocation;
@@ -150,17 +237,22 @@ public final class TrustedTime implements AutoCloseable {
             }
             anchor = next;
             issue = next.revoked() ? Issue.CORRECTION_REQUIRED : Issue.NONE;
+            if (!next.revoked()) {
+                minimumEvidenceTick = -1;
+            }
             return !next.revoked();
         }
     }
 
     /** Checks whether the installed confirmation can be replayed without a write. Caller holds observations. */
     private boolean canReuseAnchor(TimeEvidence evidence, long tick, boolean rebase) {
-        return !rebase && tick >= 0 && anchor != null && !anchor.revoked() && anchor.evidence().equals(evidence);
+        return !rebase && tick >= 0 && minimumEvidenceTick < 0 && anchor != null
+                && !anchor.revoked() && anchor.evidence().equals(evidence);
     }
 
     private boolean eligible(TimeEvidence evidence, long tick, boolean rebase) {
-        if (tick < 0 || !basis.equals(evidence.basis()) || evidence.tickNanos() > tick
+        if (tick < 0 || !basis.equals(evidence.basis()) || evidence.tickNanos() <= minimumEvidenceTick
+                || evidence.tickNanos() > tick
                 || tick - evidence.tickNanos() > policy.freshFor().toNanos()) {
             return false;
         }
@@ -170,14 +262,15 @@ public final class TrustedTime implements AutoCloseable {
         if (radius.compareTo(policy.maximumUncertainty()) > 0) {
             return false;
         }
-        return anchor == null || (evidence.tickNanos() > anchor.evidence().tickNanos()
-                && (rebase || !anchor.revoked()));
+        return anchor == null || (rebase || !anchor.revoked())
+                && (!anchor.evidence().basis().equals(basis) || evidence.tickNanos() > anchor.evidence().tickNanos());
     }
 
     private TimeAnchor nextAnchor(TimeEvidence evidence, long tick, boolean rebase) {
         Instant midpoint = evidence.earliest().plus(Duration.between(evidence.earliest(), evidence.latest()).dividedBy(2));
         if (anchor == null || rebase) {
-            return new TimeAnchor(evidence, midpoint, UUID.randomUUID(), UUID.randomUUID(), policy, false);
+            return new TimeAnchor(evidence, midpoint, UUID.randomUUID(), UUID.randomUUID(), policy, false,
+                    policy.maximumCorrection().toNanos());
         }
         long age = tick - evidence.tickNanos();
         Instant prior = atLeastFloor(anchor.project(tick, anchor.policy()).estimate()).minusNanos(age);
@@ -185,18 +278,32 @@ public final class TrustedTime implements AutoCloseable {
         if (requiresRebase) {
             return anchor.revoke();
         }
-        return new TimeAnchor(evidence, prior, anchor.timeline(), UUID.randomUUID(), policy, false);
+        long available = anchor.correctionAvailable(evidence, policy);
+        var cost = anchor.correctionCost(evidence);
+        if (cost.compareTo(Duration.ofNanos(available)) > 0) {
+            if (issue != Issue.CHECKPOINT_WRITE_FAILED) {
+                issue = Issue.CORRECTION_BUDGET_EXCEEDED;
+            }
+            return null;
+        }
+        return new TimeAnchor(evidence, prior, anchor.timeline(), UUID.randomUUID(), policy, false,
+                available - cost.toNanos());
     }
 
     private void store(TimeAnchor next) throws IOException {
         try {
-            store.save(CheckpointCodec.encode(next), next.revoked() ? Optional.empty() : Optional.of(next.proof()));
+            persist(next, false);
         } catch (IOException failure) {
             synchronized (observations) {
                 issue = Issue.CHECKPOINT_WRITE_FAILED;
             }
             throw failure;
         }
+    }
+
+    private void persist(TimeAnchor next, boolean clean) throws IOException {
+        store.save(CheckpointCodec.encode(next, restartPolicy, clean),
+                next.revoked() ? Optional.empty() : Optional.of(next.proof()));
     }
 
     private long readTick() {
@@ -227,7 +334,7 @@ public final class TrustedTime implements AutoCloseable {
         if (inspection && tick >= 0) {
             lastTick = previous;
         }
-        if (tick < 0 || (anchor != null && anchor.revoked())) {
+        if (tick < 0 || minimumEvidenceTick >= 0 || (anchor != null && anchor.revoked())) {
             return unavailable(issue, tick);
         }
         if (anchor == null) {
@@ -277,7 +384,8 @@ public final class TrustedTime implements AutoCloseable {
     }
 
     private TimeObservation unavailable(Issue cause, long tick) {
-        Optional<Duration> age = anchor != null && tick >= anchor.evidence().tickNanos()
+        Optional<Duration> age = anchor != null && basis.equals(anchor.evidence().basis())
+                && tick >= anchor.evidence().tickNanos()
                 ? Optional.of(Duration.ofNanos(anchor.age(tick))) : Optional.empty();
         var lastAnchor = Optional.ofNullable(anchor);
         return new TimeObservation(Trust.UNAVAILABLE, Optional.empty(), Optional.empty(), age,
@@ -309,13 +417,24 @@ public final class TrustedTime implements AutoCloseable {
     /** Closes the store and makes any view of this clock unavailable. */
     @Override
     public synchronized void close() throws IOException {
+        TimeAnchor resumable;
         synchronized (observations) {
             if (issue == Issue.CLOSED) {
                 return;
             }
+            resumable = resumableOnClose();
             issue = Issue.CLOSED;
         }
-        store.close();
+        try (CheckpointStore owned = store) {
+            if (resumable != null) {
+                owned.save(CheckpointCodec.encode(resumable, restartPolicy, true), Optional.of(resumable.proof()));
+            }
+        }
+    }
+
+    private TimeAnchor resumableOnClose() {
+        return guardedRestart() && !continuityFailed && minimumEvidenceTick < 0
+                && issue != Issue.CHECKPOINT_WRITE_FAILED && anchor != null && !anchor.revoked() ? anchor : null;
     }
 
     private record Provisional(long tick, Instant utc, UUID timeline) {

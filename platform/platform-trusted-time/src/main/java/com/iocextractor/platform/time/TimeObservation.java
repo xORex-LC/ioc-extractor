@@ -44,7 +44,8 @@ public record TimeObservation(Trust trust, Optional<Instant> estimate, Optional<
     /** Operational cause independent of the estimate itself. */
     public enum Issue {
         NONE, NO_EVIDENCE, STALE_EVIDENCE, CONTINUITY_LOST, CHECKPOINT_READ_FAILED, CHECKPOINT_WRITE_FAILED,
-        CORRECTION_REQUIRED, SOURCE_UNAVAILABLE, WALL_CLOCK_DIVERGED, CLOSED
+        CORRECTION_REQUIRED, CORRECTION_BUDGET_EXCEEDED, RECONFIRMATION_REQUIRED, POLICY_CHANGED,
+        SOURCE_UNAVAILABLE, WALL_CLOCK_DIVERGED, CLOSED
     }
 
     /**

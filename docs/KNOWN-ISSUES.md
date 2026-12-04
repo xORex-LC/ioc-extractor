@@ -148,10 +148,12 @@ the historical raw-UTC/high-water discrepancy is not established; logs do not
 prove a host-clock adjustment. The original 2.061-s failure and later
 2.073–2.363-s rejections remain historical failures.
 
-Close the remaining investigation with clock/progress evidence and disposition,
-and qualify any accepted clock policy under load. Do not relax canonical safety
-merely because coordination was repaired. See [ingestion](dev/ingestion.md#receipts-and-retry)
-and [lifecycle](dev/canonical-record-lifecycle.md).
+Optional Trusted Time now bounds automatic UTC corrections and requires fresh
+host evidence after an unclean restart. Qualify the policy under load and on the
+target deployment before enabling it. Close the remaining investigation with
+clock/progress evidence and disposition.
+See [ingestion](dev/ingestion.md#receipts-and-retry) and
+[lifecycle](dev/canonical-record-lifecycle.md#trusted-time-admission).
 
 <a id="out-4"></a>
 ### OUT-4 — Selected-processing resource budget remains unaccepted

@@ -114,7 +114,7 @@ final class IocConfigPreflight implements Validator {
         }
         try {
             trusted.policy();
-            trusted.evidencePath();
+            trusted.restartPolicy();
         } catch (IllegalArgumentException invalid) {
             reject(errors, "trustedTime", null, "Invalid or incomplete Trusted Time policy");
         }

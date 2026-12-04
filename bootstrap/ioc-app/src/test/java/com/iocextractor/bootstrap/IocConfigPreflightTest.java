@@ -69,8 +69,8 @@ class IocConfigPreflightTest {
 
     @Test
     void trustedTimeValidatesClockPolicyAndModeWithoutRequiringItWhenDisabled() {
-        var disabled = new TrustedTimeProperties(false, null, null, null, null, 0, 0, null);
-        var incomplete = new TrustedTimeProperties(true, null, null, null, null, 0, 0, null);
+        var disabled = new TrustedTimeProperties(false, null, null, null, null, 0, 0, null, null, null);
+        var incomplete = new TrustedTimeProperties(true, null, null, null, null, 0, 0, null, null, null);
         assertThat(fields(validate(withTrustedTime(disabled, LifecycleValidityMode.DISABLED)))).isEmpty();
         assertThat(fields(validate(withTrustedTime(incomplete, LifecycleValidityMode.FIXED))))
                 .contains("trustedTime");
@@ -92,9 +92,17 @@ class IocConfigPreflightTest {
                 LifecycleValidityMode.FIXED)))).isEmpty();
     }
 
+    @Test
+    void trustedTimeRejectsAnInvalidSourcePolicyIdentity() {
+        var invalid = new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, "/run/observation", "first\nsecond", null);
+        assertThat(fields(validate(withTrustedTime(invalid, LifecycleValidityMode.FIXED))))
+                .contains("trustedTime");
+    }
+
     private TrustedTimeProperties trustedTime(String evidenceFile) {
         return new TrustedTimeProperties(true, Duration.ofSeconds(30), Duration.ofMinutes(5),
-                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, evidenceFile);
+                Duration.ofMillis(100), Duration.ofSeconds(1), 50, 500, evidenceFile, null, null);
     }
 
     private IocProperties withTrustedTime(TrustedTimeProperties time, LifecycleValidityMode mode) {

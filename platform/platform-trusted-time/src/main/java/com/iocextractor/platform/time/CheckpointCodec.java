@@ -14,12 +14,12 @@ import java.util.zip.CRC32C;
 
 final class CheckpointCodec {
     private static final int MAGIC = 0x494F4354;
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     private CheckpointCodec() {
     }
 
-    static byte[] encode(TimeAnchor anchor) throws IOException {
+    static byte[] encode(TimeAnchor anchor, String restartPolicy, boolean clean) throws IOException {
         var buffer = new ByteArrayOutputStream();
         try (var output = new DataOutputStream(buffer)) {
             output.writeInt(MAGIC);
@@ -41,19 +41,24 @@ final class CheckpointCodec {
             output.writeInt(policy.driftPpm());
             output.writeInt(policy.slewPpm());
             output.writeBoolean(anchor.revoked());
+            output.writeLong(anchor.correctionRemainingNanos());
+            output.writeUTF(restartPolicy);
+            output.writeBoolean(clean);
             output.writeInt(checksum(buffer.toByteArray(), buffer.size()));
         }
         return buffer.toByteArray();
     }
 
-    static TimeAnchor decode(byte[] contents) throws IOException {
+    static SavedAnchor decode(byte[] contents) throws IOException {
         int length = contents.length - Integer.BYTES;
         if (length < 8 || contents.length > CheckpointStore.MAX_BYTES
                 || checksum(contents, length) != ByteBuffer.wrap(contents, length, Integer.BYTES).getInt()) {
             throw new IOException("Invalid checkpoint length or checksum");
         }
         try (var input = new DataInputStream(new ByteArrayInputStream(contents, 0, length))) {
-            if (input.readInt() != MAGIC || input.readInt() != VERSION) {
+            int magic = input.readInt();
+            int version = input.readInt();
+            if (magic != MAGIC || (version != 1 && version != VERSION)) {
                 throw new IOException("Unsupported checkpoint format");
             }
             var evidence = new TimeEvidence(input.readUTF(), input.readLong(), readInstant(input),
@@ -64,15 +69,26 @@ final class CheckpointCodec {
             var policy = new TimePolicy(Duration.ofNanos(input.readLong()), Duration.ofNanos(input.readLong()),
                     Duration.ofNanos(input.readLong()), Duration.ofNanos(input.readLong()),
                     input.readInt(), input.readInt());
-            var anchor = new TimeAnchor(evidence, initial, timeline, proof, policy, input.readBoolean());
+            boolean revoked = input.readBoolean();
+            long remaining = version == 1 ? 0 : input.readLong();
+            var anchor = new TimeAnchor(evidence, initial, timeline, proof, policy, revoked, remaining);
+            String restartPolicy = version == 1 ? "" : input.readUTF();
+            boolean clean = version == 1 || input.readBoolean();
+            if (!restartPolicy.isEmpty()) {
+                TimeEvidence.requireLabel(restartPolicy);
+            }
             if (input.read() != -1 || Duration.between(anchor.midpointAtAnchor(), initial).abs()
-                    .compareTo(policy.maximumCorrection()) > 0) {
+                    .compareTo(policy.maximumCorrection()) > 0 || remaining < 0
+                    || remaining > policy.maximumCorrection().toNanos()) {
                 throw new IOException("Invalid checkpoint values");
             }
-            return anchor;
+            return new SavedAnchor(anchor, restartPolicy, clean);
         } catch (IllegalArgumentException | DateTimeException failure) {
             throw new IOException("Invalid checkpoint payload", failure);
         }
+    }
+
+    record SavedAnchor(TimeAnchor anchor, String restartPolicy, boolean clean) {
     }
 
     private static void writeInstant(DataOutputStream output, Instant value) throws IOException {

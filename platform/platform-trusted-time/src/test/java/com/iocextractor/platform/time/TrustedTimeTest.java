@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -178,6 +180,140 @@ class TrustedTimeTest {
             assertThat(clock.observe().proof()).isNotEqualTo(original.proof());
             assertThat(clock.confirm(prior)).isFalse();
         }
+    }
+
+    @Test
+    void capsCumulativeMovementOfEitherUtcBoundAcrossCleanRestart() throws IOException {
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.confirm(evidence(ticks, UTC))).isTrue();
+            ticks.advance(Duration.ofSeconds(1));
+            assertThat(clock.confirm(interval(600))).isTrue();
+        }
+        try (var clock = guarded("host-policy-a")) {
+            var accepted = clock.observe();
+            assertThat(accepted.bounds()).isPresent();
+            ticks.advance(Duration.ofSeconds(1));
+            assertThat(clock.confirm(interval(1_100))).isFalse();
+            assertThat(clock.observe().issue()).isEqualTo(TimeObservation.Issue.CORRECTION_BUDGET_EXCEEDED);
+            assertThat(clock.observe().proof()).isEqualTo(accepted.proof());
+            assertThat(clock.observe().bounds()).hasValueSatisfying(bounds ->
+                    assertThat(bounds.earliest()).isAfter(UTC.plusMillis(1_390)));
+            // Age on the elapsed clock replenishes just enough budget for the same change.
+            ticks.advance(Duration.ofSeconds(100));
+            assertThat(clock.confirm(interval(1_100))).isTrue();
+        }
+    }
+
+    @Test
+    void requiresFreshConfirmationAfterPolicyChange() throws IOException {
+        TimeEvidence original = evidence(ticks, UTC);
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.confirm(original)).isTrue();
+        }
+        try (var clock = guarded("host-policy-b")) {
+            assertThat(clock.observe().issue()).isEqualTo(TimeObservation.Issue.POLICY_CHANGED);
+            assertThat(clock.confirm(original)).isFalse();
+            assertThat(clock.observe().bounds()).isEmpty();
+            ticks.advance(Duration.ofSeconds(1));
+            assertThat(clock.confirm(evidence(ticks, UTC.plusSeconds(1)))).isTrue();
+            assertThat(clock.observe().trust()).isEqualTo(TimeObservation.Trust.CONFIRMED);
+        }
+    }
+
+    @Test
+    void upgradesFormatOneCheckpointOnlyAfterFreshConfirmation() throws IOException {
+        // Format 1 record for UTC and tick zero, with the original field order and checksum.
+        store.data = Base64.getMimeDecoder().decode("""
+                SU9DVAAAAAEACXRlc3QtYm9vdAAAAAAAAAAAAAAAAGlVuP87i4fAAAAAAGlVuQAAD0JAAAdmaXh0dXJlAAAAAGlVuQAAAAAA
+                ACQ1NzQ4ZDI0YS01OTUxLTQ2MDQtYmMyOC00YmViNmI3YWE4YTYAJGE4MTkzZjE0LTM2MDktNDdmMy04MjFkLWI3NjNi
+                NDFjZDc4MAAAAAN+EdYAAAImD/kpAAAAAAAJUC+QAAAAAAA7msoAAAAAMgAAA+gAooRS8Q==
+                """);
+        ticks.advance(Duration.ofSeconds(1));
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.observe().issue()).isEqualTo(TimeObservation.Issue.POLICY_CHANGED);
+            assertThat(clock.observe().proof()).contains(UUID.fromString("a8193f14-3609-47f3-821d-b763b41cd780"));
+            assertThat(clock.confirm(evidence(ticks, UTC.plusSeconds(1)))).isFalse();
+            ticks.advance(Duration.ofSeconds(1));
+            assertThat(clock.confirm(evidence(ticks, UTC.plusSeconds(2)))).isTrue();
+        }
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.observe().bounds()).isPresent();
+        }
+    }
+
+    @Test
+    void cleanCheckpointMustBeMarkedInUseBeforeRestoringItsBounds() throws IOException {
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.confirm(evidence(ticks, UTC))).isTrue();
+        }
+        store.rejectWrites = true;
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.observe().issue()).isEqualTo(TimeObservation.Issue.CHECKPOINT_WRITE_FAILED);
+            assertThat(clock.observe().bounds()).isEmpty();
+        }
+    }
+
+    @Test
+    void deniesOldProofAfterFailedRevocationAndUncleanRestart() throws IOException {
+        var original = evidence(ticks, UTC);
+        try (var previous = guarded("host-policy-a")) {
+            assertThat(previous.confirm(original)).isTrue();
+        }
+        try (var running = guarded("host-policy-a")) {
+            assertThat(running.observe().bounds()).isPresent();
+            ticks.advance(Duration.ofSeconds(1));
+            var conflict = evidence(ticks, UTC.plusSeconds(60));
+            store.rejectWrites = true;
+            assertThatThrownBy(() -> running.confirm(conflict)).isInstanceOf(IOException.class);
+            assertThat(running.observe().bounds()).isEmpty();
+            assertThat(running.revokedProof()).isPresent();
+
+            store.rejectWrites = false;
+            // Reopen the last persisted bytes before the running instance can close.
+            try (var restored = guarded("host-policy-a")) {
+                assertThat(restored.observe().issue()).isEqualTo(TimeObservation.Issue.RECONFIRMATION_REQUIRED);
+                assertThat(restored.confirm(original)).isFalse();
+                assertThat(restored.confirm(conflict)).isFalse();
+                assertThat(restored.observe().bounds()).isEmpty();
+                ticks.advance(Duration.ofSeconds(1));
+                assertThat(restored.confirm(evidence(ticks, UTC.plusSeconds(2)))).isTrue();
+                assertThat(restored.observe().bounds()).isPresent();
+            }
+        }
+    }
+
+    @Test
+    void retainsDurableRevocationAcrossBootAndRequiresTheMatchingRecoveryProof() throws IOException {
+        UUID revoked;
+        try (var clock = guarded("host-policy-a")) {
+            assertThat(clock.confirm(evidence(ticks, UTC))).isTrue();
+            ticks.advance(Duration.ofSeconds(1));
+            assertThat(clock.confirm(evidence(ticks, UTC.plusSeconds(60)))).isFalse();
+            revoked = clock.revokedProof().orElseThrow();
+        }
+        var reboot = new ClockFixtures.Ticks("reboot");
+        try (var clock = new TrustedTime(reboot, Clock.fixed(UTC, ZoneOffset.UTC), POLICY,
+                store, false, "host-policy-a")) {
+            assertThat(clock.revokedProof()).contains(revoked);
+            assertThat(clock.rebase(evidence(reboot, UTC), revoked)).isFalse();
+            reboot.advance(Duration.ofMillis(1));
+            var fresh = evidence(reboot, UTC);
+            assertThat(clock.confirm(fresh)).isFalse();
+            assertThat(clock.rebase(fresh, UUID.randomUUID())).isFalse();
+            assertThat(clock.rebase(fresh, revoked)).isTrue();
+            assertThat(clock.revokedProof()).isEmpty();
+            assertThat(clock.observe().proof()).hasValueSatisfying(proof -> assertThat(proof).isNotEqualTo(revoked));
+        }
+    }
+
+    private TrustedTime guarded(String restartPolicy) {
+        return new TrustedTime(ticks, Clock.fixed(UTC, ZoneOffset.UTC), POLICY, store, false, restartPolicy);
+    }
+
+    private TimeEvidence interval(long radiusMs) {
+        Instant midpoint = UTC.plusNanos(ticks.readNanos());
+        return new TimeEvidence(ticks.basis(), ticks.readNanos(), midpoint.minusMillis(radiusMs),
+                midpoint.plusMillis(radiusMs), "fixture");
     }
 
     @Test

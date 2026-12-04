@@ -550,6 +550,8 @@ ioc:
     # drift-ppm: 50
     # slew-ppm: 500
     # host-evidence-file: /run/ioc-trusted-time/observation
+    # source-policy-id: default
+    # recovery-proof: 00000000-0000-0000-0000-000000000000 # Use the revoked proof from health during recovery.
 
   # ---- Leaf-file retention --------------------------------------------------
   maintenance:

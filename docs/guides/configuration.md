@@ -646,7 +646,8 @@ positive.
 Trusted Time is disabled by default. Enable it with a fixed lifecycle and a
 file-backed canonical SQLite database on Linux. All six clock-policy values
 are required when the feature is enabled. With no host evidence file, time
-admission requires a usable checkpoint from the same boot and time namespace.
+admission requires a usable clean checkpoint from the same boot and time
+namespace under the same policy.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -654,10 +655,12 @@ admission requires a usable checkpoint from the same boot and time namespace.
 | `ioc.trusted-time.fresh-for` | duration | Maximum age of evidence reported as confirmed. |
 | `ioc.trusted-time.holdover-for` | duration | Maximum total age of one confirmation. |
 | `ioc.trusted-time.maximum-uncertainty` | duration | Maximum UTC uncertainty accepted for new work. |
-| `ioc.trusted-time.maximum-correction` | duration | Largest correction eligible for automatic slew. |
+| `ioc.trusted-time.maximum-correction` | duration | Largest automatic correction and cap on the cumulative UTC interval correction budget. |
 | `ioc.trusted-time.drift-ppm` | integer | Upper bound on elapsed clock frequency error. |
-| `ioc.trusted-time.slew-ppm` | integer | Maximum rate of gradual correction. |
+| `ioc.trusted-time.slew-ppm` | integer | Maximum rate of gradual correction and rate of budget refill on elapsed time. |
 | `ioc.trusted-time.host-evidence-file` | absolute path | Optional read-only observation published by the host. |
+| `ioc.trusted-time.source-policy-id` | 1–64 letters, digits, dots, underscores or hyphens | Optional revision of the host source and authentication policy. Defaults to `default`. |
+| `ioc.trusted-time.recovery-proof` | UUID | Temporary authorization to replace exactly the revoked proof shown in lifecycle health. |
 
 ### Host time evidence
 
@@ -688,10 +691,26 @@ Set `ioc.trusted-time.host-evidence-file` to that output. Remove the former
 The publisher accepts external references and preserves the age of the last
 accepted observation when Chrony cannot supply a new one. Set `fresh-for` and
 `holdover-for` for the upstream update cadence and the maximum acceptable
-uncertainty. A new boot requires fresh host evidence before canonical work.
+uncertainty. A new boot, an unclean service stop and a changed source policy
+require an observation measured after IOC starts. Update `source-policy-id`
+when changing Chrony authorities or authentication policy. A change to the
+evidence path or clock limits also requires a fresh observation.
 Check the host timer and Chrony during a pause, then inspect `utcHostEvidence`,
-`utcTrust`, `utcAgeMs`, `utcIntervalWidthMs` and the stored UTC floor.
+`utcTrust`, `utcIssue`, `utcAgeMs`, `utcIntervalWidthMs` and the stored UTC floor.
 [Runtime behavior](../dev/canonical-record-lifecycle.md#trusted-time-admission).
+
+If health reports `utcRevokedProof`, first verify the host source and correct
+the cause of the disagreement. Set `ioc.trusted-time.recovery-proof` to that
+UUID and restart IOC. Wait for a new observation and for lifecycle health to
+show `clock: SAFE`. `RECOVERY_BEHIND_FLOOR` indicates that the proposed
+interval still lies behind canonical progress. Investigate the source and,
+if needed, use the normal compatible-snapshot recovery procedure. Remove the
+temporary setting after recovery. A successful replacement has a new proof
+and cannot reuse the previous authorization.
+
+The first start with checkpoint format 2 requires a new observation if the
+database contains a format 1 checkpoint. For rollback to a binary that reads
+only format 1, use the matching pre-upgrade database snapshot.
 
 ## Maintenance retention
 
