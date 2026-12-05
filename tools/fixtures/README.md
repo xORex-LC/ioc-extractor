@@ -61,13 +61,16 @@ graph expectations must change together with the reviewed component descriptor.
 
 ## Failure probes and evidence limits
 
-Selected fixtures run warmed-cache negative dependency profiles and cold-cache
-routing probes with populated alternate repositories. A negative command must
+Selected fixtures run warmed-cache negative dependency checks and cold-cache
+routing probes with populated alternate repositories. The harness generates
+temporary POMs for incompatible or nonexistent versions. A negative command must
 fail for the expected missing/incompatible API; controls must prove the alternate
 can actually supply matching bytes. A generic failure is not successful rejection.
 Configuration and events fixtures additionally compare exact whole graphs and
 application-BOM mediation. Profiles are qualification probes, not extra supported
-library baselines.
+library baselines. [The security scan](../ci/README.md#security-data-boundary)
+resolves and checks the runtime JARs of each normal fixture and its application
+BOM variant where available.
 
 `make library-publication-test` checks offline preparation/admission/recovery and
 extraction guards; it does not run these cold consumers. Consumer success proves

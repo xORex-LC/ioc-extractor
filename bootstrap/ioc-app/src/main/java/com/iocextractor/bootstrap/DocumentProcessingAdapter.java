@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.HashSet;
+import com.iocextractor.application.artifact.policy.ArtifactWritePolicy;
 
 /** Binds attributed document occurrences to the shared IOC route adapter. */
 final class DocumentProcessingAdapter implements DocumentProcessingPlan {
@@ -27,6 +30,7 @@ final class DocumentProcessingAdapter implements DocumentProcessingPlan {
     private final Map<String, CsvArtifactPreparer> preparers;
     private final DocumentObservationSelection observationSelection;
     private final DiagnosticFactory diagnostics;
+    private final Set<String> retainedOnlyBranches;
 
     DocumentProcessingAdapter(ProcessingPlanCatalog.CompiledPlan plan,
                               CamelRouteRuntime runtime, IndicatorClassifier classifier,
@@ -46,6 +50,15 @@ final class DocumentProcessingAdapter implements DocumentProcessingPlan {
         this.classifier = Objects.requireNonNull(classifier, "classifier");
         this.route = new IocProcessingRouteAdapter(plan, runtime, clock);
         this.preparers = Map.copyOf(preparers);
+        var retainedOnly = new HashSet<String>();
+        plan.bindings().forEach((branch, binding) -> {
+            var preparer = preparers.get(binding.artifact());
+            if (preparer != null && preparer.writePolicy().duplicateSelection()
+                    == ArtifactWritePolicy.DuplicateSelection.KEEP_FIRST) {
+                retainedOnly.add(branch);
+            }
+        });
+        retainedOnlyBranches = Set.copyOf(retainedOnly);
         this.observationSelection = DocumentObservationSelection.valueOf(plan.observationSelection().name());
         this.diagnostics = new DiagnosticFactory(clock);
     }
@@ -98,6 +111,6 @@ final class DocumentProcessingAdapter implements DocumentProcessingPlan {
                 session.classify(occurrence.indicator())),
                 occurrence.orderingPosition(), occurrence.tieOrdinal(), preparers, session,
                 occurrence.retainedObservation());
-        return route.prepare(original);
+        return route.prepare(original, occurrence.retainedObservation() ? Set.of() : retainedOnlyBranches);
     }
 }

@@ -92,9 +92,9 @@ public final class CamelPlanCompiler {
             @Override public void configure() {
                 errorHandler(noErrorHandler());
                 from(uri).routeId(routeId(planId, "branch", branch.id()))
-                        .setHeader(RouteProtocol.PLAN_ID, constant(planId))
-                        .setHeader(RouteProtocol.BRANCH_ID, constant(branch.id()))
                         .process(exchange -> {
+                            exchange.getMessage().setHeader(RouteProtocol.PLAN_ID, planId);
+                            exchange.getMessage().setHeader(RouteProtocol.BRANCH_ID, branch.id());
                             try (var ignored = scopes.openBranch(planId, branch.id())) {
                                 destination.process(exchange);
                             }

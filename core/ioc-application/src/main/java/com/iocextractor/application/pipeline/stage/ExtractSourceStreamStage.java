@@ -19,8 +19,12 @@ public record ExtractSourceStreamStage(IndicatorExtractor extractor, DiagnosticF
     public Envelope<DocumentSourceWorkspace> process(Envelope<DocumentSourceWorkspace> input) {
         var source = input.payload();
         extractor.extract(source.text(), source.maximumMatchCharacters(), source);
+        var decisions = source.decisions();
+        if (!tracer.isEnabled() && decisions.size() == source.indicators().size()) {
+            return input;
+        }
         var collected = new BoundedDiagnosticCollector(diagnosticLimit, PipelineDiagnosticCodes.DIAGNOSTICS_SUPPRESSED);
-        try (var cursor = source.decisions().open()) {
+        try (var cursor = decisions.open()) {
             while (cursor.next()) {
                 var decision = cursor.value();
                 ExtractionDecisionObserver.trace(decision, tracer);

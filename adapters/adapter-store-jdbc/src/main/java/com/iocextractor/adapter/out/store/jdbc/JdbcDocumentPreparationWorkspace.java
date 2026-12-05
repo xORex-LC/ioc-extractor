@@ -21,7 +21,6 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -43,6 +42,8 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
     private static final int MAXIMUM_CATALOG_CHARACTERS = 32 * 1024;
     private static final int MAXIMUM_CATALOG_BYTES = 128 * 1024;
     private static final int SHA256_HEX_CHARACTERS = 64;
+    private static final int RECENT_ORIGINAL_SLOTS = 64;
+    private static final int MAX_CACHED_ORIGINAL_LENGTH = 128;
 
     private final Path directory;
     private final Path snapshot;
@@ -60,6 +61,8 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
     private final PreparedStatement keepWinner;
     private final PreparedStatement replaceWinner;
     private long candidateOrdinal;
+    // A small, invocation-owned positive cache for the writable originals table.
+    private final String[] recentOriginals = new String[RECENT_ORIGINAL_SLOTS];
     private long originalOrdinal;
     private boolean sealed;
     private boolean discard;
@@ -89,7 +92,10 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
                 Files.deleteIfExists(database);
                 Files.deleteIfExists(directory.resolve("prepared.db-journal"));
             }
-            opened = DriverManager.getConnection("jdbc:sqlite:" + database);
+            // Document ordinals are supplied explicitly. Avoid a last_insert_rowid() query per insert.
+            var config = new org.sqlite.SQLiteConfig();
+            config.setGetGeneratedKeys(false);
+            opened = config.createConnection("jdbc:sqlite:" + database);
             try (var statement = opened.createStatement()) {
                 statement.execute("PRAGMA cache_size=-" + limits.cacheKiB() / CACHE_PARTITIONS);
                 statement.execute("PRAGMA mmap_size=0");
@@ -160,8 +166,7 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
     public boolean firstOriginal(String key) {
         requireOpen();
         if (sealed) { throw new IllegalStateException("Document workspace is sealed"); }
-        if (key.length() > limits.maximumFieldBytes()
-                || key.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > limits.maximumFieldBytes()) {
+        if (DocumentPreparationLimits.exceedsUtf8Limit(key, limits.maximumFieldBytes())) {
             throw new IocExtractorException("Original identity exceeds field limit");
         }
         long ordinal = ++originalOrdinal;
@@ -173,9 +178,13 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
                     return result.getLong(1) == ordinal;
                 }
             }
+            int slot = key.hashCode() & (RECENT_ORIGINAL_SLOTS - 1);
+            if (key.equals(recentOriginals[slot])) { return false; }
             originals.setString(1, key);
             originals.setLong(2, ordinal);
-            return originals.executeUpdate() == 1;
+            boolean first = originals.executeUpdate() == 1;
+            if (key.length() <= MAX_CACHED_ORIGINAL_LENGTH) { recentOriginals[slot] = key; }
+            return first;
         } catch (SQLException failure) { throw storageFailure(failure); }
     }
 
@@ -240,12 +249,10 @@ final class JdbcDocumentPreparationWorkspace implements DocumentPreparationWorks
             long ordinal, boolean eligible, boolean retainObservations) throws SQLException {
         boolean retained = retainObservations && policy.duplicateSelection() == ArtifactWritePolicy.DuplicateSelection.KEEP_FIRST;
         if (retained && !eligible) { return; }
-        var material = identities.materialOf(candidate.artifact(), candidate.row().template())
+        String identity = identities.preparationKeyOf(candidate.artifact(), candidate.row().template())
                 .orElseThrow(() -> new IocExtractorException("Routed candidate has no final identity"));
-        String key = retained ? "ordinal:" + ordinal
-                : material.definitionId().length() + ":" + material.definitionId() + material.keyCanonical();
-        if (key.length() > limits.maximumRowBytes()
-                || key.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > limits.maximumRowBytes()) {
+        String key = retained ? "ordinal:" + ordinal : identity;
+        if (DocumentPreparationLimits.exceedsUtf8Limit(key, limits.maximumRowBytes())) {
             throw new IocExtractorException("Final identity exceeds row limit");
         }
         String selection = candidate.row().template().value(policy.selectionColumn());

@@ -95,17 +95,5 @@
         <type>pom</type><scope>import</scope>
       </dependency></dependencies></dependencyManagement>
     </profile>
-    <profile>
-      <id>incompatible-spring</id>
-      <dependencyManagement><dependencies><dependency>
-        <groupId>org.springframework</groupId><artifactId>spring-core</artifactId><version>5.3.39</version>
-      </dependency></dependencies></dependencyManagement>
-    </profile>
-    <profile>
-      <id>unavailable-boot</id>
-      <dependencyManagement><dependencies><dependency>
-        <groupId>org.springframework.boot</groupId><artifactId>spring-boot</artifactId><version>0.0.0-c4-unavailable</version>
-      </dependency></dependencies></dependencyManagement>
-    </profile>
   </profiles>
 </project>

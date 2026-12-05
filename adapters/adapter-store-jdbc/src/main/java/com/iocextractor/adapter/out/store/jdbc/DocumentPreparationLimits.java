@@ -1,5 +1,7 @@
 package com.iocextractor.adapter.out.store.jdbc;
 
+import java.nio.charset.StandardCharsets;
+
 /** Shared admission and per-item limits; native caches are accounted together across jobs. */
 public record DocumentPreparationLimits(long memoryBytes, int cacheKiB, int maximumRowBytes,
                                         int maximumFieldBytes, long workspaceBytes,
@@ -19,6 +21,14 @@ public record DocumentPreparationLimits(long memoryBytes, int cacheKiB, int maxi
                 || memoryBytes < cacheKiB * BYTES_PER_KIB + maximumRowBytes * WORKING_ROW_ALLOWANCE + FIXED_BUFFER_BYTES) {
             throw new IllegalArgumentException("Invalid document preparation limits");
         }
+    }
+
+    /** Checks the UTF-8 byte limit without encoding values that fit within the upper bound. */
+    static boolean exceedsUtf8Limit(String value, int maximumBytes) {
+        int length = value.length();
+        // UTF-8 uses at most three bytes per UTF-16 code unit, including surrogate pairs.
+        return length > maximumBytes
+                || (length > maximumBytes / 3 && value.getBytes(StandardCharsets.UTF_8).length > maximumBytes);
     }
 
     /**

@@ -22,6 +22,9 @@ if [[ "${COMMAND}" == report ]]; then
       "${REPO_ROOT}/target/dependency-check-report.json"; do
     [[ ! -f "${report}" ]] || printf '%s\n' "${report}"
   done
+  if [[ -d "${REPO_ROOT}/target/consumer-security" ]]; then
+    find "${REPO_ROOT}/target/consumer-security" -maxdepth 1 -type f -print | sort
+  fi
   exit 0
 fi
 
@@ -46,14 +49,17 @@ if [[ "${COMMAND}" == update ]]; then
     -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
 fi
 
-# Deliberate contract: scan is offline and never contacts NVD. Updating the
-# database is an explicit, separately observable `update` operation.
+# Analysis uses the existing advisory database. Maven may resolve dependencies.
 if [[ -n "${DATA_DIR}" && ! -f "${DATA_DIR}/odc.mv.db" ]]; then
   echo "Dependency-Check database is missing in ${DATA_DIR}; run 'make security-update' first" >&2
   exit 1
 fi
-exec ./mvnw -B -ntp dependency-check:aggregate \
-  "${COMMON_ARGS[@]}" \
-  -DautoUpdate=false \
-  -Dformats=HTML,JSON \
-  -DfailBuildOnCVSS=7.0
+if [[ -n "${DATA_DIR}" ]]; then
+  # The consumer scan invokes Maven from a temporary project.
+  COMMON_ARGS[-1]="-DdataDirectory=$(realpath -- "${DATA_DIR}")"
+fi
+SCAN_ARGS=("${COMMON_ARGS[@]}" -DautoUpdate=false '-Dformats=HTML,JSON' -DfailBuildOnCVSS=7.0)
+status=0
+./mvnw -B -ntp dependency-check:aggregate "${SCAN_ARGS[@]}" || status=1
+python3 -B tools/ci/consumer-security.py target/consumer-security "${SCAN_ARGS[@]}" || status=1
+exit "${status}"

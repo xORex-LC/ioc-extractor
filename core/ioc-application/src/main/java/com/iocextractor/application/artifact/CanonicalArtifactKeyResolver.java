@@ -1,5 +1,6 @@
 package com.iocextractor.application.artifact;
 
+import com.iocextractor.application.port.out.artifact.ArtifactIdentityResolver;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +33,18 @@ public final class CanonicalArtifactKeyResolver {
         return definition == null ? Optional.empty() : materialOf(definition.recordKey(), row);
     }
 
+    /** Resolves exact equality material for document reduction without computing a digest. */
+    public Optional<String> preparationKeyOf(String artifactName, ArtifactRow row) {
+        ArtifactIdentityDefinition definition = definitions.get(artifactName);
+        if (definition == null) {
+            return Optional.empty();
+        }
+        var recordKey = definition.recordKey();
+        var canonical = canonicalValue(recordKey, row);
+        return canonical == null ? Optional.empty() : Optional.of(
+                ArtifactIdentityResolver.preparationKey(recordKey.definitionId(), canonical));
+    }
+
     /** Returns whether the artifact is governed by the versioned key catalog. */
     public boolean containsArtifact(String artifactName) {
         return definitions.containsKey(artifactName);
@@ -50,13 +63,16 @@ public final class CanonicalArtifactKeyResolver {
 
     /** Resolves one named formula without any storage or framework dependency. */
     public static Optional<CanonicalKeyMaterial> materialOf(CanonicalKeyDefinition definition, ArtifactRow row) {
+        return Optional.ofNullable(canonicalValue(definition, row)).map(value -> new CanonicalKeyMaterial(
+                definition.definitionId(), ArtifactIdentityDefinition.sha256(value), value));
+    }
+
+    private static String canonicalValue(CanonicalKeyDefinition definition, ArtifactRow row) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(row, "row");
-        String canonical = definition.mode() == CanonicalKeyMode.FIRST_NON_EMPTY
+        return definition.mode() == CanonicalKeyMode.FIRST_NON_EMPTY
                 ? firstNonEmpty(definition, row)
                 : composite(definition, row);
-        return Optional.ofNullable(canonical).map(value -> new CanonicalKeyMaterial(
-                definition.definitionId(), ArtifactIdentityDefinition.sha256(value), value));
     }
 
     private static String firstNonEmpty(CanonicalKeyDefinition definition, ArtifactRow row) {

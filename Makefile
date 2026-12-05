@@ -286,7 +286,7 @@ docs: ## Check local documentation links offline
 security-update: ## Update the local NVD cache (requires NVD_API_KEY)
 	@tools/ci/dependency-security.sh update
 
-security-scan: ## Scan offline using existing NVD data; fail at CVSS 7+
+security-scan: ## Scan reactor and consumer dependencies using existing NVD data
 	@tools/ci/dependency-security.sh scan
 
 security-report: ## Print existing Dependency-Check report paths

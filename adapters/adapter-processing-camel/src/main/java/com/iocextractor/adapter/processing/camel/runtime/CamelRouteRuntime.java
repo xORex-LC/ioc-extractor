@@ -16,8 +16,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.apache.camel.Endpoint;
+import org.apache.camel.component.direct.DirectEndpoint;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.ServiceStatus;
 import org.apache.camel.impl.DefaultCamelContext;
@@ -76,15 +78,24 @@ public final class CamelRouteRuntime implements AutoCloseable {
 
     /** Selects, resolves demanded views and dispatches one observation. */
     public PlanExecutionResult execute(String planId, Object original) {
+        return execute(planId, original, Set.of());
+    }
+
+    /**
+     * Executes selection and required-view resolution for every selected branch.
+     * A generated Direct destination known by the caller to return Filtered can omit its exchange.
+     */
+    public PlanExecutionResult execute(String planId, Object original, Set<String> filteredDestinations) {
+        Objects.requireNonNull(filteredDestinations);
         enter();
         try {
-            return executeAdmitted(planId, original);
+            return executeAdmitted(planId, original, filteredDestinations);
         } finally {
             leave();
         }
     }
 
-    private PlanExecutionResult executeAdmitted(String planId, Object original) {
+    private PlanExecutionResult executeAdmitted(String planId, Object original, Set<String> filteredDestinations) {
         Objects.requireNonNull(original);
         CompiledRoutes.CompiledPlan plan = plans.get(planId);
         if (plan == null) {
@@ -92,14 +103,14 @@ public final class CamelRouteRuntime implements AutoCloseable {
         }
         InvocationViews views = new InvocationViews(producer, endpoints, original, plan, planId, trace);
         PlanSelection selection = plan.selector().select(views::demand, planId, trace);
-        List<Endpoint> recipients = new ArrayList<>();
+        List<String> recipients = new ArrayList<>();
         List<PlanSelection.BlockedBranch> preparationBlocked = new ArrayList<>();
         for (String branchId : selection.selectedBranches()) {
             CompiledRoutes.BranchRoute branch = plan.branches().get(branchId);
             FailureReference failure = resolveRequiredViews(views, branchId,
                     branch.requiredViews());
             if (failure == null) {
-                recipients.add(endpoints.get(branch.uri()));
+                recipients.add(branchId);
             } else {
                 preparationBlocked.add(new PlanSelection.BlockedBranch(branchId, failure));
                 trace.emit(RoutingTraceEvent.Kind.BRANCH, planId, null, branchId,
@@ -111,7 +122,12 @@ public final class CamelRouteRuntime implements AutoCloseable {
         }
         var input = new PlanExecutionResult.BranchInput(original, views.snapshot());
         List<PlanExecutionResult.BranchReply> replies = new ArrayList<>(recipients.size());
-        for (Endpoint endpoint : recipients) {
+        for (String branchId : recipients) {
+            Endpoint endpoint = endpoints.get(plan.branches().get(branchId).uri());
+            if (filteredDestinations.contains(branchId) && hasDirectConsumer((DirectEndpoint) endpoint)) {
+                replies.add(new PlanExecutionResult.BranchReply(branchId, new BranchOutcome.Filtered()));
+                continue;
+            }
             replies.add(Objects.requireNonNull(producer.requestBody(endpoint, input,
                     PlanExecutionResult.BranchReply.class), "recipient reply"));
         }
@@ -119,6 +135,15 @@ public final class CamelRouteRuntime implements AutoCloseable {
             traceReply(planId, reply);
         }
         return result(selection, replies, preparationBlocked, views);
+    }
+
+    private static boolean hasDirectConsumer(DirectEndpoint endpoint) {
+        try {
+            return endpoint.getConsumer() != null;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted checking the branch consumer", interrupted);
+        }
     }
 
     private void traceReply(String planId, PlanExecutionResult.BranchReply reply) {

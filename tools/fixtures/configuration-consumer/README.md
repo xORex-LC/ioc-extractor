@@ -18,11 +18,9 @@ The application owns Spring Context and SnakeYAML. Its `application-bom` profile
 imports Boot's BOM. Both graphs are asserted: default mediation uses Commons
 Logging 1.3.5/JSpecify 1.0.0, whereas the BOM selects 1.3.6/1.0.1. The Spring-only
 upper-bound rule checks downgrade failures; the graph check also covers non-Spring
-dependencies. `incompatible-spring`
-selects Spring Core 5.3.39 and must fail Enforcer's upper-bound rule;
-`unavailable-boot` must fail dependency resolution. These are qualification
-profiles, not library-enforced version policies or a claim of support for other
-Boot baselines.
+dependencies. The harness writes temporary POMs to check that Spring Core
+5.3.39 fails Enforcer's upper-bound rule and an unavailable Boot version fails
+dependency resolution.
 
 Two additional empty-cache probes make the selected repository empty and place
 the exact four library artifacts in an alternate repository. Filtering must
@@ -49,8 +47,8 @@ retains the original failure separately from the reviewed CI logs and receipt.
 The harness supplies `examples.configuration.ConfigurationInspectionExample`, `CollectorConfigurationCheck`, `ConfigurationRecipeMain`. Generated guide sources live only in the
 temporary copy; the tracked consumer remains an independent contract witness.
 
-The POM declares independent Context/SnakeYAML dependencies and `application-bom`,
-`incompatible-spring` and `unavailable-boot` profiles. The harness supplies both
+The POM declares independent Context/SnakeYAML dependencies and the
+`application-bom` profile. The harness supplies both
 extracted guide classes, the neutral driver from bootstrap test resources and
 recipe YAML, then runs closed-input checks in a separate JVM. These sources do
 not start the IOC service. Change the guide, driver, POM and harness graph/probe

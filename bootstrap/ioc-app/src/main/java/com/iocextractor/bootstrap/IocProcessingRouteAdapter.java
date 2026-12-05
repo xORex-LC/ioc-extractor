@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /** Interprets technical Router outcomes as application candidates and diagnostics. */
 final class IocProcessingRouteAdapter {
@@ -31,7 +32,11 @@ final class IocProcessingRouteAdapter {
 
     /** Executes one parsed IOC view and resolves final demanded-consumer diagnostics. */
     Result<List<RoutedArtifactCandidate>> prepare(ProcessingView original) {
-        PlanExecutionResult result = runtime.execute(plan.router().id(), original);
+        return prepare(original, Set.of());
+    }
+
+    Result<List<RoutedArtifactCandidate>> prepare(ProcessingView original, Set<String> filteredDestinations) {
+        PlanExecutionResult result = runtime.execute(plan.router().id(), original, filteredDestinations);
         List<RoutedArtifactCandidate> candidates = new ArrayList<>();
         List<Diagnostic> produced = new ArrayList<>();
         for (var reply : result.replies()) {

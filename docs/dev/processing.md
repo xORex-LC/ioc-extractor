@@ -96,6 +96,13 @@ at transaction boundaries. An open transaction's rollback journal counts
 toward both budgets. Sealing also checks the budgets before promotion can
 begin.
 
+Original-observation selection uses the SQLite primary key. While building the
+workspace, a fixed 64-slot cache can answer repeats of recently validated keys
+of at most 128 UTF-16 code units. A miss goes through SQLite, and every
+occurrence advances its original ordinal. Sealed replay checks the persisted
+index. The reducer compares the definition-qualified canonical key directly.
+The canonical store still derives its digest from the same key formula.
+
 Attribution chooses the nearest preceding section marker. Ordered occurrences
 use a linear cursor (`O(N+S)`); arbitrary occurrence order uses binary search
 (`O(N log S)`). Source decisions also supply the unattributed count without
@@ -150,7 +157,11 @@ the invocation.
 
 The runtime binds fixed local Camel endpoints after context startup. After
 selection and resolution of required views, it sends immutable branch input
-sequentially through its existing `ProducerTemplate`. Each native consumer has
+sequentially through its existing `ProducerTemplate`. For a duplicate excluded
+by a document destination's KEEP_FIRST policy, a live branch returns its known
+filtered outcome without creating an exchange. Branch selection, required-view
+failures and reply order still apply. LAST_NONEMPTY destinations evaluate every
+occurrence. Each native consumer has
 its own Exchange and UnitOfWork; stopped routes are refused. There is no extra
 Recipient List/dispatch/aggregation route or second Java execution engine.
 Bootstrap owns readiness and bounded shutdown with active-call drain. Routing
