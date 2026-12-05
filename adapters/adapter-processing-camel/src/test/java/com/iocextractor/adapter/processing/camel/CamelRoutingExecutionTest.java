@@ -277,6 +277,25 @@ class CamelRoutingExecutionTest {
         }
     }
 
+    @Test void filteredDestinationsPreserveSelectionOrderAndRequiredViewFailures() throws Exception {
+        var plan = plan(PlanDescriptor.Mode.ALL, List.of(branch("first", null), branch("second", null),
+                new PlanDescriptor.Branch("blocked", "two", null, List.of("missing"))),
+                PlanDescriptor.Action.SKIP, null, new PlanDescriptor.View("missing", "blocked", "original"));
+        try (var runtime = runtime(plan)) {
+            var result = runtime.execute("p", "value", Set.of("first", "blocked"));
+            assertThat(result.selection().selectedBranches()).containsExactly("first", "second", "blocked");
+            assertThat(result.replies()).containsExactly(
+                    new PlanExecutionResult.BranchReply("first", new BranchOutcome.Filtered()),
+                    new PlanExecutionResult.BranchReply("second", new BranchOutcome.Prepared("value-reply")));
+            assertThat(result.preparationBlocked()).containsExactly(
+                    new PlanSelection.BlockedBranch("blocked", new FailureReference("blocked", "NO_HOST")));
+            assertThat(result.failures()).singleElement().satisfies(failure ->
+                    assertThat(failure.unrecoveredConsumers()).containsExactly("blocked"));
+            assertThat(operationCalls).hasValue(1);
+            assertThat(destinationCalls).hasValue(1);
+        }
+    }
+
     @Test void allAndExclusiveUseNoMatchActionOnlyAfterConclusiveEvaluation() throws Exception {
         for (PlanDescriptor.Mode mode : List.of(PlanDescriptor.Mode.ALL,
                 PlanDescriptor.Mode.EXCLUSIVE)) {

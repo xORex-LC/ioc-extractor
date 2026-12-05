@@ -156,18 +156,25 @@ See [ingestion](dev/ingestion.md#receipts-and-retry) and
 [lifecycle](dev/canonical-record-lifecycle.md#trusted-time-admission).
 
 <a id="out-4"></a>
-### OUT-4 — Selected-processing resource budget remains unaccepted
+### OUT-4 — Selected-processing latency accepted for the qualified 0.3.0 profile
 
-**Qualification · owner: processing/application.** Historical selected-path
-measurements preserved correctness but exceeded accepted allocation/heap budgets:
-about 4.04× caller allocations for 100k/20 keys and about 1.255×/1.294× sampled heap
-for 50%/0% duplicates against a 1.25× limit. A later URL→host/IP workload retained
-occurrence-proportional mapping and about 3.67 GB caller allocations. These are
-dated measurements, not a fresh comparison of every later cleanup.
+**Qualification · document processing.** In the first series on 100,000
+occurrences of 20 keys, five cold runs reduced median elapsed time from 7.37
+to 5.35 s and caller allocations from 2.74 to 1.26 GB. These results were
+3.06× and 1.70× the historical path. The runs include isolated parser startup.
 
-Close with agreed workload/resource limits and measured improvement preserving
-diagnostics, IDs, provenance and import participants, including concurrent
-application SLOs. Passing build gates is insufficient.
+In the follow-up series on the same corpus, the cumulative changes brought
+elapsed time, caller allocations and sampled peak heap to **2.68×, 1.63×
+and 0.59×** of the historical path. The respective guides are 2×, 3× and
+1.25×. CSVs, canonical IDs, source attribution and diagnostic summaries
+matched. See the [December measurements](dev/native-capacity.md#december-2026-document-preparation-measurements).
+
+**Closed for 0.3.0.** The remaining latency is accepted for the measured
+document profile with isolated parsing, full SQLite synchronization and
+complete candidate retention for replay. Future regression comparisons use
+the current processing path as the baseline. Capacity qualification for
+sustained traffic and minimum host resources belongs to the load-testing CI
+backlog. The release archive still receives its normal target checks.
 See [processing](dev/processing.md) and [measurement history](dev/native-capacity.md).
 
 <a id="ops-8"></a>

@@ -89,10 +89,12 @@ class JdbcDocumentSourceWorkspaceIT {
         try (var source = source("bounded")) {
             source.record(new ExtractionDecision(IndicatorType.DOMAIN, "one", new Span(10, 20, "one"), ExtractionDecisionStatus.ACCEPTED));
             source.record(new ExtractionDecision(IndicatorType.IPV4, "two", new Span(30, 40, "two"), ExtractionDecisionStatus.ACCEPTED));
+            // A lower-priority pattern can insert a shorter span before the previous maximum.
+            source.record(new ExtractionDecision(IndicatorType.DOMAIN, "one", new Span(5, 6, "x"), ExtractionDecisionStatus.ACCEPTED));
             for (int[] span : new int[][]{{0, 11}, {11, 12}, {0, 50}, {19, 31}, {35, 50}}) {
                 assertThat(source.overlaps(span[0], span[1])).isTrue();
             }
-            for (int[] span : new int[][]{{0, 10}, {20, 30}, {40, 50}, {15, 15}}) {
+            for (int[] span : new int[][]{{6, 10}, {20, 30}, {40, 50}, {15, 15}}) {
                 assertThat(source.overlaps(span[0], span[1])).isFalse();
             }
             assertThat(source.acceptedType(10, 20)).contains(IndicatorType.DOMAIN);

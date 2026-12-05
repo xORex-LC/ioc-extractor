@@ -21,6 +21,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.camel.CamelContext;
 import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.direct.DirectConsumerNotAvailableException;
+import org.apache.camel.component.direct.DirectEndpoint;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import static org.assertj.core.api.Assertions.*;
@@ -87,6 +89,36 @@ class CamelRuntimeLifecycleTest {
                     .isInstanceOf(RuntimeException.class);
             seen.get().stop();
             assertThat(runtime.isReady()).isFalse();
+        }
+    }
+
+    @Test void filteredReplyRequiresAnAvailableBranchConsumer() throws Exception {
+        var seen = new AtomicReference<CamelContext>();
+        var catalog = catalog(exchange -> {
+            seen.set(exchange.getContext());
+            exchange.getMessage().setBody(new ViewOutcome.Available("value"));
+        });
+        try (var runtime = runtime(catalog, NoopRoutingTraceSink.INSTANCE, Duration.ofSeconds(2))) {
+            var filtered = java.util.Set.of("branch");
+            assertThat(runtime.execute("p", "value", filtered).replies().getFirst().outcome())
+                    .isInstanceOf(BranchOutcome.Filtered.class);
+            var branch = seen.get().getRoutes().stream().filter(route -> route.getId().contains("-branch-"))
+                    .findFirst().orElseThrow();
+            seen.get().getRouteController().stopRoute(branch.getId());
+            assertThatThrownBy(() -> runtime.execute("p", "value", filtered))
+                    .hasRootCauseInstanceOf(DirectConsumerNotAvailableException.class);
+
+            // Exercise the runtime's interrupt handling using a blocking test-local endpoint.
+            ((DirectEndpoint) branch.getEndpoint()).setBlock(true);
+            Thread.currentThread().interrupt();
+            try {
+                assertThatThrownBy(() -> runtime.execute("p", "value", filtered))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasCauseInstanceOf(InterruptedException.class);
+                assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            } finally {
+                Thread.interrupted();
+            }
         }
     }
 

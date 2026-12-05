@@ -15,6 +15,7 @@ import com.iocextractor.application.observability.NoopPipelineDecisionTracer;
 import com.iocextractor.application.pipeline.payload.IndicatorOccurrence;
 import com.iocextractor.platform.diagnostics.DiagnosticFactory;
 import com.iocextractor.platform.diagnostics.DiagnosticSeverity;
+import com.iocextractor.diagnostics.codes.ClassificationDiagnosticCodes;
 import com.iocextractor.diagnostics.codes.PipelineDiagnosticCodes;
 import com.iocextractor.domain.classify.ClassificationDecision;
 import com.iocextractor.domain.classify.MatchPolicy;
@@ -37,6 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @Timeout(15)
 class DocumentProcessingAdapterTest {
@@ -95,6 +99,30 @@ class DocumentProcessingAdapterTest {
             assertThat(first.prepare(occurrence).value().getFirst().row().template().value("mask"))
                     .isEqualTo("https://example.com/a");
         }
+    }
+
+    @Test
+    void unsupportedOccurrenceReturnsClassificationDiagnosticBeforeRouting() {
+        var descriptor = plan(PlanDescriptor.Mode.FIRST,
+                new PlanDescriptor.Branch("mask", "masks", null, List.of("original")));
+        var binding = new ProcessingPlanCatalog.CompiledPlan(descriptor,
+                Map.of("mask", new ProcessingPlanCatalog.BranchBinding("masks", "original", Map.of())),
+                Set.of("original"));
+        var occurrence = occurrence("example.com", 0);
+        var classifier = mock(IndicatorClassifier.class);
+        when(classifier.supports(occurrence.indicator())).thenReturn(false);
+        when(classifier.name()).thenReturn("restricted-classifier");
+        var runtime = mock(CamelRouteRuntime.class);
+        var adapter = new DocumentProcessingAdapter(binding, runtime, classifier, Clock.systemUTC());
+
+        var result = adapter.prepare(occurrence);
+
+        assertThat(result.value()).isEmpty();
+        assertThat(result.diagnostics()).singleElement().satisfies(diagnostic -> {
+            assertThat(diagnostic.code()).isEqualTo(ClassificationDiagnosticCodes.UNSUPPORTED_INDICATOR_TYPE);
+            assertThat(diagnostic.severity()).isEqualTo(DiagnosticSeverity.ERROR);
+        });
+        verifyNoInteractions(runtime);
     }
 
     @Test

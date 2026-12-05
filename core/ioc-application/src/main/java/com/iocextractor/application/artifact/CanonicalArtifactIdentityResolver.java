@@ -26,6 +26,11 @@ public final class CanonicalArtifactIdentityResolver implements ArtifactIdentity
     }
 
     @Override
+    public Optional<String> preparationKeyOf(String artifactName, ArtifactRow row) {
+        return resolver.preparationKeyOf(artifactName, row);
+    }
+
+    @Override
     public Optional<ArtifactRowKey> keyOf(String artifactName, ArtifactRow row) {
         return resolver.recordKeyOf(artifactName, row)
                 .map(CanonicalKeyMaterial::keyHash)

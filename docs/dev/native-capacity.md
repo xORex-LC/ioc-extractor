@@ -211,6 +211,51 @@ packaged implementation separately measured 62.005 s and retained its failed
 legacy time/writer-hold screens. The prototype ratio is not relabeled as final
 implementation evidence.
 
+## December 2026 document preparation measurements
+
+These are local WSL2 fork medians on the same HTML input with 100,000
+occurrences of 20 keys. The timed interval starts after Spring initialization
+and includes the isolated parser. The cited application build is a local
+candidate, with a 512-MiB application heap.
+
+| Change tested | Before / after time | Before / after caller allocation |
+|---|---:|---:|
+| Original-key cache and refang cleanup, three alternating pairs | 11.34 / 10.56 s | 1.263 / 1.251 GB |
+| Reuse canonical equality material without computing its digest in the reducer, three alternating pairs | 10.59 / 10.11 s | 1.247 / 1.199 GB |
+| Transaction batch size of 1024 / 4096 rows, three pairs | 11.87 / 13.19 s | 1.255 / 1.263 GB |
+
+Use comparisons within each series. Host timings varied across series.
+SQLite selected the originals primary key for lookup, the ordered winner index
+for artifact selection, and the candidate integer primary key for lookup.
+The profiling run frequently sampled SQLite commits during preparation.
+An isolated SQLite write-path comparison found no material commit-time
+advantage for exclusive locking on this host. Workspace batch size, locking,
+journal mode and synchronization remain as configured. The reducer still
+stores and validates every candidate during sealed replay.
+
+A three-pair comparison covering the cumulative source changes used the
+historical classpath as a third reference. The before/current medians were
+15.34/10.07 s and 2.74/1.20 GB of caller allocations. The historical path
+took 3.76 s in the same series. The current elapsed-time ratio was 2.68×
+against the 2× historical guide, with caller allocations at 1.63× and sampled
+heap at 0.59×. CSV hashes, canonical IDs, per-source counts and diagnostic
+summaries agreed.
+
+Two experiments stayed outside the candidate. Grouping winner updates while
+keeping all candidate rows saved about 0.13 s in a 100,000-row isolated
+SQLite probe. Caching decoded UTF-16 pages reduced isolated scan time, but
+the end-to-end three-pair median was 5.30/5.45 s.
+
+A separate two-pair document comparison used an explicit URL-to-host/IP plan
+on 100,000 occurrences. The cumulative source changes reduced elapsed time
+from 49.91 to 40.67 s and allocations from 7.75 to 6.57 GB. CSV hashes,
+canonical IDs, key material, per-source occurrence counts and diagnostic
+summaries agreed. A processed import of 10,000 URLs in the same comparison
+produced 20 accepted groups, 9,980 coalesced rows and zero rejected rows.
+The two builds agreed on canonical rows, provenance, receipt counts and
+participant statuses. The import was a correctness check, with one run per
+build.
+
 ## Bounded Native decoder comparison
 
 One retained production change (`36672551`) reduced transient row decoding.

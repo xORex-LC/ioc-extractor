@@ -17,7 +17,6 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -38,6 +37,7 @@ final class JdbcDocumentSourceWorkspace implements DocumentSourceWorkspace {
     private final java.util.EnumMap<IndicatorType, String> patterns = new java.util.EnumMap<>(IndicatorType.class);
     private long ordinal;
     private int accepted;
+    private int maximumClaimedEnd;
     private int mutations;
     private Cursor<?> activeCursor;
     private boolean closed;
@@ -50,7 +50,10 @@ final class JdbcDocumentSourceWorkspace implements DocumentSourceWorkspace {
         Connection opened = null;
         try {
             Files.deleteIfExists(database);
-            opened = DriverManager.getConnection("jdbc:sqlite:" + database);
+            // Document ordinals are supplied explicitly. Avoid a last_insert_rowid() query per insert.
+            var config = new org.sqlite.SQLiteConfig();
+            config.setGetGeneratedKeys(false);
+            opened = config.createConnection("jdbc:sqlite:" + database);
             try (var statement = opened.createStatement()) {
                 statement.execute("PRAGMA cache_size=-" + limits.cacheKiB() / 2);
                 statement.execute("PRAGMA mmap_size=0");
@@ -88,7 +91,7 @@ final class JdbcDocumentSourceWorkspace implements DocumentSourceWorkspace {
 
     public boolean overlaps(int start, int end) {
         requireOpen();
-        if (start == end) { return false; }
+        if (start == end || start >= maximumClaimedEnd) { return false; }
         try {
             overlap.setInt(1, end);
             try (var result = overlap.executeQuery()) { return result.next() && result.getInt(1) > start; }
@@ -104,6 +107,7 @@ final class JdbcDocumentSourceWorkspace implements DocumentSourceWorkspace {
             if (keep && decision.span().end() > decision.span().start()) {
                 claim.setInt(1, decision.span().start()); claim.setInt(2, decision.span().end());
                 claim.setString(3, decision.type().name()); claim.executeUpdate();
+                maximumClaimedEnd = Math.max(maximumClaimedEnd, decision.span().end());
             }
             record.setLong(1, ++ordinal); record.setInt(2, decision.span().start()); record.setInt(3, decision.span().end());
             record.setString(4, decision.type().name());
@@ -161,7 +165,7 @@ final class JdbcDocumentSourceWorkspace implements DocumentSourceWorkspace {
         return new RawIndicator(result.getString("value"), IndicatorType.valueOf(result.getString("type")), result.getInt("start"));
     }
     private void validateField(String value) {
-        if (value.length() > limits.maximumFieldBytes() || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > limits.maximumFieldBytes()) {
+        if (DocumentPreparationLimits.exceedsUtf8Limit(value, limits.maximumFieldBytes())) {
             throw new IocExtractorException("Source value exceeds admitted field limit");
         }
     }

@@ -1,5 +1,6 @@
 package com.iocextractor.application.artifact;
 
+import com.iocextractor.application.port.out.artifact.ArtifactIdentityResolver;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,6 +31,8 @@ class CanonicalArtifactIdentityResolverTest {
                 .get()
                 .extracting(ArtifactRowKey::value)
                 .isEqualTo(ArtifactIdentityDefinition.sha256("[null,\"10.0.0.1\"]"));
+        assertThat(resolver.preparationKeyOf("addresses", row("forbidden_url", "NULL", "forbidden_ip", "10.0.0.1")))
+                .contains("16:addresses-row-v1[null,\"10.0.0.1\"]");
     }
 
     @Test
@@ -44,6 +47,8 @@ class CanonicalArtifactIdentityResolverTest {
                 .get()
                 .extracting(ArtifactRowKey::value)
                 .isEqualTo(ArtifactIdentityDefinition.sha256("[\"hash_sha1\",\"ABC\"]"));
+        assertThat(resolver.preparationKeyOf("hashes", row("hash_sha1", "ABC")))
+                .contains("13:hashes-row-v1[\"hash_sha1\",\"ABC\"]");
     }
 
     @Test
@@ -52,6 +57,16 @@ class CanonicalArtifactIdentityResolverTest {
                 new ArtifactIdentityDefinition("masks", List.of("mask"), false, 1)));
 
         assertThat(resolver.keyOf("masks", row("mask", "NULL"))).isEmpty();
+        assertThat(resolver.preparationKeyOf("masks", row("mask", "NULL"))).isEmpty();
+        assertThat(resolver.preparationKeyOf("missing", row("mask", "example.com"))).isEmpty();
+    }
+
+    @Test
+    void preparation_key_rejects_null_parts() {
+        assertThatThrownBy(() -> ArtifactIdentityResolver.preparationKey("hashes-row-v1", null))
+                .isInstanceOf(NullPointerException.class).hasMessage("canonical");
+        assertThatThrownBy(() -> ArtifactIdentityResolver.preparationKey(null, "[]"))
+                .isInstanceOf(NullPointerException.class).hasMessage("definitionId");
     }
 
     @Test

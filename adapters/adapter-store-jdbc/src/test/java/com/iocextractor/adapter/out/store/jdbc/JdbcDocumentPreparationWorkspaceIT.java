@@ -242,6 +242,15 @@ class JdbcDocumentPreparationWorkspaceIT {
     }
 
     @Test
+    void utf8LimitKeepsExactBoundariesForAsciiAndMultibyteText() {
+        for (String value : List.of("ascii", "я", "界", "a😀")) {
+            int bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            assertThat(DocumentPreparationLimits.exceedsUtf8Limit(value, bytes)).isFalse();
+            assertThat(DocumentPreparationLimits.exceedsUtf8Limit(value, bytes - 1)).isTrue();
+        }
+    }
+
+    @Test
     void documentPreparationKeepsAnEmptyOrderedColumnUnsetForNewRows() throws Exception {
         var ordered = new ArtifactWritePolicy(ArtifactWritePolicy.DuplicateSelection.LAST_NONEMPTY, "name",
                 Map.of("name", ArtifactWritePolicy.FieldUpdatePolicy.LATEST_REGISTERED_KEEP_EXISTING));
@@ -783,6 +792,27 @@ class JdbcDocumentPreparationWorkspaceIT {
             assertThat(workspace.seal(descriptors(), summary(3)).getFirst().rows().snapshot())
                     .extracting(row -> row.template().value("name")).containsExactly("one", "two");
             workspace.discard();
+        }
+    }
+
+    @Test
+    void originalKeyCollisionsLeavePersistedOrderAndReplayIntact() throws Exception {
+        var command = command("original-cache");
+        var factory = factory(limits(1));
+        String longKey = "z".repeat(129);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try (var workspace = factory.open(command, POLICIES)) {
+                // Both strings have the same Java hash. Only SQLite decides a cache miss.
+                assertThat(workspace.firstOriginal("Aa")).isTrue();
+                assertThat(workspace.firstOriginal("Aa")).isFalse();
+                assertThat(workspace.firstOriginal("BB")).isTrue();
+                assertThat(workspace.firstOriginal("Aa")).isFalse();
+                assertThat(workspace.firstOriginal(longKey)).isTrue();
+                assertThat(workspace.firstOriginal(longKey)).isFalse();
+                assertThat(workspace.firstOriginal("last")).isTrue();
+                workspace.seal(descriptors(), summary(7));
+                if (attempt > 0) { workspace.discard(); }
+            }
         }
     }
 
