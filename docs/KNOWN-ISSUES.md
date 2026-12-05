@@ -155,28 +155,6 @@ clock/progress evidence and disposition.
 See [ingestion](dev/ingestion.md#receipts-and-retry) and
 [lifecycle](dev/canonical-record-lifecycle.md#trusted-time-admission).
 
-<a id="out-4"></a>
-### OUT-4 — Selected-processing latency accepted for the qualified 0.3.0 profile
-
-**Qualification · document processing.** In the first series on 100,000
-occurrences of 20 keys, five cold runs reduced median elapsed time from 7.37
-to 5.35 s and caller allocations from 2.74 to 1.26 GB. These results were
-3.06× and 1.70× the historical path. The runs include isolated parser startup.
-
-In the follow-up series on the same corpus, the cumulative changes brought
-elapsed time, caller allocations and sampled peak heap to **2.68×, 1.63×
-and 0.59×** of the historical path. The respective guides are 2×, 3× and
-1.25×. CSVs, canonical IDs, source attribution and diagnostic summaries
-matched. See the [December measurements](dev/native-capacity.md#december-2026-document-preparation-measurements).
-
-**Closed for 0.3.0.** The remaining latency is accepted for the measured
-document profile with isolated parsing, full SQLite synchronization and
-complete candidate retention for replay. Future regression comparisons use
-the current processing path as the baseline. Capacity qualification for
-sustained traffic and minimum host resources belongs to the load-testing CI
-backlog. The release archive still receives its normal target checks.
-See [processing](dev/processing.md) and [measurement history](dev/native-capacity.md).
-
 <a id="ops-8"></a>
 ### OPS-8 — Managed SMB import needs per-target qualification
 
@@ -519,6 +497,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 | <a id="tool-8"></a>TOOL-8 | `closed` 2026-12-02 | Publication tooling: protected [recovery 46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175) reused the original configuration RC tag, signed files, validation `40087127800` and Central deployment, with build/signing skipped and owner environment approval. Both cold repository consumers passed API/recipe, dependency and routing checks; actual log/receipt hashes, four primary hashes/origins and original/recovered bundle equality were reviewed. The original Central failure hidden by `tee` and corrected local recovery remain separate historical evidence. [Component record](../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02). |
 | <a id="tool-10"></a>TOOL-10 | `closed` | The lifecycle runner finds the delivered archive by submitted filename and SHA-256, including its sealed form. The 1,000-row isolated smoke passed expiry, retention and canonical ID non-reuse checks. The load profile has separate acceptance thresholds. [Harness](../tools/dev/lifecycle-smoke.sh) · [Lifecycle operations](guides/canonical-record-lifecycle.md) |
 | <a id="tool-11"></a>TOOL-11 | `closed` | Local deployment builds from a private source copy, checks the original commit, index and file contents, and records the source digest in the bundle manifest. Regression tests cover same-status edits, clean HEAD movement and the archive passed to activation. [Packaging](../packaging/README.md#deploy-localsh) |
+| <a id="out-4"></a>OUT-4 | `closed` for 0.3.0 | The residual latency is accepted for the measured document profile with isolated parsing, full SQLite synchronization and complete candidate retention for replay. On 100,000 occurrences of 20 keys, the current path measured 2.68× elapsed time, 1.63× caller allocations and 0.59× sampled peak heap relative to the historical path. The current path is the baseline for later comparisons. Sustained load and host sizing belong to TOOL-3. [Release evidence](../.github/release-evidence/0.3.0.md#out-4-qualification) · [Measurements](dev/native-capacity.md#december-2026-document-preparation-measurements) |
 | <a id="src-2"></a>SRC-2 | `closed` | Bounded source admission/snapshots, isolated paired parser JVM, typed budgets/rejection, durable retry and outage recovery. Clean `f661de51` / archive `d8120a01…154e4` passed source/CI/security, full five-document delivery/payload checks, live Windows SMB and real privileged install/upgrade/forced-failure rollback. Scope is the measured finite profile and engineering candidate; final-version/rebuilt archives and other targets require their own applicable gates. [Configuration](guides/configuration.md#source-reading), [rejection/recovery](dev/ingestion.md#parser-outage-and-rejection), [qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="exp-7"></a>EXP-7 | `closed` | Pending export work compares per-artifact canonical/covered revisions; timestamps control cadence only. Lost-hint/interleaved-write regressions and the clean `f661de51` archive delivered all five workload documents with final 6/1/1/6/6 coverage. [Cadence](dev/artifact-export.md#cadence-and-retention), [dated qualification](../.github/release-evidence/0.3.0.md#src-2-candidate-f661de51). |
 | <a id="ing-1"></a>ING-1 | `closed` | Declarative done/failed retention and delete/archive ports; obsolete partition retention removed. [Retention](dev/ingestion.md) |
