@@ -193,7 +193,7 @@ See [artifact export](artifact-export.md) and
 ## Schema and recovery
 
 Versioned migrations use `user_version`, followed by configured artifact-schema
-reconciliation. Native dataframe format 15 and service format 18 are the
+reconciliation. Native dataframe format 15 and service format 19 are the
 supported current formats. The normal migrator rejects newer/experimental
 formats; it does not reinterpret or lower their version.
 
@@ -213,7 +213,8 @@ admission, v11 import observation reservations, v12 document-policy pins, v13
 export-profile single flight, v14 bounded document execution, v15 source-scoped
 fetch, v16 document rejection intent including terminal outcomes without a
 content key, v17 removal of unscoped fetch history, and v18 document runs linked by
-observation with the accepted plan reference. Service v16 preserves
+observation with the accepted plan reference. Service v19 records document
+parser attempts for recovery. Service v16 preserves
 prior admission rows and their ranks.
 Service v18 leaves older run identities unlinked. See
 [document recovery](ingestion.md#receipts-and-retry) for proof and retention.
