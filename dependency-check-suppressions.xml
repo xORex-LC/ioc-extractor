@@ -10,7 +10,7 @@ loadXML() implementation, which this Maven artifact does not contain.
 Advisory: https://nvd.nist.gov/vuln/detail/CVE-2018-1000840
 Review if the artifact coordinates or CPE mapping change, or by 2027-01-31.
         ]]></notes>
-        <packageUrl regex="true">^pkg:maven/com\.iocextractor/ioc-adapter-processing-camel@0\.3\.0-SNAPSHOT$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/com\.iocextractor/ioc-adapter-processing-camel@0\.3\.0$</packageUrl>
         <cve>CVE-2018-1000840</cve>
     </suppress>
 </suppressions>
