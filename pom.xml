@@ -31,7 +31,7 @@
         <log4j2.version>2.25.5</log4j2.version>
         <picocli.version>4.7.6</picocli.version>
         <re2j.version>1.8</re2j.version>
-        <tika.version>3.3.2</tika.version>
+        <tika.version>4.2.0</tika.version>
         <junrar.version>7.6.1</junrar.version>
         <jsoup.version>1.23.2</jsoup.version>
         <bouncycastle.version>1.85</bouncycastle.version>
