@@ -22,6 +22,9 @@ Operations, а не как заявленный compliance level.
 
 ## Связь с остальной документацией
 
+- [Стандарт безопасного проектирования](ru/SECURE-DESIGN.md) задаёт порядок
+  ревью и ведения [карточек требований](dev/secure-design/README.md).
+  Принятие требования `SD-*` и подтверждение меры `SEC-*` учитываются отдельно.
 - [PRINCIPLES.md](PRINCIPLES.md) задаёт общие инженерные принципы;
 - [ARCHITECTURE.md](ARCHITECTURE.md) и [BOUNDARIES.md](BOUNDARIES.md) описывают
   архитектурные границы и их автоматическое enforcement;
@@ -143,6 +146,7 @@ supported contract не входят. Их появление является �
 |---|---|---|---|
 | `SEC-GOV-1` | Project-wide security policy и control registry | Manual | этот tracked документ, карта в [README.md](README.md), обязательный review вместе с изменением security boundary |
 | `SEC-GOV-2` | Baseline threat model (risk-based STRIDE per boundary), asset×threat×control трассировка | Manual | [THREAT-MODEL.md](THREAT-MODEL.md); living baseline пересматривается при новой границе доверия или изменении supported deployment/output consumer |
+| `SEC-GOV-3` | Ревью требований безопасного проектирования | Manual | [Порядок работы](ru/SECURE-DESIGN.md#workflow), [реестр](dev/secure-design/README.md), ссылки на пункты и проверки в PR. Автоматизация оценивается отдельно. |
 | `SEC-ARC-1` | Inward dependency rule и изоляция внешних libraries в adapters | Enforced | module graph, ArchUnit и Maven reactor; [BOUNDARIES.md](BOUNDARIES.md) |
 | `SEC-CFG-1` | Strict `ioc.*` startup boundary | Enforced | unknown-key preflight, typed binding, semantic validation и `CONFIG.*` failure analysis; semantic check отклоняет scalar/indexed `spring.main.sources` до создания дополнительных бинов, фиксирует lifecycle и отделяет разрешённые Boot imports от ограниченного состава контекста; [ADR-0016](ADR/0016-config-preflight-strict-binding.md), [configuration](dev/configuration.md) |
 | `SEC-INP-1` | RE2-safe regex contract | Enforced | RE2/J по умолчанию, JDK fallback и RE2-compatible patterns; [processing.md](dev/processing.md) |
@@ -345,7 +349,7 @@ condition. Suppression может технически скрыть повтор
 
 | Этап | Обязательные действия | Блокирующее условие | Evidence |
 |---|---|---|---|
-| Design нового boundary | определить assets, trust boundary, abuse/resource cases | неизвестна модель доверия или ownership | design doc/ADR/issue |
+| Проектирование и пересмотр границы | оценить влияние по [стандарту](ru/SECURE-DESIGN.md), определить активы, полномочия, отказы и ограничения ресурсов | не определены доверие, владелец, проверяемая гарантия или исход отказа | карточка с редакцией либо обоснование отсутствия влияния, при необходимости ADR |
 | Code/PR | tests, boundaries, config/docs consistency | красный `verify`, нарушенная граница, secret в diff | CI run и review |
 | Dependency change | tree, advisory/release notes, compatibility tests | необработанный новый Critical/High или непонятный graph drift | PR + scan/tree summary |
 | Scheduled security | Dependabot weekly + aggregate Dependency-Check через день | job failure требует triage, но не ломает обычный PR CI | GitHub alert/run/report |

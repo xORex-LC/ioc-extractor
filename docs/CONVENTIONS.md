@@ -13,6 +13,7 @@ line counts and comment counts are not quality targets.
 |---|---|
 | Root maps and policies | Project skeleton, structure, main responsibilities, boundaries and project-wide rules |
 | Capability docs in `docs/dev/` | One capability's flow, invariants, failures, recovery and extension points |
+| [Secure Design cards](dev/secure-design/README.md) | Required outcomes, responsibilities and acceptance cases for a scenario under the [design standard](SECURE-DESIGN.md) |
 | ADR | Decision context, alternatives and consequences; append-only history |
 | Operator/integrator guides | Supported setup, usage, operation and migration |
 | Module/directory README | Local responsibility, structure, dependencies, entry points and key contracts |

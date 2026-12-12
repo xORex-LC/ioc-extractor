@@ -12,6 +12,10 @@ For a bug, include the application version, environment, expected behavior and
 a minimal sanitized example. Use synthetic indicators and remove credentials
 and private source data from fixtures and logs.
 
+Before implementation, apply the [Secure Design standard](docs/SECURE-DESIGN.md).
+Check the [requirements register](docs/dev/secure-design/README.md) and
+review new or changed guarantees with the maintainer.
+
 ## Build and check
 
 Use JDK 21, the committed Maven wrapper and a supported Linux environment.
@@ -37,6 +41,8 @@ Target the relevant active branch and describe the problem, your change and
 what you verified. For compatibility changes, include any required operator
 actions. Keep generated build outputs, local runtime state and secrets out of
 commits. The maintainer reviews the PR and CI results before merge.
+Identify affected design cards, revisions and clauses with their checks
+and any missing evidence, or explain why security guarantees are unaffected.
 
 Submit changes you have the right to contribute under the project's
 [MIT license](LICENSE). Preserve attribution on any third-party material.
