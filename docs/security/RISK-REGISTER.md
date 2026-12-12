@@ -64,3 +64,19 @@ Provisional estimates for two enabled sources. Residuals are conditional project
 | RISK-SMB-11 · storage | Low × Critical = High. A crash must coincide with a durable transition and defeat reconciliation. Reapplication compromises canonical integrity. | Require receipt and restart tests. Retain High until the owner reviews impact and treatment. |
 | RISK-SMB-12 · operations and JDBC | Medium × Medium = Medium. A missing deadline can disrupt diagnosis under OPS-10. Assume restricted readers and independent monitoring. | Low × Medium = Low after status and redaction checks. Reassess if status is the sole alarm. |
 | RISK-SMB-13 · replay and retention | Low × High = Medium. Requires operator action and missing evidence. Affected head can stall all imports. | Retain Medium after replay eligibility and cleanup tests. Reassess before admitting evidence without a snapshot. |
+
+<a id="copy"></a>
+## CSV copy budgets
+
+2026-12-12 · [SD-SMB-03](verification/smb-import-copy-review.md) · [STRIDE](THREAT-REGISTER.md#copy)
+
+Provisional for enabled SMB import. Reassess on changes to the stated conditions. Residuals are projections pending verification and owner decisions.
+
+| Risk and owner | Current exposure | Mitigation and projected residual |
+|---|---|---|
+| RISK-SMB-14 · detection | Medium × High = High. Routine backlog can affect the shared JVM. | Low × High = Medium after scan bounds and recovery tests on the configured heap. |
+| RISK-SMB-15 · SMB | Medium × Medium = Medium. Overlap is plausible with several sources. Assume detection recovers on next scan. | Low × Medium = Low after isolation and concurrent reconciliation tests. Raise impact if failures persist. |
+| RISK-SMB-16 · SMB | Low × High = Medium. Private processing limits changes, but excess writes could affect other workloads. | Keep Medium until streaming enforcement and volume isolation are proven. |
+| RISK-SMB-17 · transport | Medium × High = High. Network delays are credible and one endpoint may serve several flows. | Low × High = Medium after measured cancellation and independent service recovery. |
+| RISK-SMB-18 · storage | Medium × High = High. Normal copies can accumulate behind a held head and affect shared databases. | Low × High = Medium after aggregate admission, quotas and orphan recovery. |
+| RISK-SMB-19 · operations and import | Low × Critical = High. Protected roots constrain access. Substitution affecting canonical data breaks source authority. | Enforce ownership and verify adoption. Retain High under this impact pending owner review. |

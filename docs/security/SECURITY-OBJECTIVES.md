@@ -30,3 +30,14 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | ASSET-SMB-07 · observation rank and canonical data (storage) | OBJ-SMB-07 · preserve merge order and prevent rejected or repeated mutations | B1, B6 |
 
 [SD-SMB-02](requirements/SD-SMB-02.md#scope) · [STRIDE](THREAT-REGISTER.md#queue)
+
+<a id="copy"></a>
+## Managed CSV materialization
+
+| Asset and owner | Objective | Boundary |
+|---|---|---|
+| ASSET-SMB-08 · directory observations and heap (detection) | OBJ-SMB-08 · bound each scan and isolate complete observations by source | B2, B5 |
+| ASSET-SMB-09 · disk, workers and sessions (import and operations) | OBJ-SMB-09 · bound concurrent work and recover capacity for other clients | B1, B2, B6 |
+| ASSET-SMB-10 · private bytes and delivery evidence (snapshot store) | OBJ-SMB-10 · protect partial data and admit only a verified complete snapshot | B2, B6 |
+
+[SD-SMB-03](requirements/SD-SMB-03.md) · [STRIDE](THREAT-REGISTER.md#copy)

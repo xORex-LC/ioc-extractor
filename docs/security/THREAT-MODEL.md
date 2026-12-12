@@ -170,3 +170,32 @@ flowchart TD
 - Trace a business change back from the dataframe transaction and `import_commit` through the staged plan, contract, pinned snapshot, delivery and source. FIFO selects the import head. The separate observation rank governs precedence against documents. Later snapshots can wait while detection continues. No general outage of document ingestion follows from this queue alone.
 
 Revisit on changes to source mapping, ownership, retry, order, replay or retention. The diagram shows the current normal path. Early rejection in the card is proposed.
+
+<a id="copy"></a>
+## SD-SMB-03 · managed CSV copy
+
+[Profile](requirements/SD-SMB-03.md#scope) · [STRIDE](THREAT-REGISTER.md#copy) · [Queue](#queue)
+
+```mermaid
+flowchart TD
+  O["Operator B5"] -->|roots, roles, limits| D["Readiness and detection"]
+  P["Producer"] --> S[("SMB inbox B2")]
+  S -->|poll or hint then listing| D
+  D <--> M[("Stability samples")]
+  D -->|candidate| A["Admission and recovery"]
+  A <-->|delivery, retry, pin| Q[("Service DB B6")]
+  S -->|rename by service| R[("Private processing B2")]
+  A -->|claim or reconcile| R
+  R -->|stat, stream, stat| C["SMB session and copy"]
+  C --> W[("snapshot.part B6")]
+  L["Local claim or CLI replay"] -->|bounded local copy| W
+  W -->|inspect, force, move| X[("snapshot.csv B6")]
+  X -->|inspect, size, digest| A
+  Q -->|pinned reference| H["Ordered processing"]
+  X --> H
+  A -->|safe status| O
+```
+
+- Current flow. Producers control timing, names and contents. The trusted operator restricts private paths and selects endpoints. Session encryption and denied producer writes reduce interference. Neither establishes the actual stream length. A hint cannot replace polling.
+- Different sources can run concurrently. An endpoint lock covers individual pooled calls. Separate processes, local copies and recovery can still share storage. Include retained copies and stalled owners in the capacity model. The proposed reservation is absent from the diagram of current behavior.
+- Trace a staged input backwards from the queue through the pinned reference and digest to the private file and claimed object. Existing published bytes may be inspected on restart without running the writer. A digest identifies bytes but cannot prove who supplied them. Reconciliation must bind the delivery and exclude competing writers. The [queue review](verification/smb-import-queue-review.md) follows subsequent commits.

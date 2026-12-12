@@ -122,3 +122,17 @@ to the configured service identity and to each supported entry point.
 | OBJ-SMB-06/07 · THR-SMB-11 (R/T) | Snapshot → databases. A worker restarts after a partial durable effect. A second worker may attribute old bytes to a new delivery or apply a commit twice. | Verify pin, report, disposition and commit receipt independently. Separate operator replay from recovery. |
 | OBJ-SMB-05/06 · THR-SMB-12 (I/R/D) | Service → operator. Missing status masks a stalled head. Excess diagnostic detail can disclose paths or input to readers. | Test both retry deadline states, restrict readers and retain safe correlation through restart. |
 | OBJ-SMB-05/06 · THR-SMB-13 (E/T/D) | Replay and retention → admission. An operator requests replay of an early rejection lacking retained bytes, or cleanup races materialization. A fresh unresolved occurrence can block FIFO or lose evidence. | Check replay eligibility, pin retained bytes against cleanup and reconcile only the exact owned object. |
+
+<a id="copy"></a>
+## SD-SMB-03 · STRIDE
+
+[DFD](THREAT-MODEL.md#copy) · [SD-SMB-03](requirements/SD-SMB-03.md#requirements) · [RISK](RISK-REGISTER.md#copy)
+
+| Scenario | Actor, precondition and effect | Control to verify |
+|---|---|---|
+| THR-SMB-14 (D) | Producer backlog or long names inflate the listing before filtering, delaying detection or exhausting heap. | Bound enumeration and retained observations. Discard incomplete scans. |
+| THR-SMB-15 (T/D) | Concurrent source workers change shared samples during reconciliation. Detection may fail or use inconsistent stability history. | Isolate mutable state and replace a complete sample set per source. |
+| THR-SMB-16 (T/D) | Inconsistent server metadata or a changing object lets the stream exceed the expected length before final validation. Temporary space is at risk. | Check remaining bytes before writing and verify final evidence. |
+| THR-SMB-17 (D) | Slow or stalled service holds a worker and possibly an endpoint shared with fetch or publish. | Measure waiting, progress, cancellation and reuse independently. |
+| THR-SMB-18 (D/R) | Multiple producers, replay and abandoned partials consume a shared volume even with valid individual sizes. Untracked cleanup failures hide usage. | Account per volume across owners, reconcile after restart and report pressure. |
+| THR-SMB-19 (S/T/I/E) | A competing writer or excess local privileges expose partial data or substitute bytes during adoption. Processing could use the wrong delivery. | Separate service and producer rights, verify identity before pinning and restrict diagnostics. |

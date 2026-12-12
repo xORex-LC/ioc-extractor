@@ -15,6 +15,7 @@ Update the language links and this index in the same change.
 |---|---|---|---|---|
 | [SD-SMB-01 · Bounded document fetch](SD-SMB-01.md) | [RU](../ru/requirements/SD-SMB-01.md) | Document intake in `ioc-application` | Accepted · 1 · 2026-12-12 | B2 → B1, host storage and recovery |
 | [SD-SMB-02 · Managed import queue](SD-SMB-02.md) | [RU](../ru/requirements/SD-SMB-02.md) | Managed import in `ioc-application` | Draft · 2026-12-12 | B2 and B1, shared order and recovery |
+| [SD-SMB-03 · Managed CSV snapshots](SD-SMB-03.md) | [RU](../ru/requirements/SD-SMB-03.md) | Managed import in `ioc-application` | Draft · 2026-12-12 | B2, B5, B6, resource limits and recovery |
 
 This index tracks design decisions. Open a card's implementation and test
 mapping for supporting controls, remaining work and limits of evidence.

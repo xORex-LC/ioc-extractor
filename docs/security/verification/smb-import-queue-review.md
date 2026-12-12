@@ -52,4 +52,4 @@ Confirmed design dependency. `JdbcImportDeliveryLedger` 446–470 allows a pre-c
 <a id="decision"></a>
 ## 6 and 9. Decision
 
-**Draft · hold implementation.** A design approval today would fail under the [convention](../../conventions/security-engineering-convention.md#gates). The project owner must address residual High estimates 09 and 11. The maintainer must resolve early evidence and local quarantine semantics, obtain independent review or document its absence and mitigation, and agree T with operations. Resolve the joint B-01 case. No exceptions, merge or release authorization. No new runtime or CI control was deployed.
+**Draft · hold implementation.** A design approval today would fail under the [convention](../../conventions/security-engineering-convention.md#gates). The project owner must address residual High estimates 09 and 11. The maintainer must resolve early evidence and local quarantine semantics, obtain independent review or document its absence and mitigation, and agree T with operations. Resolve the [joint B-01 case](smb-import-copy-review.md#joint). No exceptions, merge or release authorization. No new runtime or CI control was deployed.

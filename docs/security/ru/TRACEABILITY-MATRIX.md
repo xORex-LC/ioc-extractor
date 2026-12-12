@@ -37,3 +37,17 @@
 | ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | Подтверждение записи | B-01, B-03–04 |
 | ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-12 → RISK-SMB-12 | .6, .7 | SEC-LOG-1, OPS-10 | A-03, B-05, C-02 |
 | ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-13 → RISK-SMB-13 | .7 | Повторный импорт и очистка | B-05, C-01 |
+
+<a id="copy"></a>
+## [SD-SMB-03](requirements/SD-SMB-03.md#requirements)
+
+[DFD](THREAT-MODEL.md#copy) · [STRIDE](THREAT-REGISTER.md#copy) · [RISK](RISK-REGISTER.md#copy) · [A/B/C](requirements/SD-SMB-03.md#acceptance) · [FIND](verification/smb-import-copy-review.md#decision)
+
+| Актив и цель | Сценарий | Пункты | План проверок | Ревью |
+|---|---|---|---|---|
+| ASSET-SMB-08 → OBJ-SMB-08 | THR-SMB-14 → RISK-SMB-14 | .1 | A-01, B-01, C-01 | FIND-SMB-06 |
+| ASSET-SMB-08 → OBJ-SMB-08 | THR-SMB-15 → RISK-SMB-15 | .2 | A-02, B-01 | FIND-SMB-07 |
+| ASSET-SMB-09/10 → OBJ-SMB-09/10 | THR-SMB-16 → RISK-SMB-16 | .3, .6, .7 | A-03, B-02, B-04 | FIND-SMB-08 |
+| ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-17 → RISK-SMB-17 | .4, .7 | A-04, B-03, C-01 | FIND-SMB-08 |
+| ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-18 → RISK-SMB-18 | .5, .7 | A-05, B-02–04, C-02 | FIND-SMB-09 |
+| ASSET-SMB-10 → OBJ-SMB-10 | THR-SMB-19 → RISK-SMB-19 | .6, .7 | B-04, C-02 | FIND-SMB-10 |
