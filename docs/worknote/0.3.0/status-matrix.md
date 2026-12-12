@@ -1,13 +1,15 @@
 ---
 title: "Матрица состояния релиза 0.3.0"
 version: "0.3.0"
-status: "Active"
+status: "Archived"
 source_of_truth: false
 language: "ru"
 ---
 
 # Матрица состояния релиза 0.3.0
 
+Архив планирования релиза, опубликованного 2026-12-05.
+[Итоговая квалификация](../../../.github/release-evidence/ru/0.3.0.md#published-release-2026-12-05).
 Консолидация 2026-11-08; модульный зачёт уточнён 2026-11-17, scope переноса
 рефакторинга — 2026-11-18. Полное оставшееся модульное ревью перенесено
 2026-12-02 в патчевый scope QUAL-REVIEW-1. Это roadmap, не отчёт fresh gate.
@@ -28,9 +30,9 @@ language: "ru"
 | R030-QUAL | deferred | Шесть ранее зачтённых library scopes сохранены; полное ревью остальных 23 scopes перенесено владельцем 2026-12-02 в один из патчевых релизов, без номера: [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1). Обязательные проверки изменений/кандидата сохраняются |
 | R030-RETIRE | deferred | Шесть library scopes и выполненные удаления RETIRE-APP-11/DEP-9/10 сохранены; оставшееся полное ревью 23 scopes — QUAL-REVIEW-1. Supported compatibility/history не удаляются этим решением |
 | R030-ARCH | deferred | Шесть library scopes и ARCH-LOG-1 сохранены; оставшееся полное ревью 23 scopes — QUAL-REVIEW-1. Действующие boundaries обязательны; ARCH-6/CODE-6 остаются отдельными отсрочками реализации |
-| R030-SEC | in-progress | Старый dependency repair квалифицирован отдельно; SRC-3 и repository/workflow/publication-security review ещё открыты |
+| R030-SEC | verified | Применимые проверки `v0.3.0` завершены. Более широкий аудит и развитие контролей переходят в SSDLC |
 | R030-DOC | verified | Документационный baseline закрыт:196 in-scope задач verified,2 security docs исключены пользователем (N/A); последующие code/candidate изменения требуют same-change обновлений |
-| R030-REL | planned | Все обязательные prerequisites, fresh security, compatibility/performance, packaging/upgrade/rollback и final release evidence |
+| R030-REL | verified | Опубликован один проверенный архив с подтверждёнными установкой, обновлением, откатом и целевым SMB |
 
 ## Module hardening matrix
 
@@ -39,7 +41,7 @@ JAR + 4 report POM; 28 production JAR и один test-support TCK. Карта �
 с POM и [MODULARIZATION](../../MODULARIZATION.md). Шесть ранее зачтённых scopes
 сохранены; оставшиеся 23 QUAL/RETIRE/ARCH/TEST scopes — `deferred` по решению
 владельца [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1), не обязательство
-полного аудита до 0.3.0. Номер будущего патча не выбран.
+полного аудита до 0.3.0. Номер будущего патча не выбран. Trusted Time появился после этой сверки и имеет отдельную квалификацию по [записи публикации](../../../.github/release-notes/ioc-platform-trusted-time-0.3.0.md).
 
 `deferred` означает принятый перенос незавершённого ревью, а не успешный аудит.
 2026-11-17 зачтены 24 cells шести библиотек: именованные scoped reviews,
@@ -85,47 +87,16 @@ retirement dispositions. [Основания и границы](../../../.github
 исторический DOC pass на новые модули. SRC-2 source/binary/target qualification
 зачтена отдельно и не объявляется полным модульным ревью.
 
-## Оставшаяся очередь
+## Результаты и условия возврата
 
-Сверено 2026-12-02 с принятым переносом полного модульного ревью. Это остаток проверки/
-квалификации, не список новых обязательных implementations. DOC закрыт,
-ARCH-5/6 и CODE-6 исключены из текущей implementation queue. Детальные
-findings без явного переноса ниже требуют решения о release impact; они не объявляются
-ни исправленными, ни автоматически обязательными к исправлению целиком.
-
-| Scope / item | Owner / goal | Следующий проверяемый результат |
-|---|---|---|
-| Полное модульное ревью | QUAL/RETIRE/ARCH/TEST | Deferred в патчевый релиз по [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1): 23 scopes, включая три parser-модуля. При возврате зачесть существующие результаты; не блокирует 0.3.0 и не считается выполненным |
-| Supported/history retirement surfaces | RETIRE / owning modules | Сохранить migrations/ledger replay, engine fallback, SMB, maintenance, publish/TCK до принятого retirement; [контракт](goals/R030-RETIRE-retirement.md) |
-| Repository/workflow/publication security | SEC / repository and CI owners | Проверить фактические branch/review/status/tag/environment protections, CODEOWNERS, Actions pins/permissions/triggers, untrusted-PR isolation, credentials/secrets, suppressions/expiry и immutable provenance. Исторический activation run не доказывает текущие external settings |
-| Security: SRC-3 | SEC / dependency owners | Датированная affected-version матрица сохранена; reachability/owner disposition либо qualified remediation и fresh security evidence ещё нужны |
-| SEC-LOG-1 | SEC / observability | При отложенном аудите SECURITY-ENGINEERING сверить broad redaction statement с formatter-only structured-context contract; free message/Throwable/cause/suppressed требуют producer ownership; это не доказательство новой утечки |
-| Conditional library/tooling obligations | LIB/SEC/REL | Владелец выбрал выпуск только приложения. При следующем выпуске библиотеки сохранить отчёт Roseau для комплекта до подписи. TOOL-9 нужен перед первым независимым выпуском библиотеки. [Решение](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
-| TOOL-7 signing fixture | LIB/REL / publication tooling | Partial. Общая GPG-обвязка проверяет очистку временного ключа и сохраняет первичную ошибку. Все 247 тестов публикации с последней правкой прошли локально. Владелец принял остаточный риск для выпуска приложения. Возобновить расследование при повторном сбое создания временного ключа. [Доказательства и решение](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
-| Operational/source dispositions | Owning capabilities / REL | ING-11/13, OUT-3, SRC-2, OPS-11/13/14/15 исправлены в согласованном объёме. ING-18 и EXP-7 закрыты. Сохраняются ограничения для старых запусков ING-11 и измеренный профиль SRC-2. Исправления OPS-10/12 отложены |
-| SRC-2 | Source/ingestion / REL | Чистый `f661de51`, архив `d8120a01…`: свежие локальные гейты, CI/security, archive/legacy smoke и три живых SMB fault-сценария прошли. Пять документов по 1 млн вхождений доставлены за 119.10–881.25s; полностью проверены CSV, миллион TXT/10 тыс. DOCX-значений в трёх артефактах и обе БД. EXP-7 закрыт по регрессиям и живому покрытию 6/1/1/6/6. JDBC health отделён от integrity; 15 активных запросов ≤0.657s, итог UP, OOM=0. Профиль 2 workers / batch 1024 / heap 2 GiB / cgroup 5/6 GiB / workspace 8/32 GiB принят для конечной пачки. Шаги 5–6 и SRC-2 verified для этого инженерного кандидата: root install/activation/откат после намеренного отказа на **этом же** архиве прошли, строки/ID и схемы 19/14 сохранены, quick_check/foreign_key_check успешны, unit удалён, основной PID 563 не менялся. Финальная версия/пересборка и другие targets сохраняют собственные гейты. [Квалификация](../../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51) |
-| Resource/harness/provenance gaps | DATA/REL / tooling and operators | ING-15 перенесён владельцем 2026-12-03 в отдельный нагрузочный CI по TOOL-3. Измеренный профиль SRC-2 сохранён. ING-16 проверяется на точном архиве. Остаточная задержка OUT-4 принята для измеренного профиля 0.3.0. TOOL-10 и TOOL-11 закрыты. Нагрузка lifecycle имеет свои пороги |
-| Final comparison and target qualification | REL / operators | Повторить согласованные representative workloads; оценить latency/memory/build/test/startup/FD/DB-output changes. Квалифицировать заявленные OS/SMB families на exact bundle; OPS-8 H5 остаётся target-specific defer, import default disabled |
-| Final candidate and go/no-go | REL / release owner | Clean source/version/toolchain/targets, fresh verify/PMD/docs/lint-shell, compatibility matrix, bundle/digest/build info, install/upgrade/coordinated rollback, notes/evidence и residual risks; publication отдельно авторизуется |
-
-TOOL-8 закрыт 2026-12-02: protected recovery
-[46845953175](https://github.com/xORex-LC/ioc-extractor/actions/runs/46845953175)
-переиспользовал исходные signed files/tag/deployment, build/signing пропущены.
-Оба cold CI consumers прошли; реальные логи, хеши, origins и receipt рассмотрены.
-Детали — [component record](../../../.github/release-notes/ioc-config-spring-boot-0.3.0-rc.1.md#protected-ci-recovery-2026-12-02).
-Исторический отказ сохранён; остальные SEC/REL obligations не закрываются этим.
-
-Ближайший самостоятельный пакет — SEC: actual controls, SRC-3 и SEC-LOG-1,
-без переработки двух исключённых security docs. Затем свести оставшиеся
-known-issue/publication dispositions и выбрать candidate scope/targets; полное
-модульное ревью перенесено в QUAL-REVIEW-1;
-после фиксации source/bundle выполнить comparison и финальные gates/stand checks.
-Порядок фиксирует существующие obligations, не принимает новые fixes или defer.
-
-QUAL-REGEX-1 закрыт TEST-REGEX-03, QUAL-CSV-1 — POM metadata correction.
-RETIRE-DEP-9 (application→platform-errors) и RETIRE-DEP-10 (CSV→commons-io)
-уже устранены. RETIRE-APP-11 удалён 2026-11-17 с README/notes и clean rebuild.
-Они не остаются кандидатами на повторное исправление.
+| Пункт | Результат и дальнейшая работа |
+|---|---|
+| SRC-3 и SEC-LOG-1 | Совпадения SRC-3 разобраны для выбранного набора зависимостей, свежий security scan прошёл. Изменения SEC-LOG-1 в реестре контролей и producer-путях вошли в релиз. Повторные и более широкие проверки относятся к SSDLC |
+| ING-11/13/18, EXP-7, OUT-3, SRC-2, OPS-11/13/14/15 | Выполнены в принятом объёме. Для старых запусков ING-11 действует режим ручного расследования. [Инженерный профиль SRC-2](../../../.github/release-evidence/ru/0.3.0.md#src-2-candidate-f661de51) |
+| ING-15 и OUT-4 | ING-15 отложен в TOOL-3. Остаточная задержка OUT-4 принята для измеренного профиля. [Замеры OUT-4](../../../.github/release-evidence/ru/0.3.0.md#out-4-qualification) |
+| ING-16 | Проверки Trusted Time прошли на опубликованном архиве. Причина исторического расхождения UTC остаётся открытой |
+| Опубликованные библиотеки | TOOL-6 и TOOL-8 закрыты. Возврат к TOOL-7 при повторном сбое создания временного ключа. TOOL-9 нужен перед первым независимым выпуском. [Библиотечная квалификация](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
+| Отложенная работа | Модульное ревью QUAL-REVIEW-1, OPS-10/12, квалификация OPS-8 H5 и прочие условия возврата в [KNOWN-ISSUES](../../KNOWN-ISSUES.md) |
 
 ## Отложенные module review scopes — сверка 2026-12-02
 
@@ -185,7 +156,7 @@ OPS-10/12 остаются известными рисками. Их испра�
 | Diagnostic infrastructure expansion | TOOL-4 centralized external harness и TOOL-5 расширение PIT — ранее принятые отдельные scopes | Их trigger/acceptance в KNOWN-ISSUES; существующие external-skip dispositions и pilots не заменяются новыми обязательными платформами |
 | ING-15 load CI | Владелец 2026-12-03 перенёс исследование профилей SQLite и пределов нагрузки за 0.3.0. Существующий профиль конечной пачки SRC-2 сохраняется | Запланировать нагрузочный CI по TOOL-3, определить корпуса, ресурсы, интенсивность поступления и пороги. ING-16 и штатная приёмка финального архива остаются в релизном плане |
 
-## Свежесть и ещё не выбранный кандидат — 2026-11-18
+## Историческая сверка до выбора кандидата — 2026-11-18
 
 Вход сверки: docs/quality, `202cb3345c6ea37c08c915816028c8c2ae684f69`,
 `0.3.0-SNAPSHOT`, tracked worktree dirty, runtime stopped. Последние source gates

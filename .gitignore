@@ -60,13 +60,14 @@ CLAUDE.md
 AGENTS.md
 .claude
 .codex
+.agents
 **/__pycache__/
 *.py[cod]
 
 # Local design/work notes are scratch context, not published project documentation.
 /docs/worknote/*
 
-# Keep only the active 0.3.0 roadmap; qualification records live in
+# Retain the archived 0.3.0 planning bundle. Qualification records live in
 # .github/release-evidence and durable contracts in the owning documentation.
 !/docs/worknote/0.3.0/
 /docs/worknote/0.3.0/*

@@ -10,6 +10,7 @@ results; this document owns the remaining problem, impact and completion conditi
 Statuses reviewed **2026-12-03** against the `0.3.0-SNAPSHOT` source and retained
 qualification evidence. A source review, passing focused test or historical load
 result does not establish a fresh full release gate or qualify another deployment.
+The December 5 release verification updates the SRC-3 and ING-16 entries below.
 
 ## How to use the registry
 
@@ -98,8 +99,13 @@ report for main](https://github.com/xORex-LC/ioc-extractor/actions/runs/43816366
 also flagged SQLite. The release source selects sqlite-jdbc 3.54.1.0 with SQLite
 3.54.1, which includes the fixes for ten reported engine CVEs. CVE-2026-119586
 concerns the separate `sqlite3` recovery CLI. The application uses the embedded
-JDBC library and never invokes `.recover`. The fresh candidate security gate
-remains open. See the [SQLite advisory table](https://www.sqlite.org/cves.html).
+JDBC library and never invokes `.recover`.
+[SQLite advisory table](https://www.sqlite.org/cves.html)
+
+Release `0.3.0` passed a fresh scan on `b98072e2`. All six reported Medium
+matches have a disposition for the packaged dependency set. Repeat the
+applicability review when the dependency set, routes or advisory data change.
+[Release scan and qualification](../.github/release-evidence/0.3.0.md#published-release-2026-12-05)
 
 Close with owner-reviewed reachability/disposition for each match or compatible
 updates, regression/consumer checks and a fresh release security gate. Deployment
@@ -149,9 +155,11 @@ prove a host-clock adjustment. The original 2.061-s failure and later
 2.073–2.363-s rejections remain historical failures.
 
 Optional Trusted Time now bounds automatic UTC corrections and requires fresh
-host evidence after an unclean restart. Qualify the policy under load and on the
-target deployment before enabling it. Close the remaining investigation with
-clock/progress evidence and disposition.
+host evidence after an unclean restart. Release `0.3.0` qualified those scenarios
+and a bounded load with synthetic host evidence on the published archive.
+Validate the clock policy in the target environment before enabling it. Close the
+historical investigation with clock/progress evidence and disposition.
+[Release qualification](../.github/release-evidence/0.3.0.md#published-release-2026-12-05)
 See [ingestion](dev/ingestion.md#receipts-and-retry) and
 [lifecycle](dev/canonical-record-lifecycle.md#trusted-time-admission).
 
