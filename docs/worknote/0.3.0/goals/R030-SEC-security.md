@@ -17,7 +17,7 @@ repository/workflow/publication gap analysis и release dispositions не зав
 [Release evidence](../../../../.github/release-evidence/0.3.0.md#dependency-and-publication-evidence)
 сохраняет исходные проверки; текущие obligations определяются
 [SECURITY-ENGINEERING](../../../SECURITY-ENGINEERING.md),
-[THREAT-MODEL](../../../THREAT-MODEL.md) и
+[THREAT-MODEL](../../../security/ru/THREAT-MODEL.md) и
 [KNOWN-ISSUES](../../../KNOWN-ISSUES.md#src-3).
 
 ## Подтверждённый repository-control срез — 2026-11-20

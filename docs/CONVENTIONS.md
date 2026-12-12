@@ -13,7 +13,8 @@ line counts and comment counts are not quality targets.
 |---|---|
 | Root maps and policies | Project skeleton, structure, main responsibilities, boundaries and project-wide rules |
 | Capability docs in `docs/dev/` | One capability's flow, invariants, failures, recovery and extension points |
-| [Secure Design cards](dev/secure-design/README.md) | Required outcomes, responsibilities and acceptance cases for a scenario under the [design standard](SECURE-DESIGN.md) |
+| [Engineering conventions](conventions/README.md) | Architecture, coding, testing and security review procedures |
+| [Security records](security/README.md) | Objectives, model, threats, risks, requirements, decisions, verification and exceptions |
 | ADR | Decision context, alternatives and consequences; append-only history |
 | Operator/integrator guides | Supported setup, usage, operation and migration |
 | Module/directory README | Local responsibility, structure, dependencies, entry points and key contracts |
@@ -172,6 +173,8 @@ Russian translations use these locations, preserving nested paths below a bucket
 | English canonical | Russian translation |
 |---|---|
 | `docs/*.md` | `docs/ru/*.md` |
+| `docs/conventions/*.md` | `docs/conventions/ru/*.md` |
+| `docs/security/**/*.md` | `docs/security/ru/**/*.md` |
 | `docs/dev/*.md` | `docs/dev/ru/*.md` |
 | `docs/ADR/*.md` | `docs/ADR/ru/*.md` |
 | `docs/guides/*.md` | `docs/guides/ru/*.md` |
@@ -261,23 +264,8 @@ the allowlisted release execution bundle and open evidence.
 
 ## Code and test conventions
 
-- Prefer immutable values and records where appropriate. Copy owned collections
-  and state whether nested values are shared. Use constructor injection.
-- Keep ports focused and adapters behind their contracts. Framework composition
-  belongs in bootstrap; exact layer rules belong to [BOUNDARIES.md](BOUNDARIES.md).
-- Keep source/sink/rule-specific declarations in validated configuration.
-  Regex patterns remain RE2-compatible; avoid look-around and back-references.
-- Keep a clearer method reference instead of rewriting it solely for Eclipse JDT
-  `nullUncheckedConversion`. The shared
-  [JDT preferences](../tools/eclipse-jdt.prefs) retain real/potential null diagnostics.
-- Tests own synthetic inputs and temporary outputs. Unit/domain tests do not
-  depend on operator data or production configuration. Explicit contract tests
-  may read production resources to verify those boundaries and must make that
-  purpose clear. Keep minimal fixtures in `src/test/resources` or `@TempDir`;
-  write outputs to temporary directories, never runtime artifact directories.
-- Assert supported behavior, including meaningful failures and recovery.
-  Use JUnit Jupiter and AssertJ; parameterized case tables suit independent examples.
-  [TESTING.md](TESTING.md) owns lifecycle, tags, coverage, waits and flake policy.
+See the [coding convention](conventions/coding-convention.md),
+[test design](conventions/testing-convention.md) and [test lifecycle](TESTING.md).
 
 Update affected documentation with a feature, refactor, retirement or contract
 change. Check scope and applicable tests/generators, EN/RU parity and local links.

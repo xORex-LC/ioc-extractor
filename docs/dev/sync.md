@@ -17,7 +17,7 @@ server setup. Managed import has separate ownership and mutation rights.
 
 ## Fetch flow
 
-[SD-SMB-01](secure-design/sd-smb-01.md) defines required transfer bounds,
+[SD-SMB-01](../security/requirements/SD-SMB-01.md) defines required transfer bounds,
 failure isolation and recovery cases for ordinary SMB document fetch.
 
 ```text

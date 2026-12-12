@@ -12,9 +12,11 @@ For a bug, include the application version, environment, expected behavior and
 a minimal sanitized example. Use synthetic indicators and remove credentials
 and private source data from fixtures and logs.
 
-Before implementation, apply the [Secure Design standard](docs/SECURE-DESIGN.md).
-Check the [requirements register](docs/dev/secure-design/README.md) and
-review new or changed guarantees with the maintainer.
+Before implementation, record the [security impact](docs/conventions/security-engineering-convention.md#impact)
+and check the [requirements register](docs/security/requirements/README.md).
+For SI-2 and SI-3 use the [review template](docs/security/verification/review-template.md)
+and obtain the maintainer’s design decision first. For SI-0 and SI-1 a
+short assessment in the change description usually suffices.
 
 ## Build and check
 
@@ -43,6 +45,8 @@ actions. Keep generated build outputs, local runtime state and secrets out of
 commits. The maintainer reviews the PR and CI results before merge.
 Identify affected design cards, revisions and clauses with their checks
 and any missing evidence, or explain why security guarantees are unaffected.
+Include the [acceptance recommendation](docs/conventions/security-engineering-convention.md#gates) and
+link the design decision where applicable.
 
 Submit changes you have the right to contribute under the project's
 [MIT license](LICENSE). Preserve attribution on any third-party material.

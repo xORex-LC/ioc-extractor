@@ -1,0 +1,93 @@
+# Реестр угроз
+
+[English version](../THREAT-REGISTER.md) · [Модель](THREAT-MODEL.md) · [Риски](RISK-REGISTER.md)
+
+Сценарии исходной модели сгруппированы по границам. Номера присвоены
+детализированным сценариям SMB. Ссылки на разделы и статусы мер относятся
+к [политике безопасности](../../SECURITY-ENGINEERING.md). Прочерк означает,
+что отдельное ограничение в исходной записи не указано.
+
+<a id="b1"></a>
+## B1 · недоверенные документы и IOC
+
+| Угроза | Вектор | Контроль | Остаточный риск |
+|---|---|---|---|
+| **T** — вредоносный regex-ввод (ReDoS) | подача строк с катастрофическим backtracking | `SEC-INP-1`: RE2/J по умолчанию, линейное время, RE2-совместимые паттерны | JDK-fallback движок теоретически уязвим — активируется только явным `engine: jdk`, оператор берёт риск осознанно |
+| **D** — исчерпание ресурсов парсера | крупные, вложенные и сжатые документы | SEC-INP-2 ограничивает допуск и работу отдельной JVM, SEC-OPS-1 ограничивает сервис | [SRC-2](../../ru/KNOWN-ISSUES.md#src-2) закрыт для проверенного профиля |
+| **T/D** — corrupted input → неверный durable write | битый документ проходит частично | `SEC-DATA-1`: atomic protocols, prepare→checkpoint→commit, failure-policy; parser failure → controlled diagnostic | нет частичного durable write по контракту; экстремальные ресурсные кейсы см. GAP выше |
+| **T/D/E** — hostile managed CSV либо превышение source authority | oversized field/row, ambiguous schema, formula payload или contract пытается изменить запрещённый artifact/field | `SEC-INP-4`: private bounded snapshot, strict streaming parse/exact-one recognition, formula policy, versioned mapping и startup-compiled source authority ceiling; `SEC-DATA-2` не допускает partial canonical apply | per-file cryptographic producer signature не поддерживается; доступ на запись в inbox остаётся trust decision источника |
+| **T/I** — SQL injection из IOC/metadata | недоверенное значение меняет структуру durable query | `SEC-INP-3`: business values bind'ятся через `JdbcClient`/`PreparedStatement`; configured/internal identifiers проходят отдельные allow-list validators + quoting; health PRAGMA ограничены typed enum и literal execute-sites; известные границы закреплены regression-тестами | новые non-constant JDBC entry points видны в raw SpotBugs report и блокируются exact-baseline gate до исправления или явного reviewed disposition |
+| **I** — утечка содержимого документа или credentials в логи | значение попадает в поля, сообщение или стек исключения | `SEC-LOG-1`: маскирование зарегистрированных IOC-полей при INFO и выше, контролируемый контекст ошибок чтения и отклонения строки | Видимые пути источников и явно разрешённые per-item DEBUG/TRACE. Для свободного текста, `cause` и `suppressed` защита зависит от producer. [Граница маскирования](../../dev/ru/observability.md#раскрытие-данных-и-redaction) |
+| **T** — CSV formula injection в downstream spreadsheet | operator расширяет marker-regex так, что совпавший заголовок недоверенного документа после нормализации получает spreadsheet-dangerous prefix и попадает в `source` | `SEC-OUT-1`: для shipped default profile путь **not applicable** — marker matches начинаются с `БИБ`/`Письмо`, остальные колонки ограничены indicator/value/const contract | **Латентный:** универсальной output-neutralization нет; безопасность default profile держится на конфиге маркеров. `OUT-2`; будущий фикс должен учитывать machine-consumer semantics, а не безусловно менять значения |
+| **S** — подмена атрибуции source | документ подставляет ложный marker-заголовок | атрибуция детерминирована по ближайшему предшествующему маркеру; источник — сам документ (по дизайну доверяем содержимому в вопросе provenance) | не является security-границей: source — descriptive provenance, не authz-решение |
+
+Spreadsheet behavior зависит от consumer и включает больше случаев, чем четыре
+ASCII-символа; поэтому будущий output contract должен опираться на явно выбранный
+consumer, а не на универсальную «экранирующую» замену
+([OWASP CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection)).
+
+<a id="b2"></a>
+## B2 · удалённое SMB-хранилище
+
+[Цели](SECURITY-OBJECTIVES.md) · [Ревью загрузки](verification/smb-fetch-review.md) · [Требование](requirements/SD-SMB-01.md#requirements)
+
+| Цель | Сценарий загрузки |
+|---|---|
+| OBJ-SMB-01 | THR-SMB-01 (D) · Поставщик может изменить длину файла, связь может прерваться. Повторы способны занять исполнителя передачи или исчерпать место. |
+| OBJ-SMB-02 | THR-SMB-02 (T) · Если при сбое передачи станут видны неполные данные, демон может допустить их и продлить IOC по отклонённому документу. |
+
+| Угроза | Вектор | Контроль | Остаточный риск |
+|---|---|---|---|
+| **T** — path traversal через враждебные remote-имена | `../` или абсолютные пути в listing | safe-leaf extraction + null-safe normalized inbox-containment в fetch path; transport остаётся за портом; regression-корпус отклоняет dot, parent и trailing-separator имена до download | fuzz-корпус hostile remote names пока отсутствует (`SEC-VER-3`) |
+| **I** — утечка SMB credentials | вывод в лог/диагностику/health | `SEC-OPS-3`: redacted settings, host-owned secret config. `SEC-LOG-1`: адаптер преобразует ошибки SMBJ в контролируемую категорию и контекст операции | Логический endpoint и путь операции могут быть видимы. Собственные сообщения библиотек проходят через их логгеры. [Граница маскирования](../../dev/ru/observability.md#раскрытие-данных-и-redaction) |
+| **E** — избыточные права remote-аккаунта | over-privileged SMB user | `SEC-OPS-3`: operator guide минимальных прав (Manual) | Manual-контроль: зависит от дисциплины оператора |
+| **D** — недоступность/retry storm | сервер отдаёт ошибки/таймауты | keyed single-flight, bounded retry/backoff, reconcile backstop; `SEC-OPS-1` cgroup | — |
+| **T** — подмена fetched-контента | MITM или подменённый файл на шаре | SEC-DATA-4, secure default `encryption: required` допускает только SMB3 и fail-closed проверяет effective session encryption до первого share request; downstream повторно применяет input controls границы 1 | `preferred`/`disabled` являются явным принятием доверия к сети; per-file signature источника не поддерживается |
+| **T/R** — гонка producer/consumer при managed import | файл меняется после listing либо disconnect происходит после claim rename | `SEC-DATA-2`: evidence compare, server-side rename в private namespace, read без concurrent write sharing, before/after evidence, hashed fsync local snapshot и idempotent orphan adoption | гарантия rename/share modes зависит от конкретного SMB server family; каждый supported family требует live contract qualification (`OPS-8`) |
+| **T/I/E** — producer либо лишняя identity входит в private managed-import namespace | неверная share/filesystem ACL открывает processing/terminal/quarantine | `SEC-DATA-3`: operator-provisioned fixed namespace, distinct producer/service identities, service positive capability gate и operator-run producer-denial test | приложение не может полноценно аудировать effective ACL другого principal. Проверка запрета для поставщика на каждой цели входит в OPS-8 |
+| **I/D/R** — remote terminal/quarantine evidence остаётся бессрочно или теряет cleanup authority | existing retention удаляет local/ledger evidence без source-side purge | `SEC-DATA-3`: exact regular-file remote purge первым, idempotent absence, contradiction fail-closed, terminal ledger row последним; replay source-detached | OPS-9 закрыт в своей области. Проверка конкретной среды остаётся в OPS-8 |
+
+<a id="b3"></a>
+## B3 · dependencies и build tooling
+
+| Угроза | Вектор | Контроль | Остаточный риск |
+|---|---|---|---|
+| **T** — известная уязвимость в dependency | vulnerable transitive/direct artifact | `SEC-SCA-1..4`: centralized versions, Enforcer, Dependabot, Dependency-Check через день + на candidate | сила зависит от operational activation и свежести отчёта для выбранного source |
+| **S/T** — компрометация Maven-артефакта/плагина | artifact с ожидаемыми coordinates/version содержит иные байты | версии закреплены, transport checksums проверяют целостность загрузки | **GAP:** нет project-owned independently trusted digest/provenance verification. `SEC-SCA-5` = `Planned`; механизм выбирается отдельно |
+| **T** — компрометация GitHub Action | mutable tag ref переезжает на вредоносный коммит | `SEC-CI-3`: full-SHA pinning + version comment, tools contract отклоняет tag refs, Dependabot обновляет | — |
+| **D/E** — сторонний build code истощает runner или использует его права | dependency/plugin выполняется во время build | pinning версий/SHA, read-only permissions, isolated hosted runner | Maven artifacts/plugins пока не имеют independent trusted digest verification (`SEC-SCA-5`) |
+| **I** — false green из-за скрытого suppression | широкое подавление прячет applicable finding | `SEC-SCA-4`: узкие selectors, `failBuildOnUnusedSuppressionRule=true`, suppression contract §7 | — |
+| **R** — недоказуемая disposition finding'а | «проверено» без evidence | `SEC-VER-*` + §11: workflow URL, report artifact, applicability rationale | Manual-дисциплина |
+
+<a id="b4"></a>
+## B4 · GitHub Actions
+
+| Угроза | Вектор | Контроль | Остаточный риск |
+|---|---|---|---|
+| **E** — избыточные права токена | workflow-wide write | `SEC-CI-3`: default `contents: read`, write только на release job | — |
+| **I** — утечка secret в лог/artifact | echo секрета, широкий scope | `SEC-CI-2`/§9: step-local `NVD_API_KEY`, Environment `SECURITY CHECKS`, secret не выводится | — |
+| **T** — untrusted checkout через privileged trigger | `pull_request_target`, chained `workflow_run` | §9 п.6: privileged triggers не выполняют недоверенный код без threat review; release использует `persist-credentials: false` | — |
+| **T** — release-integrity: подмена опубликованных байтов | rerun заменяет asset иными байтами | build-once + byte-equality gate в publish-draft; digest promotion | — |
+| **D** — тихая смерть scheduled security-скана | для public repository GitHub может отключить scheduled workflow после 60 дней без repository activity | — | **GAP:** оператор не получает project-owned сигнал о пропуске scheduled scan. Roadmap L0; обязательный candidate scan остаётся release backstop |
+
+<a id="b5"></a>
+## B5 · операторская конфигурация
+
+| Угроза | Вектор | Контроль | Остаточный риск |
+|---|---|---|---|
+| **T/E** — неизвестное/несогласованное значение продолжает работу | опечатка в `ioc.*`/`IOC_*`, устаревший ключ | `SEC-CFG-1`: strict startup preflight на всех каналах, typed binding, `CONFIG.*` failure analysis | — |
+| **I** — секрет в POM/YAML defaults/Git | commit credential | §9 п.1: secret только в Environment/host-owned config. `SEC-CI-5`: GitHub secret scanning и push protection включены, maintainer обрабатывает alerts | detection ограничено поддерживаемыми patterns; отсутствие alerts не доказывает отсутствие всех секретов |
+| **I** — ввод или secret в сообщении config failure | parser alias, converter exception, validator message/arguments, DEBUG cause | `SEC-LOG-1`: [контролируемые отчёты](../../dev/ru/configuration-failure-reports.md), schema paths без dynamic map keys, fixed categories, typed name transport, owned analyses без исходного cause; regression tests | filenames и unknown names видимы по IOC policy; произвольные framework startup/DEBUG-логи и appenders вне этой гарантии |
+| **E** — daemon от привилегированного пользователя | запуск от root | `SEC-OPS-1`: dedicated non-root user, `NoNewPrivileges`, systemd sandbox | — |
+| **E** — actuator наружу | публичный bind health/info | `SEC-OPS-2`: loopback bind, health/info only, без shutdown endpoint | появление публичного HTTP — изменение attack surface, требует отдельного review (`SEC-VER-2` пересматривается) |
+
+<a id="b6"></a>
+## B6 · release delivery, локальный host и output consumers
+
+| Угроза | Вектор | Контроль | Остаточный риск |
+|---|---|---|---|
+| **S/T** — подмена release artifact | jar/checksum загружены не из ожидаемого release либо заменены после build | build-once identity chain: tag + commit + embedded build-info + published SHA-256; byte-equality gate | checksum доказывает bytes только при доверенном expected digest; signature/provenance остаются Planned |
+| **R** — невозможно доказать происхождение deployment | неизвестно, какой commit/jar запущен | version/build-info, deployment ID, release evidence и checksum verification | operator evidence пока Manual |
+| **T/I/E** — локальный пользователь меняет config/DB/artifacts или читает secrets | небезопасные ownership/mode либо запуск от root | dedicated service user, host-owned config, systemd sandbox, least privilege | host/root compromise вне application scope; host hardening и backups остаются обязанностью оператора |
+| **D** — заполнение диска runtime/output данными | входы, ledgers, exports или logs растут без внешнего quota | maintenance/retention policies, bounded diagnostics, systemd resource controls | filesystem quota и capacity monitoring не принадлежат приложению; operator control |
+| **T/E** — CSV исполняется как формула downstream consumer'ом | machine artifact открыт в spreadsheet после активации свободного text path | default-profile applicability contract `SEC-OUT-1`; CSV structural quoting | универсальная spreadsheet-neutralization отсутствует; `OUT-2` |

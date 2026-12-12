@@ -1,0 +1,10 @@
+# Security verification
+
+Use the [review template](review-template.md) ([RU](../ru/verification/review-template.md))
+for a proposal or pull request. Keep reusable reviews here. Link the
+[requirements](../requirements/README.md), [matrix](../TRACEABILITY-MATRIX.md)
+and [release evidence](../../../.github/release-evidence/README.md) where applicable.
+
+| Review | Russian | Basis | Outstanding decision |
+|---|---|---|---|
+| [SMB document fetch](smb-fetch-review.md) | [RU](../ru/verification/smb-fetch-review.md) | SD-SMB-01 revision 1 | [Evidence and residual risk](smb-fetch-review.md#decision) |

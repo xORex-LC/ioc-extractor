@@ -210,5 +210,12 @@ print_commit_inventory < <(
     'dependency-check-suppressions.xml' \
     'docs/SECURITY-ENGINEERING.md' \
     'docs/THREAT-MODEL.md' \
+    'docs/SECURE-DESIGN.md' \
+    'docs/ru/SECURE-DESIGN.md' \
+    'docs/dev/secure-design/' \
+    'docs/dev/ru/secure-design/' \
+    'docs/conventions/security-engineering-convention.md' \
+    'docs/conventions/ru/security-engineering-convention.md' \
+    'docs/security/' \
     'docs/KNOWN-ISSUES.md'
 )

@@ -1,21 +1,23 @@
 # SD-SMB-01 · Bounded document fetch over SMB
 
-[Русская версия](../ru/secure-design/sd-smb-01.md) · [Standard](../../SECURE-DESIGN.md) · [Register](README.md)
+[Русская версия](../ru/requirements/SD-SMB-01.md) · [Standard](../../conventions/security-engineering-convention.md) · [Register](README.md)
 
 | Field | Value |
 |---|---|
 | Design | Accepted · revision 1 · 2026-12-12 |
 | Owner | Document intake in `ioc-application` |
-| Basis | Existing [fetch flow](../sync.md) at `b98072e21c5c2200b6b5d1bf5df7367623f5340f`, fetch enabled with the [installation defaults](../../../packaging/templates/application.yml) |
+| Basis | Existing [fetch flow](../../dev/sync.md) at `b98072e21c5c2200b6b5d1bf5df7367623f5340f`, fetch enabled with the [installation defaults](../../../packaging/templates/application.yml) |
 | Delivery | Partial component coverage. Intake owner retains integrated verification for implementation planning. Transport owner qualifies cancellation before claiming a target-specific bound. |
+| Requirement sources | [Objectives](../SECURITY-OBJECTIVES.md) · [risks](../RISK-REGISTER.md#smb-fetch) · [design alternatives](../verification/smb-fetch-review.md#design) |
+| Exceptions | None recorded for this revision |
 
 <a id="scope"></a>
 ## 1. Scope and trust boundaries
 
 The CLI (`sync fetch`, fetch in `sync all`) and daemon accept remote metadata
-and bytes from a producer-controlled share. Follow [boundary B2](../../../docs/THREAT-MODEL.md)
+and bytes from a producer-controlled share. Follow [boundary B2](../THREAT-MODEL.md)
 through private staging and atomic publication to the local inbox (B1).
-Only [ingestion](../ingestion.md) may admit that delivery for canonical writes.
+Only [ingestion](../../dev/ingestion.md) may admit that delivery for canonical writes.
 Protect local capacity, other work and existing IOC data.
 
 The producer hands off closed files. The operator coordinates all inbox
@@ -29,6 +31,16 @@ does not authenticate content.
 
 A rejected transfer must remain invisible to ingestion and leave subsequent
 eligible work able to proceed after resources recover.
+
+All seven clauses are mandatory (MUST). Prohibitions use MUST NOT.
+The grouping below explains the existing clauses and review priority.
+The [risk review](../verification/smb-fetch-review.md#decision) remains provisional.
+
+| Clauses | Category | Priority | Rationale |
+|---|---|---|---|
+| .1–.3 | RES | High | RISK-SMB-01 · bound aggregate work and storage |
+| .4–.5 | DATA | Critical | RISK-SMB-02 · prevent admission of rejected data |
+| .6–.7 | REC | High | RISK-SMB-01, RISK-SMB-02 · recover intake without admitting abandoned bytes |
 
 | Clause | Required observable behavior | Owner |
 |---|---|---|
@@ -56,7 +68,7 @@ capacity planning. Effective validated overrides govern each deployment.
   Bootstrap must wire budgets and reservations for both entry points.
   The SMB adapter owns streaming, interruption and handle cleanup.
   The JDBC workspace adapter owns reservations and reconciliation.
-- [Operators and producers](../../../docs/guides/remote-storage-sync.md) restrict network
+- [Operators and producers](../../guides/remote-storage-sync.md) restrict network
   destinations, grant read/list access, protect staging, verify atomic moves
   on the local filesystem and monitor capacity. Keep remote inputs available
   for reconciliation. CLI fetch alone ends at delivery.
@@ -81,7 +93,7 @@ even when recording a failure also fails.
 | Deadline expires | FAILED / NO_PROGRESS or ELAPSED | Cancel and release resources, then allow a later cycle |
 | Final size differs within budget or transport fails | FAILED after applicable retries | Reconcile unresolved work. Preserve the remote file. |
 | Crash before move | Only private partial and reservation may remain on disk for this transfer | Recover abandoned ownership, then retry |
-| Move completed before FETCHED was durable | A complete file may already have been consumed | Reconcile using the [fetch protocol](../sync.md). Duplicate observation is possible. Never infer rollback from a missing record. |
+| Move completed before FETCHED was durable | A complete file may already have been consumed | Reconcile using the [fetch protocol](../../dev/sync.md). Duplicate observation is possible. Never infer rollback from a missing record. |
 
 FETCHED records delivery. The daemon's journal and dataframe commit evidence
 determine subsequent processing. A cleanup failure after a settled delivery
@@ -90,7 +102,7 @@ must not reopen that key.
 <a id="trace"></a>
 ## 5. Implementation and test mapping
 
-Related controls in [Security Engineering](../../../docs/SECURITY-ENGINEERING.md)
+Related controls in [Security Engineering](../../SECURITY-ENGINEERING.md)
 include SEC-CFG-1 for configuration, SEC-DATA-1 for durable protocols
 and SEC-OPS-1 for host limits. SEC-DATA-4 governs the separate channel policy.
 The following references describe the reviewed implementation and test scope.
@@ -103,7 +115,7 @@ The following references describe the reviewed implementation and test scope.
 | .4 | [fetchAdmitted](../../../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java) | [Staging and length checks](../../../core/ioc-application/src/test/java/com/iocextractor/application/sync/RemoteFetchServiceTest.java) | A-10 and B-04 around restart |
 | .5 | [Fetch ledger](../../../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchRecord.java), [promotion](../../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/DocumentPromotionCoordinator.java) | [Durable fetch state](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcRemoteFetchLedgerIT.java) covers coordination only | B-01 and B-05 through SQLite |
 | .6 | [Transfer reservations](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcDocumentPreparationWorkspaceFactory.java) | [Orphan and active leases](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcDocumentPreparationWorkspaceIT.java) | B-02–04, C-01–02 for handles |
-| .7 | [Fetch](../../../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java) and [ingestion](../ingestion.md) | [Source isolation and restart](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) ends at inbox | B-01–07 through commit, C-02 after reconnect |
+| .7 | [Fetch](../../../core/ioc-application/src/main/java/com/iocextractor/application/sync/RemoteFetchService.java) and [ingestion](../../dev/ingestion.md) | [Source isolation and restart](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchSourceIsolationIT.java) ends at inbox | B-01–07 through commit, C-02 after reconnect |
 
 <a id="acceptance"></a>
 ## 6. Acceptance cases
@@ -147,7 +159,7 @@ For a candidate claiming this scope, treat a confirmed violation of .4 or
 or subsequent intake (.1–.3, .6–.7) as high impact. Hold release for review
 under the [release policy](../../RELEASE-PROCESS.md). These are engineering
 priorities. Missing target evidence leaves that target claim unqualified.
-Record missing or failed cases explicitly and apply the [standard](../../SECURE-DESIGN.md#evidence).
+Record missing or failed cases explicitly and apply the [standard](../../conventions/security-engineering-convention.md#evidence).
 
 Review is manual. For future CI, the build owner should pilot A and B on
 the PR and release candidate commit via `make verify`. Require all mapped

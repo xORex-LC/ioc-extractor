@@ -2,13 +2,14 @@
 
 <a id="документация-ioc-extractor"></a>
 
-Published documentation has four ownership buckets. Follow the document that owns
-the question; links provide navigation, while module READMEs and Javadoc provide
+Choose the document that owns the question. Module READMEs and Javadoc provide
 local details. The [repository README](../README.md) is the application entry point.
 
 | Bucket | Question answered |
 |---|---|
 | Root UPPERCASE maps/policies | What applies to the whole project? |
+| [conventions/](conventions/README.md) | How do we design, implement, test and review changes? |
+| [security/](security/README.md) | Which objectives, threats, risks, requirements and evidence apply? |
 | [dev/](dev/) capabilities | How does one capability work internally? |
 | [ADR/](ADR/README.md) decisions | Why did we decide this at that time? |
 | [guides/](guides/README.md) | How do operators/integrators use it? |
@@ -23,15 +24,22 @@ local details. The [repository README](../README.md) is the application entry po
 | [ARCHITECTURE](ARCHITECTURE.md) | [RU](ru/ARCHITECTURE.md) | Runtime flows, layers, durable ownership and recovery |
 | [MODULARIZATION](MODULARIZATION.md) | [RU](ru/MODULARIZATION.md) | Module responsibilities and dependency directions |
 | [BOUNDARIES](BOUNDARIES.md) | [RU](ru/BOUNDARIES.md) | Executable Maven, ArchUnit and analyzer boundaries |
-| [CONVENTIONS](CONVENTIONS.md) | [RU](ru/CONVENTIONS.md) | Documentation ownership, Javadoc, languages and code conventions |
+| [CONVENTIONS](CONVENTIONS.md) | [RU](ru/CONVENTIONS.md) | Documentation ownership, Javadoc and translations |
 | [SECURITY-ENGINEERING](SECURITY-ENGINEERING.md) | — | Security policy, control register, risk handling and gates |
-| [SECURE-DESIGN](SECURE-DESIGN.md) | [RU](ru/SECURE-DESIGN.md) | Required design review, [requirements register](dev/secure-design/README.md), [template](dev/secure-design/template.md) and [first card](dev/secure-design/sd-smb-01.md) |
-| [THREAT-MODEL](THREAT-MODEL.md) | — | Threat-model reference; substantive revision is outside the 0.3.0 documentation baseline |
 | [RELEASE-PROCESS](RELEASE-PROCESS.md) | [RU](ru/RELEASE-PROCESS.md) | Standing application/library release rules |
 | [TESTING](TESTING.md) | [RU](ru/TESTING.md) | Test lifecycle, meaningful coverage, quality gates and evidence |
 | [DIAGNOSTICS-CATALOG](DIAGNOSTICS-CATALOG.md) | — | Generated diagnostic codes and metadata |
 | [LOGGING-CATALOG](LOGGING-CATALOG.md) | — | Generated logging actions and fields |
 | [KNOWN-ISSUES](KNOWN-ISSUES.md) | [RU](ru/KNOWN-ISSUES.md) | Open defects, qualification limits, deferred work and stable dispositions |
+
+## Engineering and security
+
+- [Architecture](conventions/architecture-convention.md), [coding](conventions/coding-convention.md),
+  [testing](conventions/testing-convention.md) and [security engineering](conventions/security-engineering-convention.md)
+  define the change workflow. [Translations](conventions/README.md).
+- [Threat model](security/THREAT-MODEL.md), [requirements](security/requirements/README.md)
+  and [verification](security/verification/README.md) are linked through the
+  [traceability matrix](security/TRACEABILITY-MATRIX.md). [All records and translations](security/README.md).
 
 <a id="способности-dev-как-это-работает-внутри"></a>
 

@@ -1,0 +1,88 @@
+# Threat register
+
+[Русская версия](ru/THREAT-REGISTER.md) · [Model](THREAT-MODEL.md) · [Risks](RISK-REGISTER.md)
+
+The initial scenarios are grouped by boundary. Detailed SMB scenarios have
+stable identifiers. Refer to [Security Engineering](../SECURITY-ENGINEERING.md)
+for section numbers and control states. These records describe scope and
+assumptions. They cannot establish effectiveness on a specific deployment.
+
+<a id="b1"></a>
+## B1 · Documents and IOC
+
+| STRIDE | Scenario | Control and remaining exposure |
+|---|---|---|
+| T | Regex input triggers costly backtracking | SEC-INP-1 defaults to RE2/J with compatible patterns. Explicit JDK mode changes this assumption. |
+| D | Large, nested or compressed inputs exhaust parsing resources | SEC-INP-2 covers admission, isolated worker limits and typed rejection. SEC-OPS-1 bounds the service. [SRC-2](../KNOWN-ISSUES.md#src-2) covers a finite profile. |
+| T/D | Corrupt input causes a partial durable write | SEC-DATA-1 separates preparation, policy checks and commit. Parser failures produce controlled diagnostics. |
+| T/D/E | Managed CSV exceeds size or source authority, or matches ambiguous schemas | SEC-INP-4 bounds the private snapshot, schema recognition, fields, rows, formulas and source authority. SEC-DATA-2 guards atomic promotion. Inbox permissions matter without sender signatures. |
+| T/I | IOC values or metadata change SQL structure | SEC-INP-3 binds values, validates and quotes identifiers, and restricts health statements. Regression tests and SpotBugs baseline review cover known boundaries. |
+| I | Documents or credentials reach logs | SEC-LOG-1 masks registered fields at INFO and above. Paths, DEBUG/TRACE and free-form exception chains require [producer review](../dev/observability.md#disclosure-and-redaction). |
+| T | Marker changes introduce spreadsheet formulas | SEC-OUT-1 relies on shipped marker prefixes and constrained columns. OUT-2 tracks arbitrary text. Preserve machine semantics when considering [spreadsheet handling](https://owasp.org/www-community/attacks/CSV_Injection). |
+| S | A document supplies a false source heading | The nearest marker describes provenance. Never use it to authorize an action. |
+
+<a id="b2"></a>
+## B2 · Remote SMB storage
+
+[Objectives](SECURITY-OBJECTIVES.md) · [Fetch review](verification/smb-fetch-review.md) · [Requirement](requirements/SD-SMB-01.md#requirements)
+
+| Objective | Fetch scenario |
+|---|---|
+| OBJ-SMB-01 | THR-SMB-01 (D) · A producer can supply changing lengths or the connection can stall. Repeated attempts may occupy the transfer slot or exhaust local storage. |
+| OBJ-SMB-02 | THR-SMB-02 (T) · If incomplete bytes become visible during a failed handoff, the daemon may admit them and renew an IOC from a rejected document. |
+
+| STRIDE | Scenario | Control and remaining exposure |
+|---|---|---|
+| T | A remote listing supplies paths outside the inbox | Safe leaf extraction and normalized containment checks reject dot, parent and trailing separator names. Fuzz coverage remains open under SEC-VER-3. |
+| I | SMB credentials leak via logs or health | SEC-OPS-3 and SEC-LOG-1 restrict settings and error context. Paths, endpoint IDs and library logs have [separate limits](../dev/observability.md#disclosure-and-redaction). |
+| E | An account has excessive share permissions | SEC-OPS-3 depends on operator grants and review. |
+| D | Server errors trigger repeated work or unavailability | Keyed execution, bounded retries, reconciliation and SEC-OPS-1 limit pressure. |
+| T | Untrusted network or share changes fetched bytes | SEC-DATA-4 requires encrypted SMB3 sessions by default before share access. Weaker modes increase network trust. B1 still applies and files lack producer signatures. |
+| T/R | An import changes after listing or disconnects during claim | SEC-DATA-2 compares evidence around private rename and read, restricts write sharing and pins a flushed, hashed snapshot. Orphan adoption is idempotent. Verify server semantics under OPS-8. |
+| T/I/E | Another principal enters a private import namespace | SEC-DATA-3 requires a provisioned namespace, distinct identities and a service capability check. Only the operator can verify producer denial for the target under OPS-8. |
+| I/D/R | Terminal copies outlive cleanup authority | SEC-DATA-3 removes the exact remote file first, accepts absence, stops on contradiction and removes the ledger last. Replay stays detached. OPS-9 is closed within scope. OPS-8 covers targets. |
+
+<a id="b3"></a>
+## B3 · Dependencies and build tooling
+
+| STRIDE | Scenario | Control and remaining exposure |
+|---|---|---|
+| T | Direct or transitive dependency carries a known vulnerability | SEC-SCA-1 through SEC-SCA-4 cover version management, Enforcer, Dependabot and scheduled and candidate scans. Check activation and report freshness. |
+| S/T | A Maven artifact or plugin changes under the expected coordinates | Version pins and transport checksums lack independent provenance. SEC-SCA-5 is planned. |
+| T | A mutable Action reference changes | SEC-CI-3 pins full commit IDs. Tool checks reject tag references. Dependabot proposes updates. |
+| D/E | Third-party build code consumes resources or uses runner authority | Pins, read-only permissions and isolated runners limit exposure. Maven digest assurance remains pending under SEC-SCA-5. |
+| I | Overbroad suppression hides a finding | SEC-SCA-4 uses narrow selectors and fails on unused suppression rules. |
+| R | Finding disposition lacks evidence | Retain run URL, report and applicability rationale under security policy section 11. Manual review remains necessary. |
+
+<a id="b4"></a>
+## B4 · GitHub Actions
+
+| STRIDE | Scenario | Control and remaining exposure |
+|---|---|---|
+| E | A workflow token has excessive authority | SEC-CI-3 defaults to read access and scopes release writes to the publishing job. |
+| I | Workflow output exposes credentials | SEC-CI-2 limits the NVD key to the required step and protected environment. |
+| T | A privileged workflow executes untrusted checkout code | Security policy section 9 requires review of privileged triggers. Release checkout disables persisted credentials. |
+| T | A rerun replaces published bytes | Build once, compare bytes and promote the selected digest. |
+| D | Scheduled scanning stops without notice | A candidate scan remains required. Project monitoring of missed scheduled runs remains a gap. |
+
+<a id="b5"></a>
+## B5 · Operator configuration
+
+| STRIDE | Scenario | Control and remaining exposure |
+|---|---|---|
+| T/E | Invalid or obsolete settings permit unintended execution | SEC-CFG-1 checks all configuration channels, typed binding and startup failures. |
+| I | Credentials enter versioned defaults | Use host or environment secrets. SEC-CI-5 scanning and push protection cover supported patterns only. |
+| I | Startup diagnostics expose inputs or secrets | SEC-LOG-1 restricts [failure reports](../dev/configuration-failure-reports.md) to controlled categories and schema paths. Unknown names, filenames and framework logs have different limits. |
+| E | The daemon runs as root | SEC-OPS-1 uses a dedicated user, NoNewPrivileges and service sandboxing. |
+| E | Actuator becomes public | SEC-OPS-2 restricts health and info to loopback without shutdown. Public access reopens SEC-VER-2. |
+
+<a id="b6"></a>
+## B6 · Release delivery, hosts and output consumers
+
+| STRIDE | Scenario | Control and remaining exposure |
+|---|---|---|
+| S/T | A release or checksum comes from the wrong source | Compare tag, commit, embedded identity and SHA-256 against trusted expected bytes. Signature and provenance remain separate work. |
+| R | A deployment cannot be traced to its build | Retain version, build identity, deployment ID and checksum evidence. Operator verification remains manual. |
+| T/I/E | Local users can alter files or read secrets | Dedicated identity, protected settings, least privilege and sandboxing. Operators own host security and backups. |
+| D | Runtime data fills the disk | Retention, bounded diagnostics and service limits require operator quotas and monitoring. |
+| T/E | A spreadsheet evaluates machine CSV as a formula | Structural quoting and SEC-OUT-1 defaults do not cover arbitrary downstream text. See OUT-2. |
