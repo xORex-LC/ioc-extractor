@@ -16,6 +16,7 @@ defines the exact observations per clause.
 | ASSET-SMB-03 → OBJ-SMB-03 | THR-SMB-04 → RISK-SMB-04 | .4–.6, failure boundary | Fetch ledger and commit receipts | B-04 before move, separate reconciliation after move |
 | ASSET-SMB-04 → OBJ-SMB-04 | THR-SMB-05 → RISK-SMB-05 | Handoff condition | SEC-DATA-4, source owner | Verify producer role, session settings and closed-file handoff |
 | ASSET-SMB-04 → OBJ-SMB-04 | THR-SMB-06 → RISK-SMB-06 | Deployment condition | SEC-OPS-3, SEC-LOG-1 | Inspect permissions and diagnostic access by role |
+| ASSET-SMB-01/03 → OBJ-SMB-01/03 | THR-SMB-07 → RISK-SMB-07 | Eligibility assumption for .7 | Source owner and fetch ledger | [Compare unchanged and distinct keys](verification/smb-fetch-review.md#identity). B-01 uses a distinct key. |
 
 [Review findings](verification/smb-fetch-review.md#decision) · [Decisions](adr/README.md) · [Exceptions](SECURITY-EXCEPTIONS.md)
 

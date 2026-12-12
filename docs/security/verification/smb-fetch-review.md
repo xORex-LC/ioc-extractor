@@ -58,15 +58,32 @@ failures and eight skips. Seven SMB skips covered encryption (1), notifications
 remain planned target exercises. SEC-GOV-3 review is manual. Actual permissions,
 quotas and server behavior require deployment evidence.
 
-### Decision points
+<a id="identity"></a>
+### Restart decision table
 
-1. Before move, compare coordination state with inbox visibility, admission
-   and SQLite. Follow with another eligible key after resources recover.
-2. After move, identify possible readers. For missing status, check both a
-   file still in the inbox and one already consumed.
-3. Operations records writers (including independent CLI processes), volume
-   topology, quotas and permissions without secrets. The data owner establishes
-   downstream renewal effects. Unknown deployment properties remain open.
+Rechecked on 2026-12-12 at `6c6906d8`. Intake code matches the original review
+revision. The table plans independent observations. For each row correlate
+the original key, service ledger, daemon admission and dataframe transaction.
+Leave the outcome unresolved if the evidence cannot establish that link.
+
+| Timing and threat | Distinguish | Decision criteria |
+|---|---|---|
+| Before move · 01, 02 | Rejection, including unavailable ledger, followed by recovery | Even with an empty inbox check for admission and renewal. Verify reservation recovery and a distinct key under B-01/03/04/05. |
+| After move before FETCHED · 03, 04 | File present, consumed by daemon or name taken by another writer | Reconcile ownership, run and commit evidence before retry. Missing FETCHED cannot establish rejection. Assess repeat renewal and OPS-12 separately. |
+| After FETCHED or SKIPPED · 07 | Correction under the old key versus a distinct eligible name | Count downloads across restart separately for CLI and daemon. Expect a skip for the old key. After recovery check delivery for the new key and subsequent commit through the daemon. |
+
+In `RemoteFetchService.fetchOne` (lines 108–115) the
+`RemoteFetchRecord.settled()` check precedes download.
+`RemoteFetchServiceTest.aSettledLandingSurvivesAReservationCloseFailureWithoutDownloadingAgain`
+checks a skip after FETCHED on reservation close failure. Replacement across
+restart for both statuses remains planned.
+
+The source owner checks naming rules against an independent correction
+inventory. If producers need to preserve the key, revisit eligibility in .7
+before promising correction delivery. B-01 uses a distinct key. Operations
+records producer and reader grants (05, 06), writers, volumes and quotas
+without secrets. The data owner establishes downstream renewal effects.
+Unknown deployment properties remain open.
 
 ### Evidence by clause
 
@@ -99,7 +116,12 @@ and promote prepared or reopened work. Use these locations with the pinned revis
 **Recommendation.** Keep revision 1. Its rejection guarantee ends at publication.
 Exclusive naming, post-publication replay and provenance require distinct decisions.
 Reopen the card if the supported profile permits independent writers or changes
-the publication boundary. For a new design decision under the convention,
-resolve the High residual estimate with the project owner. An outstanding
-unapproved High residual blocks approval. Full verification is **NOT VERIFIED**.
-No new exception, merge or release decision is recorded.
+the publication boundary.
+
+**Next action.** Under the [convention](../../conventions/security-engineering-convention.md#gates)
+a new design approval under the current Critical impact assumption would
+receive **FAIL**. The estimated High residual RISK-SMB-02 lacks owner
+approval. Confirm downstream impact and revisit treatment or obtain an
+owner decision. Evidence gaps remain regardless of risk disposition.
+No violation of .5 has been established. No new exception, merge or release
+decision is recorded.

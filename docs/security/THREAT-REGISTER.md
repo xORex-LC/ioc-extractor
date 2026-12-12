@@ -34,6 +34,7 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 | OBJ-SMB-03 | THR-SMB-04 (R/T) · A crash after publication leaves delivery uncertain. A later observation may repeat business processing. |
 | OBJ-SMB-04 | THR-SMB-05 (S/T) · A trusted share may carry a document of uncertain origin. Its size and source marker cannot establish authorship. |
 | OBJ-SMB-04 | THR-SMB-06 (I/E) · Excessive service or reader permissions expose credentials, paths or private content beyond the intended role. |
+| OBJ-SMB-01, OBJ-SMB-03 | THR-SMB-07 (T/D) · An authorized producer replaces a settled document under the same listing identity. Discovery can omit the replacement, leaving consumers without a correction. |
 
 | STRIDE | Scenario | Control and remaining exposure |
 |---|---|---|
@@ -105,4 +106,5 @@ to the configured service identity and to each supported entry point.
 | Transfer → lease and private file | D/T · 01, 02 | Count actual bytes and elapsed time across attempts. Compare capacity on both volume layouts. Reject mismatches before visibility. |
 | Staging → inbox | T/E/D · 02, 03, 06 | Restrict directory writers. Verify atomic publication and ownership independently. Existing-name refusal alone leaves OPS-12 open. |
 | Ledger → recovery and daemon | R/T · 04, 02 | SEC-DATA-1. Compare scoped fetch identity, run state and canonical receipts across restart. Keep competing legitimate observations distinguishable. |
+| Listing → ledger | T/D · 07 | Compare a replacement under a settled key with a distinct eligible delivery across restart. Check the producer’s naming policy and correction records. |
 | Service → logs and health | I/R · 06, 04 | SEC-LOG-1. Inspect controlled failure categories and allowed path visibility with synthetic data. Operator restricts log readers and retention. |

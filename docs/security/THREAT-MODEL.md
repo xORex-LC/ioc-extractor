@@ -92,6 +92,11 @@ flowchart TD
   F -->|diagnostics| H["Operations"]
 ```
 
+Detection uses source, remote path, size and modification time. The ledger
+can stop processing before any bytes are read. A [missed correction](verification/smb-fetch-review.md#identity)
+is therefore possible even with reliable transport. Reconciliation needs
+an independent delivery inventory.
+
 ### Authority and trust
 
 - The producer controls file contents and handoff timing. The server supplies
