@@ -15,7 +15,7 @@
 ## 1. Scope and trust boundaries
 
 The CLI (`sync fetch`, fetch in `sync all`) and daemon accept remote metadata
-and bytes from a producer-controlled share. Follow [boundary B2](../THREAT-MODEL.md)
+and bytes from a producer-controlled share. Follow [boundary B2](../THREAT-MODEL.md#fetch-flow)
 through private staging and atomic publication to the local inbox (B1).
 Only [ingestion](../../dev/ingestion.md) may admit that delivery for canonical writes.
 Protect local capacity, other work and existing IOC data.

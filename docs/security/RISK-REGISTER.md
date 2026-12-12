@@ -7,13 +7,28 @@
 
 Provisional estimates from the [review](verification/smb-fetch-review.md) on 2026-12-12.
 Apply the [likelihood × impact matrix](../conventions/security-engineering-convention.md#risk).
-Both risks require mitigation. Measured residual risk is unknown. No project
+These risks require mitigation. Measured residual risk is unknown. No project
 owner approval or [exception](SECURITY-EXCEPTIONS.md) is recorded here.
 
 | Risk and owner | [Threat](THREAT-REGISTER.md#b2) | Current estimate and reason | Mitigation and projected residual |
 |---|---|---|---|
-| RISK-SMB-01 · intake | THR-SMB-01 | Medium × High = High. Stalls are plausible despite byte checks. A shared full volume could interrupt several sources. Actual cancellation latency is unknown. | Bound work across attempts and reserve space before copying. Low × High = Medium if cancellation, capacity and recovery hold across endpoints. Revisit on storage or client changes. |
-| RISK-SMB-02 · intake with storage | THR-SMB-02 | Low × Critical = High. Private staging makes exposure unlikely under the single-writer assumption. A false renewal would break the canonical integrity guarantee. | Check the file before atomic publication and isolate admission. Low × Critical = High remains conservative even with these controls. Revisit ownership and filesystem assumptions before accepting the residual risk. |
+| RISK-SMB-01 · intake | THR-SMB-01 | Medium × High = High on a shared volume. A stall is plausible and competing sources can lose capacity. Transfer limits leave listing and inbox backlog under separate accounting. | Mitigate with admission, shared budgets, cancellation and host quotas. Low × High = Medium only after B-03/06 and C-01/02 support recovery on the target. Revisit volume or client changes. |
+| RISK-SMB-02 · intake and storage | THR-SMB-02 | Low × Critical = High under private staging. A rejected transfer would have to become visible and pass admission before an unauthorized renewal. Critical assumes downstream decisions depend on that deadline. | Mitigate through publication checks and independent promotion. B-05 can confirm the invariant for its fixture. Low × Critical remains High under this impact assumption. Confirm downstream reliance with the owner before disposition. |
+| RISK-SMB-03 · landing | THR-SMB-03 | Low × High = Medium with coordinated writers. A competing destination is unusual but loss of another input is serious. With independent writers use Medium × High = High pending review. | Coordinate writers now. Require [OPS-12](../KNOWN-ISSUES.md#ops-12) evidence before claiming exclusive publication. Reassess after atomic ownership and concurrency tests. Residual exposure depends on the target. |
+| RISK-SMB-04 · intake | THR-SMB-04 | Low × High = Medium. Interruption must coincide with the move-to-ledger interval and later consumption. A repeat observation can affect freshness. | Reconcile from delivery and commit records. Retain Medium until a restart exercise shows the actual effect on validity. Reopen for ledger or identity changes. |
+| RISK-SMB-05 · source owner | THR-SMB-05 | Low × High = Medium assuming restricted producers. A mistaken attribution can affect downstream confidence. Source labels are descriptive. | Check producer grants and closed-file handoff. Retain Medium under these assumptions. Reassess before using provenance for authorization or adding suppliers. |
+| RISK-SMB-06 · operations | THR-SMB-06 | Low × High = Medium assuming protected paths and least privilege. Unintended access could expose sensitive inputs or service authority. | Validate service permissions and log access at deployment and after rotation. Medium is conditional on those checks. Unknown grants require reassessment. |
+
+The initial two estimates now state their deployment and impact assumptions.
+The remaining entries cover adjacent contracts. Use the supported target's
+actual writer set, storage layout and consumers to revisit these estimates.
+A missing test affects confidence. Rate likelihood from exposure and prerequisites.
+
+**Sensitivity of estimate 02.** If the owner establishes that a false renewal
+causes serious but bounded, reversible data harm, Low × High yields Medium
+under the same conditions. Distinguishing High from Critical impact requires
+consumer behavior, duration and revocation evidence. Retain the original
+rating pending that decision.
 
 ## Earlier assessments
 

@@ -6,7 +6,7 @@
 
 Retrospective on 2026-12-12 by the automated reviewer for the document
 intake owner. Use the [card's baseline and profile](../requirements/SD-SMB-01.md#scope)
-at `b98072e21c5c2200b6b5d1bf5df7367623f5340f`. Fetch is enabled with installation defaults. **SI-2** for evaluating
+at `9ad34e580b199a54dd3ed4e3b7212421e366dd6f`. Fetch is enabled with installation defaults. **SI-2** for evaluating
 resource limits and rejection on an existing path with unchanged trust.
 Reopen as SI-3 if the authority to publish or commit changes. This review
 covers steps 1–9 for that guarantee only. No product change is proposed.
@@ -49,27 +49,57 @@ procedure. These risk estimates are new. No new design approval is recorded.
 <a id="decision"></a>
 ## 7–9. Evidence and recommendation
 
-[Implementation and assertions](../requirements/SD-SMB-01.md#trace) show where to check the
-design. Historical local `make verify` on 2026-12-12 used JDK 21 at the
-baseline with unrelated working-tree edits. The suite reports showed 12
-DownloadBudgetTest and 30 RemoteFetchServiceTest cases passing. These counts
-describe the suites. No fresh candidate or live fetch qualification is included.
+[Flow and authority](../THREAT-MODEL.md#fetch-flow) · [STRIDE](../THREAT-REGISTER.md#fetch-stride) · [Code and test links](../requirements/SD-SMB-01.md#trace)
 
-| Claim | What the review supports | Open evidence |
+Local `make verify` on 2026-12-12 at the stated revision passed on JDK 21.0.11,
+including SpotBugs. Surefire and Failsafe XML recorded 2,978 executions without
+failures and eight skips. Seven SMB skips covered encryption (1), notifications
+(2) and managed import (4). One JDBC load case was skipped. C-01 and C-02
+remain planned target exercises. SEC-GOV-3 review is manual. Actual permissions,
+quotas and server behavior require deployment evidence.
+
+### Decision points
+
+1. Before move, compare coordination state with inbox visibility, admission
+   and SQLite. Follow with another eligible key after resources recover.
+2. After move, identify possible readers. For missing status, check both a
+   file still in the inbox and one already consumed.
+3. Operations records writers (including independent CLI processes), volume
+   topology, quotas and permissions without secrets. The data owner establishes
+   downstream renewal effects. Unknown deployment properties remain open.
+
+### Evidence by clause
+
+In this revision `SyncConfig.java` lines 193–215 supplies the readiness check,
+limits and reservation. `SmbjShareClientFactory.java` lines 29 and 63–89
+authenticate and check required encryption before share access.
+`RemoteFetchService.java` lines 108–192 order admission, copy, move and status.
+`DownloadBudget.java` lines 74–86 account before writing. Workspace reservation
+starts at `JdbcDocumentPreparationWorkspaceFactory.java` line 358.
+`DocumentPromotionCoordinator.java` lines 255–280 consult commit evidence
+and promote prepared or reopened work. Use these locations with the pinned revision.
+
+| Clauses and cases | Evidence from the reviewed assertions | What remains to establish |
 |---|---|---|
-| A-06 · retry accounting | The component rejects a retry byte after consuming four of four. The service test uses a fake transport and ledger, observes RETRY_BYTES, empty staging and inbox, then delivery on a later cycle. | Neither result alone demonstrates the specified 5 + 4 under 8 case through publication. Intake owner checks the exact boundary and B-02 during implementation. |
-| B-05 · no renewal | The service test observes the inbox. | Intake and storage owners must compare ID, deadline and revision in SQLite before and after rejection with controlled time. |
-| C-01 and C-02 · cancellation | Controlled interruption exercises the deadline trigger. | Transport owner measures actual return, handle release and reuse on the packaged target before a latency claim. |
+| .1, .4 · A-01–05 | DownloadBudgetTest checks exact allowance and refusal before writing excess. RemoteFetchServiceTest checks listed oversize, length mismatch, status and empty directories. | Compare B−1, B and B+1 under the same profile through both entry points. Observe lease release. |
+| .1, .2 · A-06 | RemoteFetchServiceTest lines 202–211 uses exactly 5 + 4 under 8 and asserts RETRY_BYTES with five bytes retained. Lines 161–183 cover two attempts, empty inbox, cleanup and later success with a fake ledger. | Combine the exact fixture and publication assertions. Exercise actual retry waits in B-02. |
+| .2 · A-07–08 | Controlled interruption and elapsed-time checks cover both deadlines. A zero read leaves the byte allowance intact. | Check repeated zero reads through cancellation and absence of publication. Measure return on the target. |
+| .3, .4, .6 · A-09–10 | Service tests cover capacity deferral and pre-move failure. Workspace tests check shared accounting, usable space, lease release and orphan cleanup. | Correlate ledger, private files and reservations for the same failed operation. |
+| .1–.7 · B-01–02, B-05, B-07 | [NativeDeliveryLifecycleIT](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/NativeDeliveryLifecycleIT.java) lines 96–149 uses a mock copy and explicit extraction into real storage. | Intake and storage owners must follow a rejection through daemon admission and SQLite, then a valid input. Compare ID, deadline and revision with time controlled. Repeat with overrides and distinguish CLI delivery from daemon processing. |
+| .3, .4, .6, .7 · B-03–04, B-06 | RemoteFetchSourceIsolationIT covers distinct source names and restart. Workspace tests preserve active leases during orphan recovery. | Combine pressure, recovery and parallel owners across both volume layouts. |
+| .2, .6, .7 · C-01–02 | Local doubles exercise interruption and session handling. | Transport owner measures cancellation, return, handle release, reuse and cleanup on a supported share with the identified archive. |
 
-**FIND-SMB-01** · Confirmed evidence gap for .2 and .6 at the SMB adapter.
-Blocking for a target cancellation claim. Informational about implementation
-severity because no defect was demonstrated. Close with the target results
-above. No exception or owner acceptance is recorded here.
+### Findings and disposition
 
-**Recommendation for a future decision.** Retain revision 1 as the scope for
-verification. Resolve the residual-risk assessment with the owner before
-implementation approval under the revised process. If the projected High
-residual risk is confirmed and remains unapproved, the gate result is FAIL.
-Even after disposition, the full delivery claim remains NOT VERIFIED until
-the missing mandatory evidence is supplied. No merge or release candidate
-was evaluated. Reopen steps 3–6 before giving each retry a fresh allowance.
+- **OPS-12 · High impact, confirmed design limitation.** `RemoteFetchService.java` lines 152–159 and 214 onward. A competing writer can invalidate the ownership assumption. Require coordinated writers for this profile. [Closure criteria](../../../docs/KNOWN-ISSUES.md#ops-12) include exclusive publication and recovery tests. Distinct names and atomic visibility alone cannot establish exclusivity.
+- **FIND-SMB-01 · Confirmed evidence gap, implementation severity undetermined.** C-01–02 block a target cancellation claim. The transport owner must record actual cleanup before promising a maximum delay.
+- **FIND-SMB-02 · Confirmed evidence gap for .5 and .7.** An empty inbox can also mean consumption. Intake and storage owners must establish B-01 and B-05 via independent admission and database observations. This blocks an end-to-end claim.
+- **Recovery review.** After a successful move and before durable FETCHED, reconcile the original key, landed file, run and receipts. Check both file present and already consumed. Record repeat observation and any deadline change separately from rejection. This belongs to the [delivery protocol](../../dev/sync.md).
+
+**Recommendation.** Keep revision 1. Its rejection guarantee ends at publication.
+Exclusive naming, post-publication replay and provenance require distinct decisions.
+Reopen the card if the supported profile permits independent writers or changes
+the publication boundary. For a new design decision under the convention,
+resolve the High residual estimate with the project owner. An outstanding
+unapproved High residual blocks approval. Full verification is **NOT VERIFIED**.
+No new exception, merge or release decision is recorded.

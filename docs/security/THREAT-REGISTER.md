@@ -30,6 +30,10 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 |---|---|
 | OBJ-SMB-01 | THR-SMB-01 (D) · A producer can supply changing lengths or the connection can stall. Repeated attempts may occupy the transfer slot or exhaust local storage. |
 | OBJ-SMB-02 | THR-SMB-02 (T) · If incomplete bytes become visible during a failed handoff, the daemon may admit them and renew an IOC from a rejected document. |
+| OBJ-SMB-02, OBJ-SMB-04 | THR-SMB-03 (T/D) · Another authorized writer competes for the final name. Loss of an independent input is possible under [OPS-12](../KNOWN-ISSUES.md#ops-12). |
+| OBJ-SMB-03 | THR-SMB-04 (R/T) · A crash after publication leaves delivery uncertain. A later observation may repeat business processing. |
+| OBJ-SMB-04 | THR-SMB-05 (S/T) · A trusted share may carry a document of uncertain origin. Its size and source marker cannot establish authorship. |
+| OBJ-SMB-04 | THR-SMB-06 (I/E) · Excessive service or reader permissions expose credentials, paths or private content beyond the intended role. |
 
 | STRIDE | Scenario | Control and remaining exposure |
 |---|---|---|
@@ -86,3 +90,19 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 | T/I/E | Local users can alter files or read secrets | Dedicated identity, protected settings, least privilege and sandboxing. Operators own host security and backups. |
 | D | Runtime data fills the disk | Retention, bounded diagnostics and service limits require operator quotas and monitoring. |
 | T/E | A spreadsheet evaluates machine CSV as a formula | Structural quoting and SEC-OUT-1 defaults do not cover arbitrary downstream text. See OUT-2. |
+
+<a id="fetch-stride"></a>
+## SD-SMB-01 · STRIDE review by decision point
+
+Use the [flow diagram](THREAT-MODEL.md#fetch-flow) and [risk register](RISK-REGISTER.md#smb-fetch).
+The numbered entries refine B2 for document intake. The following checks apply
+to the configured service identity and to each supported entry point.
+
+| Boundary or store | STRIDE and scenario | Control and validation |
+|---|---|---|
+| Operator → bootstrap and share | S/E/I · 05, 06 | SEC-CFG-1, SEC-DATA-4, SEC-OPS-3. Operator verifies destination, role grants and network scope. Transport owner verifies effective encryption before share access. |
+| Producer → listing and selection | S/T/D · 01, 05 | Require closed-file handoff, safe leaf and bounded listing. Check filters, unchanged metadata and dry run. A notification grants no authority. |
+| Transfer → lease and private file | D/T · 01, 02 | Count actual bytes and elapsed time across attempts. Compare capacity on both volume layouts. Reject mismatches before visibility. |
+| Staging → inbox | T/E/D · 02, 03, 06 | Restrict directory writers. Verify atomic publication and ownership independently. Existing-name refusal alone leaves OPS-12 open. |
+| Ledger → recovery and daemon | R/T · 04, 02 | SEC-DATA-1. Compare scoped fetch identity, run state and canonical receipts across restart. Keep competing legitimate observations distinguishable. |
+| Service → logs and health | I/R · 06, 04 | SEC-LOG-1. Inspect controlled failure categories and allowed path visibility with synthetic data. Operator restricts log readers and retention. |

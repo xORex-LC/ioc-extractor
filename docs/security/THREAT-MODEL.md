@@ -51,11 +51,72 @@ for preconditions and gaps.
 | Boundary | S | T | R | I | D | E |
 |---|---:|---:|---:|---:|---:|---:|
 | [B1 · Documents and IOC](THREAT-REGISTER.md#b1) | ✓ | ✓ | — | ✓ | ✓ | ✓ |
-| [B2 · Remote SMB storage](THREAT-REGISTER.md#b2) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [B2 · Remote SMB storage](THREAT-REGISTER.md#b2) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [B3 · Dependencies and build tooling](THREAT-REGISTER.md#b3) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [B4 · GitHub Actions](THREAT-REGISTER.md#b4) | — | ✓ | — | ✓ | ✓ | ✓ |
 | [B5 · Operator configuration](THREAT-REGISTER.md#b5) | — | ✓ | — | ✓ | — | ✓ |
 | [B6 · Release delivery, hosts and output consumers](THREAT-REGISTER.md#b6) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+<a id="fetch-flow"></a>
+## SD-SMB-01 · document fetch
+
+Scope on 2026-12-12 at `9ad34e580b199a54dd3ed4e3b7212421e366dd6f`.
+Use the [card profile](requirements/SD-SMB-01.md#scope) with JDBC and fetch
+enabled. Assume a dedicated Linux identity, protected staging and coordinated
+inbox writers. Deployment evidence must establish these assumptions.
+
+```mermaid
+flowchart TD
+  O["Operator / B5"] -->|profile, identity, limits| F
+  U["Producer"] -->|closed file| S[("SMB share / B2")]
+  C["CLI fetch / all"] -->|selection| F
+  D["Daemon poll / notify"] --> M["Monitor"]
+  S -->|listing| M
+  M -->|detected objects| F["Fetch admission"]
+  S -->|CLI listing| F
+  F <-->|identity, status| L[("Service DB")]
+  F <-->|capacity, lease| W[("Workspace / B6")]
+  F -->|admitted| T["SMB adapter + transfer budget"]
+  S -->|bytes| T
+  T -->|bounded copy| P[("Private staging")]
+  P --> V["Check length and flush"]
+  V -->|atomic move| I[("Inbox / B1")]
+  V -->|after move| L
+  I --> G["Daemon intake"]
+  G -->|pinned source| X["Parser JVM"]
+  X -->|bounded IPC| G
+  G <-->|run state| L
+  G -->|accepted plan| A["Promotion"]
+  A -->|commit or renew| B[("Dataframe DB")]
+  T -->|transport errors| F
+  F -->|diagnostics| H["Operations"]
+```
+
+### Authority and trust
+
+- The producer controls file contents and handoff timing. The server supplies
+  names, metadata and bytes. The operator restricts destinations, grants read
+  and list access, protects credentials and validates the effective profile.
+  Required session encryption protects transport. File authorship depends on
+  producer controls. Equal lengths permit different contents.
+- CLI listing and daemon detection converge at admission. CHANGE_NOTIFY prompts
+  detection. Polling recovers missed hints. A dry run may list objects but
+  skips download, reservation and fetch status changes. CLI delivery ends at
+  the inbox. The publish part of `sync all` and managed CSV have separate owners.
+- The application checks parser availability, settles oversized keys and
+  reserves capacity before copying. The workspace adapter accounts for shared
+  or separate volumes. One transfer budget spans retries. Fresh detection can
+  start another budget for unsettled work. The host owns backlog capacity.
+- The atomic move grants visibility. Before it, rejection permits diagnostic
+  and coordination effects only, with private remnants subject to recovery.
+  After it, ingestion can proceed even if recording FETCHED fails. Preserve
+  the remote original and reconcile. Directory flush is best effort.
+- Trace a renewal backwards from the dataframe transaction through promotion,
+  the accepted plan and daemon admission. A parser result, event or fetch
+  ledger row alone confers no commit authority. For B-05 isolate other inputs,
+  independent expiry and concurrent writers before attributing a change.
+
+[Fetch protocol](../dev/sync.md) · [STRIDE review](THREAT-REGISTER.md#fetch-stride) · [Evidence](verification/smb-fetch-review.md#decision)
 
 ## Reassessment
 
