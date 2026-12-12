@@ -108,3 +108,17 @@ to the configured service identity and to each supported entry point.
 | Ledger → recovery and daemon | R/T · 04, 02 | SEC-DATA-1. Compare scoped fetch identity, run state and canonical receipts across restart. Keep competing legitimate observations distinguishable. |
 | Listing → ledger | T/D · 07 | Compare a replacement under a settled key with a distinct eligible delivery across restart. Check the producer’s naming policy and correction records. |
 | Service → logs and health | I/R · 06, 04 | SEC-LOG-1. Inspect controlled failure categories and allowed path visibility with synthetic data. Operator restricts log readers and retention. |
+
+<a id="queue"></a>
+## SD-SMB-02 · STRIDE by decision point
+
+[DFD](THREAT-MODEL.md#queue) · [SD-SMB-02](requirements/SD-SMB-02.md#requirements) · [RISK](RISK-REGISTER.md#queue)
+
+| Objective and scenario | Boundary, actor and consequence | Control to verify |
+|---|---|---|
+| OBJ-SMB-05 · THR-SMB-08 (D) | Producer → admission. A stable out-of-policy object repeatedly fails before pinning. Other sources wait behind it. | Classify permanent failures, avoid registering the unchanged object again and bound time to escalation. |
+| OBJ-SMB-06 · THR-SMB-09 (S/T/E) | Inbox → processing. A producer reuses a name during recovery or retains private write rights. An unrelated object might be accepted or removed. | Probe capabilities, verify ACLs separately, reconcile candidate and claimed evidence before adoption. |
+| OBJ-SMB-07 · THR-SMB-10 (T/D) | Ledger → processing. During an outage an impatient recovery policy skips the head or treats a temporary failure as final. Conflicting updates may merge in the wrong order or disappear. | Select the minimum first, preserve rank and compare state and version on transitions. |
+| OBJ-SMB-06/07 · THR-SMB-11 (R/T) | Snapshot → databases. A worker restarts after a partial durable effect. A second worker may attribute old bytes to a new delivery or apply a commit twice. | Verify pin, report, disposition and commit receipt independently. Separate operator replay from recovery. |
+| OBJ-SMB-05/06 · THR-SMB-12 (I/R/D) | Service → operator. Missing status masks a stalled head. Excess diagnostic detail can disclose paths or input to readers. | Test both retry deadline states, restrict readers and retain safe correlation through restart. |
+| OBJ-SMB-05/06 · THR-SMB-13 (E/T/D) | Replay and retention → admission. An operator requests replay of an early rejection lacking retained bytes, or cleanup races materialization. A fresh unresolved occurrence can block FIFO or lose evidence. | Check replay eligibility, pin retained bytes against cleanup and reconcile only the exact owned object. |

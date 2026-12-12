@@ -131,3 +131,42 @@ for source markers and free text, SEC-SCA-5 and provenance for library publicati
 or builder changes. Review changes in host trust, release channels, consumers
 and exposure after incidents. Record any uncovered scenario with its owner
 and a planned control or [tracked issue](../KNOWN-ISSUES.md).
+
+<a id="queue"></a>
+## SD-SMB-02 · shared import queue
+
+[Profile and revision](requirements/SD-SMB-02.md#scope) · [Scenarios](THREAT-REGISTER.md#queue) · [Risk](RISK-REGISTER.md#queue)
+
+```mermaid
+flowchart TD
+  O["Operator / B5"] -->|roots, roles, limits| D["Readiness and detection"]
+  P["Producer"] --> S[("SMB inbox / B2")]
+  L["Local producer"] --> F[("Local inbox / B1")]
+  S -->|listing| D
+  F -->|listing| D
+  D -->|stable candidate| A["Admission and recovery"]
+  R["CLI replay / B6"] -->|new occurrence| A
+  A <-->|reserve, retry, pin| Q[("Service DB / B6")]
+  A <-->|register rank| B[("Dataframe DB / B6")]
+  A -->|delivery ID| C["Claim by source"]
+  S -->|rename| C
+  F -->|local claim| C
+  C --> M[("Owned processing area")]
+  M -->|copy and check| X[("Private snapshot / B6")]
+  T[("Terminal evidence")] -->|retained replay bytes| X
+  X -->|reference and digest| A
+  C -->|failure| A
+  Q -->|earliest unfinished| H["Ordered processing"]
+  X -->|pinned input| H
+  H <-->|promotion and receipt| B
+  H -->|report and disposition| T
+  H -->|terminal outcome| Q
+  Q --> V["Status and health"]
+  V --> O
+```
+
+- Producers control names, timing and bytes. Operators bind source IDs to roots and credentials. Verify service access and producer exclusion separately. A notification only prompts detection. An unavailable source before reservation has no place in FIFO.
+- A reserved occurrence can acquire an observation rank before owning bytes. The processing object may exist while the ledger still says CLAIMING. A complete local copy can precede SNAPSHOT_PINNED. Reconcile all three stores after interruption. Replay materializes retained local bytes through admission without claiming a producer file. Validation and status cannot authorize promotion.
+- Trace a business change back from the dataframe transaction and `import_commit` through the staged plan, contract, pinned snapshot, delivery and source. FIFO selects the import head. The separate observation rank governs precedence against documents. Later snapshots can wait while detection continues. No general outage of document ingestion follows from this queue alone.
+
+Revisit on changes to source mapping, ownership, retry, order, replay or retention. The diagram shows the current normal path. Early rejection in the card is proposed.

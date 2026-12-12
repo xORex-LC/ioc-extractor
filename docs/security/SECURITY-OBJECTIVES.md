@@ -9,7 +9,7 @@
 | ASSET-SMB-01 · intake capacity (intake) | OBJ-SMB-01 · preserve availability for later eligible work | B2 → B1, B5, B6 |
 | ASSET-SMB-02 · inbox and canonical records (intake and storage) | OBJ-SMB-02 · preserve integrity when fetch rejects input | B2 → B1, B5, B6 |
 
-Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and evidence. Managed CSV, release integrity, secrets and other policy assets still need their own assessment.
+Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and evidence. Other CSV import scenarios, release integrity, secrets and other policy assets still need their own assessment.
 
 ## Fetch dependencies
 
@@ -19,3 +19,14 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | ASSET-SMB-04 · credentials, endpoint and directories (operator) | OBJ-SMB-04 · restrict who can supply, read or replace documents and observe sensitive data | B2, B5, B6 |
 
 [Authority and flows](THREAT-MODEL.md#fetch-flow)
+
+<a id="queue"></a>
+## Managed CSV import queue
+
+| Asset and owner | Security objective | Boundary |
+|---|---|---|
+| ASSET-SMB-05 · global import sequence (import) | OBJ-SMB-05 · resolve a failed head or expose the hold without silent starvation or overtaking | B2, B1, B6 |
+| ASSET-SMB-06 · source, snapshot and evidence (adapters and operations) | OBJ-SMB-06 · preserve ownership, confidentiality and attribution through restart and cleanup | B2, B5, B6 |
+| ASSET-SMB-07 · observation rank and canonical data (storage) | OBJ-SMB-07 · preserve merge order and prevent rejected or repeated mutations | B1, B6 |
+
+[SD-SMB-02](requirements/SD-SMB-02.md#scope) · [STRIDE](THREAT-REGISTER.md#queue)

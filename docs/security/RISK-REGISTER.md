@@ -48,3 +48,19 @@ Release disposition follows the [release policy](../RELEASE-PROCESS.md).
 | 6 | Secret scanner pattern limits | I | Medium | SEC-CI-5 covers supported patterns. Maintainer handles alerts and revokes exposed credentials. |
 | 7 | Manual remote, configuration and host protections | T/I/E | Low–Medium | Operator evidence, SEC-OPS-3 and deployment guides. |
 | 8 | Release signature and provenance | S/T/R | Medium | Trusted release channel and SHA-256. Stronger assurance planned. |
+
+<a id="queue"></a>
+## Shared import queue
+
+2026-12-12 · [SD-SMB-02](verification/smb-import-queue-review.md) · [STRIDE](THREAT-REGISTER.md#queue)
+
+Provisional estimates for two enabled sources. Residuals are conditional projections after mitigation. Reassess if the stated condition changes. No acceptance or exception recorded.
+
+| Risk and owner | Likelihood × impact | Treatment and projected residual |
+|---|---|---|
+| RISK-SMB-08 · import | Medium × High = High. An ordinary producer can exceed the limit. Persistent delay spans all CSV sources. | Low × High = Medium after finite rejection and measured escalation across two sources. Revisit with SD-SMB-03. |
+| RISK-SMB-09 · SMB and operations | Low × Critical = High assuming protected roots. Accepting substituted bytes would break source authority. | Preserve holds on conflicts and qualify permissions per server. Even with proven isolation retain High for this impact pending owner review. |
+| RISK-SMB-10 · import | Low × High = Medium. Current FIFO limits overtaking. An incorrect change to retry handling could lose ordered updates. | Retain Medium after outage and ordering tests. Reassess for new queue policies. |
+| RISK-SMB-11 · storage | Low × Critical = High. A crash must coincide with a durable transition and defeat reconciliation. Reapplication compromises canonical integrity. | Require receipt and restart tests. Retain High until the owner reviews impact and treatment. |
+| RISK-SMB-12 · operations and JDBC | Medium × Medium = Medium. A missing deadline can disrupt diagnosis under OPS-10. Assume restricted readers and independent monitoring. | Low × Medium = Low after status and redaction checks. Reassess if status is the sole alarm. |
+| RISK-SMB-13 · replay and retention | Low × High = Medium. Requires operator action and missing evidence. Affected head can stall all imports. | Retain Medium after replay eligibility and cleanup tests. Reassess before admitting evidence without a snapshot. |

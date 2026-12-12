@@ -135,3 +135,42 @@ flowchart TD
 публикации библиотек и смене сборщика. Учитывайте изменения доверия к хосту,
 канала выпуска, потребителей и последствий инцидентов. Для пробела укажите
 владельца и запланированную меру либо [запись о проблеме](../../ru/KNOWN-ISSUES.md).
+
+<a id="queue"></a>
+## SD-SMB-02 · общая очередь импорта
+
+[Профиль и ревизия](requirements/SD-SMB-02.md#scope) · [Сценарии](THREAT-REGISTER.md#queue) · [Риски](RISK-REGISTER.md#queue)
+
+```mermaid
+flowchart TD
+  O["Operator / B5"] -->|roots, roles, limits| D["Readiness and detection"]
+  P["Producer"] --> S[("SMB inbox / B2")]
+  L["Local producer"] --> F[("Local inbox / B1")]
+  S -->|listing| D
+  F -->|listing| D
+  D -->|stable candidate| A["Admission and recovery"]
+  R["CLI replay / B6"] -->|new occurrence| A
+  A <-->|reserve, retry, pin| Q[("Service DB / B6")]
+  A <-->|register rank| B[("Dataframe DB / B6")]
+  A -->|delivery ID| C["Claim by source"]
+  S -->|rename| C
+  F -->|local claim| C
+  C --> M[("Owned processing area")]
+  M -->|copy and check| X[("Private snapshot / B6")]
+  T[("Terminal evidence")] -->|retained replay bytes| X
+  X -->|reference and digest| A
+  C -->|failure| A
+  Q -->|earliest unfinished| H["Ordered processing"]
+  X -->|pinned input| H
+  H <-->|promotion and receipt| B
+  H -->|report and disposition| T
+  H -->|terminal outcome| Q
+  Q --> V["Status and health"]
+  V --> O
+```
+
+- Поставщики задают имена, время и содержимое. Оператор связывает источники с каталогами и учётными данными. Доступ сервиса и запрет для поставщика проверяют отдельно. Уведомление лишь запускает обнаружение. До регистрации недоступный источник не занимает позицию в очереди.
+- Зарегистрированная поставка может получить ранг наблюдения до захвата файла. При CLAIMING файл уже может быть в processing. Готовая локальная копия может предшествовать SNAPSHOT_PINNED. После сбоя сверяют журнал и оба файла. Повторный импорт проходит допуск с сохранённой локальной копией без захвата файла поставщика. Валидация и запрос статуса не разрешают запись.
+- От изменения бизнес-данных идём назад через транзакцию базы IOC и `import_commit`, подготовленный план, контракт, снимок, поставку и источник. FIFO выбирает первую поставку импорта. Отдельный ранг наблюдения определяет приоритет относительно документов. Пока следующие снимки ждут, обнаружение может продолжаться. Остановка этой очереди сама по себе не означает остановку приёма документов.
+
+Пересмотреть при смене привязки источников, владения, повторов, порядка, повторного импорта или хранения. Схема показывает штатный путь. Ранний отказ в карточке пока предложен.

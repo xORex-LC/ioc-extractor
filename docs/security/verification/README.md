@@ -8,3 +8,4 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | Review | Russian | Basis | Outstanding decision |
 |---|---|---|---|
 | [SMB document fetch](smb-fetch-review.md) | [RU](../ru/verification/smb-fetch-review.md) | SD-SMB-01 revision 1 | [Evidence and residual risk](smb-fetch-review.md#decision) |
+| [Managed import queue](smb-import-queue-review.md) | [RU](../ru/verification/smb-import-queue-review.md) | SD-SMB-02 draft | [Early rejection, escalation and replay](smb-import-queue-review.md#decision) |

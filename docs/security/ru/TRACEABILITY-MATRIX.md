@@ -23,3 +23,17 @@
 Номера указывают необходимые проверки. Подтверждения частичные. FIND-SMB-01
 по отмене на стенде и FIND-SMB-02 по отказу и восстановлению остаются открытыми. По остальным границам
 зафиксированы исходные сценарии, разбор требований ещё предстоит.
+
+<a id="queue"></a>
+## SD-SMB-02 · [Черновик](requirements/SD-SMB-02.md#requirements)
+
+[Активы](SECURITY-OBJECTIVES.md#queue) · [Угрозы](THREAT-REGISTER.md#queue) · [Риски](RISK-REGISTER.md#queue) · [Свидетельства](verification/smb-import-queue-review.md#decision)
+
+| Актив и цель | Угроза и риск | Пункты | Мера | [План проверок](requirements/SD-SMB-02.md#acceptance) |
+|---|---|---|---|---|
+| ASSET-SMB-05 → OBJ-SMB-05 | THR-SMB-08 → RISK-SMB-08 | .1, .3, .4, .6 | Допуск и завершение | A-01–03, B-01–04, C-02 |
+| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .7 | Владение файлом | A-02, B-02–03, C-01 |
+| ASSET-SMB-07 → OBJ-SMB-07 | THR-SMB-10 → RISK-SMB-10 | .1, .3, .5 | FIFO | A-01, B-01–04, C-02 |
+| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | Подтверждение записи | B-01, B-03–04 |
+| ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-12 → RISK-SMB-12 | .6, .7 | SEC-LOG-1, OPS-10 | A-03, B-05, C-02 |
+| ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-13 → RISK-SMB-13 | .7 | Повторный импорт и очистка | B-05, C-01 |
