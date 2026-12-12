@@ -17,6 +17,9 @@ Fetch не извлекает IOC, publish не формирует артефа�
 
 ## Поток fetch
 
+[SD-SMB-01](secure-design/sd-smb-01.md) задаёт требования к ограничениям
+передачи, изоляции отказов и восстановлению при обычной загрузке документов по SMB.
+
 ```text
 periodic/startup/CHANGE_NOTIFY hint
   -> detect: list + include/exclude + ledger/in-flight filtering

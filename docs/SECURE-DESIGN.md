@@ -1,7 +1,7 @@
 # Secure Design standard
 
 [Русская версия](ru/SECURE-DESIGN.md) · [Requirements register](dev/secure-design/README.md) ·
-[Card template](dev/secure-design/template.md)
+[Card template](dev/secure-design/template.md) · [SD-SMB-01](dev/secure-design/sd-smb-01.md)
 
 This is the project's manual design review procedure for the application,
 libraries, packaging and automation. A requirement states what must remain
@@ -45,6 +45,13 @@ and remaining work has an owner and a review trigger. Unresolved authority,
 an ambiguous failure outcome or an untestable guarantee keeps the design
 open. An unbuilt check can have a complete specification. Acceptance alone
 confers no implementation, risk acceptance, release approval or CI status.
+
+**Example review note for a proposed retry change**
+
+> [SD-SMB-01](dev/secure-design/sd-smb-01.md#acceptance), revision 1,
+> clauses .1 and .2. Check cumulative bytes with A-06 and elapsed time
+> across retries with B-02. Both results are pending. Reopen the design
+> if retries would receive independent budgets.
 
 ## Maintaining requirements
 

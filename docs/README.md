@@ -25,7 +25,7 @@ local details. The [repository README](../README.md) is the application entry po
 | [BOUNDARIES](BOUNDARIES.md) | [RU](ru/BOUNDARIES.md) | Executable Maven, ArchUnit and analyzer boundaries |
 | [CONVENTIONS](CONVENTIONS.md) | [RU](ru/CONVENTIONS.md) | Documentation ownership, Javadoc, languages and code conventions |
 | [SECURITY-ENGINEERING](SECURITY-ENGINEERING.md) | — | Security policy, control register, risk handling and gates |
-| [SECURE-DESIGN](SECURE-DESIGN.md) | [RU](ru/SECURE-DESIGN.md) | Required design review, [requirements register](dev/secure-design/README.md) and [template](dev/secure-design/template.md) |
+| [SECURE-DESIGN](SECURE-DESIGN.md) | [RU](ru/SECURE-DESIGN.md) | Required design review, [requirements register](dev/secure-design/README.md), [template](dev/secure-design/template.md) and [first card](dev/secure-design/sd-smb-01.md) |
 | [THREAT-MODEL](THREAT-MODEL.md) | — | Threat-model reference; substantive revision is outside the 0.3.0 documentation baseline |
 | [RELEASE-PROCESS](RELEASE-PROCESS.md) | [RU](ru/RELEASE-PROCESS.md) | Standing application/library release rules |
 | [TESTING](TESTING.md) | [RU](ru/TESTING.md) | Test lifecycle, meaningful coverage, quality gates and evidence |
