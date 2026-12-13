@@ -1,0 +1,93 @@
+name: Contribution checks
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main, 'release-*']
+
+permissions:
+  contents: read
+
+# Editing prose must never cancel a running build or a revision-specific preview.
+concurrency:
+  group: contributions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  template-validation:
+    name: template-validation
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: tools/ci/github/bootstrap.sh
+      - run: .dev/github-venv/bin/python -B tools/ci/github/main.py templates
+      - if: github.event_name == 'pull_request'
+        run: .dev/github-venv/bin/python -B tools/ci/github/main.py hints
+
+  known-issues-validation:
+    name: known-issues-validation
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/github/bootstrap.sh
+      - run: .dev/github-venv/bin/python -B tools/ci/github/main.py check
+      - run: .dev/github-venv/bin/python -B tools/tests/github-contract-test.py
+
+  known-issues-preview:
+    name: known-issues-preview
+    if: github.event_name == 'pull_request'
+    needs: known-issues-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read  # Inspect issue ownership and state for the comparison.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: tools/ci/github/bootstrap.sh
+      # The runs API can lose its pull_requests association after merge.
+      # Keep the trigger identity on the successful preview step. The job API retains head_sha.
+      - name: Preview PR ${{ github.event.number }} base ${{ github.event.pull_request.base.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .dev/github-venv/bin/python -B tools/ci/github/main.py preview --strict
+
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          warn-only: true
+          comment-summary-in-pr: never
+
+  workflow-analysis:
+    name: workflow-analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/github/workflow-analysis.sh
