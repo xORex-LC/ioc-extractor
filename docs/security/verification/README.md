@@ -43,6 +43,7 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | [Time evidence and recovery API](lib-04-review.md) | [RU](../ru/verification/lib-04-review.md) | SD-LIB-04 | [Decision](lib-04-review.md#decision) |
 | [Build inputs and executable dependencies](build-01-review.md) | [RU](../ru/verification/build-01-review.md) | SD-BUILD-01 | [Decision](build-01-review.md#decision) |
 | [CI authority and report handoff](build-02-review.md) | [RU](../ru/verification/build-02-review.md) | SD-BUILD-02 | [Decision](build-02-review.md#decision) |
+| [GitHub issue intake and publication](github-issues-review.md) | [RU](../ru/verification/github-issues-review.md) | SD-BUILD-02 | [Activation](github-issues-review.md#decision) |
 | [Dependency assessment](build-03-review.md) | [RU](../ru/verification/build-03-review.md) | SD-BUILD-03 | [Decision](build-03-review.md#decision) |
 | [Application release identity](build-04-review.md) | [RU](../ru/verification/build-04-review.md) | SD-BUILD-04 | [Decision](build-04-review.md#decision) |
 | [Library publication and recovery](build-05-review.md) | [RU](../ru/verification/build-05-review.md) | SD-BUILD-05 | [Decision](build-05-review.md#decision) |

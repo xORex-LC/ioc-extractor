@@ -1,0 +1,55 @@
+name: Pull request description
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: description-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-description:
+    name: pr-description
+    permissions: {}
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Review description without checkout
+        shell: bash
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          HEADINGS = ("What changed and why", "Security impact", "Verification", "Merge recommendation")
+          def feedback(pr):
+              """Output is a fixed vocabulary. Never print or run user-supplied Markdown."""
+              messages = []
+              if pr["draft"]:
+                  messages.append("Draft. Recheck evidence before requesting review.")
+              if pr["user"]["type"] == "Bot":
+                  messages.append("Bot PR. Maintainer assessment and check evidence required.")
+              else:
+                  body = re.sub(r"<!--.*?(?:-->|\Z)", "", pr.get("body") or "", flags=re.S)
+                  sections = re.split("^## (.+)$", body, flags=re.M)
+                  values = {k.strip(): v.strip() for k, v in zip(sections[1::2], sections[2::2])}
+                  for heading in HEADINGS:
+                      if not values.get(heading):
+                          messages.append("Describe " + heading.lower() + ".")
+                  impact = values.get("Security impact", "")
+                  if not re.search(r"\bSI-[0-3]\b", impact) or not re.sub(r"\bSI-[0-3]\b|\W", "", impact):
+                      messages.append("Give an SI level and rationale.")
+                  if re.search(r"\bSI-[23]\b", impact) and not re.search(r"SD-[A-Z]+-\d+|https://|#\d+", impact):
+                      messages.append("Link requirements, the design decision and its evidence.")
+                  if not re.search(r"\b(PASS|FAIL|NOT VERIFIED)\b", values.get("Merge recommendation", "")):
+                      messages.append("Give a merge recommendation.")
+              return messages
+          pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              for line in feedback(pr) or ["Description fields present. Verify the claims manually."]:
+                  print("- " + line, file=out)
+          PY

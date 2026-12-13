@@ -12,6 +12,7 @@ Read back the remote configuration before claiming enforcement.
 | [branch-ruleset.json](branch-ruleset.json) | PRs, strict baseline CI and no force-push/delete on `main` and all `release-*` branches |
 | [tag-ruleset.json](tag-ruleset.json) | Update/delete protection for application and admitted component tags |
 | [actions-permissions.json](actions-permissions.json) | Full-SHA admission for remote Actions without changing the allowed publisher list |
+| [issue-labels.yml](issue-labels.yml) | Desired issue labels for read-only comparison. Preserve other labels. Apply changes only after separate review. |
 
 ## Ownership and behavior
 

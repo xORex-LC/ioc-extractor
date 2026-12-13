@@ -9,6 +9,7 @@ Environment setup is explicit and separate from gate execution.
 
 | Source | Contract |
 |---|---|
+| [github/](github/README.md) | GitHub contribution checks, local metadata intake and protected issue publication |
 | [build.sh](build.sh) | Full Maven `verify` and atomic local verification receipt |
 | [pmd.sh](pmd.sh) `policy\|watchlist` | Adopted PMD policy or separate deferred-rule review |
 | [packaging.sh](packaging.sh) | ShellCheck across packaging/tools, then packaging and tools shell contracts |

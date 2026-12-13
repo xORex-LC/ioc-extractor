@@ -217,5 +217,7 @@ print_commit_inventory < <(
     'docs/conventions/security-engineering-convention.md' \
     'docs/conventions/ru/security-engineering-convention.md' \
     'docs/security/' \
-    'docs/KNOWN-ISSUES.md'
+    'docs/KNOWN-ISSUES.md' \
+    'docs/ru/KNOWN-ISSUES.md' \
+    'docs/known-issues/'
 )

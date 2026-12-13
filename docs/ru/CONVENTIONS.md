@@ -11,6 +11,7 @@
 
 | Документ | Ответственность |
 |---|---|
+| [Карточки проблем](../known-issues/README.md) | Стабильные ID, подтверждённые проблемы, критерии завершения, доказательства и настройки публикации для формируемых каталогов |
 | Корневые карты и политики | Костяк и структура проекта, основные обязанности, границы и общие правила |
 | Документы возможностей в `docs/dev/` | Поток одной возможности, инварианты, отказы, восстановление и расширение |
 | [Инженерные правила](../conventions/README.md) | Проектирование, код, тесты и ревью безопасности |
@@ -187,6 +188,7 @@ public static DiagnosticBatch of(List<Diagnostic> retained, DiagnosticSummary su
 |---|---|
 | `docs/*.md` | `docs/ru/*.md` |
 | `docs/conventions/*.md` | `docs/conventions/ru/*.md` |
+| `docs/known-issues/<ID>.md` | `docs/known-issues/ru/<ID>.md` |
 | `docs/security/**/*.md` | `docs/security/ru/**/*.md` |
 | `docs/dev/*.md` | `docs/dev/ru/*.md` |
 | `docs/ADR/*.md` | `docs/ADR/ru/*.md` |

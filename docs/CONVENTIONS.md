@@ -11,6 +11,7 @@ line counts and comment counts are not quality targets.
 
 | Document | Responsibility |
 |---|---|
+| [Issue cards](known-issues/README.md) | Stable IDs, verified problems, completion criteria, evidence and publication settings for the generated catalogs |
 | Root maps and policies | Project skeleton, structure, main responsibilities, boundaries and project-wide rules |
 | Capability docs in `docs/dev/` | One capability's flow, invariants, failures, recovery and extension points |
 | [Engineering conventions](conventions/README.md) | Architecture, coding, testing and security review procedures |
@@ -174,6 +175,7 @@ Russian translations use these locations, preserving nested paths below a bucket
 |---|---|
 | `docs/*.md` | `docs/ru/*.md` |
 | `docs/conventions/*.md` | `docs/conventions/ru/*.md` |
+| `docs/known-issues/<ID>.md` | `docs/known-issues/ru/<ID>.md` |
 | `docs/security/**/*.md` | `docs/security/ru/**/*.md` |
 | `docs/dev/*.md` | `docs/dev/ru/*.md` |
 | `docs/ADR/*.md` | `docs/ADR/ru/*.md` |
