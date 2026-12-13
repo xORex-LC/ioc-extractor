@@ -289,3 +289,44 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-LIB-41 → OBJ-LIB-41 | UTC estimate → respect evidence bounds | Trusted Time maintainers and consumer |
 | ASSET-LIB-42 → OBJ-LIB-42 | Revoked timeline → preserve recovery identity | Trusted Time maintainers and consumer |
+
+<a id="build-01"></a>
+## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-BUILD-11 → OBJ-BUILD-11 | Build execution → trust known inputs | Build maintainers |
+| ASSET-BUILD-12 → OBJ-BUILD-12 | Paired binaries → match scoped inventory | Build maintainers |
+
+<a id="build-02"></a>
+## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-BUILD-21 → OBJ-BUILD-21 | Runner authority → restrict privileged jobs | Repository and CI owners |
+| ASSET-BUILD-22 → OBJ-BUILD-22 | Checks → attributable results for the reviewed commit | Repository and CI owners |
+
+<a id="build-03"></a>
+## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-BUILD-31 → OBJ-BUILD-31 | Assessment → scoped current evidence | CI and security maintainers |
+| ASSET-BUILD-32 → OBJ-BUILD-32 | Feed credentials → isolate update access | CI and security maintainers |
+
+<a id="build-04"></a>
+## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-BUILD-41 → OBJ-BUILD-41 | Release source → match reviewed commit | Release owner |
+| ASSET-BUILD-42 → OBJ-BUILD-42 | Draft assets → recover one consistent set | Release owner |
+| ASSET-BUILD-43 → OBJ-BUILD-43 | Disputed release → bounded withdrawal of trust | Release owner |
+
+<a id="build-05"></a>
+## [SD-BUILD-05](requirements/SD-BUILD-05.md) · Library publication and recovery
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-BUILD-51 → OBJ-BUILD-51 | Signing authority → sign admitted inputs only | Library release owners |
+| ASSET-BUILD-52 → OBJ-BUILD-52 | Consumer artifacts → reproduce confirmed release | Library release owners |

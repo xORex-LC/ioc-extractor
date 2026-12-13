@@ -90,9 +90,9 @@ Compare read, resume, replay, activation and removal rights by channel. Include 
 <a id="g09"></a>
 ## G09 · Build and distribution trust
 
-[O6](../requirements/SD-OPS-06.md#acceptance) · BLD1 · BLD2 · BLD3 · BLD4 · BLD5
+[O6](../requirements/SD-OPS-06.md#acceptance) · [BLD1](../requirements/SD-BUILD-01.md#acceptance) · [BLD2](../requirements/SD-BUILD-02.md#acceptance) · [BLD3](../requirements/SD-BUILD-03.md#acceptance) · [BLD4](../requirements/SD-BUILD-04.md#acceptance) · [BLD5](../requirements/SD-BUILD-05.md#acceptance)
 
-Compare both executables and the installed pair. Verify the effective service and CLI restrictions on parent and worker. Require artifact, runtime and advisory inventories with freshness limits. Check protected workflow identity, independent download evidence and BLD4.3 withdrawal including library consumers. No remote verification or publication in this review.
+Compare both executables and the installed pair. Verify the effective service and CLI restrictions on parent and worker. Require artifact, runtime and advisory inventories with freshness limits. Check protected workflow identity, independent download evidence and [BLD4.3](build-04-review.md#evidence) withdrawal including library consumers. No remote verification or publication in this review.
 
 ## Evidence and reference points
 

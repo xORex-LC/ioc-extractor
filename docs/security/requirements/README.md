@@ -46,6 +46,11 @@ Update the language links and this index in the same change.
 | [SD-LIB-02 · Diagnostic and logging contracts](SD-LIB-02.md) | [RU](../ru/requirements/SD-LIB-02.md) | Diagnostics and logging library owners | Draft · 2026-12-13 | B3 B6 |
 | [SD-LIB-03 · Configuration inspection API](SD-LIB-03.md) | [RU](../ru/requirements/SD-LIB-03.md) | Config library and caller | Draft · 2026-12-13 | B3 B6 |
 | [SD-LIB-04 · Time evidence and recovery API](SD-LIB-04.md) | [RU](../ru/requirements/SD-LIB-04.md) | Trusted Time maintainers and consumer | Draft · 2026-12-13 | B3 B6 |
+| [SD-BUILD-01 · Build inputs and executable dependencies](SD-BUILD-01.md) | [RU](../ru/requirements/SD-BUILD-01.md) | Build maintainers | Draft · 2026-12-13 | B3 B4 |
+| [SD-BUILD-02 · CI authority and report handoff](SD-BUILD-02.md) | [RU](../ru/requirements/SD-BUILD-02.md) | Repository and CI owners | Draft · 2026-12-13 | B3 B4 |
+| [SD-BUILD-03 · Dependency assessment](SD-BUILD-03.md) | [RU](../ru/requirements/SD-BUILD-03.md) | CI and security maintainers | Draft · 2026-12-13 | B3 B4 |
+| [SD-BUILD-04 · Application release identity](SD-BUILD-04.md) | [RU](../ru/requirements/SD-BUILD-04.md) | Release owner | Draft · 2026-12-13 | B3 B4 B6 |
+| [SD-BUILD-05 · Library publication and recovery](SD-BUILD-05.md) | [RU](../ru/requirements/SD-BUILD-05.md) | Library release owners | Draft · 2026-12-13 | B3 B4 B6 |
 
 This index tracks design decisions. Open a card's implementation and test
 mapping for supporting controls, remaining work and limits of evidence.

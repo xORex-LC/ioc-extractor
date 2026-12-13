@@ -339,3 +339,44 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-LIB-41 | Low × Critical = High | Protected sources restrict access but false time undermines lifecycle authority. Enforce bounds and retain High for provider trust. | Low × Critical = High |
 | RISK-LIB-42 | Medium × High = High | Recovery races require overlapping intervention but affect all timed consumers. Proof matching limits stale actions. | Low × High = Medium |
+
+<a id="build-01"></a>
+## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-BUILD-11 | Low × Critical = High | Requires supplier or cache control but affects all downstream binaries. Pin and independently verify approved material. Retain High for trust anchors. | Low × Critical = High |
+| RISK-BUILD-12 | Medium × High = High | Multiple packaging scopes make omission plausible and affect exposed parsing code. Reconcile nested libraries separately per executable. | Low × High = Medium |
+
+<a id="build-02"></a>
+## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-BUILD-21 | Low × Critical = High | Requires misconfiguration but compromises distribution. Separate credentials and verify protected job identity. High remains for administrator control. | Low × Critical = High |
+| RISK-BUILD-22 | Medium × High = High | Overlapping runs are routine and stale evidence can admit a failed build. Commit and run identity reduce confusion. | Low × High = Medium |
+
+<a id="build-03"></a>
+## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-BUILD-31 | Medium × High = High | Scheduled runs can lag releases. Missed components affect distribution. Verify feed and artifact identity to reduce omissions. | Low × High = Medium |
+| RISK-BUILD-32 | Low × High = Medium | Environment separation limits exposure. Reuse outside the project can disrupt updates. Verify both log and artifact boundaries. | Low × High = Medium |
+
+<a id="build-04"></a>
+## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-BUILD-41 | Low × Critical = High | Protected refs restrict changes but a wrong release affects every installer. Bind jobs to a verified tag and retain High for repository authority. | Low × Critical = High |
+| RISK-BUILD-42 | Medium × High = High | Partial uploads are plausible and can block deployment. Reconcile exact assets and restrict replacement to reviewed drafts. | Low × High = Medium |
+| RISK-BUILD-43 | Medium × High = High | Cached copies outlive distribution changes. Untrusted software affects installations. Maintain independent evidence and a withdrawal channel. | Low × High = Medium |
+
+<a id="build-05"></a>
+## [SD-BUILD-05](requirements/SD-BUILD-05.md) · Library publication and recovery
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-BUILD-51 | Low × Critical = High | Protected publication limits access but signatures propagate trust across clients. Recheck manifests and independent approval. Retain High for signing authority. | Low × Critical = High |
+| RISK-BUILD-52 | Medium × High = High | Multiple repositories can diverge and version conflicts block upgrades. Compare remote content and independently consume each version. | Low × High = Medium |

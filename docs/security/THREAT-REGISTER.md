@@ -386,3 +386,44 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-LIB-41 | S/T | A misconfigured provider supplies stale evidence. Treating it as current invalidates expiration decisions. | RISK-LIB-41 |
 | THR-LIB-42 | T/R | Two operators can act on different revocations and mistakenly restore a newer suspended timeline. | RISK-LIB-42 |
+
+<a id="build-01"></a>
+## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-BUILD-11 | T/E | A changed remote artifact or cached plugin runs with builder authority and alters outputs. | RISK-BUILD-11 |
+| THR-BUILD-12 | T/R | A maintainer relies on an incomplete dependency report and omits worker dependencies from assessment. | RISK-BUILD-12 |
+
+<a id="build-02"></a>
+## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-BUILD-21 | E | A contributor reaches publication authority through mis-scoped job permissions, changing trusted artifacts. | RISK-BUILD-21 |
+| THR-BUILD-22 | R/T | Concurrent pushes leave a passing report for superseded code, misleading a reviewer. | RISK-BUILD-22 |
+
+<a id="build-03"></a>
+## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-BUILD-31 | T/R | A stale database or omitted consumer graph masks changes relevant to shipped users. | RISK-BUILD-31 |
+| THR-BUILD-32 | I | A job owner inadvertently retains the update key in scan reports or logs. | RISK-BUILD-32 |
+
+<a id="build-04"></a>
+## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-BUILD-41 | S/T | A recovery operator selects a different branch while repairing a tagged draft, publishing unrelated bytes. | RISK-BUILD-41 |
+| THR-BUILD-42 | T/R | A second run after interrupted upload mixes archives and digests, misleading operators. | RISK-BUILD-42 |
+| THR-BUILD-43 | S/T | Consumers continue installing an authentic-looking archive after its provenance or signing authority is disputed. | RISK-BUILD-43 |
+
+<a id="build-05"></a>
+## [SD-BUILD-05](requirements/SD-BUILD-05.md) · Library publication and recovery
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-BUILD-51 | T/E | A maintainer passes a different component bundle into signing. Consumers trust an unintended dependency graph. | RISK-BUILD-51 |
+| THR-BUILD-52 | R/T | An operator retries a partial publication and mistakes repository acknowledgement for usable artifacts. | RISK-BUILD-52 |

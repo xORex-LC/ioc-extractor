@@ -257,6 +257,41 @@ TrustedTime checks freshness for new evidence. Replaying an identical anchor can
 
 TrustedTimeTest 17, LinuxCheckpointIT 1
 
+<a id="build-01"></a>
+### BLD1 · [SD-BUILD-01](build-01-review.md)
+
+The licensing fixture distinguishes nested Spring Boot libraries from classes shaded into the parser worker. Use staged worker dependencies and metadata as well as application JAR entries when reconciling inventory.
+
+ArchitectureTest 36, release-licenses-test.py ✓
+
+<a id="build-02"></a>
+### BLD2 · [SD-BUILD-02](build-02-review.md)
+
+The CI workflow requires local coverage input verification and allows the external upload to fail. The branch ruleset file lists protected refs but cannot establish effective GitHub permissions or the results for this head.
+
+tools-contract-test.sh ✓
+
+<a id="build-03"></a>
+### BLD3 · [SD-BUILD-03](build-03-review.md)
+
+The update step names the key environment variable. The scan disables advisory updates but Maven may resolve dependencies. The consumer scanner checks fixture inventory and missing runtime JARs outside reactor suppressions.
+
+tools-contract-test.sh ✓
+
+<a id="build-04"></a>
+### BLD4 · [SD-BUILD-04](build-04-review.md)
+
+The draft helper can repair draft title and notes and upload missing draft assets. It rejects different bytes under an existing name. Matching published assets can be checked without modifying them.
+
+tools-contract-test.sh ✓, packaging-contract-test.sh ✓
+
+<a id="build-05"></a>
+### BLD5 · [SD-BUILD-05](build-05-review.md)
+
+The publication tests exercise changed bytes and mismatched component or events versions. The qualify job requires publication mode and successful publication. Staging alone supplies no remote consumer qualification.
+
+library-publication-test.py ✓, library-api-test.py ✓
+
 <a id="effects"></a>
 ## Reverse review and outstanding decisions
 
@@ -271,3 +306,11 @@ TrustedTimeTest 17, LinuxCheckpointIT 1
 ### C4 and O4 · [OPS-10](../../KNOWN-ISSUES.md#ops-10)
 
 The local probe used the packaged JdbcImportStatusReader, SQLite JDBC 3.54.1.0, an in-memory table, a clock at 1000 ms from epoch and one SNAPSHOT_PINNED record. On JDK 21.0.11 and 21.0.13.1 the counters were initially empty. After insertion the count was one with a 2 s delay for a deadline of 3000 or 0 s for 500. SQL NULL raised `java.sql.SQLException: Bad value for type Long`. This reproduces the reader failure. Combined CLI and Actuator verification remains pending. The deferral stands.
+
+<a id="inventory"></a>
+### BLD1 and BLD3 · [0.3.0](../../../.github/release-evidence/0.3.0.md#src-3-release-scan-triage)
+
+Seven local identifiers match the previous analysis. The 120 nested Boot libraries and the combined parser archive lacked Camel component packages for Keycloak, Docling, AWS2 S3 and CoAP. The local processing module contains IOC classes. The parser contains PDFBox 3.0.8 without the cited examples. The observations support the earlier inventory and CPE dispositions. Revisit on route, parser, packaging or advisory changes. SHA-256 values apply only to the inspected local build.
+
+- `ioc-app-0.3.0.jar` · `d37d3d5418789563056cdad201b60b907a81aab83959a75a5434e2235b626408`
+- `ioc-parser-worker.jar` · `9908d58388b9a46c8796aee50cdc61d73db5aeb9975788b9358f1f8509a51ac0`

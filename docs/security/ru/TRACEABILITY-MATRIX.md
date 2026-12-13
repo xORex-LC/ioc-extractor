@@ -302,3 +302,44 @@
 | --- | --- | --- | --- | --- |
 | ASSET-LIB-41 → OBJ-LIB-41 | THR-LIB-41 → RISK-LIB-41 | [SD-LIB-04.1](requirements/SD-LIB-04.md#requirements) | [B-01, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) |
 | ASSET-LIB-42 → OBJ-LIB-42 | THR-LIB-42 → RISK-LIB-42 | [SD-LIB-04.2](requirements/SD-LIB-04.md#requirements) | [B-02, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) |
+
+<a id="build-01"></a>
+## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Входы сборки и исполняемые зависимости
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-BUILD-11 → OBJ-BUILD-11 | THR-BUILD-11 → RISK-BUILD-11 | [SD-BUILD-01.1](requirements/SD-BUILD-01.md#requirements) | [B-01, C-01](requirements/SD-BUILD-01.md#acceptance) | [FIND-BUILD-11](verification/build-01-review.md#evidence) |
+| ASSET-BUILD-12 → OBJ-BUILD-12 | THR-BUILD-12 → RISK-BUILD-12 | [SD-BUILD-01.2](requirements/SD-BUILD-01.md#requirements) | [B-02, C-01](requirements/SD-BUILD-01.md#acceptance) | [FIND-BUILD-11](verification/build-01-review.md#evidence) |
+
+<a id="build-02"></a>
+## [SD-BUILD-02](requirements/SD-BUILD-02.md) · Полномочия CI и передача отчётов
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-BUILD-21 → OBJ-BUILD-21 | THR-BUILD-21 → RISK-BUILD-21 | [SD-BUILD-02.1](requirements/SD-BUILD-02.md#requirements) | [B-01, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) |
+| ASSET-BUILD-22 → OBJ-BUILD-22 | THR-BUILD-22 → RISK-BUILD-22 | [SD-BUILD-02.2](requirements/SD-BUILD-02.md#requirements) | [B-02, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) |
+
+<a id="build-03"></a>
+## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Оценка зависимостей
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-BUILD-31 → OBJ-BUILD-31 | THR-BUILD-31 → RISK-BUILD-31 | [SD-BUILD-03.1](requirements/SD-BUILD-03.md#requirements) | [B-01, C-01](requirements/SD-BUILD-03.md#acceptance) | [FIND-BUILD-31](verification/build-03-review.md#evidence) |
+| ASSET-BUILD-32 → OBJ-BUILD-32 | THR-BUILD-32 → RISK-BUILD-32 | [SD-BUILD-03.2](requirements/SD-BUILD-03.md#requirements) | [B-02, C-01](requirements/SD-BUILD-03.md#acceptance) | [FIND-BUILD-31](verification/build-03-review.md#evidence) |
+
+<a id="build-04"></a>
+## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Идентичность выпуска приложения
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-BUILD-41 → OBJ-BUILD-41 | THR-BUILD-41 → RISK-BUILD-41 | [SD-BUILD-04.1](requirements/SD-BUILD-04.md#requirements) | [B-01, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#evidence) |
+| ASSET-BUILD-42 → OBJ-BUILD-42 | THR-BUILD-42 → RISK-BUILD-42 | [SD-BUILD-04.2](requirements/SD-BUILD-04.md#requirements) | [B-02, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#evidence) |
+| ASSET-BUILD-43 → OBJ-BUILD-43 | THR-BUILD-43 → RISK-BUILD-43 | [SD-BUILD-04.3](requirements/SD-BUILD-04.md#requirements) | [B-03, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-43](verification/build-04-review.md#evidence) |
+
+<a id="build-05"></a>
+## [SD-BUILD-05](requirements/SD-BUILD-05.md) · Публикация библиотек и восстановление
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-BUILD-51 → OBJ-BUILD-51 | THR-BUILD-51 → RISK-BUILD-51 | [SD-BUILD-05.1](requirements/SD-BUILD-05.md#requirements) | [B-01, C-01](requirements/SD-BUILD-05.md#acceptance) | [FIND-BUILD-51](verification/build-05-review.md#evidence) |
+| ASSET-BUILD-52 → OBJ-BUILD-52 | THR-BUILD-52 → RISK-BUILD-52 | [SD-BUILD-05.2](requirements/SD-BUILD-05.md#requirements) | [B-02, C-01](requirements/SD-BUILD-05.md#acceptance) | [FIND-BUILD-51](verification/build-05-review.md#evidence) |

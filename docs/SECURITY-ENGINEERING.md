@@ -185,8 +185,8 @@ supported contract не входят. Их появление является �
 
 | ID | Контроль | Состояние | Enforcement / evidence |
 |---|---|---|---|
-| `SEC-REL-1` | Version → tag → commit → build metadata → SHA-256 identity chain | Configured | Slices 2–5 реализовали embedded/CLI/deployment identity, checksum verification и [tag/manual draft workflow](../.github/workflows/release.yml); первый tag run остаётся operational proof до состояния `Enforced` |
-| `SEC-REL-2` | Exact-candidate dependency scan до tag | Manual | [RELEASE-PROCESS](RELEASE-PROCESS.md) требует успешный manual `Dependency Security` run на точном candidate commit до создания tag. Текущий 0.3.0 HEAD `3307d1e2` квалифицирован [run 34374294199](https://github.com/xORex-LC/ioc-extractor/actions/runs/34374294199); после изменения HEAD финальный candidate требует нового scan |
+| `SEC-REL-1` | Версия → тег → коммит → метаданные сборки → SHA-256 | Enforced для проверок идентичности в процессе выпуска | [Публикация 0.3.0](../.github/release-evidence/0.3.0.md#published-release-2026-12-05) подтверждает сборку тега и сверку публичных файлов. Защиту ссылок и происхождение следующей поставки проверять отдельно. |
+| `SEC-REL-2` | Проверка зависимостей точного кандидата до создания тега | Manual | [Порядок выпуска](RELEASE-PROCESS.md) требует проверки точного коммита. Для выпущенного 0.3.0 на `b98072e2` зафиксирован [запуск 47514860115](https://github.com/xORex-LC/ioc-extractor/actions/runs/47514860115). При изменении коммита проверку повторить. |
 | `SEC-REL-3` | SBOM как release asset | Planned | trigger — выбран consumer/use case; формат и retention фиксируются до включения |
 | `SEC-REL-4` | Build provenance/attestation | Planned | trigger — доверенная CI release build и consumer verification; ориентир — [SLSA](https://slsa.dev/spec/v1.2/) |
 | `SEC-OPS-1` | Dedicated non-root daemon и systemd sandbox/resource limits | Enforced для packaged deployment | `NoNewPrivileges`, filesystem/device/kernel/namespace restrictions, `LimitCORE`, memory/CPU/task limits; [packaging README](../packaging/README.md#systemd-hardening) |

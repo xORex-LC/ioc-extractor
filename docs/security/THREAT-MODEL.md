@@ -468,3 +468,40 @@ B3 B6 · Consumer record and Spring property sources → declarations and covera
 B3 B6 · Host evidence, elapsed clock and checkpoint → TrustedTime estimate → strict clock or caller observation → P4. Consumer authenticates the provider.
 
 [STRIDE](THREAT-REGISTER.md#lib-04) · [Trusted Time maintainers and consumer](verification/lib-04-review.md)
+
+<a id="build-01"></a>
+## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
+
+B3 B4 · Contributors and repositories → Maven wrapper and plugins → reactor, TCK and test fixtures → paired archives and reports. Trust includes the build JDK and cache.
+
+[STRIDE](THREAT-REGISTER.md#build-01) · [Build maintainers](verification/build-01-review.md)
+
+<a id="build-02"></a>
+## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
+
+B3 B4 · PR or push → checkout and jobs → reports → branch decision. Scheduled or manual test pilots have separate runs. Treat contributor code as untrusted.
+
+[STRIDE](THREAT-REGISTER.md#build-02) · [Repository and CI owners](verification/build-02-review.md)
+
+<a id="build-03"></a>
+## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment
+
+B3 B4 · Dependabot and reviewed updates → Maven graph. Scheduled or manual workflow → NVD refresh → reactor and standalone consumer assessment → release review.
+
+[STRIDE](THREAT-REGISTER.md#build-03) · [CI and security maintainers](verification/build-03-review.md)
+
+<a id="build-04"></a>
+## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity
+
+B3 B4 B6 · Tag push or manual dispatch → validated source → archive and digest → privileged draft → release owner and installer O6. Trust includes repository tag controls.
+
+Build evidence → distribution → operator cache. Preserve contested bytes and identity. Block reuse and same-version replacement pending disposition. Evaluate installed copies separately.
+
+[STRIDE](THREAT-REGISTER.md#build-04) · [Release owner](verification/build-04-review.md)
+
+<a id="build-05"></a>
+## [SD-BUILD-05](requirements/SD-BUILD-05.md) · Library publication and recovery
+
+B3 B4 B6 · Manual component and tag → admission → bundle → protected signing and repository operations → consumer qualification L1–L4.
+
+[STRIDE](THREAT-REGISTER.md#build-05) · [Library release owners](verification/build-05-review.md)
