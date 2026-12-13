@@ -1,0 +1,49 @@
+name: Bug report
+description: Report incorrect behavior in IOC Extractor or a published library.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** [Report suspected vulnerabilities privately](https://github.com/xORex-LC/ioc-extractor/security/advisories/new).
+        Use synthetic indicators. Omit credentials, personal data, production files and raw logs.
+  - type: input
+    id: version
+    attributes:
+      label: Affected version
+      description: Give the application version, commit or Maven coordinate with version. Say if unknown.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the operating system, JDK and run mode or library consumer where relevant.
+      placeholder: Debian 12, JDK 21, oneshot, extract
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the starting state, relevant settings and smallest synthetic input. For intermittent failures, describe the sequence you observed.
+      placeholder: |
+        1. Start with an empty test database.
+        2. Run extract on a document containing example[.]org.
+        3. Run it again with the same document and inspect the generated CSV.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: What should the command, output file or API return? What should stay unchanged?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result and impact
+      description: What happened instead? Include a diagnostic code, exit status or synthetic output row if useful.
+    validations:
+      required: true

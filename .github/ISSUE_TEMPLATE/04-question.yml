@@ -1,0 +1,21 @@
+name: Usage question
+description: Ask how to configure, run or integrate the application or a library.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This question is public.** [Report suspected vulnerabilities privately](https://github.com/xORex-LC/ioc-extractor/security/advisories/new).
+        Use synthetic indicators. Omit credentials, personal data, production configuration and raw logs.
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: Describe your goal and the specific question you need answered.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Setup and attempts
+      description: Include the version, command, run mode or library, what you tried and which guide you followed if relevant.
