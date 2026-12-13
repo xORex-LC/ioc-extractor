@@ -1,5 +1,7 @@
 # Threat model
 
+[Coverage review and changes G01–G09](verification/coverage-review.md) · 2026-12-13 · proposals and verification limits.
+
 [Русская версия](ru/THREAT-MODEL.md)
 
 This initial baseline describes supported flows and trust assumptions.
@@ -38,6 +40,24 @@ states belong to [Security Engineering](../SECURITY-ENGINEERING.md).
 - Documents, remote metadata and bytes, Maven artifacts and action code still require checks inside the boundary. Individual input files carry no sender signature.
 - Machine consumers depend on CSV values. Review spreadsheet use separately. Release identity and export integrity have separate owners.
 - The actuator is local. Public APIs, an authentication boundary and multi-tenancy require new design review.
+
+<a id="consumer-use"></a>
+### How security systems use the lists at B6
+
+On 2026-12-13 the project owner confirmed two intended uses. Stale entries
+can distort enrichment in other security systems or cause automatic blocking
+of legitimate activity. See [RISK-SMB-02](RISK-REGISTER.md#smb-fetch).
+
+**Current service.** [Canonical expiry](../dev/canonical-record-lifecycle.md)
+changes active membership. The mutable CSV reflects that change
+after refresh. Expiry alone does not trigger a new [immutable export](../dev/artifact-export.md).
+SMB delivery does not confirm that a target applied or withdrew a rule.
+
+**Future service agent.** The owner plans for the agent to manage rule delivery,
+monitor application and actual operation, and ensure timely withdrawal. The
+mechanism depends on each target system. Review the agent's authority, feedback
+and withdrawal behavior when designing each integration. The agent provides
+no assurance for the current service.
 
 <a id="smb-fetch"></a>
 ## Boundary coverage
@@ -95,7 +115,13 @@ flowchart TD
 Detection uses source, remote path, size and modification time. The ledger
 can stop processing before any bytes are read. A [missed correction](verification/smb-fetch-review.md#identity)
 is therefore possible even with reliable transport. Reconciliation needs
-an independent delivery inventory.
+an independent delivery inventory. For [updates at a fixed path](verification/smb-fetch-review.md#fixed-name),
+a stable path can represent successive versions. The current listing key
+cannot distinguish changes with identical metadata. Overwritten intermediate
+versions may be unavailable even to a reader that compares contents.
+[SD-SMB-01.9](requirements/SD-SMB-01.md#requirements) covers the latest complete
+version observable during a successful check. Repeated reads must not turn
+unchanged content into new IOC observations. FIND-SMB-11 remains open.
 
 ### Authority and trust
 
@@ -112,6 +138,10 @@ an independent delivery inventory.
   reserves capacity before copying. The workspace adapter accounts for shared
   or separate volumes. One transfer budget spans retries. Fresh detection can
   start another budget for unsettled work. The host owns backlog capacity.
+- An independent CLI or local producer can claim the final name during download.
+  [SD-SMB-01.8](requirements/SD-SMB-01.md#requirements) requires exclusive publication
+  per name. The current absence check cannot reserve it. Until OPS-12 closes,
+  operations must coordinate all inbox writers.
 - The atomic move grants visibility. Before it, rejection permits diagnostic
   and coordination effects only, with private remnants subject to recovery.
   After it, ingestion can proceed even if recording FETCHED fails. Preserve
@@ -133,7 +163,9 @@ and exposure after incidents. Record any uncovered scenario with its owner
 and a planned control or [tracked issue](../KNOWN-ISSUES.md).
 
 <a id="queue"></a>
-## SD-SMB-02 · shared import queue
+## SD-SMB-02 · current global queue and target isolation
+
+The diagram shows current behavior. Under [ADR 0052](../ADR/0052-source-scoped-import-queues.md) events wake a scheduler that checks each source head in the service ledger. Independent deliveries converge at a shared commit stage. Source authority and conflict policy govern updates. Broker ingress is outside this model.
 
 [Profile and revision](requirements/SD-SMB-02.md#scope) · [Scenarios](THREAT-REGISTER.md#queue) · [Risk](RISK-REGISTER.md#queue)
 

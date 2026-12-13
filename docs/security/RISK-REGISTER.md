@@ -1,5 +1,7 @@
 # Risk register
 
+[Coverage review and changes G01–G09](verification/coverage-review.md) · 2026-12-13 · proposals and verification limits.
+
 [Русская версия](ru/RISK-REGISTER.md)
 
 <a id="smb-fetch"></a>
@@ -13,23 +15,27 @@ owner approval or [exception](SECURITY-EXCEPTIONS.md) is recorded here.
 | Risk and owner | [Threat](THREAT-REGISTER.md#b2) | Current estimate and reason | Mitigation and projected residual |
 |---|---|---|---|
 | RISK-SMB-01 · intake | THR-SMB-01 | Medium × High = High on a shared volume. A stall is plausible and competing sources can lose capacity. Transfer limits leave listing and inbox backlog under separate accounting. | Mitigate with admission, shared budgets, cancellation and host quotas. Low × High = Medium only after B-03/06 and C-01/02 support recovery on the target. Revisit volume or client changes. |
-| RISK-SMB-02 · intake and storage | THR-SMB-02 | Low × Critical = High under private staging. A rejected transfer would have to become visible and pass admission before an unauthorized renewal. Critical assumes downstream decisions depend on that deadline. | Mitigate through publication checks and independent promotion. B-05 can confirm the invariant for its fixture. Low × Critical remains High under this impact assumption. Confirm downstream reliance with the owner before disposition. |
-| RISK-SMB-03 · landing | THR-SMB-03 | Low × High = Medium with coordinated writers. A competing destination is unusual but loss of another input is serious. With independent writers use Medium × High = High pending review. | Coordinate writers now. Require [OPS-12](../KNOWN-ISSUES.md#ops-12) evidence before claiming exclusive publication. Reassess after atomic ownership and concurrency tests. Residual exposure depends on the target. |
+| RISK-SMB-02 · intake and storage | THR-SMB-02 | Low × Critical = High under private staging. A rejected transfer would have to become visible and pass admission. A false renewal could keep an IOC in a later list used for automatic blocking. | The owner chose mitigation at publication and admission. [B-01 and B-05](requirements/SD-SMB-01.md#acceptance) remain open. Projected residual High. |
+| RISK-SMB-03 · landing | THR-SMB-03 | Low × High = Medium with verified writer coordination. Independent concurrent writers can cause loss of another input, Medium × High = High. | 2026-12-13 · The owner chose [exclusive publication per name](requirements/SD-SMB-01.md#history). Coordinate all writers until [OPS-12](../KNOWN-ISSUES.md#ops-12) closes. Reassess after remediation, B-08, B-09 and C-03. No residual risk acceptance. |
 | RISK-SMB-04 · intake | THR-SMB-04 | Low × High = Medium. Interruption must coincide with the move-to-ledger interval and later consumption. A repeat observation can affect freshness. | Reconcile from delivery and commit records. Retain Medium until a restart exercise shows the actual effect on validity. Reopen for ledger or identity changes. |
 | RISK-SMB-05 · source owner | THR-SMB-05 | Low × High = Medium assuming restricted producers. A mistaken attribution can affect downstream confidence. Source labels are descriptive. | Check producer grants and closed-file handoff. Retain Medium under these assumptions. Reassess before using provenance for authorization or adding suppliers. |
 | RISK-SMB-06 · operations | THR-SMB-06 | Low × High = Medium assuming protected paths and least privilege. Unintended access could expose sensitive inputs or service authority. | Validate service permissions and log access at deployment and after rotation. Medium is conditional on those checks. Unknown grants require reassessment. |
-| RISK-SMB-07 · source owner and intake | THR-SMB-07 | Low × High = Medium if names are unique per delivery. Missing a time-sensitive correction can leave multiple consumers with stale data. Reuse with preserved metadata raises the estimate to Medium × High = High. | Assign a fresh name per correction and reconcile deliveries with the producer. Retain provisional Medium only with evidence of distinct keys. Reassess on changes to naming, timestamp precision or source mapping. |
+| RISK-SMB-07 · source owner and intake | THR-SMB-07 | Low × High = Medium if names are unique per delivery. Missing a time-sensitive correction can leave multiple consumers with stale data. Reuse with preserved metadata raises the estimate to Medium × High = High. | 2026-12-13 · The owner chose [the latest complete version](verification/smb-fetch-review.md#fixed-name) for updating sources. Retain High for matching metadata until FIND-SMB-11 is addressed and B-10–12 and C-04 pass. Reassess on the target. No risk acceptance. |
 
-The initial two estimates now state their deployment and impact assumptions.
+The first three estimates cover intake, publication and deployment assumptions.
 The remaining entries cover adjacent contracts. Use the supported target's
 actual writer set, storage layout and consumers to revisit these estimates.
 A missing test affects confidence. Rate likelihood from exposure and prerequisites.
 
-**Sensitivity of estimate 02.** If the owner establishes that a false renewal
-causes serious but bounded, reversible data harm, Low × High yields Medium
-under the same conditions. Distinguishing High from Critical impact requires
-consumer behavior, duration and revocation evidence. Retain the original
-rating pending that decision.
+**RISK-SMB-02 · 2026-12-13.** The owner confirmed [enrichment and automatic
+blocking](THREAT-MODEL.md#consumer-use) and deferred rule control to a future
+service agent. The owner [retained clauses .1–.7](requirements/SD-SMB-01.md#history).
+Intake and storage own prevention of false renewal. Reassess after end-to-end
+verification in the later SSDLC phase. The planned agent receives no mitigation credit.
+Critical remains a conservative impact assumption. At integration design,
+reassess scope, duration and reversibility for each target. If evidence shows
+serious but bounded and reversible harm, Low × High yields Medium.
+No risk acceptance is recorded.
 
 ## Earlier assessments
 
@@ -58,12 +64,13 @@ Provisional estimates for two enabled sources. Residuals are conditional project
 
 | Risk and owner | Likelihood × impact | Treatment and projected residual |
 |---|---|---|
-| RISK-SMB-08 · import | Medium × High = High. An ordinary producer can exceed the limit. Persistent delay spans all CSV sources. | Low × High = Medium after finite rejection and measured escalation across two sources. Revisit with SD-SMB-03. |
-| RISK-SMB-09 · SMB and operations | Low × Critical = High assuming protected roots. Accepting substituted bytes would break source authority. | Preserve holds on conflicts and qualify permissions per server. Even with proven isolation retain High for this impact pending owner review. |
-| RISK-SMB-10 · import | Low × High = Medium. Current FIFO limits overtaking. An incorrect change to retry handling could lose ordered updates. | Retain Medium after outage and ordering tests. Reassess for new queue policies. |
-| RISK-SMB-11 · storage | Low × Critical = High. A crash must coincide with a durable transition and defeat reconciliation. Reapplication compromises canonical integrity. | Require receipt and restart tests. Retain High until the owner reviews impact and treatment. |
+| RISK-SMB-08 · import | Medium × High = High. An ordinary producer can exceed the limit. Persistent delay spans all CSV sources. | 2026-12-13 · The owner [agreed to .4](verification/smb-import-queue-review.md#rejection). Low × High = Medium is a forecast conditional on verified rejection, recovery and measured escalation across two sources with SD-SMB-03. |
+| RISK-SMB-09 · SMB and operations | Low × Critical = High assuming protected roots. Accepting substituted bytes would break source authority. | 2026-12-13 · The owner [agreed to .2](verification/smb-import-queue-review.md#ownership). Hold the affected source until an operator reconciles conflicting evidence. Verify isolation, alert delivery and permissions under B-03 and C-01–02. Residual High is unaccepted. |
+| RISK-SMB-10 · import and storage | Current global order limits overtaking. Proposed parallel sources raise exposure to Medium × High = High where common IOCs receive conflicting authoritative updates. | Require deterministic resolution and reversed completion tests before enabling overlap. Project Low × High = Medium only after B-07. Reassess on merge policy changes. |
+| RISK-SMB-11 · storage | Low × Critical = High. A crash must coincide with a durable transition and defeat reconciliation. Reapplication compromises canonical integrity. | 2026-12-13 · The owner [agreed to .5](verification/smb-import-queue-review.md#receipt) and [.4](verification/smb-import-queue-review.md#rejection). Verify quarantine and report recovery before queue release (B-01, B-04). Verify recovery across both stores and independent queues (B-04), replay (B-05) and migration (B-08). Residual High is unaccepted. |
 | RISK-SMB-12 · operations and JDBC | Medium × Medium = Medium. A missing deadline can disrupt diagnosis under OPS-10. Assume restricted readers and independent monitoring. | Low × Medium = Low after status and redaction checks. Reassess if status is the sole alarm. |
 | RISK-SMB-13 · replay and retention | Low × High = Medium. Requires operator action and missing evidence. Affected head can stall all imports. | Retain Medium after replay eligibility and cleanup tests. Reassess before admitting evidence without a snapshot. |
+| RISK-SMB-20 · import | Proposed design, Medium × High = High. Event retries are expected. Trusting an event alone could apply another source’s work. | Validate durable binding and reconcile. Project Low × High = Medium after B-06 and B-08. Reassess before any external broker. |
 
 <a id="copy"></a>
 ## CSV copy budgets

@@ -17,12 +17,12 @@ Prefer rejecting incomplete listings to silently taking a prefix. A large source
 <a id="joint"></a>
 ### SD-SMB-03 B-02 ↔ [SD-SMB-02 B-01](../requirements/SD-SMB-02.md#acceptance)
 
-Start with an owned SMB head, a second pinned local delivery and a seeded active IOC. Restart after interruption with a private partial. Record original ID, sequence, rank, files, leases, status and both databases. These are proposed outcomes.
+Use A1 claimed on SMB, A2 waiting on the same source, an independent local B1 already pinned and an active IOC. Restart with a partial. Check ID, rank, files, leases and both databases. In every case with available resources B1 commits once without waiting for A1. Only A2 waits for A1.
 
 | Evidence | Copy owner · 03 | Queue owner · 02 |
 |---|---|---|
-| Same owned object, stable D above approved effective M on recovery | No new download. After writer exit remove the exact part or retain its charge. Preserve the claimed source. | Record permanent reason, report without snapshot and confirm quarantine before REJECTED. No first receipt, renewal or revision change. Second commits once. |
-| D within M, disconnect | Close handles and reconcile partial and lease. Reacquire capacity before retry. | Preserve ID and rank. No bypass. After recovery both valid inputs commit once in order. |
+| Same owned object, no pinned snapshot, stable D above M under [approved recovery policy](smb-pilot-review.md#handoff) | No new download. After writer exit remove the exact part or retain its charge. Preserve the claimed source. | Record permanent reason, report without snapshot and confirm quarantine before REJECTED. No first receipt, renewal or revision change. A2 becomes eligible after rejection. |
+| D within M, disconnect | Close handles and reconcile partial and lease. Reacquire capacity before retry. | Preserve ID and rank. After recovery apply A1 then A2 once each. |
 | Actual bytes exceed D or ownership conflicts | Stop before the crossing write. Preserve ambiguous evidence and count occupied space. | Hold and alert immediately. No terminal decision based on a mismatch alone. Apply the queue escalation rule to unresolved delays. |
 
 ## 7–8. Findings and evidence

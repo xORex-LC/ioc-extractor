@@ -1,6 +1,6 @@
 # Security review · SMB document intake
 
-[Русская версия](../ru/verification/smb-fetch-review.md) · [Procedure](../../conventions/security-engineering-convention.md) · [SD-SMB-01, revision 1](../requirements/SD-SMB-01.md)
+[Русская версия](../ru/verification/smb-fetch-review.md) · [Procedure](../../conventions/security-engineering-convention.md) · [SD-SMB-01, revision 3](../requirements/SD-SMB-01.md)
 
 ## 1. Impact and scope
 
@@ -24,8 +24,7 @@ remain relevant outside this review.
 ## 2–3. Objectives and risks
 
 Follow the [intake objectives](../SECURITY-OBJECTIVES.md) to the [B2 scenarios](../THREAT-REGISTER.md#b2)
-and [provisional risk estimates](../RISK-REGISTER.md). The single-writer
-assumption requires a separate [OPS-12](../../KNOWN-ISSUES.md#ops-12) decision.
+and [provisional risk estimates](../RISK-REGISTER.md). The [OPS-12](../../KNOWN-ISSUES.md#ops-12) limitation remains open for .8.
 
 [Traceability matrix](../TRACEABILITY-MATRIX.md)
 
@@ -36,6 +35,8 @@ assumption requires a separate [OPS-12](../../KNOWN-ISSUES.md#ops-12) decision.
 |---|---|---|---|
 | RISK-SMB-01 | .1–.3, .6, .7 | A listing cannot bound actual bytes. One application budget across SMB retries may reject a legitimate repeat but limits work. Per-request timeouts alone cannot bound a series of requests. Reserve capacity across endpoints. | A-01–09, B-01–04, B-06–07, C-01–02 |
 | RISK-SMB-02 | .1, .4–.7 | A visible destination plus cleanup permits observation before deletion. Private staging and atomic move require compatible storage. After the move, reconcile from durable state. | A-01–06, A-10, B-01–02, B-04–05, B-07 |
+| RISK-SMB-03 | .4, .8 | Exclusive publication per final name preserves parallel intake. A global process lock would delay unrelated sources and miss external writers. | B-08, B-09, C-03 |
+| RISK-SMB-07 | .7–.9 | Last confirmed content per source and path permits a return to earlier bytes. A set of all previous hashes would suppress that transition. | B-10, B-11, B-12, C-04 |
 
 Use the [ownership split](../requirements/SD-SMB-01.md#owners) and [failure table](../requirements/SD-SMB-01.md#failure).
 Network filtering and share permissions restrict access. Neither bounds bytes
@@ -44,7 +45,10 @@ another process. No new library API, dependency or ADR is needed to describe
 the current decision.
 
 The maintainer [accepted revision 1](../requirements/SD-SMB-01.md#history) under the original
-procedure. These risk estimates are new. No new design approval is recorded.
+procedure. On 2026-12-13 the owner accepted revision 2 adding .8 (MUST · High).
+SI-2 at `6899d35d` covers the existing landing path and unchanged writer authority.
+The code review confirms the gap between the name check and the move. No new
+runtime tests were run. Reassess before admitting independent writers.
 
 <a id="decision"></a>
 ## 7–9. Evidence and recommendation
@@ -70,7 +74,7 @@ Leave the outcome unresolved if the evidence cannot establish that link.
 |---|---|---|
 | Before move · 01, 02 | Rejection, including unavailable ledger, followed by recovery | Even with an empty inbox check for admission and renewal. Verify reservation recovery and a distinct key under B-01/03/04/05. |
 | After move before FETCHED · 03, 04 | File present, consumed by daemon or name taken by another writer | Reconcile ownership, run and commit evidence before retry. Missing FETCHED cannot establish rejection. Assess repeat renewal and OPS-12 separately. |
-| After FETCHED or SKIPPED · 07 | Correction under the old key versus a distinct eligible name | Count downloads across restart separately for CLI and daemon. Expect a skip for the old key. After recovery check delivery for the new key and subsequent commit through the daemon. |
+| After FETCHED or SKIPPED · 07 | Current metadata key versus .9 | Record current skips separately for CLI and daemon. A previous status alone cannot prove unchanged bytes for .9. A size rejection must still enforce the transfer limit. |
 
 In `RemoteFetchService.fetchOne` (lines 108–115) the
 `RemoteFetchRecord.settled()` check precedes download.
@@ -78,10 +82,28 @@ In `RemoteFetchService.fetchOne` (lines 108–115) the
 checks a skip after FETCHED on reservation close failure. Replacement across
 restart for both statuses remains planned.
 
-The source owner checks naming rules against an independent correction
-inventory. If producers need to preserve the key, revisit eligibility in .7
-before promising correction delivery. B-01 uses a distinct key. Operations
-records producer and reader grants (05, 06), writers, volumes and quotas
+<a id="fixed-name"></a>
+### Fixed path · owner decision, 2026-12-13
+
+The owner selected the latest complete version in [revision 3, clause .9](../requirements/SD-SMB-01.md#requirements).
+SI-2 for the existing document route. A, A, B, A observed in order yields
+three deliveries. If B disappears between two observations of A, there is
+no observable change. A source requiring every revision needs a separate
+handoff contract. B-01 retains its distinct-key fixture.
+
+**FIND-SMB-11 · High · intake and storage.** At `6899d35d`, a size or time
+change can produce a new key. Both `RemoteSourceMonitor.detectSource` and
+`RemoteFetchService.fetchOne` can skip a settled key before reading bytes.
+The later ingestion hash cannot detect a file that never landed. Fixed-path
+support remains blocked pending implementation and [B-10, B-11, B-12 and C-04](../requirements/SD-SMB-01.md#acceptance).
+
+A producer version bound to content or a bounded periodic byte comparison
+could implement detection. The latter requires reads even on matching metadata.
+A checksum alone cannot prove a consistent snapshot. Review ledger migration,
+recovery and the identity contract in [ADR 0013](../../ADR/0013-event-driven-coordination.md)
+when choosing the mechanism. API and storage changes remain undecided.
+
+Operations records producer and reader grants (05, 06), writers, volumes and quotas
 without secrets. The data owner establishes downstream renewal effects.
 Unknown deployment properties remain open.
 
@@ -105,6 +127,8 @@ and promote prepared or reopened work. Use these locations with the pinned revis
 | .1–.7 · B-01–02, B-05, B-07 | [NativeDeliveryLifecycleIT](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/NativeDeliveryLifecycleIT.java) lines 96–149 uses a mock copy and explicit extraction into real storage. | Intake and storage owners must follow a rejection through daemon admission and SQLite, then a valid input. Compare ID, deadline and revision with time controlled. Repeat with overrides and distinguish CLI delivery from daemon processing. |
 | .3, .4, .6, .7 · B-03–04, B-06 | RemoteFetchSourceIsolationIT covers distinct source names and restart. Workspace tests preserve active leases during orphan recovery. | Combine pressure, recovery and parallel owners across both volume layouts. |
 | .2, .6, .7 · C-01–02 | Local doubles exercise interruption and session handling. | Transport owner measures cancellation, return, handle release, reuse and cleanup on a supported share with the identified archive. |
+| .8 · B-08, B-09, C-03 | The source isolation test exercises different final names. The current move does not enforce exclusive ownership. | Verify contention, safe refusal and recovery on supported filesystems. No results for these cases yet. |
+| .9 · B-10–12, C-04 | Existing tests cover settled metadata keys. | Check changed and unchanged content across restart, concurrent replacement, limits and polling without notifications. Planned only. |
 
 ### Findings and disposition
 
@@ -113,15 +137,20 @@ and promote prepared or reopened work. Use these locations with the pinned revis
 - **FIND-SMB-02 · Confirmed evidence gap for .5 and .7.** An empty inbox can also mean consumption. Intake and storage owners must establish B-01 and B-05 via independent admission and database observations. This blocks an end-to-end claim.
 - **Recovery review.** After a successful move and before durable FETCHED, reconcile the original key, landed file, run and receipts. Check both file present and already consumed. Record repeat observation and any deadline change separately from rejection. This belongs to the [delivery protocol](../../dev/sync.md).
 
-**Recommendation.** Keep revision 1. Its rejection guarantee ends at publication.
-Exclusive naming, post-publication replay and provenance require distinct decisions.
-Reopen the card if the supported profile permits independent writers or changes
-the publication boundary.
+**Owner decision · 2026-12-13.** Retain [clauses .1–.7](../requirements/SD-SMB-01.md#history)
+and mitigate [RISK-SMB-02](../RISK-REGISTER.md#smb-fetch) at intake. The guarantee
+covers rejection before publication in the inbox. After publication, reconcile
+the delivery separately. Reopen the design if writer authority or the publication
+boundary changes.
 
-**Next action.** Under the [convention](../../conventions/security-engineering-convention.md#gates)
-a new design approval under the current Critical impact assumption would
-receive **FAIL**. The estimated High residual RISK-SMB-02 lacks owner
-approval. Confirm downstream impact and revisit treatment or obtain an
-owner decision. Evidence gaps remain regardless of risk disposition.
-No violation of .5 has been established. No new exception, merge or release
-decision is recorded.
+Intake and storage will implement and run the [planned checks](../requirements/SD-SMB-01.md#acceptance)
+in a later SSDLC phase. B-01 must show that the rejected document never enters
+processing or changes canonical data and the next valid document commits.
+B-05 must show unchanged IOC identity, validity deadline and artifact revision.
+FIND-SMB-02 remains open. The [future agent](../THREAT-MODEL.md#consumer-use)
+has a separate review for each target.
+
+**Design Gate · FAIL.** OPS-12 (.8) and FIND-SMB-11 (.9) remain open. The owner has not accepted the
+projected High residual risk. Reassess it after verification under the
+[convention](../../conventions/security-engineering-convention.md#gates).
+No violation of .5 has been established. No exception, merge or release approval.

@@ -41,7 +41,7 @@ Corrected RISK-DOC-04 and RISK-STATE-21 using the unchanged axes. Medium × Crit
 <a id="g02"></a>
 ## G02 · Purpose and accuracy
 
-S1 · D4 · D5 · C3 · P4 · E2 · E3 · E4
+[S1](../requirements/SD-SMB-01.md#acceptance) · D4 · D5 · C3 · P4 · E2 · E3 · E4
 
 The two missing decisions now have a proposal in E4. Trace correct, false and corrected indicators from an authorized writer through a partial processing result, merged fields and expiry. Show what the receiver actually used. Do not infer agent enforcement from publication. RISK-OUT-41 is conditional on automatic use.
 
@@ -62,14 +62,14 @@ Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-rec
 <a id="g05"></a>
 ## G05 · Peer and freshness
 
-S1 · O3 · E2 · E3 · P4 · L4 · O5
+[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · E2 · E3 · P4 · L4 · O5
 
 O3.3 covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use an independent manifest reference in E2/E3, include a complete previous generation, clock uncertainty, missed update, rollback and receiver restart. Keep ING-16 open. A matching marker alone cannot establish file integrity or freshness.
 
 <a id="g06"></a>
 ## G06 · Combined resource limits
 
-S1 · S2 · S3 · D1 · C1 · P5 · P6 · O6 · L1 · L2
+[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · D1 · C1 · P5 · P6 · O6 · L1 · L2
 
 Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. Notification time T remains open.
 

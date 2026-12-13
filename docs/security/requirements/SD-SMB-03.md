@@ -36,8 +36,8 @@ Bound discovery and materialization even when metadata, timing or cleanup differ
 
 - M is the validated `ioc.dataframe-import.runtime.limits.maximum-snapshot-bytes`, default 268435456 bytes inclusive. A later ledger retry starts a new budget after reconciliation. No lifetime byte cap is claimed. A recovery batch of 100 cannot bound enumeration.
 - L is at most the scan heap allowance divided by the product of configured SMB source count and measured worst-case bytes per entry, rounded down. Include two generations, names, sort buffers and concurrent SMB pages in sizing. Reserve fixed overhead separately. Validate maximum name lengths and simultaneous scans.
-- For each volume let C be the copy allocation in bytes after protecting other workloads and free headroom H. Require retained usage U plus active reservations R plus M ≤ C, and actual free bytes ≥ H + unwritten reservations + M. Charge partials only once. Convert reservations to actual usage on publication or failed cleanup. K cannot exceed either qualified worker capacity or floor(C/M). Preserve capacity for head recovery before admitting later copies.
-- Proposed S, E and I use monotonic seconds. S starts before waiting for the listing session. E and I start before waiting for the copy session after claim. Include reconnects and internal waits. Only positive reads reset I. E ≥ I covers final checks through publication. Size E from M divided by minimum supported throughput plus measured wait and verification allowances. Size S and I from maximum supported scan and read gaps with margin. Measure cancellation latency separately. Operations and import must approve positive values and margins before implementation. These symbols introduce no new configuration keys.
+- For each volume let C be the copy allocation in bytes after protecting other workloads and free headroom H. Require retained usage U plus active reservations R plus M ≤ C, and actual free bytes ≥ H + unwritten reservations + M. Charge partials only once. Convert reservations to actual usage on publication or failed cleanup. K cannot exceed either qualified worker capacity or floor(C/M). Allocate recovery capacity fairly among source heads. Prevent one stalled source from consuming all available copy slots through prefetch.
+- Proposed S, E and I use monotonic seconds. S starts before waiting for the listing session. E and I start before waiting for the copy session after claim. Include reconnects and internal waits. Only positive reads reset I. Stop I at verified EOF. E ≥ I remains active through publication and final inspection. A timeout after move requires reconciliation before any later adoption. Size E from M divided by minimum supported throughput plus measured wait and verification allowances. Size S and I from maximum supported scan and read gaps with margin. Measure cancellation latency separately. Operations and import must approve positive values and margins before implementation. These symbols introduce no new configuration keys.
 
 <a id="owners"></a>
 ## 3. Responsibilities
@@ -49,7 +49,7 @@ The application coordinates admission, classification and recovery. SMB owns enu
 
 | Phase | Required response |
 |---|---|
-| Scan or admission | On overflow report the source and retry a complete scan. Without capacity defer before rename. Preserve an existing claim. |
+| Scan or admission | On overflow report the source and retry a complete scan. Without copy capacity defer a rename for copying. A [quarantine-only move](../verification/smb-pilot-review.md#handoff) has separate prerequisites. Preserve an existing claim. |
 | Copy | Stable excess under confirmed policy goes to [SD-SMB-02](SD-SMB-02.md#failure). Changing evidence requires a hold. Disconnect, timeout or cumulative retry exhaustion alone permits only recovery. |
 | Restart | Reclaim only abandoned partials after proving owner exit. Preserve uncertain or published material for reconciliation. Never pin on name alone. Keep failed cleanup charged and visible. |
 
@@ -74,13 +74,14 @@ Use small synthetic limits, controlled time, bounded waits and isolated stores. 
 | A-02 | .2 | Interleave two scans, remove names in one. The other retains independent stability evidence. |
 | A-03 | .3 | Accept matching M−1 and M. Reject declared M+1 before transfer. Exercise short EOF, excess over D and retry reads of 5 then 4 with M=8. No crossing chunk written or snapshot pinned. |
 | A-04 | .4 | At I with zero reads and E with progress cancel once. Returning late cannot pin. |
-| A-05 | .5 | At exact capacity allow one eligible owner. One byte short or slot K+1 defers without rename. |
+| A-05 | .5 | For an ordinary copy at the head, test both limits. At exact capacity allow one eligible owner. One byte short or slot K+1 defers without rename. |
 | B-01 | .1–.2 | Recover after overflow with missed notification. Full polling and a fresh quiet period restore detection. |
 | B-02 | .3, .5–.7 | Run [joint case](../verification/smb-import-copy-review.md#joint). Check both databases and disk independently. |
 | B-03 | .4, .5, .7 | Combine SMB, local and replay on shared and separate volumes. Delay a session and deny cleanup. Respect C, H and K through restart. Recover unrelated work. |
 | B-04 | .3, .5–.7 | Restart before move and before pin. Preserve active writers, reject changed evidence, adopt only a verified complete copy once. |
+| B-05 | .4, .5, .7 | [Shared endpoint and volume](../verification/smb-pilot-review.md#shared). Compete with document fetch, cancel one copy and restart. Verify both budgets, retained charges, endpoint reuse and independent delivery. Include CLI, daemon, replay, parser, SQLite and log rotation. Measure peak usage and keep the reservation through cancellation until writer exit and cleanup. Verify the next admission. |
 | C-01 | .1, .4, .7 | Measure heap, session waits, cancellation to handle release and next operation on each supported server. Compare with approved limits. |
-| C-02 | .5–.7 | Prove producer denial, private permissions, atomic publication, pressure alarms and exact cleanup on target volumes. |
+| C-02 | .4–.7 | Repeat B-05 on the target. Prove producer denial, private permissions, atomic publication, pressure alarms and exact cleanup on target volumes. |
 
 <a id="release"></a>
 ## 7. Release and CI decisions
@@ -91,3 +92,5 @@ After adoption the import owner checks affected PRs and candidates against fresh
 ## 8. Review triggers and decisions
 
 2026-12-12 · Draft pending [maintainer review](../verification/smb-import-copy-review.md#decision). Reopen for transport, concurrency, quotas, source count, retry or publication changes.
+
+2026-12-13 · Extended the proposed B-05 workload under [G06](../verification/coverage-review.md#g06). Limits remain pending.

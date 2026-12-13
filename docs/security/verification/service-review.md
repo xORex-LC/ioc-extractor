@@ -26,6 +26,27 @@ A confirmed MUST violation or unapproved High or Critical residual blocks the af
 
 Numbers show executed tests, then skips after a slash where applicable. A check mark identifies a successful script. The isolated reader probe below covers part of C4 B-03 only. Shared suites count once in the run totals. The notes below record cross-checks, corrections and limits carried into each review.
 
+<a id="smb-01"></a>
+### S1 · [SD-SMB-01](smb-fetch-review.md)
+
+RemoteFetchServiceTest exercises one budget across retries. A delivery still needs independent receipt and expiry observations for RISK-SMB-02.
+
+RemoteFetchServiceTest 30
+
+<a id="smb-02"></a>
+### S2 · [SD-SMB-02](smb-import-queue-review.md)
+
+JdbcImportDeliveryLedger selects the global minimum before due time. Idle head tests cannot qualify per-source progress or snapshot-free terminal reports.
+
+JdbcImportDeliveryLedgerContractIT 21
+
+<a id="smb-03"></a>
+### S3 · [SD-SMB-03](smb-import-copy-review.md)
+
+The SMB claim path checks size before and after download. Mutation tests support rejection only. Stream limits and cancellation remain open.
+
+SmbManagedImportSourceLifecycleIT 14, SmbManagedImportContractIT 0/3
+
 <a id="effects"></a>
 ## Reverse review and outstanding decisions
 
