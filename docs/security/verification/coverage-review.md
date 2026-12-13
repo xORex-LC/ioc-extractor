@@ -1,0 +1,103 @@
+# Coverage review · Secure Design and Threat Modeling
+
+[Русская версия](../ru/verification/coverage-review.md) · [Procedure](../../conventions/security-engineering-convention.md#coverage) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md)
+
+2026-12-13 · `6899d35d` · [Original review](service-review.md) and local design records. The review follows the installation template and explicitly enabled paths through the caller, storage, restart and consumer. Each route below links to its acceptance plan. The card owner collects evidence. The project owner decides on risks.
+
+**Decision pending.** Start with G01–G04 before endorsing the model. Resolve G05–G09 before qualifying each affected profile. Recheck existing assumptions for every changed caller, trust boundary, storage path, recipient or release channel. The 37 original paths now have a cross-cutting companion E4. Its SI-3 review, all additions and proposed limits remain open.
+
+The additions inherit SI-2 for existing controls. Apply SI-3 to E4 and any change that introduces a new trust authority, including independent signing, audit admission or a new release trust root. Reassess the proposed scores against the actual profile. For each new risk the projected drop to Low likelihood assumes both B and C succeed and ownership is maintained. Missing proof leaves the current exposure open.
+
+<a id="baseline"></a>
+## Baseline before this revision
+
+Across 13 classes and eight groups, P means a plan existed (40), H partial coverage (60), M a missing decision (2), and — inapplicable (2). These are judgments of design coverage. No cell certifies a control. Libraries and builds do not decide whether an IOC is true. Revisit both exclusions if they start making content decisions.
+
+[S · SMB, D · documents, C · managed CSV, P · state, E · output, O · operations, L · libraries, BLD · build](service-review.md)
+
+| Class | S | D | C | P | E | O | L | BLD |
+|---|---|---|---|---|---|---|---|---|
+| Identity and origin | H | H | H | H | H | H | H | P |
+| Authority | P | H | P | H | P | H | H | P |
+| Object substitution | P | P | P | H | P | P | H | P |
+| Interpretation | H | H | H | H | H | H | H | H |
+| IOC accuracy | H | M | M | H | H | H | — | — |
+| Data loss | P | P | P | H | P | P | H | H |
+| Disclosure | H | P | H | H | H | P | P | P |
+| Resource limits | P | P | P | H | H | H | H | H |
+| Operation integrity | P | P | P | P | P | H | H | P |
+| Replay and order | P | P | P | P | H | H | P | P |
+| Isolation | H | H | H | H | H | P | H | H |
+| Audit and alerts | P | H | H | H | H | H | H | H |
+| Recovery | P | P | P | H | H | H | H | H |
+
+<a id="g01"></a>
+## G01 · Commit boundaries
+
+D1 · P1 · P2 · C3
+
+Corrected RISK-DOC-04 and RISK-STATE-21 using the unchanged axes. Medium × Critical gives Critical. Low × Critical remains a High forecast. Both FAIL decisions stand. Intake and storage must reaffirm the axes. Compare D1 B-03 and P1 B-02 surviving document artifacts with atomic C3 B-02 import and P2 B-01/C-01 receipt recovery. Require one logical effect after restart, with matching lineage, deadlines and revisions.
+
+<a id="g02"></a>
+## G02 · Purpose and accuracy
+
+S1 · D4 · D5 · C3 · P4 · E2 · E3 · E4
+
+The two missing decisions now have a proposal in E4. Trace correct, false and corrected indicators from an authorized writer through a partial processing result, merged fields and expiry. Show what the receiver actually used. Do not infer agent enforcement from publication. RISK-OUT-41 is conditional on automatic use.
+
+<a id="g03"></a>
+## G03 · CSV routes and readers
+
+D3 · D1 · C1 · C2 · C3 · E1 · E2 · E3
+
+A .csv document in the inbox follows D3. Managed import is separately enabled and uses a dedicated root. C2.3 addresses transformed fields and the machine-only exception. Follow permitted values through C3 to E1–E3. Ordinary CSV quoting alone cannot qualify spreadsheet use. No bypass was established.
+
+<a id="g04"></a>
+## G04 · Restore and deletion
+
+P2 · P3 · P5 · C4 · O2 · O7 · E3
+
+Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-recovery) with all writers stopped. Include both DBs with sidecars and WAL, file journals, owned sources, snapshots, referenced workspaces, pinned slices, matching binaries and config including external paths. Separate rebuildable projections. Check integrity and foreign keys, then application invariants and recovery objectives in P3. Keep automatic purge excluded under FIND-OPS-71 until O7 evidence exists.
+
+<a id="g05"></a>
+## G05 · Peer and freshness
+
+S1 · O3 · E2 · E3 · P4 · L4 · O5
+
+O3.3 covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use an independent manifest reference in E2/E3, include a complete previous generation, clock uncertainty, missed update, rollback and receiver restart. Keep ING-16 open. A matching marker alone cannot establish file integrity or freshness.
+
+<a id="g06"></a>
+## G06 · Combined resource limits
+
+S1 · S2 · S3 · D1 · C1 · P5 · P6 · O6 · L1 · L2
+
+Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. Notification time T remains open.
+
+<a id="g07"></a>
+## G07 · SQL and stored copies
+
+P1 · P2 · P3 · P5 · O5
+
+SEC-INP-3 and P1 provide partial checks. Inventory each family with structural inputs, parameter types, bound values, negative case and unchanged unrelated rows. No SQL injection was established. P3.3 separately addresses local access, independent integrity, retention and media loss. Database transaction success cannot establish these properties.
+
+<a id="g08"></a>
+## G08 · Operator authority and audit
+
+O1 · O2 · O3 · O4 · O5 · D2 · C4 · L2 · L3 · O7
+
+Compare read, resume, replay, activation and removal rights by channel. Include non-enumerable config sources and overrides. Loopback does not identify a user. Compare aggregate health and loss of visibility with ledger state. Verify O5.3 with rotation and audit failure. OPS-10 remains open.
+
+<a id="g09"></a>
+## G09 · Build and distribution trust
+
+O6 · BLD1 · BLD2 · BLD3 · BLD4 · BLD5
+
+Compare both executables and the installed pair. Verify the effective service and CLI restrictions on parent and worker. Require artifact, runtime and advisory inventories with freshness limits. Check protected workflow identity, independent download evidence and BLD4.3 withdrawal including library consumers. No remote verification or publication in this review.
+
+## Evidence and reference points
+
+The [local run](service-review.md#gates) predates the additions. Existing tests and static review do not qualify new B/C cases. Record exact revision, enabled profile, actor, inputs, pre/post state, observed outcome, timing, cleanup and remaining uncertainty. Review failures and skipped cases before re-rating. The sources below inform the questions. G01–G09 and the risk scale are local.
+
+- G01–G09 · [OWASP Threat Modeling](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html) · [NIST SSDF 1.1 PW.1, PW.2, PW.8](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf)
+- G03, G07, G08 · [OWASP ASVS 5.0.0 · 1.2.10, 1.2.4, V14, V16](https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
+- G04, G09 · [NIST CSF 2.0 · PR.DS-11, RC.RP-03, PR.PS-05](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) · [SQLite WAL](https://www.sqlite.org/wal.html)

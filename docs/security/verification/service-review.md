@@ -1,0 +1,35 @@
+# Service review · design and evidence
+
+[Русская версия](../ru/verification/service-review.md) · [Traceability](../TRACEABILITY-MATRIX.md) · [Controls](../../SECURITY-ENGINEERING.md)
+
+2026-12-13 · `6899d35d123e82f0070a4fb87016cdf3dd77afcb` · installation template and documented overrides. Disabled paths assume explicit enablement with their prerequisites. The review covers the current architecture and separately identifies proposed behavior. S1–S3 denote SMB, D documents, C managed CSV, P persistence and coordination, E output, O operations, L library consumers and BLD build and distribution.
+
+The original SI-2 review covered existing authority. A new trust model or new authority reopens SI-3 including the queue redesign in S2. The original 37 rows received an independent second agent review against implementation and evidence. This supplies technical feedback only. Qualified review and approvals remain with designated maintainers. No exceptions were granted.
+
+[Coverage review G01–G09](coverage-review.md) adds E4 and extends the baseline. Independent review and execution of these additions remain open.
+
+<a id="gates"></a>
+## Verification and release rules
+
+For each affected PR and candidate the owner named on the card compares fresh Surefire and Failsafe results from `make verify` and any listed shell checks with the exact revision and profile. A is component evidence, B exercises the stated contract through the caller including boundary and error behavior, C qualifies the installed or consumer profile. For new cards component evidence is mapped directly to B without a separate A identifier. Capture pre/post state, side effects, resource release and cleanup. Require zero failures and no skipped mandatory case. Existing suites support parts of B. The new cases have no dedicated CI gate or complete execution record.
+
+A confirmed MUST violation or unapproved High or Critical residual blocks the affected decision. Otherwise missing proof leaves it NOT VERIFIED. Project owners decide residual risk independently of implementation. Every evidence gap remains open until its owner records case results and reassesses the risk. Medium evidence findings denote incomplete assurance, separate from the severity of potential harm. See [gates and exceptions](../../conventions/security-engineering-convention.md#gates).
+
+## Local execution
+
+- Isolated checkout, JDK 21.0.11, Maven 3.9.9. First verify interrupted (143). A new `MAVEN_ARGS=-o JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=4 make verify` passed, including SpotBugs. 331 XML reports, 2930 executed, zero failures or errors, 8 skipped (seven SMB and one JDBC load). Coverage 92.27% lines, 86.72% branches. No test retry was used to dismiss a failure.
+- Separate checkout. `make ci-packaging` and `make library-publication-test` (247 tests) passed. `python3 -B tools/tests/library-api-test.py` initially lacked Roseau. All six passed after provisioning local Roseau 0.7.0. No deployment, publication, live SMB, remote settings verification or production credentials.
+- `./mvnw -o -B -ntp dependency:tree` passed. Resolved examples include picocli 4.7.6, Boot 4.0.8, RE2/J 1.8, Tika core 3.3.2, Commons CSV 1.14.1, SQLite JDBC 3.54.1.0 and SMBJ 0.14.0. Plugin inventory and provisioned JDK review remain separate.
+- Maven offline mode prevented Dependency-Check from starting. Standard `make security-scan` passed the 7.0 threshold using a private copy of existing data with advisory refresh disabled. Both JSON reports list NVD API last checked 2026-12-02. Reactor 138 entries, seven Medium matches across Camel core engine 4.22.1 (5), ioc-processing 0.3.0 (1) and jbig2-imageio 3.0.5 (1). Standalone consumer 27 entries, no matches. Dependency owners must check identity, applicability and fresh results alongside [SRC-3](../../KNOWN-ISSUES.md#src-3). Counts alone cannot confirm exposure or clear a release.
+
+## Independent review and evidence by path
+
+Numbers show executed tests, then skips after a slash where applicable. A check mark identifies a successful script. The isolated reader probe below covers part of C4 B-03 only. Shared suites count once in the run totals. The notes below record cross-checks, corrections and limits carried into each review.
+
+<a id="effects"></a>
+## Reverse review and outstanding decisions
+
+- **Inbox and parser.** Local writers and S1 meet at D3. Scanning continues in both modes. Keep [OPS-12](../../KNOWN-ISSUES.md#ops-12) open for competing writers. D2 changes the ledger version. D1 uses a snapshot and paired IPC before D4 and D5. SEC-INP-2 and [SRC-2](../../KNOWN-ISSUES.md#src-2) were verified on a limited profile. Tika remains broad pending the explicit module comparison in [SRC-1](../../KNOWN-ISSUES.md#src-1). The parser has 24 Tika metadata entries. This does not establish invocation or qualification of every parser. Track [QUAL-REVIEW-1](../../KNOWN-ISSUES.md#qual-review-1) separately.
+- **SQLite and cleanup.** P1 leads back to direct extraction, managed document writes per artifact and the shared C3 transaction. P2 reconciles service records with canonical receipts. P3 and O7 restore both databases. C1 and S3 assume stable contents during copying. Size and time cannot establish producer intent. C4 replay depends on retained evidence. Under SEC-DATA-3, P5 removes exact terminal objects before releasing local evidence ([OPS-9](../../KNOWN-ISSUES.md#ops-9)). Check server semantics and denial of producer access under [OPS-8](../../KNOWN-ISSUES.md#ops-8). Revisit C3, C4 and P2 if S2 ordering changes.
+- **Time and output.** The host publisher and boot identity feed L4. P4 owns the UTC lower bound, activation and admission to E1 and E2. O4 must expose lost trust. Keep [ING-16](../../KNOWN-ISSUES.md#ing-16) open regardless of checkpoint success. Trace the E3 consumer file back to its manifest, marker, destination and retained slice. O3 protects transport. The consumer verifies bytes. P6 and L1 accelerate work while durable evidence remains authoritative. O1/O2 determine effective policy. L2/O5 and L3 limit diagnostic disclosure.
+- **Release.** O6 and library consumers lead back to BLD4 and BLD5, then BLD1–3. The local annotated v0.3.0 tag points to b98072e2. The [release record](../../../.github/release-evidence/0.3.0.md#published-release-2026-12-05) supports SEC-REL-1 for that archive and SEC-REL-2 for that candidate. Current server settings and the environment were not requalified. Library clients have their own trust boundary. Revisit B3/B6 for remote APIs, brokers or new publication authority.

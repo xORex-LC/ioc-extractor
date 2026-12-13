@@ -22,6 +22,12 @@ pending with an owner and trigger. Keep confidential details out of the PR.
 Check the reverse direction. Which objectives lack protection? Which risks
 lack treatment? Identify assumptions that would invalidate the design.
 
+For SI-2/3 attach or fill the [coverage check](../../conventions/security-engineering-convention.md#coverage). Separate a planned case from a run with evidence.
+
+| Flow and effect | Class and applicability | Coverage and rationale | Clause, case and evidence | Owner, decision and revisit trigger |
+|---|---|---|---|---|
+| … | … | … | … | … |
+
 ## 4–6. Requirements and design
 
 | Source or risk | Applicable [card](../requirements/TEMPLATE.md), revision and clause | Options and decision | Verification plan |

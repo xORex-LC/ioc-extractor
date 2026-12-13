@@ -94,6 +94,13 @@ transfer with retained accountability or seek explicit acceptance. Assign
 an owner, next check and review trigger. Apply this matrix to new or revisited
 records. Keep earlier ratings with their original scale until reassessed.
 
+<a id="coverage"></a>
+## Check coverage before a decision
+
+For SI-2 and SI-3 the reviewer must check each affected flow in both directions. Start at the entry point, then work back from a sensitive effect to every caller, privilege and recovery path. Include the installed profile, optional modes, shared resources and consumers. Use the [service example](../security/verification/coverage-review.md) to check relevant failure and abuse classes. Add new classes when the change introduces a different effect.
+
+Record coverage as planned, partial, missing, unreviewed or inapplicable. For exclusions give the reason and reopening trigger. For gaps assign an owner, evidence and decision affected. Verify risk arithmetic, identifiers and links through the expected result and back. Keep conditional estimates separate from observed outcomes. Apply the existing gates. This is a manual review step.
+
 <a id="requirements"></a>
 ## Requirements and architecture
 
