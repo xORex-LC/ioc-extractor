@@ -229,6 +229,34 @@ packaging-contract-test.sh ✓, ParserBundleIT 20
 
 deploy-local-activation-test.sh ✓, packaging-contract-test.sh ✓
 
+<a id="lib-01"></a>
+### L1 · [SD-LIB-01](lib-01-review.md)
+
+Лимит исключает уже переданную задачу даже до её запуска. Ноль допускает одну задачу на ключ. Проверка со свободным потоком не подтверждает общего предела ключей.
+
+BoundedKeyedSerialExecutorTest 14, SpringControlEventPublisherTest 16, SpringControlEventPublisherIT 4
+
+<a id="lib-02"></a>
+### L2 · [SD-LIB-02](lib-02-review.md)
+
+При бюджете один проверено сохранение сводных сигналов. Детали OPERATION вне бюджета, urlComponents сохраняет фрагменты. Общий объём и полное маскирование проверить отдельно.
+
+BoundedNotificationTest 31, LogRedactionTest 22, MdcScopeTest 9
+
+<a id="lib-03"></a>
+### L3 · [SD-LIB-03](lib-03-review.md)
+
+PropertyInspection отделяет полноту перечисления от неоднозначных и неизвестных имён. Ошибки перечисления передаются вызывающему. Полнота и тесты составных источников не подтверждают успешное связывание.
+
+PropertyInspectionTest 13, PropertySchemaTest 6, MigrationInspectionTest 13
+
+<a id="lib-04"></a>
+### L4 · [SD-LIB-04](lib-04-review.md)
+
+TrustedTime проверяет свежесть новых свидетельств. Повтор того же основания допускает успех без обновления возраста или доказательства. Проверить обе ветви и оценивать доверие независимо от confirm.
+
+TrustedTimeTest 17, LinuxCheckpointIT 1
+
 <a id="effects"></a>
 ## Обратная проверка и оставшиеся решения
 

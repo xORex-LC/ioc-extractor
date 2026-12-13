@@ -257,3 +257,35 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-OPS-71 → OBJ-OPS-71 | Recovery set → coherent restart | Release maintainer and operations |
 | ASSET-OPS-72 → OBJ-OPS-72 | Retained data and recovery copy → authorized deletion with recovery preserved | Release maintainer and operations |
+
+<a id="lib-01"></a>
+## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-LIB-11 → OBJ-LIB-11 | Worker slots → bounded backlog per key | Concurrency, events and Spring adapter maintainers |
+| ASSET-LIB-12 → OBJ-LIB-12 | Completion evidence → separate signal from durable result | Concurrency, events and Spring adapter maintainers |
+
+<a id="lib-02"></a>
+## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-LIB-21 → OBJ-LIB-21 | Failure summary → preserve rejecting signals | Diagnostics and logging library owners |
+| ASSET-LIB-22 → OBJ-LIB-22 | Context and secrets → isolate successive operations | Diagnostics and logging library owners |
+
+<a id="lib-03"></a>
+## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-LIB-31 → OBJ-LIB-31 | Schema coverage → avoid false validation | Config library and caller |
+| ASSET-LIB-32 → OBJ-LIB-32 | Configuration values → restrict inspection output | Config library and caller |
+
+<a id="lib-04"></a>
+## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-LIB-41 → OBJ-LIB-41 | UTC estimate → respect evidence bounds | Trusted Time maintainers and consumer |
+| ASSET-LIB-42 → OBJ-LIB-42 | Revoked timeline → preserve recovery identity | Trusted Time maintainers and consumer |

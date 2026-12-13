@@ -37,5 +37,9 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | [Diagnostic disclosure](ops-05-review.md) | [RU](../ru/verification/ops-05-review.md) | SD-OPS-05 | [Decision](ops-05-review.md#decision) |
 | [Installed execution boundary](ops-06-review.md) | [RU](../ru/verification/ops-06-review.md) | SD-OPS-06 | [Decision](ops-06-review.md#decision) |
 | [Upgrade, recovery and removal](ops-07-review.md) | [RU](../ru/verification/ops-07-review.md) | SD-OPS-07 | [Decision](ops-07-review.md#decision) |
+| [Keyed execution and event callbacks](lib-01-review.md) | [RU](../ru/verification/lib-01-review.md) | SD-LIB-01 | [Decision](lib-01-review.md#decision) |
+| [Diagnostic and logging contracts](lib-02-review.md) | [RU](../ru/verification/lib-02-review.md) | SD-LIB-02 | [Decision](lib-02-review.md#decision) |
+| [Configuration inspection API](lib-03-review.md) | [RU](../ru/verification/lib-03-review.md) | SD-LIB-03 | [Decision](lib-03-review.md#decision) |
+| [Time evidence and recovery API](lib-04-review.md) | [RU](../ru/verification/lib-04-review.md) | SD-LIB-04 | [Decision](lib-04-review.md#decision) |
 | [Service review](service-review.md) | [RU](../ru/verification/service-review.md) | 38 scenarios · 2026-12-13 | [Evidence and gates](service-review.md#gates) |
 | [Coverage review](coverage-review.md) | [RU](../ru/verification/coverage-review.md) | G01–G09 · 2026-12-13 | [Baseline](coverage-review.md#baseline) |

@@ -354,3 +354,35 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-OPS-71 | T/D | Operator restores an old binary alone after a schema change and loses access to stored data. | RISK-OPS-71 |
 | THR-OPS-72 | D | An operator requests purge with a valid marker. Removal can proceed after a failed stop, or delete both live data and the only rollback copy inside the installation. | RISK-OPS-72 |
+
+<a id="lib-01"></a>
+## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-LIB-11 | D | Client bursts on a hot key can delay independent sources if admission blocks the pool. | RISK-LIB-11 |
+| THR-LIB-12 | T/R | A client treats a successful callback as proof of delivery despite listener failure, losing pending work. | RISK-LIB-12 |
+
+<a id="lib-02"></a>
+## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-LIB-21 | T | Bursting producers can crowd a rejecting error out of a consumer sample, changing admission. | RISK-LIB-21 |
+| THR-LIB-22 | I | A client logs an unmasked field or leaves another operation’s context on a reused thread. | RISK-LIB-22 |
+
+<a id="lib-03"></a>
+## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-LIB-31 | T | Caller treats an incomplete result as approval of an unseen override, applying unintended settings. | RISK-LIB-31 |
+| THR-LIB-32 | I | Diagnostic clients expose secrets when printing values or sensitive dynamic keys during migration. | RISK-LIB-32 |
+
+<a id="lib-04"></a>
+## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-LIB-41 | S/T | A misconfigured provider supplies stale evidence. Treating it as current invalidates expiration decisions. | RISK-LIB-41 |
+| THR-LIB-42 | T/R | Two operators can act on different revocations and mistakenly restore a newer suspended timeline. | RISK-LIB-42 |

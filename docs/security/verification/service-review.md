@@ -229,6 +229,34 @@ Confirmed best-effort stop before purge and separate deployment backup locks. Re
 
 deploy-local-activation-test.sh ✓, packaging-contract-test.sh ✓
 
+<a id="lib-01"></a>
+### L1 · [SD-LIB-01](lib-01-review.md)
+
+The bound excludes the dispatched task even before execution. Zero permits one outstanding task per key. A spare-worker test cannot establish a global key bound.
+
+BoundedKeyedSerialExecutorTest 14, SpringControlEventPublisherTest 16, SpringControlEventPublisherIT 4
+
+<a id="lib-02"></a>
+### L2 · [SD-LIB-02](lib-02-review.md)
+
+Budget-one tests preserve aggregate policy signals. OPERATION details remain exempt, and urlComponents retains fragments. Verify total volume and full masking separately.
+
+BoundedNotificationTest 31, LogRedactionTest 22, MdcScopeTest 9
+
+<a id="lib-03"></a>
+### L3 · [SD-LIB-03](lib-03-review.md)
+
+PropertyInspection distinguishes complete enumeration from ambiguity and unknown names. Enumeration errors propagate. Neither complete coverage nor tests of composite sources establish successful binding.
+
+PropertyInspectionTest 13, PropertySchemaTest 6, MigrationInspectionTest 13
+
+<a id="lib-04"></a>
+### L4 · [SD-LIB-04](lib-04-review.md)
+
+TrustedTime checks freshness for new evidence. Replaying an identical anchor can return success without renewing age or proof. Test both branches and inspect trust independently of confirm.
+
+TrustedTimeTest 17, LinuxCheckpointIT 1
+
 <a id="effects"></a>
 ## Reverse review and outstanding decisions
 

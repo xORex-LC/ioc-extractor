@@ -440,3 +440,31 @@ B5 B6 · Root operator → deployment scripts → unit, binary, configuration an
 The deletion scope includes local rollback sets. Operations supplies evidence of a separate, restorable copy outside that scope before purge.
 
 [STRIDE](THREAT-REGISTER.md#ops-07) · [Release maintainer and operations](verification/ops-07-review.md)
+
+<a id="lib-01"></a>
+## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
+
+B3 B6 · Library clients → caller-owned keys and pool → callback. Service events → Spring listeners → P6. Code in one JVM shares authority.
+
+[STRIDE](THREAT-REGISTER.md#lib-01) · [Concurrency, events and Spring adapter maintainers](verification/lib-01-review.md)
+
+<a id="lib-02"></a>
+## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
+
+B3 B6 · Caller details → diagnostic batch → policy. Caller fields → SLF4J and thread context → O5 readers. Clients select values and provider.
+
+[STRIDE](THREAT-REGISTER.md#lib-02) · [Diagnostics and logging library owners](verification/lib-02-review.md)
+
+<a id="lib-03"></a>
+## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
+
+B3 B6 · Consumer record and Spring property sources → declarations and coverage → caller policy O1. Source implementations run in the caller JVM.
+
+[STRIDE](THREAT-REGISTER.md#lib-03) · [Config library and caller](verification/lib-03-review.md)
+
+<a id="lib-04"></a>
+## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
+
+B3 B6 · Host evidence, elapsed clock and checkpoint → TrustedTime estimate → strict clock or caller observation → P4. Consumer authenticates the provider.
+
+[STRIDE](THREAT-REGISTER.md#lib-04) · [Trusted Time maintainers and consumer](verification/lib-04-review.md)

@@ -307,3 +307,35 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-OPS-71 | Medium × High = High | Different rollback paths invite confusion. Unavailable data stops processing. Rehearse coherent recovery. | Low × High = Medium |
 | RISK-OPS-72 | Medium × High = High | A failed stop or deletion of the only backup can cause irreversible loss. On 2026-12-13 the project owner [agreed to .2](requirements/SD-OPS-07.md#history). Risk remains unaccepted. Medium is a forecast conditional on remediation and successful B-02 and C-01. | Low × High = Medium |
+
+<a id="lib-01"></a>
+## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-LIB-11 | Medium × High = High | Concurrent sources share capacity and stalled intake affects the service. Explicit rejection reduces contention under a bounded key set. | Low × High = Medium |
+| RISK-LIB-12 | Medium × High = High | Asynchronous listeners complicate acknowledgement and loss delays all consumers. Reconciliation limits exposure if maintained by each client. | Low × High = Medium |
+
+<a id="lib-02"></a>
+## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-LIB-21 | Medium × High = High | Small budgets are common and incorrect acceptance affects stored rows. Use aggregate policy evidence to reduce likelihood. | Low × High = Medium |
+| RISK-LIB-22 | Medium × High = High | Explicit masking depends on producers and leakage can expose credentials. Omission and scoped cleanup reduce risk when all producers participate. | Low × High = Medium |
+
+<a id="lib-03"></a>
+## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-LIB-31 | Medium × High = High | Custom sources are plausible and policy changes affect the service. Separate coverage and binding checks reduce uncertainty. | Low × High = Medium |
+| RISK-LIB-32 | Medium × High = High | Routine logging and secret-bearing overlays can compromise accounts. Caller filtering limits disclosure. | Low × High = Medium |
+
+<a id="lib-04"></a>
+## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-LIB-41 | Low × Critical = High | Protected sources restrict access but false time undermines lifecycle authority. Enforce bounds and retain High for provider trust. | Low × Critical = High |
+| RISK-LIB-42 | Medium × High = High | Recovery races require overlapping intervention but affect all timed consumers. Proof matching limits stale actions. | Low × High = Medium |

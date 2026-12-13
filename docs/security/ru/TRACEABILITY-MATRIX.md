@@ -270,3 +270,35 @@
 | --- | --- | --- | --- | --- |
 | ASSET-OPS-71 → OBJ-OPS-71 | THR-OPS-71 → RISK-OPS-71 | [SD-OPS-07.1](requirements/SD-OPS-07.md#requirements) | [B-01, C-01](requirements/SD-OPS-07.md#acceptance) | [Открыто](verification/ops-07-review.md#evidence) |
 | ASSET-OPS-72 → OBJ-OPS-72 | THR-OPS-72 → RISK-OPS-72 | [SD-OPS-07.2](requirements/SD-OPS-07.md#requirements) | [B-02, C-01](requirements/SD-OPS-07.md#acceptance) | [FIND-OPS-71](verification/ops-07-review.md#evidence) |
+
+<a id="lib-01"></a>
+## [SD-LIB-01](requirements/SD-LIB-01.md) · Исполнение по ключам и обратные вызовы событий
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-LIB-11 → OBJ-LIB-11 | THR-LIB-11 → RISK-LIB-11 | [SD-LIB-01.1](requirements/SD-LIB-01.md#requirements) | [B-01, C-01](requirements/SD-LIB-01.md#acceptance) | [FIND-LIB-11](verification/lib-01-review.md#evidence) |
+| ASSET-LIB-12 → OBJ-LIB-12 | THR-LIB-12 → RISK-LIB-12 | [SD-LIB-01.2](requirements/SD-LIB-01.md#requirements) | [B-02, C-01](requirements/SD-LIB-01.md#acceptance) | [FIND-LIB-11](verification/lib-01-review.md#evidence) |
+
+<a id="lib-02"></a>
+## [SD-LIB-02](requirements/SD-LIB-02.md) · Контракты диагностики и логирования
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-LIB-21 → OBJ-LIB-21 | THR-LIB-21 → RISK-LIB-21 | [SD-LIB-02.1](requirements/SD-LIB-02.md#requirements) | [B-01, C-01](requirements/SD-LIB-02.md#acceptance) | [FIND-LIB-21](verification/lib-02-review.md#evidence) |
+| ASSET-LIB-22 → OBJ-LIB-22 | THR-LIB-22 → RISK-LIB-22 | [SD-LIB-02.2](requirements/SD-LIB-02.md#requirements) | [B-02, C-01](requirements/SD-LIB-02.md#acceptance) | [FIND-LIB-21](verification/lib-02-review.md#evidence) |
+
+<a id="lib-03"></a>
+## [SD-LIB-03](requirements/SD-LIB-03.md) · API инспекции настроек
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-LIB-31 → OBJ-LIB-31 | THR-LIB-31 → RISK-LIB-31 | [SD-LIB-03.1](requirements/SD-LIB-03.md#requirements) | [B-01, C-01](requirements/SD-LIB-03.md#acceptance) | [FIND-LIB-31](verification/lib-03-review.md#evidence) |
+| ASSET-LIB-32 → OBJ-LIB-32 | THR-LIB-32 → RISK-LIB-32 | [SD-LIB-03.2](requirements/SD-LIB-03.md#requirements) | [B-02, C-01](requirements/SD-LIB-03.md#acceptance) | [FIND-LIB-31](verification/lib-03-review.md#evidence) |
+
+<a id="lib-04"></a>
+## [SD-LIB-04](requirements/SD-LIB-04.md) · API свидетельств времени и восстановления
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-LIB-41 → OBJ-LIB-41 | THR-LIB-41 → RISK-LIB-41 | [SD-LIB-04.1](requirements/SD-LIB-04.md#requirements) | [B-01, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) |
+| ASSET-LIB-42 → OBJ-LIB-42 | THR-LIB-42 → RISK-LIB-42 | [SD-LIB-04.2](requirements/SD-LIB-04.md#requirements) | [B-02, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) |
