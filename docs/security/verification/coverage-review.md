@@ -41,28 +41,28 @@ Corrected RISK-DOC-04 and RISK-STATE-21 using the unchanged axes. Medium × Crit
 <a id="g02"></a>
 ## G02 · Purpose and accuracy
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · [D4](../requirements/SD-DOC-04.md#acceptance) · [D5](../requirements/SD-DOC-05.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · E2 · E3 · E4
+[S1](../requirements/SD-SMB-01.md#acceptance) · [D4](../requirements/SD-DOC-04.md#acceptance) · [D5](../requirements/SD-DOC-05.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [E4](../requirements/SD-OUT-04.md#acceptance)
 
-The two missing decisions now have a proposal in E4. Trace correct, false and corrected indicators from an authorized writer through a partial processing result, merged fields and expiry. Show what the receiver actually used. Do not infer agent enforcement from publication. RISK-OUT-41 is conditional on automatic use.
+The two missing decisions now have a proposal in [E4](out-04-review.md). Trace correct, false and corrected indicators from an authorized writer through a partial processing result, merged fields and expiry. Show what the receiver actually used. Do not infer agent enforcement from publication. RISK-OUT-41 is conditional on automatic use.
 
 <a id="g03"></a>
 ## G03 · CSV routes and readers
 
-[D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · E1 · E2 · E3
+[D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [E1](../requirements/SD-OUT-01.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance)
 
 A .csv document in the inbox follows D3. Managed import is separately enabled and uses a dedicated root. [C2.3](csv-02-review.md#evidence) addresses transformed fields and the machine-only exception. Follow permitted values through C3 to E1–E3. Ordinary CSV quoting alone cannot qualify spreadsheet use. No bypass was established.
 
 <a id="g04"></a>
 ## G04 · Restore and deletion
 
-[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · E3
+[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · [E3](../requirements/SD-OUT-03.md#acceptance)
 
 Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-recovery) with all writers stopped. Include both DBs with sidecars and WAL, file journals, owned sources, snapshots, referenced workspaces, pinned slices, matching binaries and config including external paths. Separate rebuildable projections. Check integrity and foreign keys, then application invariants and recovery objectives in P3. Keep automatic purge excluded under FIND-OPS-71 until O7 evidence exists.
 
 <a id="g05"></a>
 ## G05 · Peer and freshness
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · E2 · E3 · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · O5
+[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · O5
 
 O3.3 covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use an independent manifest reference in E2/E3, include a complete previous generation, clock uncertainty, missed update, rollback and receiver restart. Keep ING-16 open. A matching marker alone cannot establish file integrity or freshness.
 

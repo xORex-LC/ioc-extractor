@@ -263,3 +263,36 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-STATE-61 | T/R | A listener failure could lose delivery or duplicate effects if a consumer trusts hints. | RISK-STATE-61 |
 | THR-STATE-62 | D | Repeated remote notifications during a slow listing could starve other sources. | RISK-STATE-62 |
+
+<a id="out-01"></a>
+## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OUT-11 | T | Concurrent expiry during ingestion could leave readers with stale data marked current. | RISK-OUT-11 |
+| THR-OUT-12 | T | Producer text in custom columns could become a spreadsheet expression when a user opens machine output. | RISK-OUT-12 |
+
+<a id="out-02"></a>
+## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OUT-21 | T | Interrupted writer or unintended local changes could expose inconsistent files as complete. | RISK-OUT-21 |
+| THR-OUT-22 | T/R | Consumers treating a reusable slot as permanent could miss a new lifecycle with identical bytes. | RISK-OUT-22 |
+
+<a id="out-03"></a>
+## [SD-OUT-03](requirements/SD-OUT-03.md) · SMB publication and receiver trust
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OUT-31 | T/R | A receiver trusting only the marker could consume damaged remote files. | RISK-OUT-31 |
+| THR-OUT-32 | T/D | An operator sharing a destination could lose unrelated files during retry cleanup. | RISK-OUT-32 |
+| THR-OUT-33 | S/T | A writer presents an older intact slice or replaces both payload and local reference. A receiver accepts stale instructions. | RISK-OUT-33 |
+
+<a id="out-04"></a>
+## [SD-OUT-04](requirements/SD-OUT-04.md) · IOC eligibility by purpose
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OUT-41 | T/E | An authorized provider supplies a well-formed false IOC. A receiver treats enrichment authority as permission to block a legitimate object. | RISK-OUT-41 |
+| THR-OUT-42 | T/R | The receiver continues using a superseded list after a correction or expiry without a new slice. A delivery receipt hides the discrepancy. | RISK-OUT-42 |

@@ -41,28 +41,28 @@
 <a id="g02"></a>
 ## G02 · Назначение и достоверность
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · [D4](../requirements/SD-DOC-04.md#acceptance) · [D5](../requirements/SD-DOC-05.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · E2 · E3 · E4
+[S1](../requirements/SD-SMB-01.md#acceptance) · [D4](../requirements/SD-DOC-04.md#acceptance) · [D5](../requirements/SD-DOC-05.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [E4](../requirements/SD-OUT-04.md#acceptance)
 
-По двум пропускам предложено решение в E4. Проследить верный, ложный и исправленный индикаторы от разрешённого поставщика через частичную обработку, слияние полей и истечение срока. Установить фактическое решение получателя. Публикация не подтверждает работу агента. RISK-OUT-41 обусловлен автоматическим применением.
+По двум пропускам предложено решение в [E4](out-04-review.md). Проследить верный, ложный и исправленный индикаторы от разрешённого поставщика через частичную обработку, слияние полей и истечение срока. Установить фактическое решение получателя. Публикация не подтверждает работу агента. RISK-OUT-41 обусловлен автоматическим применением.
 
 <a id="g03"></a>
 ## G03 · Пути CSV и программы чтения
 
-[D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · E1 · E2 · E3
+[D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [E1](../requirements/SD-OUT-01.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance)
 
 Файл .csv в документном inbox проходит D3. Управляемый импорт включается отдельно и использует свой каталог. [C2.3](csv-02-review.md#evidence) охватывает преобразованные поля и исключение для машинного чтения. Проследить разрешённые значения через C3 до E1–E3. Кавычки CSV не подтверждают безопасность открытия в таблице. Обход не установлен.
 
 <a id="g04"></a>
 ## G04 · Восстановление и удаление
 
-[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · E3
+[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · [E3](../requirements/SD-OUT-03.md#acceptance)
 
 Отработать [согласованное восстановление](../../../guides/daemon-operations.md#backup-and-recovery) после остановки всех писателей. Включить обе БД с сопутствующими файлами и WAL, файловые журналы, принятые исходники, снимки, связанные рабочие области, удерживаемые срезы, соответствующие исполняемые файлы и настройки, включая внешние пути. Отделить перестраиваемые проекции. Проверить целостность и внешние ключи, затем прикладные инварианты и цели восстановления в P3. Исключить автоматическое полное удаление по FIND-OPS-71 до подтверждений O7.
 
 <a id="g05"></a>
 ## G05 · Узел и актуальность
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · E2 · E3 · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · O5
+[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · O5
 
 O3.3 охватывает оба типа сессий. THR-SMB-05/06 связаны с проверками O3 и O5. В E2/E3 сверить манифест по независимому эталону. Включить целое прошлое поколение, неопределённость часов, пропуск обновления, откат и перезапуск получателя. Сохранить ING-16 открытым. Одного совпадения маркера недостаточно для проверки целостности и актуальности.
 

@@ -166,3 +166,36 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-STATE-61 → OBJ-STATE-61 | Durable work → reliable resumption | Bootstrap and application |
 | ASSET-STATE-62 → OBJ-STATE-62 | Executor capacity → independent progress | Bootstrap and application |
+
+<a id="out-01"></a>
+## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OUT-11 → OBJ-OUT-11 | Projection generation → complete replacement | CSV adapter and storage |
+| ASSET-OUT-12 → OBJ-OUT-12 | CSV semantics → intended interpretation | CSV adapter and storage |
+
+<a id="out-02"></a>
+## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OUT-21 → OBJ-OUT-21 | Slice contents → complete verified handoff | Export, JDBC and CSV |
+| ASSET-OUT-22 → OBJ-OUT-22 | Delivery identity → preserve lifecycle changes | Export, JDBC and CSV |
+
+<a id="out-03"></a>
+## [SD-OUT-03](requirements/SD-OUT-03.md) · SMB publication and receiver trust
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OUT-31 → OBJ-OUT-31 | Delivery receipt → verified consumption | Publication, transport and receiver |
+| ASSET-OUT-32 → OBJ-OUT-32 | Destination binding → exclusive retries | Publication, transport and receiver |
+| ASSET-OUT-33 → OBJ-OUT-33 | Accepted generation → authenticated and current view | Publication, transport and receiver |
+
+<a id="out-04"></a>
+## [SD-OUT-04](requirements/SD-OUT-04.md) · IOC eligibility by purpose
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OUT-41 → OBJ-OUT-41 | IOC provenance → use limited to authorized purpose | Data owner and receiving integration |
+| ASSET-OUT-42 → OBJ-OUT-42 | Correction → bounded use of superseded data | Data owner and receiving integration |

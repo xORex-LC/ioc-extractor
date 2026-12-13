@@ -31,6 +31,10 @@ Update the language links and this index in the same change.
 | [SD-STATE-04 · Validity and time admission](SD-STATE-04.md) | [RU](../ru/requirements/SD-STATE-04.md) | Lifecycle and host operations | Draft · 2026-12-13 | B5 B6 |
 | [SD-STATE-05 · Evidence retention and cleanup](SD-STATE-05.md) | [RU](../ru/requirements/SD-STATE-05.md) | Maintenance and storage | Draft · 2026-12-13 | B1 B2 B6 |
 | [SD-STATE-06 · Control events and reconciliation](SD-STATE-06.md) | [RU](../ru/requirements/SD-STATE-06.md) | Bootstrap and application | Draft · 2026-12-13 | B1 B2 B5 |
+| [SD-OUT-01 · Mutable CSV projection](SD-OUT-01.md) | [RU](../ru/requirements/SD-OUT-01.md) | CSV adapter and storage | Draft · 2026-12-13 | B1 B6 |
+| [SD-OUT-02 · Immutable export and identity](SD-OUT-02.md) | [RU](../ru/requirements/SD-OUT-02.md) | Export, JDBC and CSV | Draft · 2026-12-13 | B5 B6 |
+| [SD-OUT-03 · SMB publication and receiver trust](SD-OUT-03.md) | [RU](../ru/requirements/SD-OUT-03.md) | Publication, transport and receiver | Draft · 2026-12-13 | B2 B5 B6 |
+| [SD-OUT-04 · IOC eligibility by purpose](SD-OUT-04.md) | [RU](../ru/requirements/SD-OUT-04.md) | Data owner and receiving integration | Draft · 2026-12-13 | B1 B2 B5 B6 |
 
 This index tracks design decisions. Open a card's implementation and test
 mapping for supporting controls, remaining work and limits of evidence.

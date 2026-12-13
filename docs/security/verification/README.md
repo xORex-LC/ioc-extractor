@@ -26,5 +26,9 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | [Validity and time admission](state-04-review.md) | [RU](../ru/verification/state-04-review.md) | SD-STATE-04 | [Decision](state-04-review.md#decision) |
 | [Evidence retention and cleanup](state-05-review.md) | [RU](../ru/verification/state-05-review.md) | SD-STATE-05 | [Decision](state-05-review.md#decision) |
 | [Control events and reconciliation](state-06-review.md) | [RU](../ru/verification/state-06-review.md) | SD-STATE-06 | [Decision](state-06-review.md#decision) |
+| [Mutable CSV projection](out-01-review.md) | [RU](../ru/verification/out-01-review.md) | SD-OUT-01 | [Decision](out-01-review.md#decision) |
+| [Immutable export and identity](out-02-review.md) | [RU](../ru/verification/out-02-review.md) | SD-OUT-02 | [Decision](out-02-review.md#decision) |
+| [SMB publication and receiver trust](out-03-review.md) | [RU](../ru/verification/out-03-review.md) | SD-OUT-03 | [Decision](out-03-review.md#decision) |
+| [IOC eligibility by purpose](out-04-review.md) | [RU](../ru/verification/out-04-review.md) | SD-OUT-04 | [Decision](out-04-review.md#decision) |
 | [Service review](service-review.md) | [RU](../ru/verification/service-review.md) | 38 scenarios · 2026-12-13 | [Evidence and gates](service-review.md#gates) |
 | [Coverage review](coverage-review.md) | [RU](../ru/verification/coverage-review.md) | G01–G09 · 2026-12-13 | [Baseline](coverage-review.md#baseline) |

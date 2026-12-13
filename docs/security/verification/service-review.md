@@ -152,6 +152,34 @@ Checked push coalescing tests and five-second detector close wait. Requesting in
 
 RemoteFetchDetectionCoordinatorTest 7, DaemonPublishSchedulerTest 10, LifecycleDeadlineSchedulerTest 8
 
+<a id="out-01"></a>
+### E1 · [SD-OUT-01](out-01-review.md)
+
+Verified local projection lock and acknowledgement failure tests. Separate process writers still require coordinated ownership.
+
+MutableProjectionOwnershipIT 9, CsvArtifactProjectionIT 10, GenerationOwnedArtifactProjectionTest 7
+
+<a id="out-02"></a>
+### E2 · [SD-OUT-02](out-02-review.md)
+
+Scope recovery by P4. trustedRecoveryDiscardsUnpublishedStagingAndCompletesAlreadyVisibleSlice confirms that Trusted Time discards unpublished staging and finishes visible output.
+
+CsvArtifactSliceWriterIT 21, JacksonSliceManifestCodecIT 8, ReusableExportSlotIntegrationIT 1, ExportRunRecoveryServiceTest 18
+
+<a id="out-03"></a>
+### E3 · [SD-OUT-03](out-03-review.md)
+
+Checked crash recovery and marker mismatch tests. An existing matching marker still leaves full byte validation to the receiver.
+
+ArtifactPublishServiceTest 23, JdbcPublishLedgerIT 11, SmbFileTransportIT 14
+
+<a id="out-04"></a>
+### E4 · [SD-OUT-04](out-04-review.md)
+
+SI-3 proposal. Verify the decision of the actual consumer. Independent review pending.
+
+B-01, B-02, C-01 pending.
+
 <a id="effects"></a>
 ## Reverse review and outstanding decisions
 
@@ -159,6 +187,8 @@ RemoteFetchDetectionCoordinatorTest 7, DaemonPublishSchedulerTest 10, LifecycleD
 - **SQLite and cleanup.** P1 leads back to direct extraction, managed document writes per artifact and the shared C3 transaction. P2 reconciles service records with canonical receipts. P3 and O7 restore both databases. C1 and S3 assume stable contents during copying. Size and time cannot establish producer intent. C4 replay depends on retained evidence. Under SEC-DATA-3, P5 removes exact terminal objects before releasing local evidence ([OPS-9](../../KNOWN-ISSUES.md#ops-9)). Check server semantics and denial of producer access under [OPS-8](../../KNOWN-ISSUES.md#ops-8). Revisit C3, C4 and P2 if S2 ordering changes.
 - **Time and output.** The host publisher and boot identity feed L4. P4 owns the UTC lower bound, activation and admission to E1 and E2. O4 must expose lost trust. Keep [ING-16](../../KNOWN-ISSUES.md#ing-16) open regardless of checkpoint success. Trace the E3 consumer file back to its manifest, marker, destination and retained slice. O3 protects transport. The consumer verifies bytes. P6 and L1 accelerate work while durable evidence remains authoritative. O1/O2 determine effective policy. L2/O5 and L3 limit diagnostic disclosure.
 - **Release.** O6 and library consumers lead back to BLD4 and BLD5, then BLD1–3. The local annotated v0.3.0 tag points to b98072e2. The [release record](../../../.github/release-evidence/0.3.0.md#published-release-2026-12-05) supports SEC-REL-1 for that archive and SEC-REL-2 for that candidate. Current server settings and the environment were not requalified. Library clients have their own trust boundary. Revisit B3/B6 for remote APIs, brokers or new publication authority.
+
+- **Proposed use.** From an [E4](out-04-review.md) decision trace the receiver, purpose, revision and expiry back to the original authority and current correction. Record any missing link. Review E4 independently before granting blocking authority.
 
 <a id="probe"></a>
 ### C4 and O4 · [OPS-10](../../KNOWN-ISSUES.md#ops-10)

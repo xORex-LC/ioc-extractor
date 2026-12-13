@@ -216,3 +216,36 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-STATE-61 | Medium × High = High | Process restarts interrupt dispatch. Stale lists affect consumers. Require ledger checks and periodic recovery. | Low × High = Medium |
 | RISK-STATE-62 | Medium × High = High | Bursts are routine under load and can stall ingestion. Coalesce and verify fairness under contention. | Low × High = Medium |
+
+<a id="out-01"></a>
+## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OUT-11 | Medium × High = High | Normal overlapping updates affect whole lists. Verify actual generation before acknowledgment. | Low × High = Medium |
+| RISK-OUT-12 | Low × High = Medium | SEC-OUT-1 limits default fields. Interpretation outside the profile could alter decisions. Restrict consumer profiles. | Low × High = Medium |
+
+<a id="out-02"></a>
+## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OUT-21 | Low × High = Medium | Private staging limits access. A bad slice affects all targets. Require strict verification before publication. | Low × High = Medium |
+| RISK-OUT-22 | Medium × High = High | P4 expiry permits re-entry and stale lists affect every target. Bind slots to profile, artifact and slice. | Low × High = Medium |
+
+<a id="out-03"></a>
+## [SD-OUT-03](requirements/SD-OUT-03.md) · SMB publication and receiver trust
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OUT-31 | Medium × High = High | Separate verification by consumers is uncertain. Incorrect lists affect downstream enforcement. Require receiver qualification. | Low × High = Medium |
+| RISK-OUT-32 | Low × High = Medium | Dedicated roots reduce overlap. Directory removal has broad impact. Require binding and ACL verification. | Low × High = Medium |
+| RISK-OUT-33 | Medium × High = High | An intact previous generation can remain available. Stale lists misdirect controls. Verify independent origin and durable ordering. | Low × High = Medium |
+
+<a id="out-04"></a>
+## [SD-OUT-04](requirements/SD-OUT-04.md) · IOC eligibility by purpose
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OUT-41 | Medium × Critical = Critical | Conditional on single-source blocking. Ordinary reporting errors are plausible and a critical service could be blocked. Require independent authorization per purpose. Reassess for enrichment alone. | Low × Critical = High |
+| RISK-OUT-42 | Medium × High = High | Update delays are plausible and extend incorrect decisions. Bound validity, reconcile revisions and require receiver feedback. | Low × High = Medium |

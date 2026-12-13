@@ -49,9 +49,9 @@ can distort enrichment in other security systems or cause automatic blocking
 of legitimate activity. See [RISK-SMB-02](RISK-REGISTER.md#smb-fetch).
 
 **Current service.** [Canonical expiry](../dev/canonical-record-lifecycle.md)
-changes active membership. The mutable CSV reflects that change
+changes active membership. The [mutable CSV](#out-01) reflects that change
 after refresh. Expiry alone does not trigger a new [immutable export](../dev/artifact-export.md).
-SMB delivery does not confirm that a target applied or withdrew a rule.
+[SMB delivery](#out-03) does not confirm that a target applied or withdrew a rule.
 
 **Future service agent.** The owner plans for the agent to manage rule delivery,
 monitor application and actual operation, and ensure timely withdrawal. The
@@ -353,3 +353,35 @@ B1 B2 B6 · Daemon timers → terminal registrations, history, receipts and comp
 B1 B2 B5 · Daemon signals from ingestion, lifecycle and SMB → Spring listeners and timers → authorised application work. Events only prompt checks.
 
 [STRIDE](THREAT-REGISTER.md#state-06) · [Bootstrap and application](verification/state-06-review.md)
+
+<a id="out-01"></a>
+## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
+
+B1 B6 · Accepted documents, import or expiry → canonical stream → private temporary CSV → local machine reader. Assume exclusive output ownership.
+
+[STRIDE](THREAT-REGISTER.md#out-01) · [CSV adapter and storage](verification/out-01-review.md)
+
+<a id="out-02"></a>
+## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
+
+B5 B6 · CLI export or daemon → configured profile → canonical snapshot → staging → final slice for E3. Assume exclusive control of export root.
+
+[STRIDE](THREAT-REGISTER.md#out-02) · [Export, JDBC and CSV](verification/out-02-review.md)
+
+<a id="out-03"></a>
+## [SD-OUT-03](requirements/SD-OUT-03.md) · SMB publication and receiver trust
+
+B2 B5 B6 · CLI sync publish or all, daemon polling or event → E2 catalog → ledger pair → O3 share → consumer. Require exclusive target namespace.
+
+E2 slice → E3 marker → receiver history. Reject untrusted or regressive output. Retain prior use only inside its approved validity window, then suspend and alert.
+
+[STRIDE](THREAT-REGISTER.md#out-03) · [Publication, transport and receiver](verification/out-03-review.md)
+
+<a id="out-04"></a>
+## [SD-OUT-04](requirements/SD-OUT-04.md) · IOC eligibility by purpose
+
+B1 B2 B5 B6 · Authorized document (D4/D5) or managed import (C2/C3) → canonical record and provenance (P1/P4) → projection or slice (E1/E2) → local or SMB receiver (E3) → enrichment or automatic blocking.
+
+Assume trustworthy channel configuration. A writer can still be mistaken. Check eligibility at the point of use and on every correction. External enforcement remains outside current runtime authority.
+
+[STRIDE](THREAT-REGISTER.md#out-04) · [Data owner and receiving integration](verification/out-04-review.md)

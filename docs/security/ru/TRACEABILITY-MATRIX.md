@@ -179,3 +179,36 @@
 | --- | --- | --- | --- | --- |
 | ASSET-STATE-61 → OBJ-STATE-61 | THR-STATE-61 → RISK-STATE-61 | [SD-STATE-06.1](requirements/SD-STATE-06.md#requirements) | [B-01, C-01](requirements/SD-STATE-06.md#acceptance) | [FIND-STATE-61](verification/state-06-review.md#evidence) |
 | ASSET-STATE-62 → OBJ-STATE-62 | THR-STATE-62 → RISK-STATE-62 | [SD-STATE-06.2](requirements/SD-STATE-06.md#requirements) | [B-02, C-01](requirements/SD-STATE-06.md#acceptance) | [FIND-STATE-61](verification/state-06-review.md#evidence) |
+
+<a id="out-01"></a>
+## [SD-OUT-01](requirements/SD-OUT-01.md) · Изменяемая проекция CSV
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-OUT-11 → OBJ-OUT-11 | THR-OUT-11 → RISK-OUT-11 | [SD-OUT-01.1](requirements/SD-OUT-01.md#requirements) | [B-01, C-01](requirements/SD-OUT-01.md#acceptance) | [FIND-OUT-11](verification/out-01-review.md#evidence) |
+| ASSET-OUT-12 → OBJ-OUT-12 | THR-OUT-12 → RISK-OUT-12 | [SD-OUT-01.2](requirements/SD-OUT-01.md#requirements) | [B-02, C-01](requirements/SD-OUT-01.md#acceptance) | [FIND-OUT-11](verification/out-01-review.md#evidence) |
+
+<a id="out-02"></a>
+## [SD-OUT-02](requirements/SD-OUT-02.md) · Неизменяемый экспорт и идентичность
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-OUT-21 → OBJ-OUT-21 | THR-OUT-21 → RISK-OUT-21 | [SD-OUT-02.1](requirements/SD-OUT-02.md#requirements) | [B-01, C-01](requirements/SD-OUT-02.md#acceptance) | [FIND-OUT-21](verification/out-02-review.md#evidence) |
+| ASSET-OUT-22 → OBJ-OUT-22 | THR-OUT-22 → RISK-OUT-22 | [SD-OUT-02.2](requirements/SD-OUT-02.md#requirements) | [B-02, C-01](requirements/SD-OUT-02.md#acceptance) | [FIND-OUT-21](verification/out-02-review.md#evidence) |
+
+<a id="out-03"></a>
+## [SD-OUT-03](requirements/SD-OUT-03.md) · Публикация SMB и доверие получателя
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-OUT-31 → OBJ-OUT-31 | THR-OUT-31 → RISK-OUT-31 | [SD-OUT-03.1](requirements/SD-OUT-03.md#requirements) | [B-01, C-01](requirements/SD-OUT-03.md#acceptance) | [FIND-OUT-31](verification/out-03-review.md#evidence) |
+| ASSET-OUT-32 → OBJ-OUT-32 | THR-OUT-32 → RISK-OUT-32 | [SD-OUT-03.2](requirements/SD-OUT-03.md#requirements) | [B-02, C-01](requirements/SD-OUT-03.md#acceptance) | [FIND-OUT-31](verification/out-03-review.md#evidence) |
+| ASSET-OUT-33 → OBJ-OUT-33 | THR-OUT-33 → RISK-OUT-33 | [SD-OUT-03.3](requirements/SD-OUT-03.md#requirements) | [B-03, C-01](requirements/SD-OUT-03.md#acceptance) | [FIND-OUT-33](verification/out-03-review.md#evidence) |
+
+<a id="out-04"></a>
+## [SD-OUT-04](requirements/SD-OUT-04.md) · Допустимость применения IOC по назначению
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-OUT-41 → OBJ-OUT-41 | THR-OUT-41 → RISK-OUT-41 | [SD-OUT-04.1](requirements/SD-OUT-04.md#requirements) | [B-01, C-01](requirements/SD-OUT-04.md#acceptance) | [FIND-OUT-41](verification/out-04-review.md#evidence) |
+| ASSET-OUT-42 → OBJ-OUT-42 | THR-OUT-42 → RISK-OUT-42 | [SD-OUT-04.2](requirements/SD-OUT-04.md#requirements) | [B-02, C-01](requirements/SD-OUT-04.md#acceptance) | [FIND-OUT-42](verification/out-04-review.md#evidence) |
