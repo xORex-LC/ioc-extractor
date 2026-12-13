@@ -55,42 +55,42 @@
 <a id="g04"></a>
 ## G04 · Восстановление и удаление
 
-[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · [E3](../requirements/SD-OUT-03.md#acceptance)
+[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · [O2](../requirements/SD-OPS-02.md#acceptance) · [O7](../requirements/SD-OPS-07.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance)
 
 Отработать [согласованное восстановление](../../../guides/daemon-operations.md#backup-and-recovery) после остановки всех писателей. Включить обе БД с сопутствующими файлами и WAL, файловые журналы, принятые исходники, снимки, связанные рабочие области, удерживаемые срезы, соответствующие исполняемые файлы и настройки, включая внешние пути. Отделить перестраиваемые проекции. Проверить целостность и внешние ключи, затем прикладные инварианты и цели восстановления в P3. Исключить автоматическое полное удаление по FIND-OPS-71 до подтверждений O7.
 
 <a id="g05"></a>
 ## G05 · Узел и актуальность
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · O5
+[S1](../requirements/SD-SMB-01.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · [O5](../requirements/SD-OPS-05.md#acceptance)
 
-O3.3 охватывает оба типа сессий. THR-SMB-05/06 связаны с проверками O3 и O5. В E2/E3 сверить манифест по независимому эталону. Включить целое прошлое поколение, неопределённость часов, пропуск обновления, откат и перезапуск получателя. Сохранить ING-16 открытым. Одного совпадения маркера недостаточно для проверки целостности и актуальности.
+[O3.3](ops-03-review.md#evidence) охватывает оба типа сессий. THR-SMB-05/06 связаны с проверками O3 и O5. В E2/E3 сверить манифест по независимому эталону. Включить целое прошлое поколение, неопределённость часов, пропуск обновления, откат и перезапуск получателя. Сохранить ING-16 открытым. Одного совпадения маркера недостаточно для проверки целостности и актуальности.
 
 <a id="g06"></a>
 ## G06 · Общие пределы ресурсов
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · O6 · L1 · L2
+[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · [O6](../requirements/SD-OPS-06.md#acceptance) · L1 · L2
 
 Объединить S1 B-06 и S3 B-05. Снять суммарные байты по тому и JVM, число ключей и исполнителей, задержку отмены и остатки файлов при насыщении. Проверить доставку сигнала до потери резерва, перезапуск и продвижение после очистки. Отдельно оценить текущую общую FIFO и проект очередей по источникам. Срок оповещения T открыт.
 
 <a id="g07"></a>
 ## G07 · SQL и копии данных
 
-[P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · O5
+[P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance)
 
 [SEC-INP-3 и P1](state-01-review.md#evidence) дают частичные проверки. По каждому семейству указать источники структуры, типы параметров, связанные значения, отрицательную проверку и неизменность посторонних строк. SQL-инъекция не установлена. [P3.3](state-03-review.md#evidence) отдельно охватывает локальный доступ, независимую проверку целостности, хранение и потерю носителя. Успешная транзакция БД эти свойства не подтверждает.
 
 <a id="g08"></a>
 ## G08 · Права оператора и аудит
 
-O1 · O2 · O3 · O4 · O5 · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · L2 · L3 · O7
+[O1](../requirements/SD-OPS-01.md#acceptance) · [O2](../requirements/SD-OPS-02.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [O4](../requirements/SD-OPS-04.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance) · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · L2 · L3 · [O7](../requirements/SD-OPS-07.md#acceptance)
 
-Сопоставить права чтения, продолжения, повтора, активации и удаления по каналам. Учесть неперечислимые источники настроек и переопределения. Loopback не идентифицирует пользователя. Сопоставить суммарный статус и потерю видимости с состоянием журнала. Проверить O5.3 при ротации и отказе аудита. OPS-10 открыт.
+Сопоставить права чтения, продолжения, повтора, активации и удаления по каналам. Учесть неперечислимые источники настроек и переопределения. Loopback не идентифицирует пользователя. Сопоставить суммарный статус и потерю видимости с состоянием журнала. Проверить [O5.3](ops-05-review.md#evidence) при ротации и отказе аудита. OPS-10 открыт.
 
 <a id="g09"></a>
 ## G09 · Доверие к сборке и распространению
 
-O6 · BLD1 · BLD2 · BLD3 · BLD4 · BLD5
+[O6](../requirements/SD-OPS-06.md#acceptance) · BLD1 · BLD2 · BLD3 · BLD4 · BLD5
 
 Сверить оба архива и установленную пару. Проверить реальные ограничения службы и CLI для родителя и дочернего процесса. Нужен состав артефактов, среды выполнения и баз рекомендаций со сроками актуальности. Проверить идентичность защищённого задания, независимые подтверждения загрузки и отзыв по BLD4.3, включая потребителей библиотек. Удалённая проверка и публикация в рамках обзора не проводились.
 

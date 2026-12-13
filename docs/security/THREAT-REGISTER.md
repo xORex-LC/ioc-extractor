@@ -296,3 +296,61 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-OUT-41 | T/E | An authorized provider supplies a well-formed false IOC. A receiver treats enrichment authority as permission to block a legitimate object. | RISK-OUT-41 |
 | THR-OUT-42 | T/R | The receiver continues using a superseded list after a correction or expiry without a new slice. A delivery receipt hides the discrepancy. | RISK-OUT-42 |
+
+<a id="ops-01"></a>
+## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-11 | T | An operator partially overrides routing rules and drops intended outputs. | RISK-OPS-11 |
+| THR-OPS-12 | E | An unapproved writer of a loaded profile could change runtime authority outside operator review. | RISK-OPS-12 |
+
+<a id="ops-02"></a>
+## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-21 | T | Concurrent editors change imported settings between validation and restart and redirect delivery. | RISK-OPS-21 |
+| THR-OPS-22 | D | Operator applies valid but unusable settings. Failed recovery can stop intake. | RISK-OPS-22 |
+
+<a id="ops-03"></a>
+## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-31 | I/T | A configuration editor enables fallback and an observer reads sensitive deliveries on a weak network. | RISK-OPS-31 |
+| THR-OPS-32 | S/E | An account granted cross-source access could substitute protected delivery evidence. | RISK-OPS-32 |
+| THR-OPS-33 | S/E | An address change redirects a connection or a cached session retains revoked access to a share. | RISK-OPS-33 |
+
+<a id="ops-04"></a>
+## [SD-OPS-04](requirements/SD-OPS-04.md) · Operational health signals
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-41 | I | An unapproved observer on a shared host reads queue and endpoint state. | RISK-OPS-41 |
+| THR-OPS-42 | T/D | Automation relying on HTTP alone accepts degraded service and prolongs an outage. | RISK-OPS-42 |
+
+<a id="ops-05"></a>
+## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-51 | I | A support reader receives sensitive producer data through unchecked free text or nested causes. | RISK-OPS-51 |
+| THR-OPS-52 | I/D | An operator leaves detailed tracing enabled and broadens access to IOC while filling log storage. | RISK-OPS-52 |
+| THR-OPS-53 | R/I | An operator action cannot be attributed after log loss or misleading record boundaries obscure its outcome. | RISK-OPS-53 |
+
+<a id="ops-06"></a>
+## [SD-OPS-06](requirements/SD-OPS-06.md) · Installed execution boundary
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-61 | S/T | A distributor supplies a different pair with matching local checksums. Unapproved code runs as the service. | RISK-OPS-61 |
+| THR-OPS-62 | E/D | Operator overrides relax service limits. Competing parser work can disrupt host workloads. | RISK-OPS-62 |
+
+<a id="ops-07"></a>
+## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-OPS-71 | T/D | Operator restores an old binary alone after a schema change and loses access to stored data. | RISK-OPS-71 |
+| THR-OPS-72 | D | An operator requests purge with a valid marker. Removal can proceed after a failed stop, or delete both live data and the only rollback copy inside the installation. | RISK-OPS-72 |

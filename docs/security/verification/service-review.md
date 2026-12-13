@@ -180,6 +180,55 @@ SI-3 proposal. Verify the decision of the actual consumer. Independent review pe
 
 B-01, B-02, C-01 pending.
 
+<a id="ops-01"></a>
+### O1 · [SD-OPS-01](ops-01-review.md)
+
+Checked incomplete list exit 78 and indexed bean source rejection in IocConfigurationContextIT. Deployment overlays remain conditional.
+
+IocConfigurationContextIT 11
+
+<a id="ops-02"></a>
+### O2 · [SD-OPS-02](ops-02-review.md)
+
+Checked that apply uses flock and tests active state plus health after both restart attempts. This does not restore databases.
+
+packaging-contract-test.sh ✓, IocConfigurationContextIT 11
+
+<a id="ops-03"></a>
+### O3 · [SD-OPS-03](ops-03-review.md)
+
+Both factories call the same encryption check before share access. Unit tests cover unencrypted refusal. ACLs require the target.
+
+SmbjShareClientFactoryTest 9, SmbjChangeNotifySessionFactoryTest 7, SmbEncryptionContractIT 0/1
+
+<a id="ops-04"></a>
+### O4 · [SD-OPS-04](ops-04-review.md)
+
+Compared HTTP 200 for DEGRADED with the CLI top-level status check. Existing DOWN and statusless cases leave the exact degradation profile to verify.
+
+HealthCommandTest 11, SyncHealthIndicatorTest 16, DataframeImportHealthIndicatorTest 4
+
+<a id="ops-05"></a>
+### O5 · [SD-OPS-05](ops-05-review.md)
+
+Confirmed TRACE gating and cause forwarding. Field masking tests cannot establish safety of unstructured exception messages.
+
+RedactingDiagnosticContextFormatterTest 16, LoggingPipelineDecisionTracerTest 5, LoggingDiagnosticSinkTest 17
+
+<a id="ops-06"></a>
+### O6 · [SD-OPS-06](ops-06-review.md)
+
+Checked pinned Java options, unit restrictions and worker pairing tests. A checksum supplied with the artifact alone cannot qualify origin.
+
+packaging-contract-test.sh ✓, ParserBundleIT 20
+
+<a id="ops-07"></a>
+### O7 · [SD-OPS-07](ops-07-review.md)
+
+Confirmed best-effort stop before purge and separate deployment backup locks. Require independent evidence of quiescence before removal.
+
+deploy-local-activation-test.sh ✓, packaging-contract-test.sh ✓
+
 <a id="effects"></a>
 ## Reverse review and outstanding decisions
 

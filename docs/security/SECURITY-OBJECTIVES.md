@@ -199,3 +199,61 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-OUT-41 → OBJ-OUT-41 | IOC provenance → use limited to authorized purpose | Data owner and receiving integration |
 | ASSET-OUT-42 → OBJ-OUT-42 | Correction → bounded use of superseded data | Data owner and receiving integration |
+
+<a id="ops-01"></a>
+## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-11 → OBJ-OPS-11 | Effective policy → consistent startup | Bootstrap and operators |
+| ASSET-OPS-12 → OBJ-OPS-12 | Startup authority → approved configuration sources | Bootstrap and operators |
+
+<a id="ops-02"></a>
+## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-21 → OBJ-OPS-21 | Active settings → checked identity | Installation maintainer and operations |
+| ASSET-OPS-22 → OBJ-OPS-22 | Daemon continuity → observable rollback | Installation maintainer and operations |
+
+<a id="ops-03"></a>
+## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-31 → OBJ-OPS-31 | Network data → encrypted sessions | Transport and operations |
+| ASSET-OPS-32 → OBJ-OPS-32 | Source identity → scoped authority | Transport and operations |
+| ASSET-OPS-33 → OBJ-OPS-33 | SMB peer and credentials → current route authority | Transport and operations |
+
+<a id="ops-04"></a>
+## [SD-OPS-04](requirements/SD-OPS-04.md) · Operational health signals
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-41 → OBJ-OPS-41 | Health details → authorized visibility | Bootstrap and operations |
+| ASSET-OPS-42 → OBJ-OPS-42 | Activation signal → correct readiness | Bootstrap and operations |
+
+<a id="ops-05"></a>
+## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-51 → OBJ-OPS-51 | Failure records → bounded disclosure | Observability, event producers and operations |
+| ASSET-OPS-52 → OBJ-OPS-52 | Trace volume → authorized observation | Observability, event producers and operations |
+| ASSET-OPS-53 → OBJ-OPS-53 | Privileged action record → attributable outcome under failure | Observability, event producers and operations |
+
+<a id="ops-06"></a>
+## [SD-OPS-06](requirements/SD-OPS-06.md) · Installed execution boundary
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-61 → OBJ-OPS-61 | Executable identity → approved runtime | Packaging and host operations |
+| ASSET-OPS-62 → OBJ-OPS-62 | Host capacity → bounded processes | Packaging and host operations |
+
+<a id="ops-07"></a>
+## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-OPS-71 → OBJ-OPS-71 | Recovery set → coherent restart | Release maintainer and operations |
+| ASSET-OPS-72 → OBJ-OPS-72 | Retained data and recovery copy → authorized deletion with recovery preserved | Release maintainer and operations |

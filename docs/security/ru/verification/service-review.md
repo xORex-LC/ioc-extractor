@@ -180,6 +180,55 @@ ArtifactPublishServiceTest 23, JdbcPublishLedgerIT 11, SmbFileTransportIT 14
 
 B-01, B-02, C-01 ожидают выполнения.
 
+<a id="ops-01"></a>
+### O1 · [SD-OPS-01](ops-01-review.md)
+
+Проверены выход 78 при неполном списке и отказ для индексированных источников бинов в IocConfigurationContextIT. Переопределения зависят от установки.
+
+IocConfigurationContextIT 11
+
+<a id="ops-02"></a>
+### O2 · [SD-OPS-02](ops-02-review.md)
+
+Проверены блокировка flock и контроль активности и здоровья после обеих попыток запуска в apply. Базы этим не восстанавливаются.
+
+packaging-contract-test.sh ✓, IocConfigurationContextIT 11
+
+<a id="ops-03"></a>
+### O3 · [SD-OPS-03](ops-03-review.md)
+
+Обе фабрики проверяют шифрование до открытия ресурса. Модульные тесты охватывают отказ без шифрования. Права проверяются на стенде.
+
+SmbjShareClientFactoryTest 9, SmbjChangeNotifySessionFactoryTest 7, SmbEncryptionContractIT 0/1
+
+<a id="ops-04"></a>
+### O4 · [SD-OPS-04](ops-04-review.md)
+
+Сопоставлены HTTP 200 для DEGRADED и проверка общего статуса CLI. После тестов DOWN и отсутствующего статуса остаётся проверка точного профиля деградации.
+
+HealthCommandTest 11, SyncHealthIndicatorTest 16, DataframeImportHealthIndicatorTest 4
+
+<a id="ops-05"></a>
+### O5 · [SD-OPS-05](ops-05-review.md)
+
+Подтверждены условия TRACE и передача причин. Тесты маскировки полей не подтверждают безопасность свободного текста исключений.
+
+RedactingDiagnosticContextFormatterTest 16, LoggingPipelineDecisionTracerTest 5, LoggingDiagnosticSinkTest 17
+
+<a id="ops-06"></a>
+### O6 · [SD-OPS-06](ops-06-review.md)
+
+Проверены варианты закрепления Java, ограничения службы и тесты пары с парсером. Сопутствующая контрольная сумма сама по себе не подтверждает происхождение.
+
+packaging-contract-test.sh ✓, ParserBundleIT 20
+
+<a id="ops-07"></a>
+### O7 · [SD-OPS-07](ops-07-review.md)
+
+Подтверждены необязательный успех остановки перед удалением и отдельные блокировки развёртывания. Перед удалением нужно независимое подтверждение остановки писателей.
+
+deploy-local-activation-test.sh ✓, packaging-contract-test.sh ✓
+
 <a id="effects"></a>
 ## Обратная проверка и оставшиеся решения
 

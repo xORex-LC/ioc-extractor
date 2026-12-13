@@ -249,3 +249,61 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-OUT-41 | Medium × Critical = Critical | Conditional on single-source blocking. Ordinary reporting errors are plausible and a critical service could be blocked. Require independent authorization per purpose. Reassess for enrichment alone. | Low × Critical = High |
 | RISK-OUT-42 | Medium × High = High | Update delays are plausible and extend incorrect decisions. Bound validity, reconcile revisions and require receiver feedback. | Low × High = Medium |
+
+<a id="ops-01"></a>
+## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-11 | Medium × High = High | Layered edits are routine and losses affect several consumers. Compare effective lists before deployment to reduce omissions. | Low × High = Medium |
+| RISK-OPS-12 | Low × Critical = High | Restricted files limit access. Altered startup authority breaks trust even with semantic validation. Retain access controls. | Low × Critical = High |
+
+<a id="ops-02"></a>
+## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-21 | Medium × High = High | Config updates can overlap and affect all endpoints. Serializing all writers limits drift. | Low × High = Medium |
+| RISK-OPS-22 | Medium × High = High | Semantic checks cannot predict service health. Rehearsed recovery limits prolonged outage. | Low × High = Medium |
+
+<a id="ops-03"></a>
+## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-31 | Medium × High = High | Compatibility overrides and mixed networks can coincide, exposing whole files. Enforce required across routes. | Low × High = Medium |
+| RISK-OPS-32 | Low × Critical = High | Restricted management lowers likelihood. Substitution breaks trust even with encryption. Retain independent ACL checks. | Low × Critical = High |
+| RISK-OPS-33 | Medium × High = High | Name resolution and pooled connections change independently. A wrong peer exposes files. Verify peer binding and end old access. | Low × High = Medium |
+
+<a id="ops-04"></a>
+## [SD-OPS-04](requirements/SD-OPS-04.md) · Operational health signals
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-41 | Medium × Medium = Medium | Local access is plausible. Operational metadata reveals workload. Restrict observers to reduce exposure. | Low × Medium = Low |
+| RISK-OPS-42 | Medium × High = High | HTTP-only monitoring is common and can mask failed intake. Require aggregate status. | Low × High = Medium |
+
+<a id="ops-05"></a>
+## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-51 | Medium × High = High | Routine errors cross several outputs. An exposed credential affects storage. Control each producer before rendering. | Low × High = Medium |
+| RISK-OPS-52 | Medium × Medium = Medium | Temporary overrides can persist. Local rotation limits disruption. Require expiry and capacity checks. | Low × Medium = Low |
+| RISK-OPS-53 | Medium × High = High | Independent CLI and daemon channels can lose context. Untraceable recovery can repeat mutations. Preserve durable correlation and signal loss separately. | Low × High = Medium |
+
+<a id="ops-06"></a>
+## [SD-OPS-06](requirements/SD-OPS-06.md) · Installed execution boundary
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-61 | Low × Critical = High | Protected release channels reduce likelihood. Executable substitution breaks trust. Require an independent reference. | Low × Critical = High |
+| RISK-OPS-62 | Medium × High = High | Local overrides are plausible. Shared pressure affects multiple jobs. Check effective quotas and ownership. | Low × High = Medium |
+
+<a id="ops-07"></a>
+## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-OPS-71 | Medium × High = High | Different rollback paths invite confusion. Unavailable data stops processing. Rehearse coherent recovery. | Low × High = Medium |
+| RISK-OPS-72 | Medium × High = High | A failed stop or deletion of the only backup can cause irreversible loss. On 2026-12-13 the project owner [agreed to .2](requirements/SD-OPS-07.md#history). Risk remains unaccepted. Medium is a forecast conditional on remediation and successful B-02 and C-01. | Low × High = Medium |

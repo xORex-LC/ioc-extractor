@@ -385,3 +385,58 @@ B1 B2 B5 B6 · Authorized document (D4/D5) or managed import (C2/C3) → canonic
 Assume trustworthy channel configuration. A writer can still be mistaken. Check eligibility at the point of use and on every correction. External enforcement remains outside current runtime authority.
 
 [STRIDE](THREAT-REGISTER.md#out-04) · [Data owner and receiving integration](verification/out-04-review.md)
+
+<a id="ops-01"></a>
+## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
+
+B5 B6 · Trusted operators → Boot ConfigData and overrides → typed settings for CLI and daemon. Restrict imports like the primary file.
+
+[STRIDE](THREAT-REGISTER.md#ops-01) · [Bootstrap and operators](verification/ops-01-review.md)
+
+<a id="ops-02"></a>
+## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
+
+B5 B6 · Root operator → ioc-config check/apply → staged YAML → service user validation → live file and daemon. Imports and environment must remain stable.
+
+[STRIDE](THREAT-REGISTER.md#ops-02) · [Installation maintainer and operations](verification/ops-02-review.md)
+
+<a id="ops-03"></a>
+## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
+
+B2 B5 B6 · CLI and daemon → configured SMBJ endpoint → share or separate CHANGE_NOTIFY session. Operators control host resolution, firewall, account and ACLs.
+
+Resolver → network policy → peer → share. If peer identity is uncertain, suspend affected I/O and notify operations. Restore only after revalidation. Polling still requires a trusted data session.
+
+[STRIDE](THREAT-REGISTER.md#ops-03) · [Transport and operations](verification/ops-03-review.md)
+
+<a id="ops-04"></a>
+## [SD-OPS-04](requirements/SD-OPS-04.md) · Operational health signals
+
+B5 B6 · Local observers → daemon Actuator → health consumers or CLI. Trust host users and the selected endpoint. CLI URL overrides host and port.
+
+[STRIDE](THREAT-REGISTER.md#ops-04) · [Bootstrap and operations](verification/ops-04-review.md)
+
+<a id="ops-05"></a>
+## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
+
+B1 B2 B5 B6 · Document, configuration or SMB failure → producer → sink → CLI or daemon logs. Operators also retain rejection reports separately.
+
+Operator → CLI or service → audit store. If intent cannot be retained, refuse new privileged changes. Reconcile already committed work by receipt without replaying it to repair logging.
+
+[STRIDE](THREAT-REGISTER.md#ops-05) · [Observability, event producers and operations](verification/ops-05-review.md)
+
+<a id="ops-06"></a>
+## [SD-OPS-06](requirements/SD-OPS-06.md) · Installed execution boundary
+
+B3 B5 B6 · Privileged installer → release pair and JDK → systemd service and parser. Trust verified distribution and controlled host identities.
+
+[STRIDE](THREAT-REGISTER.md#ops-06) · [Packaging and host operations](verification/ops-06-review.md)
+
+<a id="ops-07"></a>
+## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
+
+B5 B6 · Root operator → deployment scripts → unit, binary, configuration and databases. Operator serializes all maintenance and excludes other writers.
+
+The deletion scope includes local rollback sets. Operations supplies evidence of a separate, restorable copy outside that scope before purge.
+
+[STRIDE](THREAT-REGISTER.md#ops-07) · [Release maintainer and operations](verification/ops-07-review.md)

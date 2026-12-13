@@ -35,6 +35,13 @@ Update the language links and this index in the same change.
 | [SD-OUT-02 · Immutable export and identity](SD-OUT-02.md) | [RU](../ru/requirements/SD-OUT-02.md) | Export, JDBC and CSV | Draft · 2026-12-13 | B5 B6 |
 | [SD-OUT-03 · SMB publication and receiver trust](SD-OUT-03.md) | [RU](../ru/requirements/SD-OUT-03.md) | Publication, transport and receiver | Draft · 2026-12-13 | B2 B5 B6 |
 | [SD-OUT-04 · IOC eligibility by purpose](SD-OUT-04.md) | [RU](../ru/requirements/SD-OUT-04.md) | Data owner and receiving integration | Draft · 2026-12-13 | B1 B2 B5 B6 |
+| [SD-OPS-01 · Effective configuration](SD-OPS-01.md) | [RU](../ru/requirements/SD-OPS-01.md) | Bootstrap and operators | Draft · 2026-12-13 | B5 B6 |
+| [SD-OPS-02 · Configuration activation](SD-OPS-02.md) | [RU](../ru/requirements/SD-OPS-02.md) | Installation maintainer and operations | Draft · 2026-12-13 | B5 B6 |
+| [SD-OPS-03 · Shared SMB policy](SD-OPS-03.md) | [RU](../ru/requirements/SD-OPS-03.md) | Transport and operations | Draft · 2026-12-13 | B2 B5 B6 |
+| [SD-OPS-04 · Operational health signals](SD-OPS-04.md) | [RU](../ru/requirements/SD-OPS-04.md) | Bootstrap and operations | Draft · 2026-12-13 | B5 B6 |
+| [SD-OPS-05 · Diagnostic disclosure](SD-OPS-05.md) | [RU](../ru/requirements/SD-OPS-05.md) | Observability, event producers and operations | Draft · 2026-12-13 | B1 B2 B5 B6 |
+| [SD-OPS-06 · Installed execution boundary](SD-OPS-06.md) | [RU](../ru/requirements/SD-OPS-06.md) | Packaging and host operations | Draft · 2026-12-13 | B3 B5 B6 |
+| [SD-OPS-07 · Upgrade, recovery and removal](SD-OPS-07.md) | [RU](../ru/requirements/SD-OPS-07.md) | Release maintainer and operations | Draft · 2026-12-13 · [.2 agreed](SD-OPS-07.md#history) | B5 B6 |
 
 This index tracks design decisions. Open a card's implementation and test
 mapping for supporting controls, remaining work and limits of evidence.

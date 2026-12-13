@@ -55,42 +55,42 @@ A .csv document in the inbox follows D3. Managed import is separately enabled an
 <a id="g04"></a>
 ## G04 · Restore and deletion
 
-[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · [E3](../requirements/SD-OUT-03.md#acceptance)
+[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · [O2](../requirements/SD-OPS-02.md#acceptance) · [O7](../requirements/SD-OPS-07.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance)
 
 Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-recovery) with all writers stopped. Include both DBs with sidecars and WAL, file journals, owned sources, snapshots, referenced workspaces, pinned slices, matching binaries and config including external paths. Separate rebuildable projections. Check integrity and foreign keys, then application invariants and recovery objectives in P3. Keep automatic purge excluded under FIND-OPS-71 until O7 evidence exists.
 
 <a id="g05"></a>
 ## G05 · Peer and freshness
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · O3 · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · O5
+[S1](../requirements/SD-SMB-01.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · L4 · [O5](../requirements/SD-OPS-05.md#acceptance)
 
-O3.3 covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use an independent manifest reference in E2/E3, include a complete previous generation, clock uncertainty, missed update, rollback and receiver restart. Keep ING-16 open. A matching marker alone cannot establish file integrity or freshness.
+[O3.3](ops-03-review.md#evidence) covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use an independent manifest reference in E2/E3, include a complete previous generation, clock uncertainty, missed update, rollback and receiver restart. Keep ING-16 open. A matching marker alone cannot establish file integrity or freshness.
 
 <a id="g06"></a>
 ## G06 · Combined resource limits
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · O6 · L1 · L2
+[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · [O6](../requirements/SD-OPS-06.md#acceptance) · L1 · L2
 
 Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. Notification time T remains open.
 
 <a id="g07"></a>
 ## G07 · SQL and stored copies
 
-[P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · O5
+[P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance)
 
 [SEC-INP-3 and P1](state-01-review.md#evidence) provide partial checks. Inventory each family with structural inputs, parameter types, bound values, negative case and unchanged unrelated rows. No SQL injection was established. [P3.3](state-03-review.md#evidence) separately addresses local access, independent integrity, retention and media loss. Database transaction success cannot establish these properties.
 
 <a id="g08"></a>
 ## G08 · Operator authority and audit
 
-O1 · O2 · O3 · O4 · O5 · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · L2 · L3 · O7
+[O1](../requirements/SD-OPS-01.md#acceptance) · [O2](../requirements/SD-OPS-02.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [O4](../requirements/SD-OPS-04.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance) · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · L2 · L3 · [O7](../requirements/SD-OPS-07.md#acceptance)
 
-Compare read, resume, replay, activation and removal rights by channel. Include non-enumerable config sources and overrides. Loopback does not identify a user. Compare aggregate health and loss of visibility with ledger state. Verify O5.3 with rotation and audit failure. OPS-10 remains open.
+Compare read, resume, replay, activation and removal rights by channel. Include non-enumerable config sources and overrides. Loopback does not identify a user. Compare aggregate health and loss of visibility with ledger state. Verify [O5.3](ops-05-review.md#evidence) with rotation and audit failure. OPS-10 remains open.
 
 <a id="g09"></a>
 ## G09 · Build and distribution trust
 
-O6 · BLD1 · BLD2 · BLD3 · BLD4 · BLD5
+[O6](../requirements/SD-OPS-06.md#acceptance) · BLD1 · BLD2 · BLD3 · BLD4 · BLD5
 
 Compare both executables and the installed pair. Verify the effective service and CLI restrictions on parent and worker. Require artifact, runtime and advisory inventories with freshness limits. Check protected workflow identity, independent download evidence and BLD4.3 withdrawal including library consumers. No remote verification or publication in this review.
 

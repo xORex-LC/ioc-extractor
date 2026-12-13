@@ -30,5 +30,12 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | [Immutable export and identity](out-02-review.md) | [RU](../ru/verification/out-02-review.md) | SD-OUT-02 | [Decision](out-02-review.md#decision) |
 | [SMB publication and receiver trust](out-03-review.md) | [RU](../ru/verification/out-03-review.md) | SD-OUT-03 | [Decision](out-03-review.md#decision) |
 | [IOC eligibility by purpose](out-04-review.md) | [RU](../ru/verification/out-04-review.md) | SD-OUT-04 | [Decision](out-04-review.md#decision) |
+| [Effective configuration](ops-01-review.md) | [RU](../ru/verification/ops-01-review.md) | SD-OPS-01 | [Decision](ops-01-review.md#decision) |
+| [Configuration activation](ops-02-review.md) | [RU](../ru/verification/ops-02-review.md) | SD-OPS-02 | [Decision](ops-02-review.md#decision) |
+| [Shared SMB policy](ops-03-review.md) | [RU](../ru/verification/ops-03-review.md) | SD-OPS-03 | [Decision](ops-03-review.md#decision) |
+| [Operational health signals](ops-04-review.md) | [RU](../ru/verification/ops-04-review.md) | SD-OPS-04 | [Decision](ops-04-review.md#decision) |
+| [Diagnostic disclosure](ops-05-review.md) | [RU](../ru/verification/ops-05-review.md) | SD-OPS-05 | [Decision](ops-05-review.md#decision) |
+| [Installed execution boundary](ops-06-review.md) | [RU](../ru/verification/ops-06-review.md) | SD-OPS-06 | [Decision](ops-06-review.md#decision) |
+| [Upgrade, recovery and removal](ops-07-review.md) | [RU](../ru/verification/ops-07-review.md) | SD-OPS-07 | [Decision](ops-07-review.md#decision) |
 | [Service review](service-review.md) | [RU](../ru/verification/service-review.md) | 38 scenarios · 2026-12-13 | [Evidence and gates](service-review.md#gates) |
 | [Coverage review](coverage-review.md) | [RU](../ru/verification/coverage-review.md) | G01–G09 · 2026-12-13 | [Baseline](coverage-review.md#baseline) |
