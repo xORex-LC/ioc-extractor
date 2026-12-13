@@ -1,0 +1,82 @@
+name: Known issues synchronization
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/issue-plans/*.json']
+  schedule:
+    - cron: '41 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A missing or cancelled publication is diagnosed by the read-only inventory.
+concurrency:
+  group: known-issues-${{ github.event_name == 'push' && 'writes' || 'audit' }}
+  cancel-in-progress: false
+
+jobs:
+  known-issues-reconcile:
+    name: known-issues-reconcile
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read  # Inspect issue ownership and state for the comparison.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/github/bootstrap.sh
+      - name: Report drift without writing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .dev/github-venv/bin/python -B tools/ci/github/main.py reconcile
+
+  verify-issue-review:
+    name: verify-issue-review
+    if: >-
+      github.event_name == 'push' && github.ref_protected &&
+      vars.ISSUE_SYNC_REPOSITORY == github.repository && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # Confirm the relevant run and job attempt.
+      pull-requests: read  # Bind the push to its merged PR.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tools/ci/github/bootstrap.sh
+      - name: Verify the reviewed plan and its successful preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_SYNC_REPOSITORY: ${{ vars.ISSUE_SYNC_REPOSITORY }}
+        run: .dev/github-venv/bin/python -B tools/ci/github/main.py authorize
+
+  known-issues-sync:
+    name: known-issues-sync
+    if: >-
+      github.event_name == 'push' && github.ref_protected &&
+      vars.ISSUE_SYNC_REPOSITORY == github.repository && github.run_attempt == 1
+    needs: [verify-issue-review, known-issues-reconcile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write  # Apply only the reviewed changes to publisher-owned issues.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tools/ci/github/bootstrap.sh
+      - name: Recompute and apply the reviewed operations on protected main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_SYNC_REPOSITORY: ${{ vars.ISSUE_SYNC_REPOSITORY }}
+        run: .dev/github-venv/bin/python -B tools/ci/github/main.py sync

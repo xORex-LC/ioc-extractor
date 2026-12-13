@@ -12,6 +12,7 @@ installation and activation belong to [packaging](../packaging/README.md).
 
 | Location | Responsibility |
 |---|---|
+| [ci/github/](ci/github/README.md) | Contribution templates, local intake, bilingual issue catalogs and reviewed publication plans |
 | [dev/](dev/README.md) | Environment checks, synthetic inputs, owned runtime workspaces, inspection and opt-in smoke/load tools |
 | [ci/](ci/README.md) | Noninteractive quality gates, evidence receipts and library bundle/publication tooling |
 | [fixtures/](fixtures/README.md) | Seven standalone Maven consumers for six reusable libraries; outside the reactor |

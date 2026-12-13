@@ -4,13 +4,23 @@ Bug reports, documentation fixes and code changes are welcome. Read the
 [Code of Conduct](CODE_OF_CONDUCT.md) before participating. Send suspected
 vulnerabilities through the [private reporting process](.github/SECURITY.md).
 
+See the [GitHub contribution workflow](docs/conventions/github-contribution-convention.md) for triage and review.
+
 ## Propose a change
 
-Open an issue for a change that affects a public API, configuration, storage
-format or release behavior so the maintainer can discuss the scope with you.
-For a bug, include the application version, environment, expected behavior and
-a minimal sanitized example. Use synthetic indicators and remove credentials
-and private source data from fixtures and logs.
+Search [existing issues](https://github.com/xORex-LC/ioc-extractor/issues)
+first. [Choose a form](https://github.com/xORex-LC/ioc-extractor/issues/new/choose)
+for a bug, change proposal, documentation correction or usage question.
+For a bug, include the version, environment and minimal steps to reproduce it.
+Compare the expected and actual results. Keep examples synthetic and remove
+credentials, personal information and production data from text and attachments.
+
+Open an issue before changing a public API, configuration, storage format or
+release behavior. Describe the outcome a user can verify and discuss the scope
+with the maintainer. A small editorial fix can go straight to a pull request.
+
+Before implementation, assess the [security impact](docs/conventions/github-contribution-convention.md#impact).
+For SI-2 and SI-3, discuss the design with the maintainer first.
 
 ## Build and check
 
@@ -33,10 +43,21 @@ Update the affected documentation and cover bug fixes with regression tests.
 
 ## Submit a pull request
 
-Target the relevant active branch and describe the problem, your change and
-what you verified. For compatibility changes, include any required operator
-actions. Keep generated build outputs, local runtime state and secrets out of
-commits. The maintainer reviews the PR and CI results before merge.
+Target the relevant active branch and keep the PR focused on one outcome.
+Use `Refs #123` for user reports, registry items, partial work and release
+branches. The maintainer closes user reports after checking the outcome.
+Use `Closes #123` only for independent tasks completed by merging into `main`.
+
+Use the [PR template](.github/pull_request_template.md) for the change,
+operator actions, security impact, checks and
+[merge recommendation](docs/conventions/github-contribution-convention.md#gates).
+Link the design decision where applicable. Map each affected requirement
+revision and clause to its checks and gaps, or explain why guarantees are
+unchanged. For an editorial fix a sentence per section is enough.
+If a bot supplies the description, the maintainer can add the assessment
+in a review comment. Update evidence when the revision changes.
+Keep generated build outputs, local runtime state and secrets out of commits.
+The maintainer reviews the diff and current CI results and records the merge decision.
 
 Submit changes you have the right to contribute under the project's
 [MIT license](LICENSE). Preserve attribution on any third-party material.

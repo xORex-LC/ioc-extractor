@@ -1,0 +1,28 @@
+name: Documentation feedback
+description: Flag a missing step, incorrect example or translation mismatch.
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This feedback is public.** [Report suspected vulnerabilities privately](https://github.com/xORex-LC/ioc-extractor/security/advisories/new).
+        Use synthetic examples. Omit credentials, personal data and production files.
+  - type: input
+    id: location
+    attributes:
+      label: Page or topic
+      description: Give the link or file and section, language and version if known. For missing content, say where you looked.
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: What needs clarification?
+      description: Which instruction or example caused trouble? What did you need to do or understand?
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Suggested correction
+      description: Share a revised sentence, example or reference if you have one.

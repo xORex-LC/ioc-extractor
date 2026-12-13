@@ -1,0 +1,42 @@
+This registry separates current defects and missing qualification from deliberate
+extension options and completed work. IDs are stable and never reused. Capability
+docs own mechanisms, ADRs own decisions, and release records own candidate-specific
+results. This document owns the remaining problem, impact and completion condition.
+
+Statuses reviewed **2026-12-03** against the `0.3.0-SNAPSHOT` source and retained
+qualification evidence. A source review, passing focused test or historical load
+result does not establish a fresh full release gate or qualify another deployment.
+
+## How to use the registry
+
+| State | Meaning |
+|---|---|
+| `open` | A demonstrated defect or accepted implementation task remains |
+| `partial` | Part is implemented; the stated remainder is still open |
+| `qualification` | Implementation exists, but the named target/acceptance evidence is missing |
+| `deferred` | Deliberate extension or improvement; activate only on its stated trigger |
+| `closed` | The original scope has implementation and supporting evidence; later limits stay separate |
+| `out-of-scope` | The proposal was explicitly excluded from the current product scope |
+
+Owners below identify responsibilities, not new assignments or delivery dates.
+Legacy effort estimates are not a current schedule. Do not close an item solely
+because an unrelated gate passes or an interface exists. On closure, keep its ID
+and move the outcome and evidence to the archive. Link to an item with its lowercase
+ID anchor, for example `KNOWN-ISSUES.md#ops-11`.
+
+Address possible lost/skipped input and inconsistent activation first
+([OPS-12](#ops-12)),
+alongside the security disposition in [SRC-3](#src-3). Then address retry/status
+failures and outstanding resource/deployment qualification. New enrichment,
+formats and tooling options do not replace this operational work.
+
+Completed background changes also include framework-free pipeline contracts in
+platform-etl, configured source/sink charset enforcement, and empty source labels
+with SOURCE.MARKERS_UNMATCHED instead of the old UNKNOWN sentinel.
+
+These entries do not promise an implementation or a release date. A port, small
+module or supported configuration knob is not itself a defect. Keep the inward
+dependency rule and service-owned policies when activating a proposal.
+
+Archive entries preserve the original scope. They do not claim that all neighboring
+features or resource budgets are complete. Dated qualification remains dated.

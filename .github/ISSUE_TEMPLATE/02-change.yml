@@ -1,0 +1,36 @@
+name: Change proposal
+description: Propose a feature, contract change or maintenance task before implementation.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This proposal is public.** [Report suspected vulnerabilities privately](https://github.com/xORex-LC/ioc-extractor/security/advisories/new).
+        Use synthetic examples. Omit credentials, personal data and production files.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and affected users
+      description: Which workflow, module or library is involved? What is difficult or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome and acceptance criteria
+      description: Give a concrete example of success. Include behavior to preserve or a failure case if relevant.
+      placeholder: |
+        Given an existing configuration ...
+        When an operator ...
+        Then the operator can verify ...
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Compatibility and alternatives
+      description: Mention known API, configuration, storage or release effects, migration needs and workarounds you considered.
+  - type: markdown
+    attributes:
+      value: |
+        Planning to implement this? Follow the [contribution guide](https://github.com/xORex-LC/ioc-extractor/blob/main/CONTRIBUTING.md#propose-a-change) for the impact assessment and design review.

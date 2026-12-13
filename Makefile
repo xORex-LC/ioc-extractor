@@ -346,3 +346,40 @@ library-publication-test: ## Run offline publication and recovery contract tests
 
 library-api: ## Compare a prepared library bundle with its published API baseline
 	python3 tools/ci/library-api.py --component "$(LIBRARY_COMPONENT)" --bundle "$(LIBRARY_BUNDLE)" --output "$(LIBRARY_API_REPORT)" $(if $(LIBRARY_DEPENDENCY_BUNDLE),--dependency-bundle "$(LIBRARY_DEPENDENCY_BUNDLE)")
+
+##@ GitHub contributions
+GITHUB_PYTHON := .dev/github-venv/bin/python
+GITHUB_TOOL := $(GITHUB_PYTHON) -B tools/ci/github/main.py
+.PHONY: github-bootstrap github-issues-check github-issues-status github-issues-session \
+	github-labels-check github-contract-test known-issues-validate known-issues-generate \
+	known-issues-check known-issues-preview
+
+github-bootstrap: ## Install hashed PyYAML wheels in a dedicated Python environment
+	@tools/ci/github/bootstrap.sh
+
+github-issues-check: ## Refresh local issue metadata now (read-only)
+	@python3 -B tools/ci/github/intake.py check
+
+github-issues-session: ## Refresh metadata if more than 24 hours old (nonblocking)
+	@python3 -B tools/ci/github/intake.py session
+
+github-issues-status: ## Show local metadata and pending assessments without GitHub
+	@python3 -B tools/ci/github/intake.py status
+
+github-labels-check: ## Preview changes to managed label definitions without writing
+	@$(GITHUB_TOOL) labels
+
+github-contract-test: ## Exercise the offline GitHub contracts
+	@$(GITHUB_PYTHON) -B tools/tests/github-contract-test.py
+
+known-issues-validate: ## Validate bilingual cards without touching the catalogs
+	@$(GITHUB_TOOL) validate
+
+known-issues-generate: ## Rebuild the English and Russian known issue catalogs
+	@$(GITHUB_TOOL) generate
+
+known-issues-check: ## Check the generated catalogs against the cards
+	@$(GITHUB_TOOL) check
+
+known-issues-preview: ## Compare registry proposals with GitHub without writing
+	@$(GITHUB_TOOL) preview
