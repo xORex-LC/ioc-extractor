@@ -14,3 +14,4 @@ decisions relevant to current intake and deployment reviews.
 | 0027 | [rollback safe configuration evolution](../../ADR/0027-rollback-safe-configuration-evolution.md) | [RU](../../ADR/ru/0027-rollback-safe-configuration-evolution.md) |
 | 0036 | [sealed document preparation workspace](../../ADR/0036-sealed-document-preparation-workspace.md) | [RU](../../ADR/ru/0036-sealed-document-preparation-workspace.md) |
 | 0049 | [isolated document parser](../../ADR/0049-isolated-document-parser.md) | [RU](../../ADR/ru/0049-isolated-document-parser.md) |
+| 0052 | [Source-scoped import queues](../../ADR/0052-source-scoped-import-queues.md) | [RU](../../ADR/ru/0052-source-scoped-import-queues.md) |
