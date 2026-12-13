@@ -47,6 +47,48 @@ SMB проверяет размер до и после скачивания. Т�
 
 SmbManagedImportSourceLifecycleIT 14, SmbManagedImportContractIT 0/3
 
+<a id="state-01"></a>
+### P1 · [SD-STATE-01](state-01-review.md)
+
+Сверены откат последнего артефакта жизненного цикла и всего импорта в тестах JDBC. Сохранить разные границы восстановления.
+
+SqlTrustBoundaryTest 3, JdbcCanonicalLifecycleWriterIT 49, JdbcCanonicalImportWriterContractIT 39
+
+<a id="state-02"></a>
+### P2 · [SD-STATE-02](state-02-review.md)
+
+Подтверждены условия версии и фазы журнала и отдельные пределы восстановления. При изменении S2 пересмотреть зависимость от общей очереди.
+
+DocumentPromotionRecoveryIT 6, DataframeImportRecoveryServiceTest 2, JdbcObservationRegistrationStoreIT 9
+
+<a id="state-03"></a>
+### P3 · [SD-STATE-03](state-03-review.md)
+
+Сверены версии 19 и 15 и тесты запрета понижения. Две успешные миграции не доказывают совместимость восстановленных файлов.
+
+SqliteUserVersionSchemaMigratorIT 8, DataframeSchemaReconcilerIT 20
+
+<a id="state-04"></a>
+### P4 · [SD-STATE-04](state-04-review.md)
+
+Сверены 12 ч в шаблоне, перекос 2 с, ограничение 30 с и тесты отката. Опциональное доверенное время влияет на восстановление E2.
+
+JdbcLifecycleRuntimeIT 16, DocumentPromotionRecoveryIT 6, HostTimeEvidenceFileTest 7
+
+<a id="state-05"></a>
+### P5 · [SD-STATE-05](state-05-review.md)
+
+Проверены пакет регистраций 1000 и зависимость защиты от настроенных назначений. Для повтора C4 также нужны сохранённые итоговые свидетельства до очистки импорта.
+
+LifecycleHistoryRetentionSchedulerTest 2, SliceRetentionServiceTest 2, JdbcLifecycleRuntimeIT 16, DataframeImportRetentionServiceTest 3, SmbManagedImportSourceLifecycleIT 14
+
+<a id="state-06"></a>
+### P6 · [SD-STATE-06](state-06-review.md)
+
+Сверены тесты объединения сигналов и ожидание закрытия детектора пять секунд. Запрос прерывания не подтверждает остановку транспорта.
+
+RemoteFetchDetectionCoordinatorTest 7, DaemonPublishSchedulerTest 10, LifecycleDeadlineSchedulerTest 8
+
 <a id="effects"></a>
 ## Обратная проверка и оставшиеся решения
 

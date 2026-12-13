@@ -1,0 +1,62 @@
+# SD-STATE-01 · Canonical writes
+
+[Русская версия](../ru/requirements/SD-STATE-01.md) · [Review](../verification/state-01-review.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-01)
+
+| Field | Value |
+| --- | --- |
+| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Owner for all clauses | Storage and processing |
+| Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#state-01) · [RISK-REGISTER](../RISK-REGISTER.md#state-01) |
+| Delivery | Existing path under review. No exceptions or API changes proposed. |
+
+<a id="scope"></a>
+## 1. Scope
+
+B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon import including admitted replay → cross-artifact transaction. Both reach SQLite and E1/E2. CLI validate and status cannot promote.
+
+<a id="requirements"></a>
+## 2. Guarantees
+
+| Clause | Obligation | Risk | Required outcome |
+| --- | --- | --- | --- |
+| SD-STATE-01.1 | DATA · MUST · High | RISK-STATE-11 | JDBC binds values, validates identifiers and refuses ambiguous identity before mutation. |
+| SD-STATE-01.2 | REC · MUST · Critical | RISK-STATE-12 | Writer publishes only committed effects and never reports incomplete plans as complete. |
+
+<a id="owners"></a>
+## 3. Responsibilities and options
+
+Storage to retain distinct commit scopes or budget longer locks for a single document transaction.
+
+<a id="failure"></a>
+## 4. Failure and recovery
+
+Roll back failed transactions. Lifecycle ID reservations may leave gaps. Recover prior document commits through P2.
+
+<a id="trace"></a>
+## 5. Implementation and evidence
+
+| Clause | Control or dependency | Related tests | Open cases |
+| --- | --- | --- | --- |
+| .1 | [JdbcCanonicalArtifactRepository](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java), [JdbcSql](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcSql.java), [JdbcCanonicalMatchPlanner](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalMatchPlanner.java) | [SqlTrustBoundaryTest](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/SqlTrustBoundaryTest.java) | B-01, C-01 |
+| .2 | [JdbcCanonicalLifecycleWriter](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriter.java), [JdbcCanonicalImportWriter](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java) | [JdbcCanonicalLifecycleWriterIT](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriterIT.java), [JdbcCanonicalImportWriterContractIT](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriterContractIT.java) | B-02, C-01 |
+
+[TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-01) · [Controls, tests and limits](../verification/state-01-review.md#evidence)
+
+<a id="acceptance"></a>
+## 6. Proposed acceptance cases
+
+| Case | Clause | Action and expected result |
+| --- | --- | --- |
+| B-01 | .1 | Round-trip quoted text. Reject invalid column or ambiguous match. Compare schema and unrelated keys before and after. Inventory both stores by statement family including schema, migrations, ledgers, health and diagnostics. Trace each identifier and SQL type to a closed declaration and each external value to binding. Check unauthorized structure is refused before execution. |
+| B-02 | .2 | Interrupt the last artifact. Expect earlier document commits recoverable, no imported rows or import receipt before commit. Retry once and compare IDs. Compare lineage and receipts for uniqueness. Reserved IDs may leave gaps. Compare row provenance, TTL, revisions and one logical effect per accepted operation after recovery. |
+| C-01 | All | Operations checks concurrent writers on an isolated target volume. Verify durable rows against receipts after disk recovery. |
+
+<a id="release"></a>
+## 7. Release and CI
+
+[Decision](../verification/state-01-review.md#decision) · [Verification rules](../verification/service-review.md#gates)
+
+<a id="history"></a>
+## 8. History
+
+2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.

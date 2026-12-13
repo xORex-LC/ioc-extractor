@@ -11,5 +11,11 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | [Source-scoped import queues](smb-import-queue-review.md) | [RU](../ru/verification/smb-import-queue-review.md) | SD-SMB-02 draft | [Early rejection, escalation and replay](smb-import-queue-review.md#decision) |
 | [Managed CSV snapshots](smb-import-copy-review.md) | [RU](../ru/verification/smb-import-copy-review.md) | SD-SMB-03 draft | [Limits and cancellation](smb-import-copy-review.md#decision) |
 | [SMB pilot review](smb-pilot-review.md) | [RU](../ru/verification/smb-pilot-review.md) | SD-SMB-01–03 | [Decisions](smb-pilot-review.md#decision) · [Implementation order](smb-pilot-review.md#plan) |
+| [Canonical writes](state-01-review.md) | [RU](../ru/verification/state-01-review.md) | SD-STATE-01 | [Decision](state-01-review.md#decision) |
+| [Recovering durable admissions](state-02-review.md) | [RU](../ru/verification/state-02-review.md) | SD-STATE-02 | [Decision](state-02-review.md#decision) |
+| [Database upgrade and restore](state-03-review.md) | [RU](../ru/verification/state-03-review.md) | SD-STATE-03 | [Decision](state-03-review.md#decision) |
+| [Validity and time admission](state-04-review.md) | [RU](../ru/verification/state-04-review.md) | SD-STATE-04 | [Decision](state-04-review.md#decision) |
+| [Evidence retention and cleanup](state-05-review.md) | [RU](../ru/verification/state-05-review.md) | SD-STATE-05 | [Decision](state-05-review.md#decision) |
+| [Control events and reconciliation](state-06-review.md) | [RU](../ru/verification/state-06-review.md) | SD-STATE-06 | [Decision](state-06-review.md#decision) |
 | [Service review](service-review.md) | [RU](../ru/verification/service-review.md) | 38 scenarios · 2026-12-13 | [Evidence and gates](service-review.md#gates) |
 | [Coverage review](coverage-review.md) | [RU](../ru/verification/coverage-review.md) | G01–G09 · 2026-12-13 | [Baseline](coverage-review.md#baseline) |

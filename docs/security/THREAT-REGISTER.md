@@ -137,3 +137,52 @@ to the configured service identity and to each supported entry point.
 | THR-SMB-17 (D) | Slow or stalled service holds a worker and possibly an endpoint shared with fetch or publish. | Measure waiting, progress, cancellation and reuse independently. |
 | THR-SMB-18 (D/R) | Multiple producers, replay and abandoned partials consume a shared volume even with valid individual sizes. Untracked cleanup failures hide usage. | Account per volume across owners, reconcile after restart and report pressure. |
 | THR-SMB-19 (S/T/I/E) | A competing writer or excess local privileges expose partial data or substitute bytes during adoption. Processing could use the wrong delivery. | Separate service and producer rights, verify identity before pinning and restrict diagnostics. |
+
+<a id="state-01"></a>
+## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-STATE-11 | T | Input producer controls values. Misinterpreted fields could overwrite unrelated rows. | RISK-STATE-11 |
+| THR-STATE-12 | T/D | Disk exhaustion during producer bursts could leave false success for partial work. | RISK-STATE-12 |
+
+<a id="state-02"></a>
+## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-STATE-21 | T/R | A daemon crash between databases could make an acknowledged row look pending, risking duplicate mutation. | RISK-STATE-21 |
+| THR-STATE-22 | T/D | Concurrent resume and recovery could overwrite newer state and stall later deliveries. | RISK-STATE-22 |
+
+<a id="state-03"></a>
+## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-STATE-31 | T/D | An operator restarts an older binary after partial upgrade, risking data loss or downtime. | RISK-STATE-31 |
+| THR-STATE-32 | I/T | An administrator restores mixed snapshots or leaves WAL readable, exposing IOC data or losing receipt correspondence. | RISK-STATE-32 |
+| THR-STATE-33 | I/T | An unrelated local account or a backup reader obtains or replaces a less protected sidecar or temporary copy. | RISK-STATE-33 |
+
+<a id="state-04"></a>
+## [SD-STATE-04](requirements/SD-STATE-04.md) · Validity and time admission
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-STATE-41 | S/T | A faulty time supplier could prematurely expire or prolong active indicators. | RISK-STATE-41 |
+| THR-STATE-42 | T/D | Operator error at first activation can retire all prior records. | RISK-STATE-42 |
+
+<a id="state-05"></a>
+## [SD-STATE-05](requirements/SD-STATE-05.md) · Evidence retention and cleanup
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-STATE-51 | T | Slow consumers can keep delivery pending past cleanup, risking premature deletion. | RISK-STATE-51 |
+| THR-STATE-52 | D | Producer backlog can grow faster than cleanup and halt SQLite writes. | RISK-STATE-52 |
+
+<a id="state-06"></a>
+## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-STATE-61 | T/R | A listener failure could lose delivery or duplicate effects if a consumer trusts hints. | RISK-STATE-61 |
+| THR-STATE-62 | D | Repeated remote notifications during a slow listing could starve other sources. | RISK-STATE-62 |

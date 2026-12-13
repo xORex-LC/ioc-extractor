@@ -47,6 +47,48 @@ The SMB claim path checks size before and after download. Mutation tests support
 
 SmbManagedImportSourceLifecycleIT 14, SmbManagedImportContractIT 0/3
 
+<a id="state-01"></a>
+### P1 · [SD-STATE-01](state-01-review.md)
+
+Contrasted lifecycle rollback of the last artifact with whole-import rollback in JDBC tests. Preserve different recovery scopes.
+
+SqlTrustBoundaryTest 3, JdbcCanonicalLifecycleWriterIT 49, JdbcCanonicalImportWriterContractIT 39
+
+<a id="state-02"></a>
+### P2 · [SD-STATE-02](state-02-review.md)
+
+Confirmed journal version and phase predicates and separate recovery limits. Recheck global head assumptions when changing S2.
+
+DocumentPromotionRecoveryIT 6, DataframeImportRecoveryServiceTest 2, JdbcObservationRegistrationStoreIT 9
+
+<a id="state-03"></a>
+### P3 · [SD-STATE-03](state-03-review.md)
+
+Verified versions 19 and 15 and downgrade refusal tests. Two successful migrations cannot prove that restored files belong together.
+
+SqliteUserVersionSchemaMigratorIT 8, DataframeSchemaReconcilerIT 20
+
+<a id="state-04"></a>
+### P4 · [SD-STATE-04](state-04-review.md)
+
+Compared 12h template with 2s skew and 30s clamp and checked rollback tests. Trusted Time is optional and affects E2 recovery.
+
+JdbcLifecycleRuntimeIT 16, DocumentPromotionRecoveryIT 6, HostTimeEvidenceFileTest 7
+
+<a id="state-05"></a>
+### P5 · [SD-STATE-05](state-05-review.md)
+
+Verified registration batch 1000 and guard dependency on configured targets. Replay C4 also depends on retained terminal evidence until import cleanup.
+
+LifecycleHistoryRetentionSchedulerTest 2, SliceRetentionServiceTest 2, JdbcLifecycleRuntimeIT 16, DataframeImportRetentionServiceTest 3, SmbManagedImportSourceLifecycleIT 14
+
+<a id="state-06"></a>
+### P6 · [SD-STATE-06](state-06-review.md)
+
+Checked push coalescing tests and five-second detector close wait. Requesting interruption does not prove that transport work stopped.
+
+RemoteFetchDetectionCoordinatorTest 7, DaemonPublishSchedulerTest 10, LifecycleDeadlineSchedulerTest 8
+
 <a id="effects"></a>
 ## Reverse review and outstanding decisions
 

@@ -53,3 +53,52 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-17 → RISK-SMB-17 | .4, .7 | A-04, B-03, B-05, C-01–02 | FIND-SMB-08 |
 | ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-18 → RISK-SMB-18 | .5, .7 | A-05, B-02–05, C-02 | FIND-SMB-09 |
 | ASSET-SMB-10 → OBJ-SMB-10 | THR-SMB-19 → RISK-SMB-19 | .6, .7 | B-04, C-02 | FIND-SMB-10 |
+
+<a id="state-01"></a>
+## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
+
+| Objective | Exposure | Requirement | Cases | Review |
+| --- | --- | --- | --- | --- |
+| ASSET-STATE-11 → OBJ-STATE-11 | THR-STATE-11 → RISK-STATE-11 | [SD-STATE-01.1](requirements/SD-STATE-01.md#requirements) | [B-01, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) |
+| ASSET-STATE-12 → OBJ-STATE-12 | THR-STATE-12 → RISK-STATE-12 | [SD-STATE-01.2](requirements/SD-STATE-01.md#requirements) | [B-02, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) |
+
+<a id="state-02"></a>
+## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions
+
+| Objective | Exposure | Requirement | Cases | Review |
+| --- | --- | --- | --- | --- |
+| ASSET-STATE-21 → OBJ-STATE-21 | THR-STATE-21 → RISK-STATE-21 | [SD-STATE-02.1](requirements/SD-STATE-02.md#requirements) | [B-01, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) |
+| ASSET-STATE-22 → OBJ-STATE-22 | THR-STATE-22 → RISK-STATE-22 | [SD-STATE-02.2](requirements/SD-STATE-02.md#requirements) | [B-02, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) |
+
+<a id="state-03"></a>
+## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
+
+| Objective | Exposure | Requirement | Cases | Review |
+| --- | --- | --- | --- | --- |
+| ASSET-STATE-31 → OBJ-STATE-31 | THR-STATE-31 → RISK-STATE-31 | [SD-STATE-03.1](requirements/SD-STATE-03.md#requirements) | [B-01, C-01](requirements/SD-STATE-03.md#acceptance) | [FIND-STATE-31](verification/state-03-review.md#evidence) |
+| ASSET-STATE-32 → OBJ-STATE-32 | THR-STATE-32 → RISK-STATE-32 | [SD-STATE-03.2](requirements/SD-STATE-03.md#requirements) | [B-02, C-01](requirements/SD-STATE-03.md#acceptance) | [FIND-STATE-31](verification/state-03-review.md#evidence) |
+| ASSET-STATE-33 → OBJ-STATE-33 | THR-STATE-33 → RISK-STATE-33 | [SD-STATE-03.3](requirements/SD-STATE-03.md#requirements) | [B-03, C-01](requirements/SD-STATE-03.md#acceptance) | [FIND-STATE-33](verification/state-03-review.md#evidence) |
+
+<a id="state-04"></a>
+## [SD-STATE-04](requirements/SD-STATE-04.md) · Validity and time admission
+
+| Objective | Exposure | Requirement | Cases | Review |
+| --- | --- | --- | --- | --- |
+| ASSET-STATE-41 → OBJ-STATE-41 | THR-STATE-41 → RISK-STATE-41 | [SD-STATE-04.1](requirements/SD-STATE-04.md#requirements) | [B-01, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) |
+| ASSET-STATE-42 → OBJ-STATE-42 | THR-STATE-42 → RISK-STATE-42 | [SD-STATE-04.2](requirements/SD-STATE-04.md#requirements) | [B-02, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) |
+
+<a id="state-05"></a>
+## [SD-STATE-05](requirements/SD-STATE-05.md) · Evidence retention and cleanup
+
+| Objective | Exposure | Requirement | Cases | Review |
+| --- | --- | --- | --- | --- |
+| ASSET-STATE-51 → OBJ-STATE-51 | THR-STATE-51 → RISK-STATE-51 | [SD-STATE-05.1](requirements/SD-STATE-05.md#requirements) | [B-01, C-01](requirements/SD-STATE-05.md#acceptance) | [FIND-STATE-51](verification/state-05-review.md#evidence) |
+| ASSET-STATE-52 → OBJ-STATE-52 | THR-STATE-52 → RISK-STATE-52 | [SD-STATE-05.2](requirements/SD-STATE-05.md#requirements) | [B-02, C-01](requirements/SD-STATE-05.md#acceptance) | [FIND-STATE-51](verification/state-05-review.md#evidence) |
+
+<a id="state-06"></a>
+## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
+
+| Objective | Exposure | Requirement | Cases | Review |
+| --- | --- | --- | --- | --- |
+| ASSET-STATE-61 → OBJ-STATE-61 | THR-STATE-61 → RISK-STATE-61 | [SD-STATE-06.1](requirements/SD-STATE-06.md#requirements) | [B-01, C-01](requirements/SD-STATE-06.md#acceptance) | [FIND-STATE-61](verification/state-06-review.md#evidence) |
+| ASSET-STATE-62 → OBJ-STATE-62 | THR-STATE-62 → RISK-STATE-62 | [SD-STATE-06.2](requirements/SD-STATE-06.md#requirements) | [B-02, C-01](requirements/SD-STATE-06.md#acceptance) | [FIND-STATE-61](verification/state-06-review.md#evidence) |

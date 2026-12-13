@@ -231,3 +231,47 @@ flowchart TD
 - Current flow. Producers control timing, names and contents. The trusted operator restricts private paths and selects endpoints. Session encryption and denied producer writes reduce interference. Neither establishes the actual stream length. A hint cannot replace polling.
 - Different sources can run concurrently. An endpoint lock covers individual pooled calls. Separate processes, local copies and recovery can still share storage. Include retained copies and stalled owners in the capacity model. The proposed reservation is absent from the diagram of current behavior.
 - Trace a staged input backwards from the queue through the pinned reference and digest to the private file and claimed object. Existing published bytes may be inspected on restart without running the writer. A digest identifies bytes but cannot prove who supplied them. Reconciliation must bind the delivery and exclude competing writers. The [queue review](verification/smb-import-queue-review.md) follows subsequent commits.
+
+<a id="state-01"></a>
+## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
+
+B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon import including admitted replay → cross-artifact transaction. Both reach SQLite and E1/E2. CLI validate and status cannot promote.
+
+[STRIDE](THREAT-REGISTER.md#state-01) · [Storage and processing](verification/state-01-review.md)
+
+<a id="state-02"></a>
+## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions
+
+B1 B2 B6 · Daemon restart → service DB claim → dataframe registration and commit proof → finish source handling. Both databases must belong to the same installation.
+
+[STRIDE](THREAT-REGISTER.md#state-02) · [Application and JDBC](verification/state-02-review.md)
+
+<a id="state-03"></a>
+## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
+
+B5 B6 · Operator selects local DB paths → startup opens SQLite → migration and artifact reconciliation → runtime writers. Assume exclusive upgrade access.
+
+Runtime → temporary or durable copy → restore or disposal. Assume trusted host administration. Isolate suspect copies, retain required evidence and block restore until independently reconciled.
+
+[STRIDE](THREAT-REGISTER.md#state-03) · [Storage and operations](verification/state-03-review.md)
+
+<a id="state-04"></a>
+## [SD-STATE-04](requirements/SD-STATE-04.md) · Validity and time admission
+
+B5 B6 · Host clock or approved evidence → UTC admission → SQLite deadlines → active readers and export. Assume protected evidence and policy.
+
+[STRIDE](THREAT-REGISTER.md#state-04) · [Lifecycle and host operations](verification/state-04-review.md)
+
+<a id="state-05"></a>
+## [SD-STATE-05](requirements/SD-STATE-05.md) · Evidence retention and cleanup
+
+B1 B2 B6 · Daemon timers → terminal registrations, history, receipts and completed slices → deletion under application authority. Assume private roots.
+
+[STRIDE](THREAT-REGISTER.md#state-05) · [Maintenance and storage](verification/state-05-review.md)
+
+<a id="state-06"></a>
+## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
+
+B1 B2 B5 · Daemon signals from ingestion, lifecycle and SMB → Spring listeners and timers → authorised application work. Events only prompt checks.
+
+[STRIDE](THREAT-REGISTER.md#state-06) · [Bootstrap and application](verification/state-06-review.md)

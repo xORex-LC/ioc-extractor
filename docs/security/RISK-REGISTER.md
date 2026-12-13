@@ -87,3 +87,52 @@ Provisional for enabled SMB import. Reassess on changes to the stated conditions
 | RISK-SMB-17 · transport | Medium × High = High. Network delays are credible and one endpoint may serve several flows. | Low × High = Medium after measured cancellation and independent service recovery. |
 | RISK-SMB-18 · storage | Medium × High = High. Normal copies can accumulate behind a held head and affect shared databases. | Low × High = Medium after aggregate admission, quotas and orphan recovery. |
 | RISK-SMB-19 · operations and import | Low × Critical = High. Protected roots constrain access. Substitution affecting canonical data breaks source authority. | Enforce ownership and verify adoption. Retain High under this impact pending owner review. |
+
+<a id="state-01"></a>
+## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-STATE-11 | Low × High = Medium | Checked names limit likelihood. Wrong matches affect all exports. Retain full key checks on every path. | Low × High = Medium |
+| RISK-STATE-12 | Medium × High = High | Shared volume makes pressure plausible. Consumers lose updates. Require independent commit evidence. | Low × High = Medium |
+
+<a id="state-02"></a>
+## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-STATE-21 | Medium × Critical = Critical | Separate commits expose a restart interval. Duplicate canonical effects break identity guarantees. Require matching proof after restart. | Low × Critical = High |
+| RISK-STATE-22 | Medium × High = High | Normal operator retries can overlap recovery. A stale head can block all imports. Require conditional transitions. | Low × High = Medium |
+
+<a id="state-03"></a>
+## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-STATE-31 | Medium × High = High | Upgrades can fail between files. Both intake paths depend on valid schema. Validate each role independently. | Low × High = Medium |
+| RISK-STATE-32 | Medium × High = High | Manual backup crosses permissions and files. Leakage or divergence affects the whole installation. Verify inventory and rights. | Low × High = Medium |
+| RISK-STATE-33 | Medium × High = High | Copies can leave the service identity boundary. Disclosure or substitution compromises protected data. Enforce per-location controls and verify origin. | Low × High = Medium |
+
+<a id="state-04"></a>
+## [SD-STATE-04](requirements/SD-STATE-04.md) · Validity and time admission
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-STATE-41 | Medium × High = High | Host adjustments are plausible and affect all readers. Qualify evidence policy and recovery before lowering exposure. | Low × High = Medium |
+| RISK-STATE-42 | Low × High = Medium | Explicit expire limits exposure. Whole lists are at stake. Keep the one-way gate and P3 backup. | Low × High = Medium |
+
+<a id="state-05"></a>
+## [SD-STATE-05](requirements/SD-STATE-05.md) · Evidence retention and cleanup
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-STATE-51 | Medium × High = High | Normal outages overlap timers. Lost proof may prevent recovery. Revalidate ownership before deletion. | Low × High = Medium |
+| RISK-STATE-52 | Medium × High = High | Shared disk magnifies sustained pressure. Monitor backlog and qualify admission reserves. | Low × High = Medium |
+
+<a id="state-06"></a>
+## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
+
+| Risk | Current | Rationale and treatment | If verified |
+| --- | --- | --- | --- |
+| RISK-STATE-61 | Medium × High = High | Process restarts interrupt dispatch. Stale lists affect consumers. Require ledger checks and periodic recovery. | Low × High = Medium |
+| RISK-STATE-62 | Medium × High = High | Bursts are routine under load and can stall ingestion. Coalesce and verify fairness under contention. | Low × High = Medium |
