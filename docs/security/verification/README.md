@@ -11,6 +11,15 @@ and [release evidence](../../../.github/release-evidence/README.md) where applic
 | [Source-scoped import queues](smb-import-queue-review.md) | [RU](../ru/verification/smb-import-queue-review.md) | SD-SMB-02 draft | [Early rejection, escalation and replay](smb-import-queue-review.md#decision) |
 | [Managed CSV snapshots](smb-import-copy-review.md) | [RU](../ru/verification/smb-import-copy-review.md) | SD-SMB-03 draft | [Limits and cancellation](smb-import-copy-review.md#decision) |
 | [SMB pilot review](smb-pilot-review.md) | [RU](../ru/verification/smb-pilot-review.md) | SD-SMB-01–03 | [Decisions](smb-pilot-review.md#decision) · [Implementation order](smb-pilot-review.md#plan) |
+| [Document intake](document-intake-review.md) | [RU](../ru/verification/document-intake-review.md) | SD-DOC-01 draft | [Commit evidence and target](document-intake-review.md#decision) |
+| [Inspect and resume document admissions](doc-02-review.md) | [RU](../ru/verification/doc-02-review.md) | SD-DOC-02 | [Decision](doc-02-review.md#decision) |
+| [Inbox ownership and disposition](doc-03-review.md) | [RU](../ru/verification/doc-03-review.md) | SD-DOC-03 | [Decision](doc-03-review.md#decision) |
+| [IOC extraction and attribution](doc-04-review.md) | [RU](../ru/verification/doc-04-review.md) | SD-DOC-04 | [Decision](doc-04-review.md#decision) |
+| [Plan execution and write eligibility](doc-05-review.md) | [RU](../ru/verification/doc-05-review.md) | SD-DOC-05 | [Decision](doc-05-review.md#decision) |
+| [Local CSV ownership and snapshot](csv-01-review.md) | [RU](../ru/verification/csv-01-review.md) | SD-CSV-01 | [Decision](csv-01-review.md#decision) |
+| [CSV recognition and preview](csv-02-review.md) | [RU](../ru/verification/csv-02-review.md) | SD-CSV-02 | [Decision](csv-02-review.md#decision) |
+| [Import authority and canonical commit](csv-03-review.md) | [RU](../ru/verification/csv-03-review.md) | SD-CSV-03 | [Decision](csv-03-review.md#decision) |
+| [Import status and operator replay](csv-04-review.md) | [RU](../ru/verification/csv-04-review.md) | SD-CSV-04 | [Decision](csv-04-review.md#decision) |
 | [Canonical writes](state-01-review.md) | [RU](../ru/verification/state-01-review.md) | SD-STATE-01 | [Decision](state-01-review.md#decision) |
 | [Recovering durable admissions](state-02-review.md) | [RU](../ru/verification/state-02-review.md) | SD-STATE-02 | [Decision](state-02-review.md#decision) |
 | [Database upgrade and restore](state-03-review.md) | [RU](../ru/verification/state-03-review.md) | SD-STATE-03 | [Decision](state-03-review.md#decision) |

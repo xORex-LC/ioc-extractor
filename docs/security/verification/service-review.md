@@ -47,6 +47,69 @@ The SMB claim path checks size before and after download. Mutation tests support
 
 SmbManagedImportSourceLifecycleIT 14, SmbManagedImportContractIT 0/3
 
+<a id="doc-01"></a>
+### D1 · [SD-DOC-01](document-intake-review.md)
+
+ProcessSourceReader checks EOF, exit and outcome. No proof of OS isolation or end-to-end single mutation follows from protocol tests.
+
+ParserProtocolTest 5, ProcessSourceReaderIT 38, ParserWorkerIT 14, DocumentPromotionCoordinatorTest 17, JdbcDocumentPreparationWorkspaceIT 98, ParserBundleIT 20, DocumentParserAvailabilityTest 2
+
+<a id="doc-02"></a>
+### D2 · [SD-DOC-02](doc-02-review.md)
+
+AppConfig resolves the file journal under the configured ledger. Held success can resume until final acknowledgement. Keep both stores in race tests.
+
+EarlyCliLauncherTest 10, DocumentAdmissionCompletionTest 26, FileSourceMessageHandlerIT 50
+
+<a id="doc-03"></a>
+### D3 · [SD-DOC-03](doc-03-review.md)
+
+IngestFlowConfiguration caps each scan via BoundedInboxScanner in both modes. The two-second age check still requires closed-file publication by producers.
+
+IngestFileListFilterIT 8, FileSystemSourceLifecycleIT 49, FileSourceMessageHandlerIT 50
+
+<a id="doc-04"></a>
+### D4 · [SD-DOC-04](doc-04-review.md)
+
+Cursor tests cover UTF-16 offsets. Low residual reliance on false headings requires downstream enforcement. The writer still controls the heading itself.
+
+JdbcDocumentSourceWorkspaceIT 18, PatternEngineContractTest 6
+
+<a id="doc-05"></a>
+### D5 · [SD-DOC-05](doc-05-review.md)
+
+Camel tests cover separate invocation state and compiler rejection. FailurePolicy distinguishes retained ERROR from FATAL. Verify downstream durable effects separately.
+
+CamelPlanCompilerTest 7, CamelRuntimeLifecycleTest 10, FailurePolicyTest 5
+
+<a id="csv-01"></a>
+### C1 · [SD-CSV-01](csv-01-review.md)
+
+copyBounded counts bytes during local copy, unlike S3. Snapshot cleanup tests do not establish aggregate disk reservations or operator ACLs.
+
+LocalManagedImportSourceLifecycleIT 11, LocalFilesystemImportSnapshotStoreIT 3
+
+<a id="csv-02"></a>
+### C2 · [SD-CSV-02](csv-02-review.md)
+
+ImportHeaderPlan rejects alias collisions and wrong row width. Confirm that permutation preserves contract identity rather than source digest and that preview leaves both stores unchanged.
+
+DataframeImportRecognizerTest 3, CommonsCsvDelimitedRecordReaderTest 12, DataframeImportRowMapperTest 21
+
+<a id="csv-03"></a>
+### C3 · [SD-CSV-03](csv-03-review.md)
+
+JdbcCanonicalImportWriter checks receipt identity before reusing a stage. Reverse-completion tests rely on registration rank and cannot confirm the proposed S2 merge policy.
+
+DataframeImportCatalogCompilerTest 8, JdbcCanonicalImportWriterContractIT 39, DataframeImportPromotionServiceTest 7
+
+<a id="csv-04"></a>
+### C4 · [SD-CSV-04](csv-04-review.md)
+
+Replay checks TERMINAL and binds the new ID. CLI success means admission only. Include OPS-10 with both NULL and present retry deadlines before relying on status for reconciliation.
+
+DataframeImportAdmissionServiceTest 9, LocalImportTerminalStoreIT 11, DataframeImportHealthIndicatorTest 4
+
 <a id="state-01"></a>
 ### P1 · [SD-STATE-01](state-01-review.md)
 
@@ -96,3 +159,8 @@ RemoteFetchDetectionCoordinatorTest 7, DaemonPublishSchedulerTest 10, LifecycleD
 - **SQLite and cleanup.** P1 leads back to direct extraction, managed document writes per artifact and the shared C3 transaction. P2 reconciles service records with canonical receipts. P3 and O7 restore both databases. C1 and S3 assume stable contents during copying. Size and time cannot establish producer intent. C4 replay depends on retained evidence. Under SEC-DATA-3, P5 removes exact terminal objects before releasing local evidence ([OPS-9](../../KNOWN-ISSUES.md#ops-9)). Check server semantics and denial of producer access under [OPS-8](../../KNOWN-ISSUES.md#ops-8). Revisit C3, C4 and P2 if S2 ordering changes.
 - **Time and output.** The host publisher and boot identity feed L4. P4 owns the UTC lower bound, activation and admission to E1 and E2. O4 must expose lost trust. Keep [ING-16](../../KNOWN-ISSUES.md#ing-16) open regardless of checkpoint success. Trace the E3 consumer file back to its manifest, marker, destination and retained slice. O3 protects transport. The consumer verifies bytes. P6 and L1 accelerate work while durable evidence remains authoritative. O1/O2 determine effective policy. L2/O5 and L3 limit diagnostic disclosure.
 - **Release.** O6 and library consumers lead back to BLD4 and BLD5, then BLD1–3. The local annotated v0.3.0 tag points to b98072e2. The [release record](../../../.github/release-evidence/0.3.0.md#published-release-2026-12-05) supports SEC-REL-1 for that archive and SEC-REL-2 for that candidate. Current server settings and the environment were not requalified. Library clients have their own trust boundary. Revisit B3/B6 for remote APIs, brokers or new publication authority.
+
+<a id="probe"></a>
+### C4 and O4 · [OPS-10](../../KNOWN-ISSUES.md#ops-10)
+
+The local probe used the packaged JdbcImportStatusReader, SQLite JDBC 3.54.1.0, an in-memory table, a clock at 1000 ms from epoch and one SNAPSHOT_PINNED record. On JDK 21.0.11 and 21.0.13.1 the counters were initially empty. After insertion the count was one with a 2 s delay for a deadline of 3000 or 0 s for 500. SQL NULL raised `java.sql.SQLException: Bad value for type Long`. This reproduces the reader failure. Combined CLI and Actuator verification remains pending. The deferral stands.

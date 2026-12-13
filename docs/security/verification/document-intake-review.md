@@ -1,0 +1,33 @@
+# SD-DOC-01 · Document intake review
+
+[Русская версия](../ru/verification/document-intake-review.md) · [Draft](../requirements/SD-DOC-01.md) · [Trace](../TRACEABILITY-MATRIX.md#doc)
+
+## 1. Impact
+
+2026-12-13 · Automated design review for the intake owner at `6899d35d`. SI-2 for existing controls in the installation template. No changes to permissions, dependencies or executable code. Reopen as SI-3 for a change of trust in parser output or worker authority.
+
+## 2–3. Trace in both directions
+
+- [ExtractCommand](../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/ExtractCommand.java) takes the operator path. Daemon intake uses [DocumentAdmissionService](../../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/admission/DocumentAdmissionService.java) after local publication or [fetch](smb-fetch-review.md). Both pass through [IocExtractionService](../../../core/ioc-application/src/main/java/com/iocextractor/application/service/IocExtractionService.java). The private snapshot becomes the reader input. A complete parse does not establish sender identity or accurate IOC attribution.
+- [ProcessSourceReader](../../../adapters/adapter-source-process/src/main/java/com/iocextractor/adapter/out/source/process/ProcessSourceReader.java) sends the absolute snapshot path, charset and limits to [ParserWorker](../../../bootstrap/ioc-parser-worker/src/main/java/com/iocextractor/bootstrap/worker/ParserWorker.java). Text enters private storage before the final outcome. The reader checks framing, remaining text allowance, terminal status, EOF and exit. Protect the spool even on rejection.
+- Back from the write, distinguish direct extraction from managed promotion. [DocumentPromotionCoordinator](../../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/DocumentPromotionCoordinator.java) checks claim and evidence. A valid restored seal can bypass fresh preparation. A pinned commit receipt can bypass another write. Neither path permits treating a partial spool as a seal. A new CLI invocation has its own run. CSV mutation belongs to managed import.
+
+A complete parse is a prerequisite for fresh promotion. Once admitted, lifecycle document commits can complete per artifact. Verify earlier receipts and recover missing effects without demanding whole-document rollback. See [storage](../requirements/SD-STATE-01.md).
+
+## 4–6. Design
+
+Keep the paired JVM and bounded exchange under [ADR 0049](../../ADR/0049-isolated-document-parser.md). In-process parsing would share the parent heap and failure domain. A separate service account would require new file access rules and upgrade checks. The current review assumes trusted installed code and protected local roots. It makes no claim of OS containment. [Four scenarios](../THREAT-REGISTER.md#doc) map to [five obligations](../requirements/SD-DOC-01.md#requirements). Review operator resume authority separately, including concurrent daemon ownership and audit history.
+
+## 7–8. Evidence and limits
+
+[Historical local run](smb-import-queue-review.md#local) · 2026-12-12 · `make verify` at `6c6906d8`. The [mapped suites](../requirements/SD-DOC-01.md#trace) covered workspace (98), parser worker (14), process reader (38), bundle (20), protocol (5), promotion (17) and availability (2). All 194 passed without skips in this subset. Only documentation changed between revisions. This is supporting evidence for individual mechanisms. The proposed cases were not separately executed. [SRC-2](../../KNOWN-ISSUES.md#src-2) retains its own candidate scope.
+
+| Evidence gap | Consequence and action |
+|---|---|
+| FIND-DOC-01 · .1–.3 · Medium | Open, confirmed evidence gap. No target selected for C-01. Operations must demonstrate file privacy, quotas, diagnostic handling and cleanup on the installed profile before claiming containment. Intake owns A-01–03 and B-01–02. |
+| FIND-DOC-02 · .4–.5 · High | Open, confirmed evidence gap. Component results alone cannot establish absence of partial or duplicate writes. Before approval intake and storage must compare A-04 and B-01–03 against independent database observations and reassess RISK-DOC-04. |
+
+<a id="decision"></a>
+## 6 and 9. Decision
+
+Design Gate for adopting the draft on 2026-12-13 · **FAIL**. Project owner review of [RISK-DOC-04](../RISK-REGISTER.md#doc) remains open. Current Critical, projected residual High. See [G01](coverage-review.md#g01). No exception or confirmed runtime defect recorded here. Merge and release decisions are pending a candidate and target. Continue the intake review with `ingest status/resume`.

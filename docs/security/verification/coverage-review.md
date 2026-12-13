@@ -34,28 +34,28 @@ Across 13 classes and eight groups, P means a plan existed (40), H partial cover
 <a id="g01"></a>
 ## G01 · Commit boundaries
 
-D1 · [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · C3
+[D1](../requirements/SD-DOC-01.md#acceptance) · [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance)
 
 Corrected RISK-DOC-04 and RISK-STATE-21 using the unchanged axes. Medium × Critical gives Critical. Low × Critical remains a High forecast. Both FAIL decisions stand. Intake and storage must reaffirm the axes. Compare D1 B-03 and P1 B-02 surviving document artifacts with atomic C3 B-02 import and P2 B-01/C-01 receipt recovery. Require one logical effect after restart, with matching lineage, deadlines and revisions.
 
 <a id="g02"></a>
 ## G02 · Purpose and accuracy
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · D4 · D5 · C3 · [P4](../requirements/SD-STATE-04.md#acceptance) · E2 · E3 · E4
+[S1](../requirements/SD-SMB-01.md#acceptance) · [D4](../requirements/SD-DOC-04.md#acceptance) · [D5](../requirements/SD-DOC-05.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · E2 · E3 · E4
 
 The two missing decisions now have a proposal in E4. Trace correct, false and corrected indicators from an authorized writer through a partial processing result, merged fields and expiry. Show what the receiver actually used. Do not infer agent enforcement from publication. RISK-OUT-41 is conditional on automatic use.
 
 <a id="g03"></a>
 ## G03 · CSV routes and readers
 
-D3 · D1 · C1 · C2 · C3 · E1 · E2 · E3
+[D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · E1 · E2 · E3
 
-A .csv document in the inbox follows D3. Managed import is separately enabled and uses a dedicated root. C2.3 addresses transformed fields and the machine-only exception. Follow permitted values through C3 to E1–E3. Ordinary CSV quoting alone cannot qualify spreadsheet use. No bypass was established.
+A .csv document in the inbox follows D3. Managed import is separately enabled and uses a dedicated root. [C2.3](csv-02-review.md#evidence) addresses transformed fields and the machine-only exception. Follow permitted values through C3 to E1–E3. Ordinary CSV quoting alone cannot qualify spreadsheet use. No bypass was established.
 
 <a id="g04"></a>
 ## G04 · Restore and deletion
 
-[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · C4 · O2 · O7 · E3
+[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · E3
 
 Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-recovery) with all writers stopped. Include both DBs with sidecars and WAL, file journals, owned sources, snapshots, referenced workspaces, pinned slices, matching binaries and config including external paths. Separate rebuildable projections. Check integrity and foreign keys, then application invariants and recovery objectives in P3. Keep automatic purge excluded under FIND-OPS-71 until O7 evidence exists.
 
@@ -69,7 +69,7 @@ O3.3 covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use
 <a id="g06"></a>
 ## G06 · Combined resource limits
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · D1 · C1 · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · O6 · L1 · L2
+[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · O6 · L1 · L2
 
 Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. Notification time T remains open.
 
@@ -83,7 +83,7 @@ Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and
 <a id="g08"></a>
 ## G08 · Operator authority and audit
 
-O1 · O2 · O3 · O4 · O5 · D2 · C4 · L2 · L3 · O7
+O1 · O2 · O3 · O4 · O5 · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · L2 · L3 · O7
 
 Compare read, resume, replay, activation and removal rights by channel. Include non-enumerable config sources and overrides. Loopback does not identify a user. Compare aggregate health and loss of visibility with ledger state. Verify O5.3 with rotation and audit failure. OPS-10 remains open.
 

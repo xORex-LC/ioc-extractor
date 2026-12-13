@@ -34,28 +34,28 @@
 <a id="g01"></a>
 ## G01 · Границы фиксации
 
-D1 · [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · C3
+[D1](../requirements/SD-DOC-01.md#acceptance) · [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance)
 
 Исправлены RISK-DOC-04 и RISK-STATE-21 при прежних осях. Medium × Critical даёт Critical. Low × Critical остаётся прогнозом High. Оба решения FAIL сохранены. Приёму и хранению подтвердить основания оценок. Сопоставить сохранившиеся артефакты документа D1 B-03 и P1 B-02 с атомарным импортом C3 B-02 и восстановлением по квитанции P2 B-01/C-01. После перезапуска сверить однократность эффекта, происхождение, сроки и ревизии.
 
 <a id="g02"></a>
 ## G02 · Назначение и достоверность
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · D4 · D5 · C3 · [P4](../requirements/SD-STATE-04.md#acceptance) · E2 · E3 · E4
+[S1](../requirements/SD-SMB-01.md#acceptance) · [D4](../requirements/SD-DOC-04.md#acceptance) · [D5](../requirements/SD-DOC-05.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · E2 · E3 · E4
 
 По двум пропускам предложено решение в E4. Проследить верный, ложный и исправленный индикаторы от разрешённого поставщика через частичную обработку, слияние полей и истечение срока. Установить фактическое решение получателя. Публикация не подтверждает работу агента. RISK-OUT-41 обусловлен автоматическим применением.
 
 <a id="g03"></a>
 ## G03 · Пути CSV и программы чтения
 
-D3 · D1 · C1 · C2 · C3 · E1 · E2 · E3
+[D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · E1 · E2 · E3
 
-Файл .csv в документном inbox проходит D3. Управляемый импорт включается отдельно и использует свой каталог. C2.3 охватывает преобразованные поля и исключение для машинного чтения. Проследить разрешённые значения через C3 до E1–E3. Кавычки CSV не подтверждают безопасность открытия в таблице. Обход не установлен.
+Файл .csv в документном inbox проходит D3. Управляемый импорт включается отдельно и использует свой каталог. [C2.3](csv-02-review.md#evidence) охватывает преобразованные поля и исключение для машинного чтения. Проследить разрешённые значения через C3 до E1–E3. Кавычки CSV не подтверждают безопасность открытия в таблице. Обход не установлен.
 
 <a id="g04"></a>
 ## G04 · Восстановление и удаление
 
-[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · C4 · O2 · O7 · E3
+[P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · O2 · O7 · E3
 
 Отработать [согласованное восстановление](../../../guides/daemon-operations.md#backup-and-recovery) после остановки всех писателей. Включить обе БД с сопутствующими файлами и WAL, файловые журналы, принятые исходники, снимки, связанные рабочие области, удерживаемые срезы, соответствующие исполняемые файлы и настройки, включая внешние пути. Отделить перестраиваемые проекции. Проверить целостность и внешние ключи, затем прикладные инварианты и цели восстановления в P3. Исключить автоматическое полное удаление по FIND-OPS-71 до подтверждений O7.
 
@@ -69,7 +69,7 @@ O3.3 охватывает оба типа сессий. THR-SMB-05/06 связа
 <a id="g06"></a>
 ## G06 · Общие пределы ресурсов
 
-[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · D1 · C1 · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · O6 · L1 · L2
+[S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · O6 · L1 · L2
 
 Объединить S1 B-06 и S3 B-05. Снять суммарные байты по тому и JVM, число ключей и исполнителей, задержку отмены и остатки файлов при насыщении. Проверить доставку сигнала до потери резерва, перезапуск и продвижение после очистки. Отдельно оценить текущую общую FIFO и проект очередей по источникам. Срок оповещения T открыт.
 
@@ -83,7 +83,7 @@ O3.3 охватывает оба типа сессий. THR-SMB-05/06 связа
 <a id="g08"></a>
 ## G08 · Права оператора и аудит
 
-O1 · O2 · O3 · O4 · O5 · D2 · C4 · L2 · L3 · O7
+O1 · O2 · O3 · O4 · O5 · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · L2 · L3 · O7
 
 Сопоставить права чтения, продолжения, повтора, активации и удаления по каналам. Учесть неперечислимые источники настроек и переопределения. Loopback не идентифицирует пользователя. Сопоставить суммарный статус и потерю видимости с состоянием журнала. Проверить O5.3 при ротации и отказе аудита. OPS-10 открыт.
 

@@ -232,6 +232,84 @@ flowchart TD
 - Different sources can run concurrently. An endpoint lock covers individual pooled calls. Separate processes, local copies and recovery can still share storage. Include retained copies and stalled owners in the capacity model. The proposed reservation is absent from the diagram of current behavior.
 - Trace a staged input backwards from the queue through the pinned reference and digest to the private file and claimed object. Existing published bytes may be inspected on restart without running the writer. A digest identifies bytes but cannot prove who supplied them. Reconciliation must bind the delivery and exclude competing writers. The [queue review](verification/smb-import-queue-review.md) follows subsequent commits.
 
+<a id="doc"></a>
+## SD-DOC-01 · document intake
+
+```text
+CLI extract --source ─────────────────┐
+SMB fetch → inbox ← local producer    │
+              └→ daemon claim ────────┴→ private snapshot (B1/B6)
+                                          ↓ path + limits (B5)
+                                      parser JVM → scratch (B6)
+                                          ↓ framed text + outcome
+                         parent → private spool → policy + sealed plan
+                                                         ↓
+daemon recovery ← service DB ← commit evidence ← canonical SQLite
+```
+
+The CLI operator chooses a readable path. Inbox writers supply bytes under the daemon's configured root. Fetch ends at [handoff](requirements/SD-SMB-01.md). Neither names nor headings authenticate a sender. An input owner must finish publishing before intake. Pinning preserves a particular copy and cannot prove the producer's intent.
+
+The worker opens the snapshot by path. IPC checks completeness. Even a complete response contains untrusted text. Separate JVMs share host permissions unless operations restrict them. The host protects the paired binaries, workspace, scratch and ledgers. Revisit for any new worker privileges, remote parser or shared writable root. See [scenarios](THREAT-REGISTER.md#doc).
+
+<!-- service-review -->
+<a id="doc-02"></a>
+## [SD-DOC-02](requirements/SD-DOC-02.md) · Inspect and resume document admissions
+
+B1 B5 B6 · Local operator → picocli ingest status or resume → admission journal → daemon. The OS grants journal access. Only the daemon acts on the file.
+
+[STRIDE](THREAT-REGISTER.md#doc-02) · [CLI and intake owners](verification/doc-02-review.md)
+
+<a id="doc-03"></a>
+## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
+
+B1 B6 · Local writer or S1 → shared inbox → private claim → D1 → archive or rejection. Trust ends at publication.
+
+[STRIDE](THREAT-REGISTER.md#doc-03) · [Daemon intake and operations](verification/doc-03-review.md)
+
+<a id="doc-04"></a>
+## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
+
+B1 B5 · Writer text from D1 → private refanged text → matches and nearest preceding marker → classified views for D5. Trust only operator rules.
+
+[STRIDE](THREAT-REGISTER.md#doc-04) · [Domain, processing and adapter owners](verification/doc-04-review.md)
+
+<a id="doc-05"></a>
+## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
+
+B1 B5 B6 · CLI or daemon → D4 views and operator plan → registered local destinations → private preparation → policy → P1. Only trusted registries define operations.
+
+[STRIDE](THREAT-REGISTER.md#doc-05) · [Application, Camel adapter and bootstrap](verification/doc-05-review.md)
+
+<a id="csv-01"></a>
+## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
+
+B1 B6 · With import enabled, daemon listing → ordered reservation → private claim → C2 snapshot. Producers close files before transfer.
+
+[STRIDE](THREAT-REGISTER.md#csv-01) · [Import admission and filesystem adapter](verification/csv-01-review.md)
+
+<a id="csv-02"></a>
+## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
+
+B1 B5 · Operator file via import validate or daemon snapshot C1/S3 → source contract → typed rows. Only staged runtime rows reach C3.
+
+Contract → mapping → CSV reader. Deny an unauthorized exception at configuration. Under reject, discard the affected branch under its failure policy. Do not silently rewrite an IOC.
+
+[STRIDE](THREAT-REGISTER.md#csv-02) · [CSV adapter and import application](verification/csv-02-review.md)
+
+<a id="csv-03"></a>
+## [SD-CSV-03](requirements/SD-CSV-03.md) · Import authority and canonical commit
+
+B1 B5 B6 · Configured supplier via C2 → sealed stage → due head → active lifecycle matches → P1 transaction → P2 acknowledgement. Trust catalog owners only for approved scopes.
+
+[STRIDE](THREAT-REGISTER.md#csv-03) · [Import application and JDBC storage](verification/csv-03-review.md)
+
+<a id="csv-04"></a>
+## [SD-CSV-04](requirements/SD-CSV-04.md) · Import status and operator replay
+
+B1 B2 B5 B6 · Local operator → aggregate service ledger status or new linked occurrence → retained terminal evidence → C2 and C3. Assume host-controlled CLI access.
+
+[STRIDE](THREAT-REGISTER.md#csv-04) · [CLI, import and operations](verification/csv-04-review.md)
+
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 

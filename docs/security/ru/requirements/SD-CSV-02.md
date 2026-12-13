@@ -1,0 +1,71 @@
+# SD-CSV-02 · Распознавание и проверка CSV
+
+[English](../../requirements/SD-CSV-02.md) · [Ревью](../verification/csv-02-review.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#csv-02)
+
+| Поле | Значение |
+| --- | --- |
+| Проект | Черновик · 2026-12-13 · SI-2 · 6899d35d |
+| Владелец всех пунктов | Адаптер CSV и приложение импорта |
+| Основания | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#csv-02) · [RISK-REGISTER](../RISK-REGISTER.md#csv-02) |
+| Состояние | Ревью действующего пути. Исключения и изменения API не предложены. |
+
+<a id="scope"></a>
+## 1. Область
+
+B1 B5 · Файл оператора через import validate или снимок демона C1/S3 → контракт источника → типизированные строки. В C3 поступают только подготовленные строки демона.
+
+<a id="requirements"></a>
+## 2. Гарантии
+
+| Пункт | Обязательство | Риск | Ожидаемый результат |
+| --- | --- | --- | --- |
+| SD-CSV-02.1 | TRUST · MUST · High | RISK-CSV-21 | До отображения отклонять неоднозначность, отсутствие обязательных и дубли заголовков с учётом псевдонимов. Проверка не разрешает импорт. |
+| SD-CSV-02.2 | RES · MUST · High | RISK-CSV-22 | Проверять кодировку, ширину и лимиты до допуска записи. При структурной ошибке остановиться без записи в базу. |
+| SD-CSV-02.3 | TRUST · MUST · High | RISK-CSV-23 | В предварительной проверке и импорте применять одну политику формул к значению после преобразований. Допускать machine-only-preserve только при явном разрешении источнику и исключительно машинном назначении. |
+
+<a id="owners"></a>
+## 3. Ответственность и выбор
+
+Оставить проверку справочной. Повторное использование сэкономит ресурсы, но потребует неизменной идентичности. Владельцу импорта согласовать исключения для формул с E1.
+
+Владелец источника разрешает сохранение только для указанных машинных профилей. Адаптер проверяет политику после преобразований. Получатель исключает открытие в таблице либо квалифицирует отдельное представление. При неизвестной программе чтения предпочтителен отказ.
+
+<a id="failure"></a>
+## 4. Отказ и восстановление
+
+Отклонять структурные ошибки. Изолировать проверку от поставки и при параллельной работе. После перезапуска использовать только совпадающие свидетельства.
+
+Контракт → преобразование → программа чтения CSV. Запретить неправомерное исключение в конфигурации. При reject отклонить затронутую ветвь с учётом политики отказа. Исключить скрытое изменение IOC.
+
+<a id="trace"></a>
+## 5. Реализация и подтверждения
+
+| Пункт | Мера или зависимость | Связанные тесты | Открытые случаи |
+| --- | --- | --- | --- |
+| .1 | [ImportValidateCommand](../../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/ImportValidateCommand.java), [DataframeImportValidationService](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/DataframeImportValidationService.java), [DataframeImportRecognizer](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/contract/DataframeImportRecognizer.java), [DataframeImportRowMapper](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/mapping/DataframeImportRowMapper.java) | [DataframeImportRecognizerTest](../../../../core/ioc-application/src/test/java/com/iocextractor/application/dataframeimport/contract/DataframeImportRecognizerTest.java), [DataframeImportRowMapperTest](../../../../core/ioc-application/src/test/java/com/iocextractor/application/dataframeimport/mapping/DataframeImportRowMapperTest.java) | B-01, C-01 |
+| .2 | [CommonsCsvDelimitedRecordReader](../../../../adapters/adapter-csv/src/main/java/com/iocextractor/adapter/in/csv/CommonsCsvDelimitedRecordReader.java), [DelimitedInputLimitingReader](../../../../adapters/adapter-csv/src/main/java/com/iocextractor/adapter/in/csv/DelimitedInputLimitingReader.java), [DelimitedInputLimits](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/model/DelimitedInputLimits.java), [DataframeImportStagingService](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/DataframeImportStagingService.java) | [CommonsCsvDelimitedRecordReaderTest](../../../../adapters/adapter-csv/src/test/java/com/iocextractor/adapter/in/csv/CommonsCsvDelimitedRecordReaderTest.java) | B-02, C-01 |
+| .3 | [G03](../verification/coverage-review.md#g03) · Предлагаемая мера | Тесты преобразования частично проверяют отказ. Политика потребителя и сквозное совпадение решений открыты. | B-03, C-01 |
+
+[TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#csv-02) · [Меры, тесты и ограничения](../verification/csv-02-review.md#evidence)
+
+<a id="acceptance"></a>
+## 6. Проект приёмочных проверок
+
+| Проверка | Пункт | Действие и результат |
+| --- | --- | --- |
+| B-01 | .1 | Переставить заголовки и добавить дубликат через псевдоним. Ожидать прежний отпечаток, затем отказ. После проверки сверить неизменность журнала и данных. |
+| B-02 | .2 | Проверить корректные строки, короткую строку, неверную кодировку и слишком длинное поле. При отказе нет частичных бизнес-данных. |
+| B-03 | .3 | Сопоставить исходное и итоговое поля в validate и импорте. Проверить начальные пробелы, каждый из = + - @, появление префикса после преобразования, обычный текст и оба варианта полномочий. Сверить точность разрешённого машинного значения, отсутствие запрещённой записи и изменений журнала и БД при просмотре. |
+| C-01 | Все | Эксплуатация сверяет каталоги источников CLI и демона и неизменность файла при проверке. Сверить документный вход D3 и каталоги импорта C1 с фактическими потребителями E1–E3. Исключить таблицы до отдельной квалификации. |
+
+<a id="release"></a>
+## 7. Выпуск и CI
+
+[Решение](../verification/csv-02-review.md#decision) · [Правила проверки](../verification/service-review.md#gates)
+
+<a id="history"></a>
+## 8. История
+
+2026-12-13 · Первый проект. Пересмотреть при изменении потока, полномочий, поведения зависимостей или условий восстановления.
+
+2026-12-13 · Предложены .3 и B-03. Расширена C-01. Согласование открыто.

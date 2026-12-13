@@ -54,6 +54,83 @@
 | ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-18 → RISK-SMB-18 | .5, .7 | A-05, B-02–05, C-02 | FIND-SMB-09 |
 | ASSET-SMB-10 → OBJ-SMB-10 | THR-SMB-19 → RISK-SMB-19 | .6, .7 | B-04, C-02 | FIND-SMB-10 |
 
+<a id="doc"></a>
+## [SD-DOC-01](requirements/SD-DOC-01.md#requirements) · [Ревью](verification/document-intake-review.md#decision)
+
+| [Цель](SECURITY-OBJECTIVES.md#doc) | [Сценарий](THREAT-REGISTER.md#doc) → [риск](RISK-REGISTER.md#doc) | Пункт | [Проверки](requirements/SD-DOC-01.md#acceptance) | Пробел подтверждения |
+|---|---|---|---|---|
+| ASSET-DOC-01 → OBJ-DOC-01 | THR-DOC-01 → RISK-DOC-01 | .1 | A-01, B-01, C-01 | FIND-DOC-01 |
+| ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-02 → RISK-DOC-02 | .2, .5 | A-02, B-02, C-01 | FIND-DOC-01 |
+| ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-03 → RISK-DOC-03 | .3 | A-03, C-01 | FIND-DOC-01 |
+| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 |
+
+<!-- service-review -->
+<a id="doc-02"></a>
+## [SD-DOC-02](requirements/SD-DOC-02.md) · Просмотр и возобновление приёма документов
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-DOC-21 → OBJ-DOC-21 | THR-DOC-21 → RISK-DOC-21 | [SD-DOC-02.1](requirements/SD-DOC-02.md#requirements) | [B-01, C-01](requirements/SD-DOC-02.md#acceptance) | [FIND-DOC-21](verification/doc-02-review.md#evidence) |
+| ASSET-DOC-22 → OBJ-DOC-22 | THR-DOC-22 → RISK-DOC-22 | [SD-DOC-02.2](requirements/SD-DOC-02.md#requirements) | [B-02, C-01](requirements/SD-DOC-02.md#acceptance) | [FIND-DOC-21](verification/doc-02-review.md#evidence) |
+
+<a id="doc-03"></a>
+## [SD-DOC-03](requirements/SD-DOC-03.md) · Владение файлом и завершение приёма
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-DOC-31 → OBJ-DOC-31 | THR-DOC-31 → RISK-DOC-31 | [SD-DOC-03.1](requirements/SD-DOC-03.md#requirements) | [B-01, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-31](verification/doc-03-review.md#evidence) |
+| ASSET-DOC-32 → OBJ-DOC-32 | THR-DOC-32 → RISK-DOC-32 | [SD-DOC-03.2](requirements/SD-DOC-03.md#requirements) | [B-02, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-31](verification/doc-03-review.md#evidence) |
+
+<a id="doc-04"></a>
+## [SD-DOC-04](requirements/SD-DOC-04.md) · Извлечение и атрибуция IOC
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-DOC-41 → OBJ-DOC-41 | THR-DOC-41 → RISK-DOC-41 | [SD-DOC-04.1](requirements/SD-DOC-04.md#requirements) | [B-01, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) |
+| ASSET-DOC-42 → OBJ-DOC-42 | THR-DOC-42 → RISK-DOC-42 | [SD-DOC-04.2](requirements/SD-DOC-04.md#requirements) | [B-02, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) |
+
+<a id="doc-05"></a>
+## [SD-DOC-05](requirements/SD-DOC-05.md) · Исполнение плана и допуск к записи
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-DOC-51 → OBJ-DOC-51 | THR-DOC-51 → RISK-DOC-51 | [SD-DOC-05.1](requirements/SD-DOC-05.md#requirements) | [B-01, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-51](verification/doc-05-review.md#evidence) |
+| ASSET-DOC-52 → OBJ-DOC-52 | THR-DOC-52 → RISK-DOC-52 | [SD-DOC-05.2](requirements/SD-DOC-05.md#requirements) | [B-02, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-51](verification/doc-05-review.md#evidence) |
+
+<a id="csv-01"></a>
+## [SD-CSV-01](requirements/SD-CSV-01.md) · Захват и снимок локального CSV
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-CSV-11 → OBJ-CSV-11 | THR-CSV-11 → RISK-CSV-11 | [SD-CSV-01.1](requirements/SD-CSV-01.md#requirements) | [B-01, C-01](requirements/SD-CSV-01.md#acceptance) | [FIND-CSV-11](verification/csv-01-review.md#evidence) |
+| ASSET-CSV-12 → OBJ-CSV-12 | THR-CSV-12 → RISK-CSV-12 | [SD-CSV-01.2](requirements/SD-CSV-01.md#requirements) | [B-02, C-01](requirements/SD-CSV-01.md#acceptance) | [FIND-CSV-11](verification/csv-01-review.md#evidence) |
+
+<a id="csv-02"></a>
+## [SD-CSV-02](requirements/SD-CSV-02.md) · Распознавание и проверка CSV
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-CSV-21 → OBJ-CSV-21 | THR-CSV-21 → RISK-CSV-21 | [SD-CSV-02.1](requirements/SD-CSV-02.md#requirements) | [B-01, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-21](verification/csv-02-review.md#evidence) |
+| ASSET-CSV-22 → OBJ-CSV-22 | THR-CSV-22 → RISK-CSV-22 | [SD-CSV-02.2](requirements/SD-CSV-02.md#requirements) | [B-02, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-21](verification/csv-02-review.md#evidence) |
+| ASSET-CSV-23 → OBJ-CSV-23 | THR-CSV-23 → RISK-CSV-23 | [SD-CSV-02.3](requirements/SD-CSV-02.md#requirements) | [B-03, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-23](verification/csv-02-review.md#evidence) |
+
+<a id="csv-03"></a>
+## [SD-CSV-03](requirements/SD-CSV-03.md) · Полномочия импорта и каноническая запись
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-CSV-31 → OBJ-CSV-31 | THR-CSV-31 → RISK-CSV-31 | [SD-CSV-03.1](requirements/SD-CSV-03.md#requirements) | [B-01, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) |
+| ASSET-CSV-32 → OBJ-CSV-32 | THR-CSV-32 → RISK-CSV-32 | [SD-CSV-03.2](requirements/SD-CSV-03.md#requirements) | [B-02, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) |
+
+<a id="csv-04"></a>
+## [SD-CSV-04](requirements/SD-CSV-04.md) · Статус импорта и повтор по команде оператора
+
+| Цель | Риск | Требование | Проверки | Ревью |
+| --- | --- | --- | --- | --- |
+| ASSET-CSV-41 → OBJ-CSV-41 | THR-CSV-41 → RISK-CSV-41 | [SD-CSV-04.1](requirements/SD-CSV-04.md#requirements) | [B-01, C-01](requirements/SD-CSV-04.md#acceptance) | [Открыто](verification/csv-04-review.md#evidence) |
+| ASSET-CSV-42 → OBJ-CSV-42 | THR-CSV-42 → RISK-CSV-42 | [SD-CSV-04.2](requirements/SD-CSV-04.md#requirements) | [B-02, C-01](requirements/SD-CSV-04.md#acceptance) | [Открыто](verification/csv-04-review.md#evidence) |
+| ASSET-CSV-43 → OBJ-CSV-43 | THR-CSV-43 → RISK-CSV-43 | [SD-CSV-04.3](requirements/SD-CSV-04.md#requirements) | [B-03, C-01](requirements/SD-CSV-04.md#acceptance) | [FIND-CSV-41](verification/csv-04-review.md#evidence) |
+
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Каноническая запись
 

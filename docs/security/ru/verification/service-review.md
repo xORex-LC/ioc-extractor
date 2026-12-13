@@ -47,6 +47,69 @@ SMB проверяет размер до и после скачивания. Т�
 
 SmbManagedImportSourceLifecycleIT 14, SmbManagedImportContractIT 0/3
 
+<a id="doc-01"></a>
+### D1 · [SD-DOC-01](document-intake-review.md)
+
+ProcessSourceReader проверяет EOF, завершение и результат. Тесты протокола не доказывают изоляцию ОС или единственную запись во всём потоке.
+
+ParserProtocolTest 5, ProcessSourceReaderIT 38, ParserWorkerIT 14, DocumentPromotionCoordinatorTest 17, JdbcDocumentPreparationWorkspaceIT 98, ParserBundleIT 20, DocumentParserAvailabilityTest 2
+
+<a id="doc-02"></a>
+### D2 · [SD-DOC-02](doc-02-review.md)
+
+AppConfig размещает файловый журнал в настроенном каталоге. Удерживаемый успех допускает повтор до подтверждения. Сохранить проверки гонок обоих хранилищ.
+
+EarlyCliLauncherTest 10, DocumentAdmissionCompletionTest 26, FileSourceMessageHandlerIT 50
+
+<a id="doc-03"></a>
+### D3 · [SD-DOC-03](doc-03-review.md)
+
+IngestFlowConfiguration ограничивает сканирование через BoundedInboxScanner в обоих режимах. При пороге две секунды всё ещё нужна публикация закрытого файла поставщиком.
+
+IngestFileListFilterIT 8, FileSystemSourceLifecycleIT 49, FileSourceMessageHandlerIT 50
+
+<a id="doc-04"></a>
+### D4 · [SD-DOC-04](doc-04-review.md)
+
+Тесты курсора покрывают смещения UTF-16. Низкий риск доверия к ложным заголовкам требует мер у потребителя. Сам заголовок по-прежнему задаёт поставщик.
+
+JdbcDocumentSourceWorkspaceIT 18, PatternEngineContractTest 6
+
+<a id="doc-05"></a>
+### D5 · [SD-DOC-05](doc-05-review.md)
+
+Тесты Camel покрывают изоляцию вызовов и отказ компилятора. FailurePolicy различает сохранённые ERROR и FATAL. Отдельно проверить результаты записи.
+
+CamelPlanCompilerTest 7, CamelRuntimeLifecycleTest 10, FailurePolicyTest 5
+
+<a id="csv-01"></a>
+### C1 · [SD-CSV-01](csv-01-review.md)
+
+copyBounded считает байты при локальном копировании в отличие от S3. Тесты очистки снимков не подтверждают общее резервирование диска или фактические ACL.
+
+LocalManagedImportSourceLifecycleIT 11, LocalFilesystemImportSnapshotStoreIT 3
+
+<a id="csv-02"></a>
+### C2 · [SD-CSV-02](csv-02-review.md)
+
+ImportHeaderPlan отклоняет коллизии псевдонимов и неверную ширину строки. Проверить при перестановке сохранение идентичности контракта, а не хеша файла, и неизменность обеих БД после проверки.
+
+DataframeImportRecognizerTest 3, CommonsCsvDelimitedRecordReaderTest 12, DataframeImportRowMapperTest 21
+
+<a id="csv-03"></a>
+### C3 · [SD-CSV-03](csv-03-review.md)
+
+JdbcCanonicalImportWriter проверяет идентичность квитанции до повторного использования рабочей области. Тесты обратного завершения опираются на порядок регистрации и не подтверждают будущую политику S2.
+
+DataframeImportCatalogCompilerTest 8, JdbcCanonicalImportWriterContractIT 39, DataframeImportPromotionServiceTest 7
+
+<a id="csv-04"></a>
+### C4 · [SD-CSV-04](csv-04-review.md)
+
+Повтор проверяет TERMINAL и связывает новый ID. Успех CLI означает только допуск. Учесть OPS-10 с пустым и заданным сроком повтора до использования статуса для сверки.
+
+DataframeImportAdmissionServiceTest 9, LocalImportTerminalStoreIT 11, DataframeImportHealthIndicatorTest 4
+
 <a id="state-01"></a>
 ### P1 · [SD-STATE-01](state-01-review.md)
 
@@ -96,3 +159,8 @@ RemoteFetchDetectionCoordinatorTest 7, DaemonPublishSchedulerTest 10, LifecycleD
 - **SQLite и очистка.** От P1 вернулись к прямому извлечению и управляемой записи документа по артефактам либо общей записи C3. P2 сверяет служебный журнал с каноническими квитанциями. P3 и O7 восстанавливают обе БД. C1 и S3 предполагают неизменность содержимого при копировании. Размер и время не удостоверяют намерение поставщика. Повтор C4 зависит от сохранённых свидетельств. По SEC-DATA-3 в P5 удаляют точные терминальные объекты до освобождения локальных свидетельств ([OPS-9](../../../ru/KNOWN-ISSUES.md#ops-9)). Семантику сервера и запрет доступа поставщику проверяют отдельно по [OPS-8](../../../ru/KNOWN-ISSUES.md#ops-8). При изменении порядка S2 пересмотреть C3, C4 и P2.
 - **Время и выдача.** Издатель хоста и идентичность загрузки дают вход L4. P4 отвечает за нижнюю границу UTC, активацию и допуск E1 и E2. Потеря доверия должна быть видна в O4. Сохранить [ING-16](../../../ru/KNOWN-ISSUES.md#ing-16) независимо от успеха контрольной точки. От файла потребителя E3 проверять манифест, маркер, назначение и сохранённый срез. O3 защищает транспорт. Потребитель сверяет байты. P6 и L1 ускоряют работу без замены долговременных свидетельств. O1/O2 задают действующую политику. L2/O5 и L3 ограничивают раскрытие в диагностике.
 - **Выпуск.** От O6 и потребителей библиотек вернулись к BLD4 и BLD5, затем к BLD1–3. Локальный аннотированный тег v0.3.0 указывает на b98072e2. [Запись выпуска](../../../../.github/release-evidence/0.3.0.md#published-release-2026-12-05) подтверждает SEC-REL-1 для того архива и SEC-REL-2 для того кандидата. Действующие настройки сервера и среду заново не квалифицировали. Клиенты библиотек работают в своей области доверия. Пересмотреть B3/B6 при добавлении удалённого API, брокера или новых полномочий публикации.
+
+<a id="probe"></a>
+### C4 and O4 · [OPS-10](../../../ru/KNOWN-ISSUES.md#ops-10)
+
+Локальная проверка использовала JdbcImportStatusReader из пакета, SQLite JDBC 3.54.1.0, таблицу в памяти, часы на 1000 мс от начала эпохи и одну запись SNAPSHOT_PINNED. На JDK 21.0.11 и 21.0.13.1 до вставки счётчики пусты, после вставки получена единица с задержкой 2 с для срока 3000 или 0 с для 500. SQL NULL вызвал `java.sql.SQLException: Bad value for type Long`. Воспроизведён сбой чтения. Совместную проверку CLI и Actuator ещё предстоит провести. Решение об отсрочке сохраняется.

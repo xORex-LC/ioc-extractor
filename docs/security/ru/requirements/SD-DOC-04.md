@@ -1,0 +1,62 @@
+# SD-DOC-04 · Извлечение и атрибуция IOC
+
+[English](../../requirements/SD-DOC-04.md) · [Ревью](../verification/doc-04-review.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#doc-04)
+
+| Поле | Значение |
+| --- | --- |
+| Проект | Черновик · 2026-12-13 · SI-2 · 6899d35d |
+| Владелец всех пунктов | Владельцы домена, обработки и адаптеров |
+| Основания | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#doc-04) · [RISK-REGISTER](../RISK-REGISTER.md#doc-04) |
+| Состояние | Ревью действующего пути. Исключения и изменения API не предложены. |
+
+<a id="scope"></a>
+## 1. Область
+
+B1 B5 · Текст поставщика из D1 → частный восстановленный текст → совпадения и ближайший предшествующий маркер → классифицированные представления D5. Правила задаёт оператор.
+
+<a id="requirements"></a>
+## 2. Гарантии
+
+| Пункт | Обязательство | Риск | Ожидаемый результат |
+| --- | --- | --- | --- |
+| SD-DOC-04.1 | TRUST · MUST · High | RISK-DOC-41 | Использовать предшествующие маркеры только для атрибуции. Заголовок не предоставляет права импорта и не меняет писателя. |
+| SD-DOC-04.2 | RES · MUST · High | RISK-DOC-42 | До записи проверять лимиты полей рабочей области и сохранять совместимость выражений с RE2/J. |
+
+<a id="owners"></a>
+## 3. Ответственность и выбор
+
+Владельцу обработки оставить RE2/J до оценки стоимости JDK. При изменении PSL перепроверить маски до E1.
+
+<a id="failure"></a>
+## 4. Отказ и восстановление
+
+Изолировать параллельные курсоры. При прерывании отбросить неполный результат, повторить только в рамках D1. Отсутствие маркера допускает значения без атрибуции.
+
+<a id="trace"></a>
+## 5. Реализация и подтверждения
+
+| Пункт | Мера или зависимость | Связанные тесты | Открытые случаи |
+| --- | --- | --- | --- |
+| .1 | [RefangSourceStreamStage](../../../../core/ioc-application/src/main/java/com/iocextractor/application/pipeline/stage/RefangSourceStreamStage.java), [AttributeSourceStreamStage](../../../../core/ioc-application/src/main/java/com/iocextractor/application/pipeline/stage/AttributeSourceStreamStage.java), [PslHostClassifier](../../../../adapters/adapter-psl/src/main/java/com/iocextractor/adapter/out/psl/PslHostClassifier.java) | [JdbcDocumentSourceWorkspaceIT](../../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcDocumentSourceWorkspaceIT.java) | B-01, C-01 |
+| .2 | [JdbcDocumentSourceWorkspace](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcDocumentSourceWorkspace.java), [Re2jPatternEngine](../../../../adapters/adapter-regex-re2j/src/main/java/com/iocextractor/adapter/out/regex/Re2jPatternEngine.java), [JdkRegexPatternEngine](../../../../adapters/adapter-regex-re2j/src/main/java/com/iocextractor/adapter/out/regex/JdkRegexPatternEngine.java) | [JdbcDocumentSourceWorkspaceIT](../../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcDocumentSourceWorkspaceIT.java), [PatternEngineContractTest](../../../../adapters/adapter-regex-re2j/src/test/java/com/iocextractor/adapter/out/regex/PatternEngineContractTest.java) | B-02, C-01 |
+
+[TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#doc-04) · [Меры, тесты и ограничения](../verification/doc-04-review.md#evidence)
+
+<a id="acceptance"></a>
+## 6. Проект приёмочных проверок
+
+| Проверка | Пункт | Действие и результат |
+| --- | --- | --- |
+| B-01 | .1 | Сверить IOC без маркера и с двумя маркерами подряд. Ожидаются отсутствие метки и последняя метка при неизменных правах. |
+| B-02 | .2 | Сравнить оба движка на разделённых токенах. Поле ASCII на границе допустимо, лишний байт даёт отказ без частичной строки. |
+| C-01 | Все | Эксплуатация измеряет продвижение и память на выбранном движке с крупным поддерживаемым корпусом и подтверждает дальнейший приём. |
+
+<a id="release"></a>
+## 7. Выпуск и CI
+
+[Решение](../verification/doc-04-review.md#decision) · [Правила проверки](../verification/service-review.md#gates)
+
+<a id="history"></a>
+## 8. История
+
+2026-12-13 · Первый проект. Пересмотреть при изменении потока, полномочий, поведения зависимостей или условий восстановления.

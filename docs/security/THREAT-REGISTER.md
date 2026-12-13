@@ -138,6 +138,83 @@ to the configured service identity and to each supported entry point.
 | THR-SMB-18 (D/R) | Multiple producers, replay and abandoned partials consume a shared volume even with valid individual sizes. Untracked cleanup failures hide usage. | Account per volume across owners, reconcile after restart and report pressure. |
 | THR-SMB-19 (S/T/I/E) | A competing writer or excess local privileges expose partial data or substitute bytes during adoption. Processing could use the wrong delivery. | Separate service and producer rights, verify identity before pinning and restrict diagnostics. |
 
+<a id="doc"></a>
+## B1, B5, B6 · [Document intake](THREAT-MODEL.md#doc)
+
+| Scenario | Preconditions and consequence | Treatment |
+|---|---|---|
+| THR-DOC-01 · S/T | A producer replaces a named file between observation and recovery. Another document could inherit the run. | RISK-DOC-01 · bind the snapshot to the run and verify reuse. |
+| THR-DOC-02 · D | A costly document or stalled worker occupies shared slots and disk across attempts. Other intake stops. | RISK-DOC-02 · admission, deadlines, cleanup and durable retry accounting. |
+| THR-DOC-03 · I/E | An overprivileged worker or log reader can see private data outside the intended exchange when host permissions or diagnostics allow it. | RISK-DOC-03 · minimise inherited data, restrict host rights and diagnostic output. |
+| THR-DOC-04 · T/R | A worker fails after streaming a prefix or the daemon restarts during commit. Accepting incomplete or ambiguous evidence can change canonical data or repeat an effect. | RISK-DOC-04 · require completion and reconcile against durable evidence. |
+
+<!-- service-review -->
+<a id="doc-02"></a>
+## [SD-DOC-02](requirements/SD-DOC-02.md) · Inspect and resume document admissions
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-DOC-21 | T/D | An operator acts on stale status while the daemon advances the same registration. A second release could replay work or lose evidence. | RISK-DOC-21 |
+| THR-DOC-22 | I/R | A shared operator session can expose admission metadata or obscure who released a hold. | RISK-DOC-22 |
+
+<a id="doc-03"></a>
+## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-DOC-31 | T | A writer pauses mid-copy. A prefix can reach IOC storage. | RISK-DOC-31 |
+| THR-DOC-32 | S/T | A replacement during restart could inherit a prior observation and its disposition. | RISK-DOC-32 |
+
+<a id="doc-04"></a>
+## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-DOC-41 | S | A writer supplies an inaccurate heading and misleads list consumers. | RISK-DOC-41 |
+| THR-DOC-42 | D | Costly operator expressions on long input can occupy preparation workers. | RISK-DOC-42 |
+
+<a id="doc-05"></a>
+## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-DOC-51 | T | A bad configuration could route values to an unintended artifact. | RISK-DOC-51 |
+| THR-DOC-52 | T/R | A caller mistakes partial success for full coverage after rejected values. | RISK-DOC-52 |
+
+<a id="csv-01"></a>
+## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-CSV-11 | S/T | A producer reuses a filename during transfer, confusing the selected delivery. | RISK-CSV-11 |
+| THR-CSV-12 | D/T | A growing file may consume shared space or leave partial input for C2. | RISK-CSV-12 |
+
+<a id="csv-02"></a>
+## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-CSV-21 | T/E | Overlapping contracts could let a supplier choose unintended mappings by header order. | RISK-CSV-21 |
+| THR-CSV-22 | D/T | A malformed large delivery could stall the head or silently shift columns. | RISK-CSV-22 |
+| THR-CSV-23 | T/E | A provider supplies text which a transform or change of reader turns into a spreadsheet instruction. | RISK-CSV-23 |
+
+<a id="csv-03"></a>
+## [SD-CSV-03](requirements/SD-CSV-03.md) · Import authority and canonical commit
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-CSV-31 | E/T | A misconfigured contract could give a supplier unintended clearing or routing rights. | RISK-CSV-31 |
+| THR-CSV-32 | T/R | A daemon restart between database commits could renew rows twice. | RISK-CSV-32 |
+
+<a id="csv-04"></a>
+## [SD-CSV-04](requirements/SD-CSV-04.md) · Import status and operator replay
+
+| Threat | STRIDE | Scenario | Risk |
+| --- | --- | --- | --- |
+| THR-CSV-41 | I/E | A shared status account could also initiate deliveries affecting active IOC. | RISK-CSV-41 |
+| THR-CSV-42 | R/T | An operator repeats an interrupted command with a fresh UUID and unintentionally refreshes validity. | RISK-CSV-42 |
+| THR-CSV-43 | D/R | Normal delivery with no retry deadline can prevent operators and health checks from distinguishing a blocked queue from a query failure. | RISK-CSV-43 |
+
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 

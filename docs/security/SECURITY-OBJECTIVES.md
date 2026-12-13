@@ -42,6 +42,82 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 
 [SD-SMB-03](requirements/SD-SMB-03.md) · [STRIDE](THREAT-REGISTER.md#copy)
 
+<a id="doc"></a>
+## Document intake
+
+| Asset and owner | Objective | Boundary |
+|---|---|---|
+| ASSET-DOC-01 · snapshot and registration (application) | OBJ-DOC-01 · process only the bytes bound to this run | B1, B6 |
+| ASSET-DOC-02 · worker capacity and private data (runtime) | OBJ-DOC-02 · bound parsing and keep document contents private | B1, B5, B6 |
+| ASSET-DOC-03 · rows and commit evidence (storage) | OBJ-DOC-03 · admit complete results once per managed operation | B1, B6 |
+
+<!-- service-review -->
+<a id="doc-02"></a>
+## [SD-DOC-02](requirements/SD-DOC-02.md) · Inspect and resume document admissions
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-DOC-21 → OBJ-DOC-21 | Admission rank and retry → preserve a single recovery decision | CLI and intake owners |
+| ASSET-DOC-22 → OBJ-DOC-22 | Operator record → limit disclosure and attribute interventions | CLI and intake owners |
+
+<a id="doc-03"></a>
+## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-DOC-31 → OBJ-DOC-31 | Input → whole delivery | Daemon intake and operations |
+| ASSET-DOC-32 → OBJ-DOC-32 | Claim → preserve occurrence | Daemon intake and operations |
+
+<a id="doc-04"></a>
+## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-DOC-41 → OBJ-DOC-41 | Provenance → descriptive only | Domain, processing and adapter owners |
+| ASSET-DOC-42 → OBJ-DOC-42 | Processing budget → bounded work | Domain, processing and adapter owners |
+
+<a id="doc-05"></a>
+## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-DOC-51 → OBJ-DOC-51 | Plan → approved destinations | Application, Camel adapter and bootstrap |
+| ASSET-DOC-52 → OBJ-DOC-52 | Canonical rows → enforce policy | Application, Camel adapter and bootstrap |
+
+<a id="csv-01"></a>
+## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-CSV-11 → OBJ-CSV-11 | Delivery → exclusive ownership | Import admission and filesystem adapter |
+| ASSET-CSV-12 → OBJ-CSV-12 | Snapshot → bounded complete bytes | Import admission and filesystem adapter |
+
+<a id="csv-02"></a>
+## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-CSV-21 → OBJ-CSV-21 | Schema → source-specific interpretation | CSV adapter and import application |
+| ASSET-CSV-22 → OBJ-CSV-22 | Parser → bounded strict records | CSV adapter and import application |
+| ASSET-CSV-23 → OBJ-CSV-23 | Mapped text → use only in the approved reader | CSV adapter and import application |
+
+<a id="csv-03"></a>
+## [SD-CSV-03](requirements/SD-CSV-03.md) · Import authority and canonical commit
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-CSV-31 → OBJ-CSV-31 | Canonical identity → constrained merge | Import application and JDBC storage |
+| ASSET-CSV-32 → OBJ-CSV-32 | Delivery → one durable effect | Import application and JDBC storage |
+
+<a id="csv-04"></a>
+## [SD-CSV-04](requirements/SD-CSV-04.md) · Import status and operator replay
+
+| Trace | Asset and objective | Owner |
+| --- | --- | --- |
+| ASSET-CSV-41 → OBJ-CSV-41 | Operator authority → separated access | CLI, import and operations |
+| ASSET-CSV-42 → OBJ-CSV-42 | Replay lineage → attributable request | CLI, import and operations |
+| ASSET-CSV-43 → OBJ-CSV-43 | Status evidence → preserve visibility across retry states | CLI, import and operations |
+
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 
