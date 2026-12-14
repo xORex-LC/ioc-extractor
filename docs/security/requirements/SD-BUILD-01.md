@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Build maintainers |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#build-01) · [RISK-REGISTER](../RISK-REGISTER.md#build-01) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,8 +47,8 @@ Preserve failed reports. Rebuild after input changes. Do not mix outputs from co
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare clean and prefilled caches against independent expected digests. Mismatched fixtures must stop before promotion. |
-| B-02 | .2 | Compare both JAR inventories against runtime scopes and remove one fixture entry. Require an unexplained difference to block admission. |
+| B-01 | .1 | Compare clean and prefilled caches against independent expected digests. Mismatched fixtures must stop before promotion. Change the expected digest after a successful install. Compare installed files and verify cache ownership before reuse. |
+| B-02 | .2 | Compare both JAR inventories against runtime scopes and remove one fixture entry. Require an unexplained difference to block admission. Compare each claimed published library inside the final application with the signed file by digest. Record entry-level comparisons separately. |
 | C-01 | All | Build owner compares candidate checksums, resolved coordinates and actual nested libraries in an isolated builder. For the shaded worker compare staged dependencies, metadata and classes. Only the Boot archive uses nested libraries here. Include wrapper, JDK and plugin origins and shaded parser classes. |
 
 <a id="release"></a>
@@ -60,3 +60,5 @@ Preserve failed reports. Rebuild after input changes. Do not mix outputs from co
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined B-01 and B-02 after the [review](../verification/build-01-review.md#residual).

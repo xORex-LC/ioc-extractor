@@ -32,6 +32,17 @@ Factory tests cover unencrypted rejection and notification timeout mapping. SmbE
 
 For B-03 and C-01, operations should verify the expected peer and an approved negative case for both sessions. Keep traffic active through rotation. Record last successful access with old authority, first denial, reconnection and recovery with new authority. Confirm file access and notification rights separately against the agreed deadline. Verify role-restricted diagnostics under [O5](../requirements/SD-OPS-05.md#acceptance). No live access, revocation deadline or receiver [freshness](out-03-review.md#g05) was qualified.
 
+<a id="residual"></a>
+### O3 · What does an encrypted session prove?
+
+2026-12-14 · `440b1d51` · SI-2 · B-01 and preparation for B-02, B-03 and C-01. [Binding](ops-01-review.md#residual) selected `required` by default and `disabled` for the compatibility alias `encrypt: false`. Declaring both selectors failed validation. [SyncConfig](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/SyncConfig.java#L404) supplies the policy to both routes. It clears the temporary password array. Reconnection still requires credentials in memory. Change the protected environment file and restart for rotation.
+
+With mocked SMBJ 0.14.0 connections, each of the data and notification factories made four fresh opens under `required`. Confirmed encryption on SMB 3.1.1 permitted share access. A negative result and a transport error while checking encryption both produced `SECURITY_POLICY_UNMET` before any share open. A new confirmed session succeeded. All eight clients closed. This checks call order and failure handling without packets, a live peer or cached-session revocation.
+
+**RISK-OPS-32.** [SMB encryption](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-security) protects traffic. A valid account with excessive rights can still change another route’s data or evidence. The [managed import probe](../../../adapters/adapter-transport-smb/src/main/java/com/iocextractor/adapter/out/transport/smb/SmbManagedImportSourceLifecycle.java#L115) checks four directories and exercises creation, two moves and deletion under service authority. It does not test a producer’s denied operations or exercise a quarantine move. Ordinary sync has separate [role requirements](../../../docs/guides/remote-storage-sync.md#permissions-and-credentials).
+
+Retain Low × Critical = High assuming protected account assignment. Prefer `required` and separate grants per route. Before admission, operations should demonstrate fetch read access without modification, publication confined to its target, managed disposition including quarantine and denied producer changes in private directories. Verify notification rights separately and repeat after [rotation](#g05). Record peer identity, permissions and cleanup without credentials. A successful probe alone cannot close FIND-OPS-31 or FIND-OPS-33.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

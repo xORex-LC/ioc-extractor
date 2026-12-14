@@ -29,6 +29,17 @@ Keep the paired JVM and bounded exchange under [ADR 0049](../../ADR/0049-isolate
 
 2026-12-13 · [G01 evidence and limits](state-02-review.md#g01) cover part of B-03 on `440b1d51`. The finding remains open.
 
+<a id="residual"></a>
+### D1 · What survived a failed command?
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-01 and B-03. The packaged CLI and worker read synthetic HTML in isolated directories with fixed 12-hour validity and ordered registration. Dry run created no business rows, receipts or registrations. The uninterrupted control returned 0 and completed five artifacts.
+
+A handled write failure before hashes returned 1. SQLite retained three artifact commits, including an empty one, and three of five entries in a `STAGING` receipt. The observation was `TERMINAL` and its registration closed. [Lifecycle handling](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/AppConfig.java#L482) ends the observation on both outcomes. Only the complete plan can justify success.
+
+Calling [extract](../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/ExtractCommand.java#L67) again on identical bytes returned 0 with a new ID and rank 2. The old receipt stayed incomplete. The new one covered all five artifacts. The mask kept its ID and first confirmation. Source occurrences rose from one to two and expiry moved forward by 5.104 seconds. The [daemon comparison](state-02-review.md#g01) uses the original operation.
+
+**RISK-DOC-04.** Keep Critical provisional. This case showed neither false success nor double application under one ID. An operator treating another command as a retry can change provenance and validity. Check the earlier plan and effects before authorizing a new observation. Intake and storage should retain explicit new-run semantics and assess same-ID resume separately, including ownership and evidence retention. High remains conditional on caller checks for incomplete input, policy rejection, abrupt termination and coherent recovery. FIND-DOC-02 remains open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

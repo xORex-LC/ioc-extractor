@@ -78,7 +78,7 @@ Use small synthetic limits, controlled time, bounded waits and isolated stores. 
 | B-01 | .1–.2 | Recover after overflow with missed notification. Full polling and a fresh quiet period restore detection. |
 | B-02 | .3, .5–.7 | Run [joint case](../verification/smb-import-copy-review.md#joint). Check both databases and disk independently. |
 | B-03 | .4, .5, .7 | Combine SMB, local and replay on shared and separate volumes. Delay a session and deny cleanup. Respect C, H and K through restart. Recover unrelated work. |
-| B-04 | .3, .5–.7 | Restart before move and before pin. Preserve active writers, reject changed evidence, adopt only a verified complete copy once. |
+| B-04 | .3, .5–.7 | Restart before move and before pin. Preserve active writers, reject changed evidence, adopt only a verified complete copy once. Repeat with a complete file in CLAIMING and CLAIMED. Compare against independent source evidence. Exercise the ownership hold in SD-SMB-02 B-03 even with matching bytes. |
 | B-05 | .4, .5, .7 | [Shared endpoint and volume](../verification/smb-pilot-review.md#shared). Compete with document fetch, cancel one copy and restart. Verify both budgets, retained charges, endpoint reuse and independent delivery. Include CLI, daemon, replay, parser, SQLite and log rotation. Measure peak usage and keep the reservation through cancellation until writer exit and cleanup. Verify the next admission. [G06](../verification/smb-pilot-review.md#g06) separates a waiter blocked before I/O from a writer already transferring data. Measure both. |
 | C-01 | .1, .4, .7 | Measure heap, session waits, cancellation to handle release and next operation on each supported server. Compare with approved limits. |
 | C-02 | .4–.7 | Repeat B-05 on the target. Prove producer denial, private permissions, atomic publication, pressure alarms and exact cleanup on target volumes. |
@@ -94,3 +94,5 @@ After adoption the import owner checks affected PRs and candidates against fresh
 2026-12-12 · Draft pending [maintainer review](../verification/smb-import-copy-review.md#decision). Reopen for transport, concurrency, quotas, source count, retry or publication changes.
 
 2026-12-13 · Extended the proposed B-05 workload under [G06](../verification/coverage-review.md#g06). Limits remain pending.
+
+2026-12-14 · [B-04](../verification/smb-import-copy-review.md#residual) refined to separate snapshot integrity from authority to resume. Approval pending.

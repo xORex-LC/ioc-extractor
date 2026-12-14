@@ -23,6 +23,15 @@ Compiler tests reject excess authority. JDBC tests cover reverse completion, slo
 
 2026-12-13 · [G01 evidence and limits](state-02-review.md#g01) cover part of B-02 on `440b1d51`. The finding remains open.
 
+<a id="residual"></a>
+### C3 · Who can change a field or renew a row?
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-01 and B-02. The [local test catalog](../../../bootstrap/ioc-app/src/test/resources/application-selected-import-production.yml#L67) restricts `local-hosts` to masks and `fill-missing`. Compiler tests rejected excess authority. The [merge policy](../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/mapping/ImportMergeResolver.java#L26) evaluates each allowed cell.
+
+Four distinct deliveries through configured daemon services kept the same two IDs. The first supplied A for one source field and `NULL` for the other. Omitting the column and then sending explicit `NULL` left both fields unchanged. Supplying B for both filled only the empty field. The reports counted 2, 0, 0 and 1 public mutations. Both last confirmations advanced on every delivery under `renew-unchanged: true`. A zero count cannot establish absence of a lifecycle change. [Recovery of one delivery](state-02-review.md#residual) kept committed deadlines fixed.
+
+**RISK-CSV-31.** Low likelihood assumes a protected catalog with approved routes and renewal rights. A mistaken grant can still change trusted attribution across a list. Retain High now and after verification. Import and storage should keep shared admission order and require explicit review of renewal separately from field replacement. Check the effective catalog, conflicting slots and competing document writes together before closing FIND-CSV-31. Reverse completion and slot rollback have separate JDBC coverage. No installed catalog, independent source queues or SMB exercised here.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

@@ -47,8 +47,8 @@ Roll back precommit failures as a unit. After commit advance the ledger from mat
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare permitted fill with excessive replacement, omitted field and conflicting slot. Verify unchanged protected fields, canonical ID and independent slot mapping. |
-| B-02 | .2 | Interrupt before and after commit. Compare both databases, lifecycle deadlines and slot assignments across two restarts. At most one mutation. Compare provenance, TTL, covered revisions and exactly one receipt. Include missing, NULL and explicit values. Reorder completions separately under the proposed queue design. |
+| B-01 | .1 | Compare permitted fill with excessive replacement, omitted field and conflicting slot. Verify unchanged protected fields, canonical ID and independent slot mapping. Compare absent, NULL and replacement values on both filled and empty fields. Check renewal rights even when public mutations are zero. |
+| B-02 | .2 | Interrupt before and after commit. Compare both databases, lifecycle deadlines and slot assignments across two restarts. At most one mutation. Compare provenance, TTL, covered revisions and exactly one receipt. Include missing, NULL and explicit values. Reorder completions separately under the proposed queue design. Include registration finalization, source disposition and the report. |
 | C-01 | All | Operations verifies production-equivalent catalog fingerprints and recovery with isolated database copies under competing writers. |
 
 <a id="release"></a>
@@ -60,3 +60,5 @@ Roll back precommit failures as a unit. After commit advance the ledger from mat
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined proposed cases after the [local comparison](../verification/csv-03-review.md#residual).

@@ -46,6 +46,25 @@ Tests cover durable document boundaries, bounded import drain and stale registra
 
 Read these as overlapping scenarios. The same interruption can affect both. A blocked retry alone is an availability issue. Reopen on changes to intake, ownership, retention, storage or restore procedures. The project owner retains both risk decisions. No exception or new CI rule.
 
+<a id="residual"></a>
+### P2 · Which evidence survives a restart?
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-01 and B-02. Local daemon test profiles `golden` and `selected-import-production`, fixed 12-hour validity, JDBC, synthetic CSV. The initial JVM used configured services with background intake stopped. Each case then started two fresh JVMs on the same files. Three inputs coalesced into two masks. Compared with an uninterrupted control and read both databases independently.
+
+| Last durable boundary before restart | First startup |
+|---|---|
+| Write failed before `import_commit`. PROMOTING, no masks, provenance, revision or receipt. | Committed once. [Reserved IDs](state-01-review.md#residual) left a gap. |
+| Service acknowledgement failed after commit. PROMOTING, two masks and one receipt. Sealed stage removed. | Reused the receipt without changing canonical rows or confirming again. |
+| Registration acknowledgement failed. FINALIZING, terminal dataframe registration and service outcome SUCCEEDED with `registration_finalized=0`. | Completed the [registration handshake](../../../core/ioc-application/src/main/java/com/iocextractor/application/observation/ManagedImportObservationAdmission.java) and reached TERMINAL. |
+
+All four cases reached SUCCEEDED with one archived source and one report per case. Within each set, namespace, rank, delivery, source, sequence, snapshot, contract and stage identity matched. Every snapshot from the first successful commit onward showed the same receipt, rows, deadlines, one source occurrence per row and revision 1. The second restart preserved terminal state. The final file count cannot establish how many publication attempts occurred.
+
+Separately two JDBC pools attempted a claim transition and a retry against one version of a reserved delivery. The [ledger](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportDeliveryLedger.java#L228) applied the retry and rejected the transition with `CONFLICT`. After reopening, version advanced once and sequence was unchanged. This covers one interleaving and one queue entry. The application and JDBC own recovery across stores. No shared library contract changes.
+
+**RISK-STATE-21.** Retain provisional Critical. With coherent evidence, an acknowledgement failure alone did not duplicate a change. A mismatched restore could associate a valid outcome with the wrong operation. Verify the [recovery set](state-03-review.md#g04) before trusting the final report. High remains conditional on that check. For RISK-STATE-22 verify mixed owners, multiple ranks, contradictory evidence and progress of the next delivery. Keep FIND-STATE-21 open.
+
+**Scope for D1, C3, P1 and P2.** Filtered offline Maven run on JDK 21.0.11, 171 Surefire and 104 Failsafe tests across 27 classes, no failures or skips. Temporary comparisons were separate. Handled failures and orderly JVM restarts do not cover power loss, installed services, live SMB or independent review. No new approval or exception.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

@@ -30,6 +30,17 @@ On one existing Linux host the unit pinned the same directory that the CLI resol
 
 The active service used an unprivileged account, strict system protection and writable state and projection paths. The service group lacked write permission on the release path. A separate operator ACL allowed changes to parent directories. The parent cgroup showed 768 MiB high, 1 GiB maximum, two CPUs of quota and 512 tasks. A CLI heap limit alone cannot establish the same boundary. Operations must check approved Java origin and advisories, operator rights, actual write refusal, restart and child accounting under load. This read-only sample had no active worker.
 
+<a id="residual"></a>
+### O6 · Which executable did the readiness check identify?
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-01. The [development packager](../../../packaging/prepare-release-artifacts.sh#L169) refused a pair reporting `development` instead of the requested commit. A separate offline build from the exported revision with the full commit embedded produced a local format 1 archive. The [unpacker](../../../packaging/release-bundle.sh#L75) rejected a wrong digest before extraction. With the matching digest the files verified. Removing the worker failed verification and restoring the original passed.
+
+The same pair passed `--ioc.check-parser` on Temurin 21.0.11+10 and Ubuntu OpenJDK 21.0.13.1+2. The four receipt fields matched the manifest on both runs. The Java launchers and module images had different hashes. The [reader](../../../adapters/adapter-source-process/src/main/java/com/iocextractor/adapter/out/source/process/ProcessSourceReader.java#L81) resolves the child executable from the parent’s `java.home`. The receipt establishes application identity and protocol compatibility only within the tested environment.
+
+**RISK-OPS-61.** Retain Low × Critical = High assuming protected distribution and host administration. Substituted executables inherit service authority. Compare the archive with an independently authorized release reference. For a [fresh JDK](../../../packaging/install.sh#L294) the installer compares the archive digest. Reuse checks a saved digest marker and Java major version. System Java selection checks the major version. None of these checks alone authenticates the running image. Operations should verify approved origin and patch status for both JVMs on activation and after updates. For Temurin, [publisher signatures](https://adoptium.net/installation/archives/) can support origin checks. For system Java, retain the package source and update record. Hold an unverified profile pending review.
+
+**Scope across O1, O3 and O6.** A filtered offline Maven run on Temurin 21.0.11+10 passed 157 Surefire and 104 Failsafe tests in 27 classes without skips. The separate packaging and simulated activation/rollback suites passed. No installation, independent publisher verification, runtime advisory assessment or live check of process limits and write permissions. FIND-OPS-61 remains open. No new release or CI decision.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

@@ -53,8 +53,8 @@ Resolver → network policy → peer → share. If peer identity is uncertain, s
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare encrypted success and unconfirmed sessions for each factory. Only success reaches share open. |
-| B-02 | .2 | Verify permitted service operations and denied producer writes to private folders before and after rotation. |
+| B-01 | .1 | Compare encrypted success and unconfirmed sessions for each factory. Only success reaches share open. Include failure to read encryption status. Verify no share open, client cleanup and a fresh successful session. |
+| B-02 | .2 | Verify permitted service operations and denied producer writes to private folders before and after rotation. Separate fetch, publication, managed quarantine and notification rights. Include a denied cross-route change. |
 | B-03 | .3 | Simulate expected and mismatched peers, rotation and reconnect for data and notifications. Require no file operation on mismatch and no old authorization at the revocation deadline. Keep both sessions busy during rotation. Compare last old access and first denial with fresh connections. [G05](../verification/ops-03-review.md#g05) |
 | C-01 | All | Operations records endpoint, negotiated policy, ACL results and cleanup on each supported test share without secrets. Verify allow and deny network paths, producer close before handoff, distinct producer and service roles and revocation latency on both session types. |
 
@@ -69,3 +69,5 @@ Resolver → network policy → peer → share. If peer identity is uncertain, s
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · Proposed .3 and B-03. Extend C-01. Approval pending.
+
+2026-12-14 · Refined proposed checks after the [local review](../verification/ops-03-review.md#residual).

@@ -65,9 +65,9 @@ Provisional estimates for two enabled sources. Residuals are conditional project
 | Risk and owner | Likelihood × impact | Treatment and projected residual |
 |---|---|---|
 | RISK-SMB-08 · import | Medium × High = High. An ordinary producer can exceed the limit. Persistent delay spans all CSV sources. | 2026-12-13 · The owner agreed to [source isolation](verification/smb-import-queue-review.md#scheduling), [failure classification](verification/smb-import-queue-review.md#classification), [early rejection](verification/smb-import-queue-review.md#rejection) and [notifications](verification/smb-import-queue-review.md#escalation). Low × High = Medium is a forecast pending A-02–03, B-01–04, B-06 and C-02 with SD-SMB-03. Check independent progress, recovery and both default and overridden alert deadlines. [Local queue delay confirmed](verification/smb-import-queue-review.md#current-evidence). |
-| RISK-SMB-09 · SMB and operations | Low × Critical = High assuming protected roots. Accepting substituted bytes would break source authority. | 2026-12-13 · The owner [agreed to .2](verification/smb-import-queue-review.md#ownership). Hold the affected source until an operator reconciles conflicting evidence. Verify isolation, alert delivery and permissions under B-03 and C-01–02. Residual High is unaccepted. |
+| RISK-SMB-09 · SMB and operations | Low × Critical = High assuming protected roots. Accepting substituted bytes would break source authority. | 2026-12-13 · The owner [agreed to .2](verification/smb-import-queue-review.md#ownership). Hold the affected source until an operator reconciles conflicting evidence. Verify isolation, alert delivery and permissions under B-03 and C-01–02. Residual High is unaccepted. 2026-12-14 · [B-03](verification/smb-import-queue-review.md#finding-13) failed the operator-release condition. Keep High. |
 | RISK-SMB-10 · import and storage | Current global order limits overtaking. Proposed parallel sources raise exposure to Medium × High = High where common IOCs receive conflicting authoritative updates. | Before enabling overlap, verify that reversing completion, retrying and restarting preserve the candidate set and winner while an unrelated source stays silent. Project Low × High = Medium only after B-07. Test the fallback for future timestamps and notification of significant anomalies. On replay verify original time, unchanged validity and no delivery of expired observations. Verify normal processing on fresh confirmation. If neither timestamp is reliable, verify refusal without canonical writes and independent progress of other sources. Reassess on merge policy changes. |
-| RISK-SMB-11 · storage | Low × Critical = High. A crash must coincide with a durable transition and defeat reconciliation. Reapplication compromises canonical integrity. | 2026-12-13 · The owner [agreed to .5](verification/smb-import-queue-review.md#receipt) and [.4](verification/smb-import-queue-review.md#rejection). Verify quarantine and report recovery before queue release (B-01, B-04). Verify recovery across both stores and independent queues (B-04), replay (B-05) and migration (B-08). Residual High is unaccepted. |
+| RISK-SMB-11 · storage | Low × Critical = High. A crash must coincide with a durable transition and defeat reconciliation. Reapplication compromises canonical integrity. | 2026-12-13 · The owner [agreed to .5](verification/smb-import-queue-review.md#receipt) and [.4](verification/smb-import-queue-review.md#rejection). Verify quarantine and report recovery before queue release (B-01, B-04). Verify recovery across both stores and independent queues (B-04), replay (B-05) and migration (B-08). Residual High is unaccepted. 2026-12-14 · [Local receipt recovery](verification/smb-import-queue-review.md#residual) supports B-04 in part. Retain High through migration review. |
 | RISK-SMB-12 · operations and JDBC | Medium × Medium = Medium. A missing deadline can disrupt diagnosis under OPS-10. Assume restricted readers and independent monitoring. | Low × Medium = Low after status and redaction checks. Reassess if status is the sole alarm. [.6 notifications](verification/smb-import-queue-review.md#escalation) agreed on 2026-12-13. Verify timely receipt even if status fails under C-02. [Both status consumers affected](verification/smb-import-queue-review.md#current-evidence). |
 | RISK-SMB-13 · replay and retention | Low × High = Medium for the template. Replay can stall without evidence. Reassess likelihood if a count limit enables early cleanup. | 2026-12-13 · Owner [agreed to .7](verification/smb-import-queue-review.md#replay). Check admission, retention and audit in B-05 and C-01. FIND-SMB-04 and FIND-SMB-12 remain open. No risk accepted. [Replay reservation and count selection checked separately](verification/smb-import-queue-review.md#current-evidence). |
 | RISK-SMB-20 · import | Proposed design, Medium × High = High. Event retries are expected. Trusting an event alone could apply another source’s work. | Validate durable binding and reconcile. Project Low × High = Medium after B-06 and B-08. Reassess before any external broker. [.6 notifications](verification/smb-import-queue-review.md#escalation) agreed on 2026-12-13. Check that duplicate events do not reset another source’s timer. [.1 and .6](verification/smb-import-queue-review.md#scheduling) agreed on 2026-12-13. Verify progress under sustained priority contention. |
@@ -86,7 +86,7 @@ Provisional for enabled SMB import. Reassess on changes to the stated conditions
 | RISK-SMB-16 · SMB | Low × High = Medium. Private processing limits changes, but excess writes could affect other workloads. | Keep Medium until streaming enforcement and volume isolation are proven. |
 | RISK-SMB-17 · transport | Medium × High = High. Network delays are credible and one endpoint may serve several flows. | Low × High = Medium after measured cancellation and independent service recovery. |
 | RISK-SMB-18 · storage | Medium × High = High. Normal copies can accumulate behind a held head and affect shared databases. | Low × High = Medium after aggregate admission, quotas and orphan recovery. |
-| RISK-SMB-19 · operations and import | Low × Critical = High. Protected roots constrain access. Substitution affecting canonical data breaks source authority. | Enforce ownership and verify adoption. Retain High under this impact pending owner review. |
+| RISK-SMB-19 · operations and import | Low × Critical = High. Protected roots constrain access. Substitution affecting canonical data breaks source authority. | Enforce ownership and verify adoption. Retain High under this impact pending owner review. 2026-12-14 · [Local reuse](verification/smb-import-copy-review.md#residual) preserved the expected bytes. Verify exclusive ownership through writer exit and restart. |
 
 <a id="doc"></a>
 ## Document intake · proposed ratings
@@ -96,7 +96,7 @@ Provisional for enabled SMB import. Reassess on changes to the stated conditions
 | RISK-DOC-01 · application | Medium × High = High. Routine replacements can alter multiple lists. | Low × High = Medium with verified pins and protected roots. |
 | RISK-DOC-02 · runtime | Medium × High = High. A slow input can delay all callers sharing a slot. | Low × High = Medium after recovery under the chosen load. |
 | RISK-DOC-03 · operations | Low × High = Medium assuming restricted accounts. Private document disclosure affects the deployment. | Medium conditional on rights and log review. Raise likelihood to Medium if access is shared. |
-| RISK-DOC-04 · application and storage | Medium × Critical = Critical (provisional). Accepting an incomplete plan breaks canonical integrity. Completion and artifact checks limit exposure. Medium remains unconfirmed across callers. | Low × Critical = High if verified. The owner agreed to [G01](verification/coverage-review.md#g01). [Reassessment](verification/state-02-review.md#g01) and disposition remain open. |
+| RISK-DOC-04 · application and storage | Medium × Critical = Critical (provisional). Accepting an incomplete plan breaks canonical integrity. Completion and artifact checks limit exposure. Medium remains unconfirmed across callers. Check prior commits before starting a new observation after failure. [D1](verification/document-intake-review.md#residual) | Low × Critical = High if verified. The owner agreed to [G01](verification/coverage-review.md#g01). [Reassessment](verification/state-02-review.md#g01) and disposition remain open. |
 
 <!-- service-review -->
 
@@ -156,8 +156,8 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-CSV-31 | Low × Critical = High | Preflight limits exposure. Loss of source authority breaks integrity. Even with verified ceilings retain owner review. | Low × Critical = High |
-| RISK-CSV-32 | Medium × High = High | Restarts during backlog can affect multiple lists. Receipt reconciliation limits duplicate work. | Low × High = Medium |
+| RISK-CSV-31 | Low × Critical = High | Preflight limits exposure. Loss of source authority breaks integrity. Even with verified ceilings retain owner review. Review renewal rights separately. [C3](verification/csv-03-review.md#residual) | Low × Critical = High |
+| RISK-CSV-32 | Medium × High = High | Restarts during backlog can affect multiple lists. Receipt reconciliation limits duplicate work. Compare the final report with the receipt. [C3](verification/csv-03-review.md#residual) | Low × High = Medium |
 
 <a id="csv-04"></a>
 ## [SD-CSV-04](requirements/SD-CSV-04.md) · Import status and operator replay
@@ -181,8 +181,8 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-STATE-21 | Medium × Critical = Critical (provisional) | A second confirmation without a new observation breaks canonical integrity. Transactional proof protects retries. Medium remains unconfirmed for the installed recovery set. The owner agreed to [G01](verification/coverage-review.md#g01). [Reassessment](verification/state-02-review.md#g01) and disposition remain open. | Low × Critical = High |
-| RISK-STATE-22 | Medium × High = High | Normal operator retries can overlap recovery. A stale head can block all imports. Require conditional transitions. | Low × High = Medium |
+| RISK-STATE-21 | Medium × Critical = Critical (provisional) | A second confirmation without a new observation breaks canonical integrity. Transactional proof protects retries. Medium remains unconfirmed for the installed recovery set. The owner agreed to [G01](verification/coverage-review.md#g01). [Reassessment](verification/state-02-review.md#g01) and disposition remain open. Check both registration records. [P2](verification/state-02-review.md#residual) | Low × Critical = High |
+| RISK-STATE-22 | Medium × High = High | Normal operator retries can overlap recovery. A stale head can block all imports. Require conditional transitions. Mixed recovery remains unverified. [P2](verification/state-02-review.md#residual) | Low × High = Medium |
 
 <a id="state-03"></a>
 ## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
@@ -198,7 +198,7 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-STATE-41 | Medium × High = High | Host adjustments are plausible and affect all readers. Qualify evidence policy and recovery before lowering exposure. | Low × High = Medium |
+| RISK-STATE-41 | Medium × High = High | Host adjustments are plausible and affect all readers. Qualify evidence policy and recovery before lowering exposure. Verify both UTC bounds. [P4](verification/state-04-review.md#residual) | Low × High = Medium |
 | RISK-STATE-42 | Low × High = Medium | Explicit expire limits exposure. Whole lists are at stake. Keep the one-way gate and P3 backup. | Low × High = Medium |
 
 <a id="state-05"></a>
@@ -230,7 +230,7 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OUT-21 | Low × High = Medium | Private staging limits access. A bad slice affects all targets. Require strict verification before publication. | Low × High = Medium |
+| RISK-OUT-21 | Low × High = Medium | Private staging limits access. A bad slice affects all targets. Require strict verification before publication. Verify visibility on restart. [E2](verification/out-02-review.md#residual) | Low × High = Medium |
 | RISK-OUT-22 | Medium × High = High | P4 expiry permits re-entry and stale lists affect every target. Bind slots to profile, artifact and slice. | Low × High = Medium |
 
 <a id="out-03"></a>
@@ -255,8 +255,8 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-11 | Medium × High = High | Layered edits are routine and losses affect several consumers. Compare effective lists before deployment to reduce omissions. | Low × High = Medium |
-| RISK-OPS-12 | Low × Critical = High | Restricted files limit access. Altered startup authority breaks trust even with semantic validation. Retain access controls. | Low × Critical = High |
+| RISK-OPS-11 | Medium × High = High | Layered edits are routine and losses affect several consumers. Compare effective lists before deployment to reduce omissions. Check import order. [O1](verification/ops-01-review.md#residual) | Low × High = Medium |
+| RISK-OPS-12 | Low × Critical = High | Restricted files limit access. Altered startup authority breaks trust even with semantic validation. Retain access controls. Include default locations. [O1](verification/ops-01-review.md#residual) | Low × Critical = High |
 
 <a id="ops-02"></a>
 ## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
@@ -271,8 +271,8 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-31 | Medium × High = High | Compatibility overrides and mixed networks can coincide, exposing whole files. Enforce required across routes. | Low × High = Medium |
-| RISK-OPS-32 | Low × Critical = High | Restricted management lowers likelihood. Substitution breaks trust even with encryption. Retain independent ACL checks. | Low × Critical = High |
+| RISK-OPS-31 | Medium × High = High | Compatibility overrides and mixed networks can coincide, exposing whole files. Enforce required across routes. Check both session types. [O3](verification/ops-03-review.md#residual) | Low × High = Medium |
+| RISK-OPS-32 | Low × Critical = High | Restricted management lowers likelihood. Substitution breaks trust even with encryption. Retain independent ACL checks. Verify denied operations per role. [O3](verification/ops-03-review.md#residual) | Low × Critical = High |
 | RISK-OPS-33 | Medium × High = High | Name resolution and pooled connections change independently. A wrong peer exposes files. Verify peer binding and end old access. | Low × High = Medium |
 
 <a id="ops-04"></a>
@@ -297,7 +297,7 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-61 | Low × Critical = High | Protected release channels reduce likelihood. Executable substitution breaks trust. Require an independent reference. | Low × Critical = High |
+| RISK-OPS-61 | Low × Critical = High | Protected release channels reduce likelihood. Executable substitution breaks trust. Require an independent reference. Recheck runtime origin on reuse. [O6](verification/ops-06-review.md#residual) | Low × Critical = High |
 | RISK-OPS-62 | Medium × High = High | Local overrides are plausible. Shared pressure affects multiple jobs. Check effective quotas and ownership. | Low × High = Medium |
 
 <a id="ops-07"></a>
@@ -337,23 +337,23 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-LIB-41 | Low × Critical = High | Protected sources restrict access but false time undermines lifecycle authority. Enforce bounds and retain High for provider trust. | Low × Critical = High |
-| RISK-LIB-42 | Medium × High = High | Recovery races require overlapping intervention but affect all timed consumers. Proof matching limits stale actions. | Low × High = Medium |
+| RISK-LIB-41 | Low × Critical = High | Protected sources restrict access but false time undermines lifecycle authority. Enforce bounds and retain High for provider trust. Qualify drift and publishing rights. [L4](verification/lib-04-review.md#residual) | Low × Critical = High |
+| RISK-LIB-42 | Medium × High = High | Recovery races require overlapping intervention but affect all timed consumers. Proof matching limits stale actions. Bind approval to the current revocation. [L4](verification/lib-04-review.md#residual) | Low × High = Medium |
 
 <a id="build-01"></a>
 ## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-BUILD-11 | Low × Critical = High | Requires supplier or cache control but affects all downstream binaries. Pin and independently verify approved material. Retain High for trust anchors. | Low × Critical = High |
-| RISK-BUILD-12 | Medium × High = High | Multiple packaging scopes make omission plausible and affect exposed parsing code. Reconcile nested libraries separately per executable. | Low × High = Medium |
+| RISK-BUILD-11 | Low × Critical = High | Requires supplier or cache control but affects all downstream binaries. Pin and independently verify approved material. Retain High for trust anchors. [BLD1](verification/build-01-review.md#residual) | Low × Critical = High |
+| RISK-BUILD-12 | Medium × High = High | Multiple packaging scopes make omission plausible and affect exposed parsing code. Reconcile nested libraries separately per executable. [BLD1](verification/build-01-review.md#residual) | Low × High = Medium |
 
 <a id="build-02"></a>
 ## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-BUILD-21 | Low × Critical = High | Requires misconfiguration but compromises distribution. Separate credentials and verify protected job identity. High remains for administrator control. | Low × Critical = High |
+| RISK-BUILD-21 | Low × Critical = High | Requires misconfiguration but compromises distribution. Separate credentials and verify protected job identity. High remains for administrator control. [BLD2](verification/build-02-review.md#residual) | Low × Critical = High |
 | RISK-BUILD-22 | Medium × High = High | Overlapping runs are routine and stale evidence can admit a failed build. Commit and run identity reduce confusion. | Low × High = Medium |
 
 <a id="build-03"></a>
@@ -369,7 +369,7 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-BUILD-41 | Low × Critical = High | Protected refs restrict changes but a wrong release affects every installer. Bind jobs to a verified tag and retain High for repository authority. | Low × Critical = High |
+| RISK-BUILD-41 | Low × Critical = High | Protected refs restrict changes but a wrong release affects every installer. Bind jobs to a verified tag and retain High for repository authority. [BLD4](verification/build-04-review.md#residual) | Low × Critical = High |
 | RISK-BUILD-42 | Medium × High = High | [Partial mutation](verification/build-04-review.md#g09) reproduced locally. An inconsistent set can block installation. Reduction assumes comparison before writing and after retry. | Low × High = Medium |
 | RISK-BUILD-43 | Medium × High = High | Cached copies outlive distribution changes. Untrusted software affects installations. Maintain independent evidence and a withdrawal channel. | Low × High = Medium |
 
@@ -378,5 +378,5 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-BUILD-51 | Low × Critical = High | Protected publication limits access but signatures propagate trust across clients. Recheck manifests and independent approval. Retain High for signing authority. | Low × Critical = High |
+| RISK-BUILD-51 | Low × Critical = High | Protected publication limits access but signatures propagate trust across clients. Recheck manifests and independent approval. Retain High for signing authority. [BLD5](verification/build-05-review.md#residual) | Low × Critical = High |
 | RISK-BUILD-52 | Medium × High = High | Multiple repositories can diverge and version conflicts block upgrades. Compare remote content and independently consume each version. | Low × High = Medium |

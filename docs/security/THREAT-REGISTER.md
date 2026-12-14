@@ -117,7 +117,7 @@ to the configured service identity and to each supported entry point.
 | Objective and scenario | Boundary, actor and consequence | Control to verify |
 |---|---|---|
 | OBJ-SMB-05 · THR-SMB-08 (D) | Producer → admission. A stable out-of-policy object repeatedly fails before pinning. Other sources wait behind it. | Classify permanent failures, avoid registering the unchanged object again and bound time to escalation. |
-| OBJ-SMB-06 · THR-SMB-09 (S/T/E) | Inbox → processing. A producer reuses a name during recovery or retains private write rights. An unrelated object might be accepted or removed. | Probe capabilities, verify ACLs separately, reconcile candidate and claimed evidence before adoption. |
+| OBJ-SMB-06 · THR-SMB-09 (S/T/E) | Inbox → processing. A producer reuses a name during recovery or retains private write rights. An unrelated object might be accepted or removed. | Probe capabilities, verify ACLs separately, reconcile candidate and claimed evidence before adoption. A clean follow-up check cannot clear a prior ownership conflict. |
 | OBJ-SMB-07 · THR-SMB-10 (T/D) | Concurrent sources submit conflicting updates. A future timestamp can suppress later updates. Completion order may change the result or a worker may skip a deferred predecessor. Operator replay may extend validity or return expired IOCs to downstream systems without fresh confirmation. | Choose the minimum per source. Test merge precedence in both completion orders. Validate supplier time, preserve the selected time and verify the deadline. |
 | OBJ-SMB-06/07 · THR-SMB-11 (R/T) | Snapshot → databases. A worker restarts after a partial durable effect. A second worker may attribute old bytes to a new delivery or apply a commit twice. | Verify pin, report, disposition and commit receipt independently. Separate operator replay from recovery. |
 | OBJ-SMB-05/06 · THR-SMB-12 (I/R/D) | Service → operator. Missing status masks a stalled head. Excess diagnostic detail can disclose paths or input to readers. | Test both retry deadline states, restrict readers and retain safe correlation through restart. |
@@ -136,7 +136,7 @@ to the configured service identity and to each supported entry point.
 | THR-SMB-16 (T/D) | Inconsistent server metadata or a changing object lets the stream exceed the expected length before final validation. Temporary space is at risk. | Check remaining bytes before writing and verify final evidence. |
 | THR-SMB-17 (D) | Slow or stalled service holds a worker and possibly an endpoint shared with fetch or publish. | Measure waiting, progress, cancellation and reuse independently. |
 | THR-SMB-18 (D/R) | Multiple producers, replay and abandoned partials consume a shared volume even with valid individual sizes. Untracked cleanup failures hide usage. | Account per volume across owners, reconcile after restart and report pressure. |
-| THR-SMB-19 (S/T/I/E) | A competing writer or excess local privileges expose partial data or substitute bytes during adoption. Processing could use the wrong delivery. | Separate service and producer rights, verify identity before pinning and restrict diagnostics. |
+| THR-SMB-19 (S/T/I/E) | A competing writer or excess local privileges expose partial data or substitute bytes during adoption. Processing could use the wrong delivery. | Separate service and producer rights, verify identity before pinning and restrict diagnostics. Verify who could write the published file before adoption. |
 
 <a id="doc"></a>
 ## B1, B5, B6 · [Document intake](THREAT-MODEL.md#doc)
@@ -146,7 +146,7 @@ to the configured service identity and to each supported entry point.
 | THR-DOC-01 · S/T | A producer replaces a named file between observation and recovery. Another document could inherit the run. | RISK-DOC-01 · bind the snapshot to the run and verify reuse. |
 | THR-DOC-02 · D | A costly document or stalled worker occupies shared slots and disk across attempts. Other intake stops. | RISK-DOC-02 · admission, deadlines, cleanup and durable retry accounting. |
 | THR-DOC-03 · I/E | An overprivileged worker or log reader can see private data outside the intended exchange when host permissions or diagnostics allow it. | RISK-DOC-03 · minimise inherited data, restrict host rights and diagnostic output. |
-| THR-DOC-04 · T/R | A worker fails after streaming a prefix or the daemon restarts during commit. Accepting incomplete or ambiguous evidence can change canonical data or repeat an effect. | RISK-DOC-04 · require completion and reconcile against durable evidence. |
+| THR-DOC-04 · T/R | A worker fails after streaming a prefix or the daemon restarts during commit. Accepting incomplete or ambiguous evidence can change canonical data or repeat an effect. Another CLI invocation can renew earlier rows. | RISK-DOC-04 · require completion and reconcile against durable evidence. |
 
 <!-- service-review -->
 <a id="doc-02"></a>
@@ -203,8 +203,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-CSV-31 | E/T | A misconfigured contract could give a supplier unintended clearing or routing rights. | RISK-CSV-31 |
-| THR-CSV-32 | T/R | A daemon restart between database commits could renew rows twice. | RISK-CSV-32 |
+| THR-CSV-31 | E/T | A misconfigured contract could give a supplier unintended clearing or routing rights. Renewal can extend validity without replacing a value. | RISK-CSV-31 |
+| THR-CSV-32 | T/R | A daemon restart between database commits could renew rows twice. A missing stage can coincide with a committed receipt. | RISK-CSV-32 |
 
 <a id="csv-04"></a>
 ## [SD-CSV-04](requirements/SD-CSV-04.md) · Import status and operator replay
@@ -228,8 +228,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-STATE-21 | T/R | After interruption the journal can lag the commit. Treating unavailable or contradictory evidence as absence could repeat a change. Treating an incomplete plan as complete could conceal missing work. | RISK-STATE-21 |
-| THR-STATE-22 | T/D | Concurrent resume and recovery could overwrite newer state and stall later deliveries. | RISK-STATE-22 |
+| THR-STATE-21 | T/R | After interruption the journal can lag the commit. Treating unavailable or contradictory evidence as absence could repeat a change. Treating an incomplete plan as complete could conceal missing work. Registration acknowledgement may still be pending. | RISK-STATE-21 |
+| THR-STATE-22 | T/D | Concurrent resume and recovery could overwrite newer state and stall later deliveries. A retry can race a claim. | RISK-STATE-22 |
 
 <a id="state-03"></a>
 ## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
@@ -245,7 +245,7 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-STATE-41 | S/T | A faulty time supplier could prematurely expire or prolong active indicators. | RISK-STATE-41 |
+| THR-STATE-41 | S/T | A faulty time supplier could prematurely expire or prolong active indicators. A point estimate may hide uncertainty at expiry. | RISK-STATE-41 |
 | THR-STATE-42 | T/D | Operator error at first activation can retire all prior records. | RISK-STATE-42 |
 
 <a id="state-05"></a>
@@ -277,7 +277,7 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OUT-21 | T | Interrupted writer or unintended local changes could expose inconsistent files as complete. | RISK-OUT-21 |
+| THR-OUT-21 | T | Interrupted writer or unintended local changes could expose inconsistent files as complete. Staging may outlive its time authorization. | RISK-OUT-21 |
 | THR-OUT-22 | T/R | Consumers treating a reusable slot as permanent could miss a new lifecycle with identical bytes. | RISK-OUT-22 |
 
 <a id="out-03"></a>
@@ -302,8 +302,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OPS-11 | T | An operator partially overrides routing rules and drops intended outputs. | RISK-OPS-11 |
-| THR-OPS-12 | E | An unapproved writer of a loaded profile could change runtime authority outside operator review. | RISK-OPS-12 |
+| THR-OPS-11 | T | An operator partially overrides routing rules and drops intended outputs. A valid later list can remove intended routes. | RISK-OPS-11 |
+| THR-OPS-12 | E | An unapproved writer of a loaded profile could change runtime authority outside operator review. Search locations may differ at startup. | RISK-OPS-12 |
 
 <a id="ops-02"></a>
 ## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
@@ -318,8 +318,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OPS-31 | I/T | A configuration editor enables fallback and an observer reads sensitive deliveries on a weak network. | RISK-OPS-31 |
-| THR-OPS-32 | S/E | An account granted cross-source access could substitute protected delivery evidence. | RISK-OPS-32 |
+| THR-OPS-31 | I/T | A configuration editor enables fallback and an observer reads sensitive deliveries on a weak network. Missing session evidence leaves confidentiality uncertain. | RISK-OPS-31 |
+| THR-OPS-32 | S/E | An account granted cross-source access could substitute protected delivery evidence. A service probe cannot establish producer isolation. | RISK-OPS-32 |
 | THR-OPS-33 | S/E | An address change redirects a connection or a cached session retains revoked access to a share. | RISK-OPS-33 |
 
 <a id="ops-04"></a>
@@ -344,7 +344,7 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OPS-61 | S/T | A distributor supplies a different pair with matching local checksums. Unapproved code runs as the service. | RISK-OPS-61 |
+| THR-OPS-61 | S/T | A distributor supplies a different pair with matching local checksums. Unapproved code runs as the service. A valid parser receipt does not identify Java. | RISK-OPS-61 |
 | THR-OPS-62 | E/D | Operator overrides relax service limits. Competing parser work can disrupt host workloads. | RISK-OPS-62 |
 
 <a id="ops-07"></a>
@@ -384,23 +384,23 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-LIB-41 | S/T | A misconfigured provider supplies stale evidence. Treating it as current invalidates expiration decisions. | RISK-LIB-41 |
-| THR-LIB-42 | T/R | Two operators can act on different revocations and mistakenly restore a newer suspended timeline. | RISK-LIB-42 |
+| THR-LIB-41 | S/T | A misconfigured provider supplies stale evidence. Treating it as current invalidates expiration decisions. Even a fresh measurement can report the wrong UTC. | RISK-LIB-41 |
+| THR-LIB-42 | T/R | Two operators can act on different revocations and mistakenly restore a newer suspended timeline. An operator may present approval for a previous revocation after a reboot. | RISK-LIB-42 |
 
 <a id="build-01"></a>
 ## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-BUILD-11 | T/E | A changed remote artifact or cached plugin runs with builder authority and alters outputs. | RISK-BUILD-11 |
-| THR-BUILD-12 | T/R | A maintainer relies on an incomplete dependency report and omits worker dependencies from assessment. | RISK-BUILD-12 |
+| THR-BUILD-11 | T/E | A changed remote artifact or cached plugin runs with builder authority and alters outputs. A previous installation may outlive its approved digest. | RISK-BUILD-11 |
+| THR-BUILD-12 | T/R | A maintainer relies on an incomplete dependency report and omits worker dependencies from assessment. The same coordinate can also hide a separate reactor build. | RISK-BUILD-12 |
 
 <a id="build-02"></a>
 ## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-BUILD-21 | E | A contributor reaches publication authority through mis-scoped job permissions, changing trusted artifacts. | RISK-BUILD-21 |
+| THR-BUILD-21 | E | A contributor reaches publication authority through mis-scoped job permissions, changing trusted artifacts. A reporting identity can carry additional token permissions. | RISK-BUILD-21 |
 | THR-BUILD-22 | R/T | Concurrent pushes leave a passing report for superseded code, misleading a reviewer. | RISK-BUILD-22 |
 
 <a id="build-03"></a>
@@ -416,7 +416,7 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-BUILD-41 | S/T | A recovery operator selects a different branch while repairing a tagged draft, publishing unrelated bytes. | RISK-BUILD-41 |
+| THR-BUILD-41 | S/T | A recovery operator selects a different branch while repairing a tagged draft, publishing unrelated bytes. A tag name alone cannot identify the original object across checkouts. | RISK-BUILD-41 |
 | THR-BUILD-42 | T/R | After interruption a retry partly changes the draft before failing. An operator may mistake inconsistent notes, archive and checksum for a verified set. | RISK-BUILD-42 |
 | THR-BUILD-43 | S/T | Consumers continue installing an authentic-looking archive after its provenance or signing authority is disputed. | RISK-BUILD-43 |
 
@@ -425,5 +425,5 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-BUILD-51 | T/E | A maintainer passes a different component bundle into signing. Consumers trust an unintended dependency graph. | RISK-BUILD-51 |
+| THR-BUILD-51 | T/E | A maintainer passes a different component bundle into signing. Consumers trust an unintended dependency graph. A valid signature alone cannot establish approval of this publication attempt. | RISK-BUILD-51 |
 | THR-BUILD-52 | R/T | An operator retries a partial publication and mistakes repository acknowledgement for usable artifacts. | RISK-BUILD-52 |

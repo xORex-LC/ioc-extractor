@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Library release owners |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#build-05) · [RISK-REGISTER](../RISK-REGISTER.md#build-05) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -49,7 +49,7 @@ After partial publication preserve signed bytes and reconcile each repository. D
 | --- | --- | --- |
 | B-01 | .1 | Compare matching and foreign component fixtures and a changed POM. Only admitted bytes reach a signing stub. Inspect synthetic logs for marker absence. |
 | B-02 | .2 | Simulate one completed destination and one pending. Verify no rewrite, refuse divergent bytes and require exact events pairing on qualification. |
-| C-01 | All | Publication owner verifies environment approval, signatures, repository digests and clean consumer resolution at the selected version. Simulate key rotation and notification to downstream consumers. Recheck each destination independently. |
+| C-01 | All | Publication owner verifies environment approval, signatures, repository digests and clean consumer resolution at the selected version. Simulate key rotation and notification to downstream consumers. Recheck each destination independently. Record approval for the exact run and attempt. Check each transport digest separately, then compare the manifest, paths and signed bytes across attempts. Verify signer authority independently. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ After partial publication preserve signed bytes and reconcile each repository. D
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined C-01 after the [review](../verification/build-05-review.md#residual).

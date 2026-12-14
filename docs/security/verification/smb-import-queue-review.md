@@ -281,6 +281,20 @@ passed with no skips. This run covers the existing implementation only.
 The combined B-03 and B-04 scenarios for independent queues, C-01 and C-02
 remain open. No live server or release candidate was qualified.
 
+<a id="residual"></a>
+### S2 · Ownership and commit recovery
+
+2026-12-14 · `440b1d51` · SI-2 · Optional managed import, current global FIFO. The packaged and classpath configurations disable it by default. Local checks used the actual admission service, JDBC ledger and filesystem store with local files or a simulated SMB share. Each pass reopened the service database and recreated admission and source components. These were controlled interruptions within one JVM.
+
+<a id="finding-13"></a>
+**FIND-SMB-13 · High · THR-SMB-09 · SD-SMB-02.2 · B-03 partially failed.** Both adapters stopped on conflicting ownership. While both objects remained, three due attempts left `CLAIMED`, no pin and no pin event. When the conflict ceased to be visible, recovery kept the delivery pending immediately before the retry deadline and pinned it at the deadline without the required operator decision. Both profiles retained the original bytes, ID and sequence. No substitution or canonical change was demonstrated.
+
+`LocalManagedImportSourceLifecycle.claim` (192–210) and `SmbManagedImportSourceLifecycle.claim` (182–217) check current ownership. `DataframeImportAdmissionService` (125–172, 200–212) schedules claim failures for retry. The [agreed hold](#ownership) must survive changes in what a later check can see. Import owns the durable stop and authorized release. Adapters must distinguish conflict from unavailable evidence. Operations must demonstrate alarm receipt and reconciliation. Retest both source types under [B-03 and C-01–02](../requirements/SD-SMB-02.md#acceptance), including continued progress of an independent source.
+
+**RISK-SMB-11 · B-04 partial evidence.** A separate two-database check compared an uninterrupted staged delivery with interruptions before and after canonical commit. Reopening both databases and retrying the same ID produced one `import_commit`, matching rows, provenance, validity deadlines, revisions and slot assignment for masks and hashes. Recovery after commit succeeded without the stage. An unavailable receipt store left `PROMOTING` pending. `JdbcCanonicalImportWriterContractIT` (782–817) also checked nine receipt mismatches. This supports the [commit rule](#receipt) for the tested cases. Reporting, quarantine, independent queues and migration still need joint evidence.
+
+The 13 selected suites passed on JDK 21.0.11 with 50 Surefire and 102 Failsafe tests, none skipped. The [snapshot cases](smb-import-copy-review.md#residual) and the separate commit comparison were additional local exercises. See the [joint decision](smb-pilot-review.md#residual).
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

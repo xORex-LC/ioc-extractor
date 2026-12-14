@@ -28,6 +28,17 @@ IocConfigurationContextIT checks exit 78 for incomplete lists and indexed bean s
 
 `IocUnknownConfigurationPreflight` 54–74 and `IocConfigurationOverrideReporter` 55–73 consume declarations. Treat the reported source as provisional whenever enumeration is incomplete. Have bootstrap report coverage separately and compare effective inputs for validation and startup without recording their values. Keep source authorization with operations. The existing library contract already exposes uncertainty.
 
+<a id="residual"></a>
+### O1 · Does the service load what was checked?
+
+2026-12-14 · `440b1d51` · SI-2 · B-01, B-02 and part of C-01. The [checker](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/IocSemanticConfigurationCheck.java#L140) specifies the locations to load. The [unit](../../../packaging/templates/ioc-extractor.service#L19) adds a location at startup. [Spring Boot](https://docs.spring.io/spring-boot/reference/features/external-config.html) retains its default search locations in the second case.
+
+In two minimal Boot 4.0.8 contexts on the same files, both modes initially bound RE2/J. With a standard working-directory configuration file present and no engine in the explicit candidate, the check model still selected RE2/J and the startup model selected JDK. The application allows both. A separate comparison confirmed the order environment → JVM → JSON → CLI with each higher layer changing the result. These were binding comparisons without a running service or evidence of an unauthorized writer.
+
+With sync disabled, the packaged checker accepted a synthetic two-endpoint import. A single endpoint in the importing document left both imported endpoints effective. A later import defining one complete endpoint replaced both. Both configurations passed. An incomplete higher-priority element failed with exit 78. The checks for additional bean sources in `IocConfigurationContextIT` cover a separate control. They cannot establish which inputs operations intended.
+
+**RISK-OPS-12.** Retain Low × Critical = High only under controlled write access. An unreviewed source can change execution policy while the candidate remains valid. Before [activation](ops-02-review.md#evidence), bootstrap and operations should compare loaded locations, profiles, winning sources and the complete route list without logging credentials. Hold activation on unexplained differences. Align search locations if compatibility allows, otherwise inventory and protect each additional input. Reassess after changes to the unit, working directory or imports. [G08](#g08) still applies. FIND-OPS-11 remains open pending installed comparison and role checks. No change to the configuration library API.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

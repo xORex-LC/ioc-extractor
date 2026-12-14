@@ -43,6 +43,11 @@ The [G07 comparison](#g07) adds both databases and a statement family inventory.
 
 **Local comparison.** On fresh file-backed databases we stored synthetic text containing an apostrophe, quotes, Unicode and punctuation as canonical source, remote path, failure reason and local path. Reads preserved the values. A malformed column name and unsupported type failed at declaration. Both ordered `sqlite_schema` comparisons, an unrelated canonical row and an unrelated fetch record were unchanged. No SQL injection was established. B-01 stays open for the remaining statement comparisons. [P3](state-03-review.md#g07) covers copies and permissions.
 
+<a id="residual"></a>
+### P1 · Allocated and committed IDs
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-02. After rollback the [CSV delivery](state-02-review.md#residual) received IDs 3 and 4 instead of 1 and 2 in a fresh control. The new [CLI run](document-intake-review.md#residual) inserted hash ID 2 after an earlier reservation. Compare business keys across independent runs. Within a recovery set require unchanged committed IDs and verify provenance, deadlines and revisions separately. A gap alone gives no evidence of duplicate rows. Competing writers and disk recovery remain open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

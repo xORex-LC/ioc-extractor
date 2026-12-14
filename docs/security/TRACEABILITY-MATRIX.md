@@ -33,9 +33,9 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | Asset and objective | Threat and risk | Clauses | Control | [Planned checks](requirements/SD-SMB-02.md#acceptance) |
 |---|---|---|---|---|
 | ASSET-SMB-05 → OBJ-SMB-05 | THR-SMB-08 → RISK-SMB-08 | .1, .3, .4, .6 | [Early rejection](verification/smb-import-queue-review.md#rejection) · Admission and disposition · [Notification](verification/smb-import-queue-review.md#escalation) · [Scheduling](verification/smb-import-queue-review.md#scheduling) · [Failure classification](verification/smb-import-queue-review.md#classification) · [FIND-SMB-03](verification/smb-import-queue-review.md#finding-03) | A-01–03, B-01–04, B-06, C-02 |
-| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .3, .6, .7 | [Source ownership and recovery](verification/smb-import-queue-review.md#ownership) · [Replay](verification/smb-import-queue-review.md#replay) | A-02, B-02–03, B-05, C-01–02 |
+| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .3, .6, .7 | [Source ownership and recovery](verification/smb-import-queue-review.md#ownership) · [Replay](verification/smb-import-queue-review.md#replay) · [FIND-SMB-13](verification/smb-import-queue-review.md#finding-13) | A-02, B-02–03, B-05, C-01–02 |
 | ASSET-SMB-07 → OBJ-SMB-07 | THR-SMB-10 → RISK-SMB-10 | .1, .3, .5, .7, .8 | Per-source FIFO and merge policy · [Failure classification](verification/smb-import-queue-review.md#classification) · [Historical replay](verification/smb-import-queue-review.md#historical-replay) · [After expiry](verification/smb-import-queue-review.md#expired-replay) · [Missing timestamps](verification/smb-import-queue-review.md#missing-time) · [First insert](verification/smb-import-queue-review.md#first-insert) · [Supplier time](verification/smb-import-queue-review.md#supplier-time) | A-01–03, B-01–05, B-07–08, C-02 |
-| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | [Early rejection](verification/smb-import-queue-review.md#rejection) · [Commit receipt](verification/smb-import-queue-review.md#receipt) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) | B-01, B-03–05, B-08 |
+| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | [Early rejection](verification/smb-import-queue-review.md#rejection) · [Commit receipt](verification/smb-import-queue-review.md#receipt) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) · [B-04](verification/smb-import-queue-review.md#residual) | B-01, B-03–05, B-08 |
 | ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-12 → RISK-SMB-12 | .6, .7 | SEC-LOG-1, OPS-10 · [Notification](verification/smb-import-queue-review.md#escalation) · [Replay](verification/smb-import-queue-review.md#replay) · [FIND-SMB-05](verification/smb-import-queue-review.md#finding-05) | A-03, B-05, C-01–02 |
 | ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-13 → RISK-SMB-13 | .7 | [.7](verification/smb-import-queue-review.md#replay) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) · [FIND-SMB-12](verification/smb-import-queue-review.md#finding-12) | B-05, C-01 |
 | ASSET-SMB-05/07 → OBJ-SMB-05/07 | THR-SMB-20 → RISK-SMB-20 | .1, .3, .6, .8 | Source binding and reconciliation · [Notification](verification/smb-import-queue-review.md#escalation) · [Scheduling](verification/smb-import-queue-review.md#scheduling) · [Failure classification](verification/smb-import-queue-review.md#classification) | A-02–03, B-02, B-06, B-08, C-02 |
@@ -52,7 +52,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | ASSET-SMB-09/10 → OBJ-SMB-09/10 | THR-SMB-16 → RISK-SMB-16 | .3, .6, .7 | A-03, B-02, B-04 | FIND-SMB-08 |
 | ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-17 → RISK-SMB-17 | .4, .7 | A-04, B-03, B-05, C-01–02 | FIND-SMB-08 · [G06](verification/smb-pilot-review.md#g06) |
 | ASSET-SMB-09 → OBJ-SMB-09 | THR-SMB-18 → RISK-SMB-18 | .5, .7 | A-05, B-02–05, C-02 | FIND-SMB-09 · [G06](verification/smb-pilot-review.md#g06) |
-| ASSET-SMB-10 → OBJ-SMB-10 | THR-SMB-19 → RISK-SMB-19 | .6, .7 | B-04, C-02 | FIND-SMB-10 |
+| ASSET-SMB-10 → OBJ-SMB-10 | THR-SMB-19 → RISK-SMB-19 | .6, .7 | B-04, C-02 | [FIND-SMB-10](verification/smb-import-copy-review.md#residual) |
 
 <a id="doc"></a>
 ## [SD-DOC-01](requirements/SD-DOC-01.md#requirements) · [Review](verification/document-intake-review.md#decision)
@@ -62,7 +62,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | ASSET-DOC-01 → OBJ-DOC-01 | THR-DOC-01 → RISK-DOC-01 | .1 | A-01, B-01, C-01 | FIND-DOC-01 |
 | ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-02 → RISK-DOC-02 | .2, .5 | A-02, B-02, C-01 | FIND-DOC-01 |
 | ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-03 → RISK-DOC-03 | .3 | A-03, C-01 | FIND-DOC-01 |
-| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 · [G01](verification/state-02-review.md#g01) |
+| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 · [G01](verification/state-02-review.md#g01) · [D1](verification/document-intake-review.md#residual) |
 
 <!-- service-review -->
 <a id="doc-02"></a>
@@ -119,8 +119,8 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-CSV-31 → OBJ-CSV-31 | THR-CSV-31 → RISK-CSV-31 | [SD-CSV-03.1](requirements/SD-CSV-03.md#requirements) | [B-01, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) |
-| ASSET-CSV-32 → OBJ-CSV-32 | THR-CSV-32 → RISK-CSV-32 | [SD-CSV-03.2](requirements/SD-CSV-03.md#requirements) | [B-02, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) · [G01](verification/state-02-review.md#g01) |
+| ASSET-CSV-31 → OBJ-CSV-31 | THR-CSV-31 → RISK-CSV-31 | [SD-CSV-03.1](requirements/SD-CSV-03.md#requirements) | [B-01, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) · [C3](verification/csv-03-review.md#residual) |
+| ASSET-CSV-32 → OBJ-CSV-32 | THR-CSV-32 → RISK-CSV-32 | [SD-CSV-03.2](requirements/SD-CSV-03.md#requirements) | [B-02, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) · [G01](verification/state-02-review.md#g01) · [C3](verification/csv-03-review.md#residual) |
 
 <a id="csv-04"></a>
 ## [SD-CSV-04](requirements/SD-CSV-04.md) · Import status and operator replay
@@ -144,8 +144,8 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-STATE-21 → OBJ-STATE-21 | THR-STATE-21 → RISK-STATE-21 | [SD-STATE-02.1](requirements/SD-STATE-02.md#requirements) | [B-01, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) · [G01](verification/state-02-review.md#g01) |
-| ASSET-STATE-22 → OBJ-STATE-22 | THR-STATE-22 → RISK-STATE-22 | [SD-STATE-02.2](requirements/SD-STATE-02.md#requirements) | [B-02, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) |
+| ASSET-STATE-21 → OBJ-STATE-21 | THR-STATE-21 → RISK-STATE-21 | [SD-STATE-02.1](requirements/SD-STATE-02.md#requirements) | [B-01, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) · [G01](verification/state-02-review.md#g01) · [P2](verification/state-02-review.md#residual) |
+| ASSET-STATE-22 → OBJ-STATE-22 | THR-STATE-22 → RISK-STATE-22 | [SD-STATE-02.2](requirements/SD-STATE-02.md#requirements) | [B-02, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) · [P2](verification/state-02-review.md#residual) |
 
 <a id="state-03"></a>
 ## [SD-STATE-03](requirements/SD-STATE-03.md) · Database upgrade and restore
@@ -161,7 +161,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-STATE-41 → OBJ-STATE-41 | THR-STATE-41 → RISK-STATE-41 | [SD-STATE-04.1](requirements/SD-STATE-04.md#requirements) | [B-01, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) |
+| ASSET-STATE-41 → OBJ-STATE-41 | THR-STATE-41 → RISK-STATE-41 | [SD-STATE-04.1](requirements/SD-STATE-04.md#requirements) | [B-01, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) · [P4](verification/state-04-review.md#residual) |
 | ASSET-STATE-42 → OBJ-STATE-42 | THR-STATE-42 → RISK-STATE-42 | [SD-STATE-04.2](requirements/SD-STATE-04.md#requirements) | [B-02, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) |
 
 <a id="state-05"></a>
@@ -193,7 +193,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-OUT-21 → OBJ-OUT-21 | THR-OUT-21 → RISK-OUT-21 | [SD-OUT-02.1](requirements/SD-OUT-02.md#requirements) | [B-01, C-01](requirements/SD-OUT-02.md#acceptance) | [FIND-OUT-21](verification/out-02-review.md#evidence) · [G05](verification/out-03-review.md#g05) |
+| ASSET-OUT-21 → OBJ-OUT-21 | THR-OUT-21 → RISK-OUT-21 | [SD-OUT-02.1](requirements/SD-OUT-02.md#requirements) | [B-01, C-01](requirements/SD-OUT-02.md#acceptance) | [FIND-OUT-21](verification/out-02-review.md#evidence) · [G05](verification/out-03-review.md#g05) · [E2](verification/out-02-review.md#residual) |
 | ASSET-OUT-22 → OBJ-OUT-22 | THR-OUT-22 → RISK-OUT-22 | [SD-OUT-02.2](requirements/SD-OUT-02.md#requirements) | [B-02, C-01](requirements/SD-OUT-02.md#acceptance) | [FIND-OUT-21](verification/out-02-review.md#evidence) |
 
 <a id="out-03"></a>
@@ -218,8 +218,8 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-OPS-11 → OBJ-OPS-11 | THR-OPS-11 → RISK-OPS-11 | [SD-OPS-01.1](requirements/SD-OPS-01.md#requirements) | [B-01, C-01](requirements/SD-OPS-01.md#acceptance) | [FIND-OPS-11](verification/ops-01-review.md#evidence) |
-| ASSET-OPS-12 → OBJ-OPS-12 | THR-OPS-12 → RISK-OPS-12 | [SD-OPS-01.2](requirements/SD-OPS-01.md#requirements) | [B-02, C-01](requirements/SD-OPS-01.md#acceptance) | [FIND-OPS-11](verification/ops-01-review.md#evidence) · [G08](verification/ops-01-review.md#g08) |
+| ASSET-OPS-11 → OBJ-OPS-11 | THR-OPS-11 → RISK-OPS-11 | [SD-OPS-01.1](requirements/SD-OPS-01.md#requirements) | [B-01, C-01](requirements/SD-OPS-01.md#acceptance) | [FIND-OPS-11](verification/ops-01-review.md#evidence) · [O1](verification/ops-01-review.md#residual) |
+| ASSET-OPS-12 → OBJ-OPS-12 | THR-OPS-12 → RISK-OPS-12 | [SD-OPS-01.2](requirements/SD-OPS-01.md#requirements) | [B-02, C-01](requirements/SD-OPS-01.md#acceptance) | [FIND-OPS-11](verification/ops-01-review.md#evidence) · [G08](verification/ops-01-review.md#g08) · [O1](verification/ops-01-review.md#residual) |
 
 <a id="ops-02"></a>
 ## [SD-OPS-02](requirements/SD-OPS-02.md) · Configuration activation
@@ -234,8 +234,8 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-OPS-31 → OBJ-OPS-31 | THR-OPS-31 → RISK-OPS-31 | [SD-OPS-03.1](requirements/SD-OPS-03.md#requirements) | [B-01, C-01](requirements/SD-OPS-03.md#acceptance) | [FIND-OPS-31](verification/ops-03-review.md#evidence) |
-| ASSET-OPS-32 → OBJ-OPS-32 | THR-OPS-32 → RISK-OPS-32 | [SD-OPS-03.2](requirements/SD-OPS-03.md#requirements) | [B-02, C-01](requirements/SD-OPS-03.md#acceptance) | [FIND-OPS-31](verification/ops-03-review.md#evidence) |
+| ASSET-OPS-31 → OBJ-OPS-31 | THR-OPS-31 → RISK-OPS-31 | [SD-OPS-03.1](requirements/SD-OPS-03.md#requirements) | [B-01, C-01](requirements/SD-OPS-03.md#acceptance) | [FIND-OPS-31](verification/ops-03-review.md#evidence) · [O3](verification/ops-03-review.md#residual) |
+| ASSET-OPS-32 → OBJ-OPS-32 | THR-OPS-32 → RISK-OPS-32 | [SD-OPS-03.2](requirements/SD-OPS-03.md#requirements) | [B-02, C-01](requirements/SD-OPS-03.md#acceptance) | [FIND-OPS-31](verification/ops-03-review.md#evidence) · [O3](verification/ops-03-review.md#residual) |
 | ASSET-OPS-33 → OBJ-OPS-33 | THR-OPS-33 → RISK-OPS-33 | [SD-OPS-03.3](requirements/SD-OPS-03.md#requirements) | [B-03, C-01](requirements/SD-OPS-03.md#acceptance) | [FIND-OPS-33](verification/ops-03-review.md#evidence) · [G05](verification/ops-03-review.md#g05) |
 
 <a id="ops-04"></a>
@@ -260,7 +260,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-OPS-61 → OBJ-OPS-61 | THR-OPS-61 → RISK-OPS-61 | [SD-OPS-06.1](requirements/SD-OPS-06.md#requirements) | [B-01, C-01](requirements/SD-OPS-06.md#acceptance) | [FIND-OPS-61](verification/ops-06-review.md#evidence) |
+| ASSET-OPS-61 → OBJ-OPS-61 | THR-OPS-61 → RISK-OPS-61 | [SD-OPS-06.1](requirements/SD-OPS-06.md#requirements) | [B-01, C-01](requirements/SD-OPS-06.md#acceptance) | [FIND-OPS-61](verification/ops-06-review.md#evidence) · [O6](verification/ops-06-review.md#residual) |
 | ASSET-OPS-62 → OBJ-OPS-62 | THR-OPS-62 → RISK-OPS-62 | [SD-OPS-06.2](requirements/SD-OPS-06.md#requirements) | [B-02, C-01](requirements/SD-OPS-06.md#acceptance) | [FIND-OPS-61](verification/ops-06-review.md#evidence) |
 
 <a id="ops-07"></a>
@@ -300,24 +300,24 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-LIB-41 → OBJ-LIB-41 | THR-LIB-41 → RISK-LIB-41 | [SD-LIB-04.1](requirements/SD-LIB-04.md#requirements) | [B-01, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) |
-| ASSET-LIB-42 → OBJ-LIB-42 | THR-LIB-42 → RISK-LIB-42 | [SD-LIB-04.2](requirements/SD-LIB-04.md#requirements) | [B-02, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) |
+| ASSET-LIB-41 → OBJ-LIB-41 | THR-LIB-41 → RISK-LIB-41 | [SD-LIB-04.1](requirements/SD-LIB-04.md#requirements) | [B-01, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) · [L4](verification/lib-04-review.md#residual) |
+| ASSET-LIB-42 → OBJ-LIB-42 | THR-LIB-42 → RISK-LIB-42 | [SD-LIB-04.2](requirements/SD-LIB-04.md#requirements) | [B-02, C-01](requirements/SD-LIB-04.md#acceptance) | [FIND-LIB-41](verification/lib-04-review.md#evidence) · [L4](verification/lib-04-review.md#residual) |
 
 <a id="build-01"></a>
 ## [SD-BUILD-01](requirements/SD-BUILD-01.md) · Build inputs and executable dependencies
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-BUILD-11 → OBJ-BUILD-11 | THR-BUILD-11 → RISK-BUILD-11 | [SD-BUILD-01.1](requirements/SD-BUILD-01.md#requirements) | [B-01, C-01](requirements/SD-BUILD-01.md#acceptance) | [FIND-BUILD-11](verification/build-01-review.md#evidence) |
-| ASSET-BUILD-12 → OBJ-BUILD-12 | THR-BUILD-12 → RISK-BUILD-12 | [SD-BUILD-01.2](requirements/SD-BUILD-01.md#requirements) | [B-02, C-01](requirements/SD-BUILD-01.md#acceptance) | [FIND-BUILD-11](verification/build-01-review.md#evidence) |
+| ASSET-BUILD-11 → OBJ-BUILD-11 | THR-BUILD-11 → RISK-BUILD-11 | [SD-BUILD-01.1](requirements/SD-BUILD-01.md#requirements) | [B-01, C-01](requirements/SD-BUILD-01.md#acceptance) | [FIND-BUILD-11](verification/build-01-review.md#evidence) · [BLD1](verification/build-01-review.md#residual) |
+| ASSET-BUILD-12 → OBJ-BUILD-12 | THR-BUILD-12 → RISK-BUILD-12 | [SD-BUILD-01.2](requirements/SD-BUILD-01.md#requirements) | [B-02, C-01](requirements/SD-BUILD-01.md#acceptance) | [FIND-BUILD-11](verification/build-01-review.md#evidence) · [BLD1](verification/build-01-review.md#residual) |
 
 <a id="build-02"></a>
 ## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-BUILD-21 → OBJ-BUILD-21 | THR-BUILD-21 → RISK-BUILD-21 | [SD-BUILD-02.1](requirements/SD-BUILD-02.md#requirements) | [B-01, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) |
-| ASSET-BUILD-22 → OBJ-BUILD-22 | THR-BUILD-22 → RISK-BUILD-22 | [SD-BUILD-02.2](requirements/SD-BUILD-02.md#requirements) | [B-02, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) |
+| ASSET-BUILD-21 → OBJ-BUILD-21 | THR-BUILD-21 → RISK-BUILD-21 | [SD-BUILD-02.1](requirements/SD-BUILD-02.md#requirements) | [B-01, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) · [BLD2](verification/build-02-review.md#residual) |
+| ASSET-BUILD-22 → OBJ-BUILD-22 | THR-BUILD-22 → RISK-BUILD-22 | [SD-BUILD-02.2](requirements/SD-BUILD-02.md#requirements) | [B-02, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) · [BLD2](verification/build-02-review.md#residual) |
 
 <a id="build-03"></a>
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment
@@ -332,7 +332,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-BUILD-41 → OBJ-BUILD-41 | THR-BUILD-41 → RISK-BUILD-41 | [SD-BUILD-04.1](requirements/SD-BUILD-04.md#requirements) | [B-01, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#evidence) |
+| ASSET-BUILD-41 → OBJ-BUILD-41 | THR-BUILD-41 → RISK-BUILD-41 | [SD-BUILD-04.1](requirements/SD-BUILD-04.md#requirements) | [B-01, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#evidence) · [BLD4](verification/build-04-review.md#residual) |
 | ASSET-BUILD-42 → OBJ-BUILD-42 | THR-BUILD-42 → RISK-BUILD-42 | [SD-BUILD-04.2](requirements/SD-BUILD-04.md#requirements) | [B-02, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#g09) |
 | ASSET-BUILD-43 → OBJ-BUILD-43 | THR-BUILD-43 → RISK-BUILD-43 | [SD-BUILD-04.3](requirements/SD-BUILD-04.md#requirements) | [B-03, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-43](verification/build-04-review.md#evidence) |
 
@@ -341,5 +341,5 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-BUILD-51 → OBJ-BUILD-51 | THR-BUILD-51 → RISK-BUILD-51 | [SD-BUILD-05.1](requirements/SD-BUILD-05.md#requirements) | [B-01, C-01](requirements/SD-BUILD-05.md#acceptance) | [FIND-BUILD-51](verification/build-05-review.md#evidence) |
-| ASSET-BUILD-52 → OBJ-BUILD-52 | THR-BUILD-52 → RISK-BUILD-52 | [SD-BUILD-05.2](requirements/SD-BUILD-05.md#requirements) | [B-02, C-01](requirements/SD-BUILD-05.md#acceptance) | [FIND-BUILD-51](verification/build-05-review.md#evidence) |
+| ASSET-BUILD-51 → OBJ-BUILD-51 | THR-BUILD-51 → RISK-BUILD-51 | [SD-BUILD-05.1](requirements/SD-BUILD-05.md#requirements) | [B-01, C-01](requirements/SD-BUILD-05.md#acceptance) | [FIND-BUILD-51](verification/build-05-review.md#evidence) · [BLD5](verification/build-05-review.md#residual) |
+| ASSET-BUILD-52 → OBJ-BUILD-52 | THR-BUILD-52 → RISK-BUILD-52 | [SD-BUILD-05.2](requirements/SD-BUILD-05.md#requirements) | [B-02, C-01](requirements/SD-BUILD-05.md#acceptance) | [FIND-BUILD-51](verification/build-05-review.md#evidence) · [BLD5](verification/build-05-review.md#residual) |

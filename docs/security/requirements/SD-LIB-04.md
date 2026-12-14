@@ -47,8 +47,8 @@ On failed persistence do not claim new trust. Re-evaluate the stored anchor afte
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | With controlled clocks compare freshFor equality and one nanosecond beyond on new evidence. Exhaust holdover and require strict clock failure. Also confirm identical accepted evidence. Success must not refresh age or proof. |
-| B-02 | .2 | Compare stale and matching proofs after restart with valid evidence. Only matching recovery can publish an updated checkpoint. |
+| B-01 | .1 | With controlled clocks compare freshFor equality and one nanosecond beyond on new evidence. Exhaust holdover and require strict clock failure. Also confirm identical accepted evidence. Success must not refresh age or proof. Check the total age limit at equality and +1 ns. Exhaust uncertainty before freshness expires. |
+| B-02 | .2 | Compare stale and matching proofs after restart with valid evidence. Only matching recovery can publish an updated checkpoint. Compare checkpoint bytes on refusal and reject reuse of the previous authorization. |
 | C-01 | All | Consumer verifies provider permissions, restart across a boot change and unavailable-state handling before enabling P4. |
 
 <a id="release"></a>
@@ -60,3 +60,5 @@ On failed persistence do not claim new trust. Re-evaluate the stored anchor afte
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined proposed checks after the [local review](../verification/lib-04-review.md#residual).

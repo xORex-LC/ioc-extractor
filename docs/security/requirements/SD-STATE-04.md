@@ -47,7 +47,7 @@ Recheck after write admission. Defer uncertain deadlines without losing work. Un
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Read before and at expiry. With uncertainty check lower bound and upper bound separately. Verify no premature renewal after restart. Repeat across a changed boot identity. Require fresh evidence before trusting a discontinuous timeline. |
+| B-01 | .1 | Read before and at expiry. With uncertainty check lower bound and upper bound separately. Verify no premature renewal after restart. Repeat across a changed boot identity. Require fresh evidence before trusting a discontinuous timeline. With a future wall clock compare reads and expiry at both UTC bounds and immediately above the upper bound. |
 | B-02 | .2 | Verify reject leaves old rows. Interrupt explicit expire and verify archive and active counts on resume. Refuse disabled rollback. |
 | C-01 | All | Operations tests evidence loss and recovery on the configured host profile. Reopen intake only with valid time and completed activation. |
 
@@ -60,3 +60,5 @@ Recheck after write admission. Defer uncertain deadlines without losing work. Un
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined proposed checks after the [local review](../verification/state-04-review.md#residual).

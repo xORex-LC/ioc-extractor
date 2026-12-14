@@ -34,6 +34,15 @@ The build checks the annotated tag and commit. The writer checks out the tag aga
 
 **FIND-BUILD-43 · B-03 and C-01.** In a withdrawal exercise on paper, a disputed digest puts even matching cached copies on hold. Record affected installations and [library destinations](build-05-review.md#g09), escalate missing acknowledgements and require a newly authorized independent reference before reuse. No notification, key rotation or client withdrawal was exercised.
 
+<a id="residual"></a>
+### BLD4 · From tag admission to the draft writer
+
+2026-12-14 · `440b1d51` · SI-2 · B-01 and C-01, partial. Seven isolated cases ran the [identity step](../../../.github/workflows/release.yml#L53) with local Git repositories, a fixed Maven version response and the real [version check](../../../packaging/prepare-release-artifacts.sh#L32). Push and manual draft admission accepted the matching annotated tag. The step rejected a missing tag, a lightweight tag, a version mismatch and a different commit with the same tree. A build-only dispatch accepted a version match without requiring the tagged commit. The [writer condition](../../../.github/workflows/release.yml#L174) excludes this mode. No draft operation ran in these cases.
+
+For [release run 47515572361](https://github.com/xORex-LC/ioc-extractor/actions/runs/47515572361) the draft job checked out `b98072e2` and reported contents write access. Artifact 15931590685 matched its GitHub ZIP digest. Both files inside matched the retained application archive and checksum file, and the published asset digests matched both files. The [0.3.0 record](../../../.github/release-evidence/0.3.0.md#published-release-2026-12-05) agrees. This is one historical chain under shared repository authority.
+
+**RISK-BUILD-41 stays High.** The [build outputs](../../../.github/workflows/release.yml#L29) pass the tag name and archive digest. At the second checkout the writer needs the approved tag object, commit and notes digest as well. Recommend checking all identities and the entire destination before the first write. This costs a second read and still requires reconciliation if state changes during repair. [FIND-BUILD-41 and the B-02 deviation](#g09) remain open. Recheck after workflow, ref protection or publication changes.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

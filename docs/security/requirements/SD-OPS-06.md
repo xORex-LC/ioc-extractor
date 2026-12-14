@@ -47,9 +47,9 @@ Require serialized installation. Reject mismatched bundles. ExecCondition valida
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare verified pair to missing worker and wrong archive digest. Only verified installation reaches activation. |
+| B-01 | .1 | Compare verified pair to missing worker and wrong archive digest. Only verified installation reaches activation. Compare receipt fields to the manifest and verify the release reference independently of the archive channel. |
 | B-02 | .2 | Check allowed workspace writes, refused release writes and resource accounting including child JVM after restart. |
-| C-01 | All | Operations records selected Java build, approved origin, active unit restrictions and parser readiness on each supported host profile. |
+| C-01 | All | Operations records selected Java build, approved origin, active unit restrictions and parser readiness on each supported host profile. Distinguish fresh, reused and system Java. Record the actual parent and worker images and repeat after updates. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Require serialized installation. Reject mismatched bundles. ExecCondition valida
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined proposed checks after the [local review](../verification/ops-06-review.md#residual).

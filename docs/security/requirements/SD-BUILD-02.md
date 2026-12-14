@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Repository and CI owners |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#build-02) · [RISK-REGISTER](../RISK-REGISTER.md#build-02) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -48,7 +48,7 @@ Discard stale results after cancellation. Recheck exact head on retry. External 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
 | B-01 | .1 | Compare PR and reporting job permission manifests. Reject a fixture granting publishing authority to test jobs. |
-| B-02 | .2 | Replay synthetic run records with one cancelled consumer check and an older success. Accept only the complete current set. |
+| B-02 | .2 | Replay synthetic run records with one cancelled consumer check and an older success. Accept only the complete current set. Bind the PR head, merge parents, workflow, attempt and check provider. Reject missing, duplicate, neutral or unrelated records for required work. |
 | C-01 | All | Repository owner checks effective rules and signed-in run metadata for protected refs without revealing tokens. Bind required results and report origin to the exact SHA and job identity. Verify token scope separately from telemetry. |
 
 <a id="release"></a>
@@ -60,3 +60,5 @@ Discard stale results after cancellation. Recheck exact head on retry. External 
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined B-02 after the [review](../verification/build-02-review.md#residual).

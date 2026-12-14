@@ -64,7 +64,7 @@ The producer completes publication. The operator restricts inbox writers, binari
 | A-04 | .4 | Compare complete success with truncated text, trailing bytes and failed exit. Only complete success reaches policy evaluation as valid input. |
 | B-01 | .1, .4 | Repeat through CLI and daemon with a valid document, changed original after pinning, incomplete response and policy refusal. Compare rows, generation and CSV to baseline. Only accepted pinned input changes them. Include CLI dry run with no writes to these outputs. |
 | B-02 | .2, .5 | Hold the shared slot, then restore capacity. Restart after retry reservation. Observe preserved position and retry usage, no duplicate worker and progress of subsequent valid input after resolution. |
-| B-03 | .5 | Interrupt before commit with sealed work and after commit before acknowledgement. Compare run, receipt and rows. Expect one effect per planned artifact with matching proof and no new mutation on contradiction. Include interruption between artifacts and restart. Compare surviving rows, lineage, TTL and revisions with a single complete run. |
+| B-03 | .5 | Interrupt before commit with sealed work and after commit before acknowledgement. Compare run, receipt and rows. Expect one effect per planned artifact with matching proof and no new mutation on contradiction. Include interruption between artifacts and restart. Compare surviving rows, lineage, TTL and revisions with a single complete run. Record CLI exit, registration and receipt completeness separately. Compare a new invocation with same-ID daemon recovery. |
 | C-01 | .1–.3 | On the installed pair verify digests, effective limits, account rights, volume quota, log access and concurrent CLI/daemon recovery. Record peak disk use, cleanup, remaining leases and next successful run. |
 
 <a id="release"></a>
@@ -76,3 +76,5 @@ A confirmed violation of .1–.5 or unapproved High residual blocks approval in 
 ## 8. History
 
 2026-12-13 · Initial draft for existing intake. Reopen for changes to entry points, worker pairing, privileges, protocol, limits, retries or commit authority. [Pending decisions](../verification/document-intake-review.md#decision).
+
+2026-12-14 · Refined proposed cases after the [local comparison](../verification/document-intake-review.md#residual).

@@ -47,9 +47,9 @@ Stop invalid startup. Repeat validation after restart or concurrent changes. Bou
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Replace two rules with one complete rule and observe exactly one. Remove a required field and expect validation failure. |
+| B-01 | .1 | Replace two rules with one complete rule and observe exactly one. Remove a required field and expect validation failure. Compare a list in the importing document with two successive imports. Assert the exact surviving endpoint set. |
 | B-02 | .2 | Check scalar and indexed spring.main.sources and ordinary profile. Only ordinary profile succeeds, no extra bean marker. |
-| C-01 | All | Operations compares service and checker inputs, profiles and winning source names without recording secrets. For YAML, imports, environment, JVM and CLI identify authorized writers and verify denied changes by a read-only role. For incomplete enumeration, compare binding with the reported source and flag any unresolved winner. [G08](../verification/ops-01-review.md#g08) |
+| C-01 | All | Operations compares service and checker inputs, profiles and winning source names without recording secrets. For YAML, imports, environment, JVM and CLI identify authorized writers and verify denied changes by a read-only role. For incomplete enumeration, compare binding with the reported source and flag any unresolved winner. [G08](../verification/ops-01-review.md#g08) Include default search paths and test a permitted setting absent from the candidate. Resolve differences before activation. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Stop invalid startup. Repeat validation after restart or concurrent changes. Bou
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined proposed checks after the [local review](../verification/ops-01-review.md#residual).

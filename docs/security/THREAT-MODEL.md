@@ -205,6 +205,8 @@ flowchart TD
 
 Revisit on changes to source mapping, ownership, retry, order, replay or retention. The diagram shows the current normal path. Early rejection in the card is proposed.
 
+The [joint S2 and S3 assessment](verification/smb-pilot-review.md#residual) separates authority to resume, integrity of the recovered copy and evidence of a committed mutation. Each check answers a different question even for the same delivery ID.
+
 <a id="copy"></a>
 ## SD-SMB-03 · managed CSV copy
 
@@ -252,6 +254,8 @@ daemon recovery ← admission + source journals, service DB plan and canonical c
 The CLI operator chooses a readable path. Inbox writers supply bytes under the daemon's configured root. Fetch ends at [handoff](requirements/SD-SMB-01.md). Neither names nor headings authenticate a sender. An input owner must finish publishing before intake. Pinning preserves a particular copy and cannot prove the producer's intent.
 
 The worker opens the snapshot by path. IPC checks completeness. Even a complete response contains untrusted text. Separate JVMs share host permissions unless operations restrict them. The host protects the paired binaries, workspace, scratch and ledgers. Revisit for any new worker privileges, remote parser or shared writable root. See [scenarios](THREAT-REGISTER.md#doc).
+
+Each [CLI invocation](verification/document-intake-review.md#residual) has its own identity. Check the plan even after registration closes.
 
 <!-- service-review -->
 <a id="doc-02"></a>
@@ -303,6 +307,8 @@ Contract → mapping → CSV reader. Deny unauthorized preservation at configura
 
 B1 B5 B6 · Configured supplier via C2 → sealed stage → due head → active lifecycle matches → P1 transaction → P2 acknowledgement. Trust catalog owners only for approved scopes.
 
+[Renewal authority](verification/csv-03-review.md#residual) affects expiry even when protected fields remain unchanged.
+
 [STRIDE](THREAT-REGISTER.md#csv-03) · [Import application and JDBC storage](verification/csv-03-review.md)
 
 <a id="csv-04"></a>
@@ -324,6 +330,8 @@ B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon impo
 
 B1 B2 B6 · Daemon restart → file or JDBC document journals and service DB plan, or service DB import ledger → dataframe registration and commit evidence → source disposition. Check the [recovery set](verification/state-02-review.md#g01) as a unit.
 
+[Registration completion](verification/state-02-review.md#residual) crosses both stores after the canonical transaction.
+
 [STRIDE](THREAT-REGISTER.md#state-02) · [Application and JDBC](verification/state-02-review.md)
 
 <a id="state-03"></a>
@@ -339,6 +347,8 @@ Runtime → temporary or durable copy → restore or disposal. Assume trusted ho
 ## [SD-STATE-04](requirements/SD-STATE-04.md) · Validity and time admission
 
 B5 B6 · Host clock or approved evidence → UTC admission → SQLite deadlines → active readers and export. Assume protected evidence and policy.
+
+Apply the [UTC interval](verification/state-04-review.md#residual) on reads and expiry.
 
 [STRIDE](THREAT-REGISTER.md#state-04) · [Lifecycle and host operations](verification/state-04-review.md)
 
@@ -368,6 +378,8 @@ B1 B6 · Accepted documents, import or expiry → canonical stream → private t
 
 B5 B6 · CLI export or daemon → configured profile → canonical snapshot → staging → final slice for E3. Assume exclusive control of export root.
 
+Recheck [time authority before visibility](verification/out-02-review.md#residual).
+
 [STRIDE](THREAT-REGISTER.md#out-02) · [Export, JDBC and CSV](verification/out-02-review.md)
 
 <a id="out-03"></a>
@@ -393,6 +405,8 @@ Assume trustworthy channel configuration. A writer can still be mistaken. Check 
 
 B5 B6 · Trusted operators → Boot ConfigData and overrides → typed settings for CLI and daemon. Restrict imports like the primary file.
 
+Compare [checker and startup search paths](verification/ops-01-review.md#residual).
+
 [STRIDE](THREAT-REGISTER.md#ops-01) · [Bootstrap and operators](verification/ops-01-review.md)
 
 <a id="ops-02"></a>
@@ -408,6 +422,8 @@ B5 B6 · Root operator → ioc-config check/apply → staged YAML → service us
 B2 B5 B6 · CLI and daemon → configured SMBJ endpoint → share or separate CHANGE_NOTIFY session. Operators control host resolution, firewall, account and ACLs.
 
 Resolver → network policy → peer → share. If peer identity is uncertain, suspend affected I/O and notify operations. Restore only after revalidation. Polling still requires a trusted data session. Verify [revocation](verification/ops-03-review.md#g05) on active sessions. Account for [shared session waits](verification/smb-pilot-review.md#g06).
+
+Verify [route permissions independently of encryption](verification/ops-03-review.md#residual).
 
 [STRIDE](THREAT-REGISTER.md#ops-03) · [Transport and operations](verification/ops-03-review.md)
 
@@ -431,6 +447,8 @@ Operator → CLI or service → audit store. If intent cannot be retained, refus
 ## [SD-OPS-06](requirements/SD-OPS-06.md) · Installed execution boundary
 
 B3 B5 B6 · Privileged installer → release pair and JDK → systemd service and parser. Trust verified distribution and controlled host identities.
+
+Verify [the Java runtime separately from the parser receipt](verification/ops-06-review.md#residual).
 
 [STRIDE](THREAT-REGISTER.md#ops-06) · [Packaging and host operations](verification/ops-06-review.md)
 
@@ -469,6 +487,8 @@ B3 B6 · Consumer record and Spring property sources → declarations and covera
 
 B3 B6 · Host evidence, elapsed clock and checkpoint → TrustedTime estimate → strict clock or caller observation → P4. Consumer authenticates the provider.
 
+Separate [evidence acceptance from current authority](verification/lib-04-review.md#residual).
+
 [STRIDE](THREAT-REGISTER.md#lib-04) · [Trusted Time maintainers and consumer](verification/lib-04-review.md)
 
 <a id="build-01"></a>
@@ -476,12 +496,16 @@ B3 B6 · Host evidence, elapsed clock and checkpoint → TrustedTime estimate �
 
 B3 B4 · Contributors and repositories → Maven wrapper and plugins → reactor, TCK and test fixtures → paired archives and reports. Trust includes the build JDK and cache.
 
+The [installed distribution](verification/build-01-review.md#residual) and local plugins can execute before downstream artifact verification. Include the cache writer in the trust boundary.
+
 [STRIDE](THREAT-REGISTER.md#build-01) · [Build maintainers](verification/build-01-review.md)
 
 <a id="build-02"></a>
 ## [SD-BUILD-02](requirements/SD-BUILD-02.md) · CI authority and report handoff
 
 B3 B4 · PR or push → checkout and jobs → reports → branch decision. Scheduled or manual test pilots have separate runs. Treat contributor code as untrusted.
+
+A [check result](verification/build-02-review.md#residual) names a revision. The checkout can select a merge commit. Verify the relationship and the job authority before relying on the result.
 
 [STRIDE](THREAT-REGISTER.md#build-02) · [Repository and CI owners](verification/build-02-review.md)
 
@@ -501,11 +525,15 @@ B3 B4 B6 · Tag push or manual dispatch → validated source → archive and dig
 
 Build evidence → distribution → operator cache. Preserve contested bytes and identity. Block reuse and same-version replacement pending disposition. Evaluate installed copies separately.
 
+The [second checkout](verification/build-04-review.md#residual) resolves the tag again under write authority. Bind the approved source and notes to the archive across jobs.
+
 [STRIDE](THREAT-REGISTER.md#build-04) · [Release owner](verification/build-04-review.md)
 
 <a id="build-05"></a>
 ## [SD-BUILD-05](requirements/SD-BUILD-05.md) · Library publication and recovery
 
 B3 B4 B6 · Manual component and tag → admission → bundle → protected signing and repository operations → consumer qualification L1–L4.
+
+The [recovery workflow](verification/build-05-review.md#residual) and the signed component can have different revisions. Account for the authority of each and preserve the original file set.
 
 [STRIDE](THREAT-REGISTER.md#build-05) · [Library release owners](verification/build-05-review.md)

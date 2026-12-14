@@ -23,6 +23,21 @@ Tests reject duplicate JSON properties, missing atomic moves and partial trees, 
 
 [G05](out-03-review.md#g05) compares discovery and strict lookup for two revisions with identical CSV. Verify the selected tree before use. The receiver needs a separate history.
 
+<a id="residual"></a>
+### E2 · Recovery at publication under Trusted Time
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-01. Three local cases each used two JVMs, a synthetic document, fixed 12-hour validity, test host evidence, JDBC and the CSV writer. The first JVM interrupted the export at the writer boundary after staging. Each process closed normally. The second started daemon recovery on the same files.
+
+| Boundary | Durable result and next export |
+|---|---|
+| Before publication | The service ledger said STAGED. Even with a manifest and `_SUCCESS` the private tree was discarded. Recovery marked the run FAILED. A new run completed with a new ID and identical CSV bytes. |
+| After publication, before ledger acknowledgement | The ledger also said STAGED. Recovery completed the original visible slice. All file hashes stayed unchanged. The next export returned SKIPPED. |
+| Time revoked after staging | A material correction invalidated the proof. Publication deferred, staging was discarded and the run failed without a visible slice. After [time recovery](state-04-review.md#residual) a new run completed. |
+
+[Snapshot admission](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcSnapshotSliceReader.java#L174) supplies a check to the [writer](../../../adapters/adapter-csv/src/main/java/com/iocextractor/adapter/out/sink/csv/CsvArtifactSliceWriter.java#L214). [Recovery](../../../core/ioc-application/src/main/java/com/iocextractor/application/export/ExportRunRecoveryService.java#L177) distinguishes staging from visible output. The first two restarts used bounded HOLDOVER without a new host file.
+
+Independent reads of six database pairs confirmed unchanged canonical row, provenance, slot and revisions within each case. Each final tree matched its marker, manifest, three CSV hashes and three progress entries. Verify the final location as well as the marker. Keep FIND-OUT-21 open for installed storage, abrupt interruption and downstream checks. No external delivery or receiver acceptance exercised.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

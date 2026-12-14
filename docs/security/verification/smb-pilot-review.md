@@ -58,6 +58,21 @@ The deadline initiated cancellation. The holder controlled when the waiter could
 
 **Recommendation.** Keep document and import admission in the application and transport cancellation in the adapter. Require shared accounting per volume or enforce disjoint quotas. Count surviving partials and retained files until cleanup. This review requires no changes to shared library APIs. Still missing are combined parser, staging, SQLite, log and retention peaks, real CLI and daemon overlap, CSV cancellation, restart, protected headroom, alarm delivery and subsequent commits. No remote share or installed service was used.
 
+<a id="residual"></a>
+### S2 and S3 · Residual High risks
+
+2026-12-14 · `440b1d51` · Recommendation for the project owner. The [project scale](../../conventions/security-engineering-convention.md#risk) rates Low likelihood with Critical impact as High. Low assumes restricted access to private paths and consistent recovery evidence. It does not describe the frequency of ordinary retries. Verify those assumptions before rating an installation. The three estimates concern different failures.
+
+| Risk | Failure and consequence | Recommended decision and cost |
+|---|---|---|
+| [09](smb-import-queue-review.md#finding-13) | After conflicting ownership, recovery might attribute an object to the wrong source. Automatic retry cannot resolve the dispute. | Persist a source hold until recorded operator reconciliation. Keep automatic recovery for transient loss without conflict. A hold delays the source and can delay others under the current global FIFO. |
+| [19](smb-import-copy-review.md#residual) | An unaccounted writer or insufficient isolation could invalidate the link between claimed object and published copy. | Allow verified reuse under exclusive ownership. Otherwise retain the evidence and defer pinning. This consumes capacity. Recopy only from a proven original after writer exit. |
+| [11](smb-import-queue-review.md#residual) | Reapplication after a lost acknowledgement could renew stale data or repeat business changes. | Retain the receipt as recovery authority for a registered ID. Wait for unavailable evidence and stop on contradiction. This may delay completion during database outages. |
+
+Keep both drafts at **FAIL**. The first priority is the confirmed ownership mismatch. Then verify copy isolation and receipt recovery together across restart. The application owns admission and reconciliation, adapters own transfer and storage. Process-local scheduling in `ioc-platform-concurrency` cannot grant cross-process ownership. No shared API or version change is proposed.
+
+The original service review does not cover this SI-3 transition. No independent qualified assessment of these additions is recorded. The maintainer must obtain one or document its absence and the compensating review before approval. Suggested focus for a second reviewer is source release authority, late writers, conflicting receipts and rollback with two stores. No risk has been accepted.
+
 <a id="decision"></a>
 ## Decisions required before pilot closure
 

@@ -65,8 +65,8 @@ Resume only steps proven missing. Wait if evidence is unavailable. On contradict
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Restart before and after acknowledgment. Compare receipt, row IDs and revisions. Substitute a mismatched plan in a fixture and observe no additional write. Distinguish authoritative absence from unavailable evidence and contradiction. Wait on outage, preserve ownership on conflict and verify no duplicate effect. Preserve the operation ID across retries. Compare data, provenance and revisions to an uninterrupted run. Keep deadlines of surviving commits unchanged. Check new deadlines against the first successful confirmation of each missing part. No success while a required step is missing. |
-| B-02 | .2 | Race two transitions on one version. Verify one winner and preserved registration order after reopening. |
+| B-01 | .1 | Restart before and after acknowledgment. Compare receipt, row IDs and revisions. Substitute a mismatched plan in a fixture and observe no additional write. Distinguish authoritative absence from unavailable evidence and contradiction. Wait on outage, preserve ownership on conflict and verify no duplicate effect. Preserve the operation ID across retries. Compare data, provenance and revisions to an uninterrupted run. Keep deadlines of surviving commits unchanged. Check new deadlines against the first successful confirmation of each missing part. No success while a required step is missing. Compare both registration records, namespace, report and terminal source after another restart. |
+| B-02 | .2 | Race two transitions on one version. Verify one winner and preserved registration order after reopening. Race retry scheduling against advancement and verify the losing request had no effect. |
 | C-01 | All | Operations restarts a test installation with pending local and SMB work. Verify terminal evidence against both databases, the configured admission and source journals and retained files. For each changed profile record the atomic unit and repeat B-01 across its commit boundaries. Distinguish an authorized new delivery from a retry. |
 
 <a id="release"></a>
@@ -80,3 +80,5 @@ Resume only steps proven missing. Wait if evidence is unavailable. On contradict
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · The project owner agreed to [G01](#g01) under .1 and the current per-flow commit boundaries. The card remains a draft. Verification, .2 and risk disposition remain open.
+
+2026-12-14 · Refined proposed cases after the [local comparison](../verification/state-02-review.md#residual).

@@ -41,6 +41,21 @@ Reuse the [same revision’s local run](smb-import-queue-review.md#local) on 202
 
 [G06](smb-pilot-review.md#g06) verified local contention and separate document and snapshot accounting. B-05 still needs cancellation and recovery on the target.
 
+<a id="residual"></a>
+### S3 · What does a recovered copy prove?
+
+2026-12-14 · `440b1d51` · SI-2 · **RISK-SMB-19 · FIND-SMB-10 remains open.** Eleven local cases used five passes each, a synthetic 13-byte file and the [S2 fixture](smb-import-queue-review.md#residual). Each source type covered normal admission, two interruption points and two ownership cases. Simulated SMB also covered a transient download failure.
+
+| Observation | Evidence and limit |
+|---|---|
+| Complete file published before either CLAIMED or SNAPSHOT_PINNED | On both paths recovery retained the ID and sequence, pinned the expected size and SHA-256 and emitted one pin event across all passes. Simulated SMB performed one rename and one download. |
+| Transient SMB failure | The retry completed with one rename and two download attempts. No partial remained at final inspection. Cancellation latency and peak disk use were outside the exercise. |
+| Ownership disputed | The [queue result](smb-import-queue-review.md#finding-13) governs admission even when the file is intact. A matching digest alone cannot authorize release. |
+
+`LocalFilesystemImportSnapshotStore.materialize` (64–101) inspects an existing publication without invoking its writer. An independent expectation was available in the fixture. The store's own measurement alone cannot bind bytes to their producer. Require exclusive ownership through publication and evidence linking the delivery, source, claimed object and snapshot. If that link is uncertain, preserve the copy and its storage charge pending reconciliation.
+
+Before [B-04 and C-02](../requirements/SD-SMB-03.md#acceptance) can close, check outstanding writers, crash before move, target permissions and volume accounting. The [G06 observations](smb-pilot-review.md#g06) do not establish that a cancelled writer has exited. See the [joint decision](smb-pilot-review.md#residual).
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

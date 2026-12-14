@@ -47,7 +47,7 @@ Recover verified staging within the same profile where allowed. With Trusted Tim
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare a good tree against altered, extra and missing files. Verify failure of strict lookup and no new publish work for invalid trees. Repeat restart before and after publication under P4. Only visible output can complete the interrupted operation with Trusted Time. |
+| B-01 | .1 | Compare a good tree against altered, extra and missing files. Verify failure of strict lookup and no new publish work for invalid trees. Repeat restart before and after publication under P4. Only visible output can complete the interrupted operation with Trusted Time. Revoke time after staging. Check progress, file hashes and run identity across recovery and a subsequent export. |
 | B-02 | .2 | Repeat unchanged export then reintroduce an expired row with equal bytes and newer revision. Require a distinct slice after restart with old bytes intact. |
 | C-01 | All | Operations verifies path ownership, atomic move and independent digest checks before enabling E3 on the installed volume. |
 
@@ -60,3 +60,5 @@ Recover verified staging within the same profile where allowed. With Trusted Tim
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined proposed checks after the [local review](../verification/out-02-review.md#residual).

@@ -21,6 +21,25 @@ Tests cover rollback limits, persisted clamp age and fresh proof reaching the fl
 
 **FIND-STATE-41** · Medium · Lifecycle and host operations · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#state-04) · [Return criteria](../requirements/SD-STATE-04.md#acceptance)
 
+<a id="residual"></a>
+### P4 · Which deadlines are safe to act on?
+
+2026-12-14 · `440b1d51` · SI-2 · Partial B-01 and B-02. The installation template specifies fixed 12-hour validity with Trusted Time disabled. The [L4 checks](lib-04-review.md#residual) and the following exercise used explicit test policies.
+
+Four private SQLite databases used a matching proof, a trusted interval from T − 1 ms to T + 1 ms and a separate wall clock 30 days ahead. With an expiry request through T + 5 s the [JDBC window](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/LifecycleTimeWindow.java#L18) produced these results.
+
+| Deadline | Active read | Expiry |
+|---|---|---|
+| T − 1 ms | Absent | One row expired |
+| T or T + 1 ms | Deferred | Row retained |
+| T + 2 ms | Present | Row retained |
+
+With exact UTC equal to each remaining deadline, the read excluded the row and expiry moved it to history once. A separate JDBC test paused legacy activation on proof loss and resumed at the same cutoff. This leaves the installed one-way cutover and recovery set to verify.
+
+[Bootstrap](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/TrustedTimeRuntime.java#L99) checks a matching revocation and whether the proposed upper bound reaches the stored floor. [JDBC](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleClock.java#L267) rechecks durable proof. In the [export exercise](out-02-review.md#residual) restart after revocation waited for time. An interval wholly behind the floor kept admission closed. A new measurement covering the floor permitted work. The original 12-hour deadline and source count remained unchanged.
+
+Retain High for RISK-STATE-41 pending host qualification. On uncertainty defer the affected operation and preserve the record. Check the source before authorizing recovery. FIND-STATE-41 and [ING-16](../../../docs/KNOWN-ISSUES.md#ing-16) remain open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 
