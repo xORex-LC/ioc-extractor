@@ -54,7 +54,7 @@ The two missing decisions now have a proposal in [E4](out-04-review.md). Trace c
 
 [D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [E1](../requirements/SD-OUT-01.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance)
 
-A .csv document in the inbox follows D3. Managed import is separately enabled and uses a dedicated root. [C2.3](csv-02-review.md#evidence) addresses transformed fields and the machine-only exception. Follow permitted values through C3 to E1–E3. Ordinary CSV quoting alone cannot qualify spreadsheet use. No bypass was established.
+[G03 local comparison](csv-02-review.md#g03) · Identical bytes took distinct document and managed paths. Check the row and delivery decisions separately. Trace readers of retained originals as well as E1–E3. Local E1 and E2 round trips establish field fidelity for one mapping. Live E3 and spreadsheet use remain unqualified. No bypass was established.
 
 <a id="g04"></a>
 ## G04 · Restore and deletion
@@ -63,12 +63,14 @@ A .csv document in the inbox follows D3. Managed import is separately enabled an
 
 Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-recovery) with all writers stopped. Include both DBs with sidecars and WAL, file journals, owned sources, snapshots, referenced workspaces, pinned slices, matching binaries and config including external paths. Separate rebuildable projections. Check integrity and foreign keys, then application invariants and recovery objectives in P3. Keep automatic purge excluded under FIND-OPS-71 until O7 evidence exists.
 
+[G04 local exercise](state-03-review.md#g04) · One staged delivery recovered. All five unsuitable sets passed per-file SQLite checks. The separate offline comparison supplies limited evidence for P3 B-02. Target admission and removal remain open.
+
 <a id="g05"></a>
 ## G05 · Peer and freshness
 
 [S1](../requirements/SD-SMB-01.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · [L4](../requirements/SD-LIB-04.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance)
 
-[O3.3](ops-03-review.md#evidence) covers both session types. THR-SMB-05/06 now reference O3 and O5 cases. Use an independent manifest reference in E2/E3, include a complete previous generation, clock uncertainty, missed update, rollback and receiver restart. Keep ING-16 open. A matching marker alone cannot establish file integrity or freshness.
+[O3.3](ops-03-review.md#g05) covers data and notification sessions. THR-SMB-05/06 link to O3 and O5. The [E2/E3 comparison](out-03-review.md#g05) separated discovery from verification and compared an intact older generation after restart in a local fixture. Verify independent origin, peer revocation, missed updates, clock uncertainty, authorized rollback and recovery with the actual receiver. Keep ING-16 open.
 
 <a id="g06"></a>
 ## G06 · Combined resource limits
@@ -77,19 +79,21 @@ Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-rec
 
 Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. The [notification rule](smb-import-queue-review.md#escalation) is agreed. Timing values and delivery mechanism remain open.
 
+[Local G06 evidence](smb-pilot-review.md#g06) · A document waiter remained blocked after interruption. Two JVMs shared document reservations while CSV snapshots used separate accounting. The target joint case remains open.
+
 <a id="g07"></a>
 ## G07 · SQL and stored copies
 
 [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance)
 
-[SEC-INP-3 and P1](state-01-review.md#evidence) provide partial checks. Inventory each family with structural inputs, parameter types, bound values, negative case and unchanged unrelated rows. No SQL injection was established. [P3.3](state-03-review.md#evidence) separately addresses local access, independent integrity, retention and media loss. Database transaction success cannot establish these properties.
+[G07](state-01-review.md#g07) maps statement families and compares two schemas and unrelated records. No SQL injection was established. Complete B-01 for the remaining writers. [P3.3](state-03-review.md#g07) records observed copy modes. Target permissions, independent integrity, retention and media protection remain open.
 
 <a id="g08"></a>
 ## G08 · Operator authority and audit
 
 [O1](../requirements/SD-OPS-01.md#acceptance) · [O2](../requirements/SD-OPS-02.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [O4](../requirements/SD-OPS-04.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance) · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · [L2](../requirements/SD-LIB-02.md#acceptance) · [L3](../requirements/SD-LIB-03.md#acceptance) · [O7](../requirements/SD-OPS-07.md#acceptance)
 
-Compare read, resume, replay, activation and removal rights by channel. Include non-enumerable config sources and overrides. Loopback does not identify a user. Compare aggregate health and loss of visibility with ledger state. Verify [O5.3](ops-05-review.md#evidence) with rotation and audit failure. OPS-10 remains open.
+[G08](ops-05-review.md#g08) compares status, resume, replay, activation and removal duties. Check [override coverage](ops-01-review.md#g08) and [loss of queue visibility](csv-04-review.md#g08). OPS-10 remains open. Loopback does not identify a user. Verify host permissions, durable intent and independent alerts.
 
 <a id="g09"></a>
 ## G09 · Build and distribution trust
@@ -105,3 +109,7 @@ The [local run](service-review.md#gates) predates the additions. Existing tests 
 - G01–G09 · [OWASP Threat Modeling](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html) · [NIST SSDF 1.1 PW.1, PW.2, PW.8](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf)
 - G03, G07, G08 · [OWASP ASVS 5.0.0 · 1.2.10, 1.2.4, V14, V16](https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
 - G04, G09 · [NIST CSF 2.0 · PR.DS-11, RC.RP-03, PR.PS-05](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) · [SQLite WAL](https://www.sqlite.org/wal.html)
+- G05 · [Microsoft SMB](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-security) · [TUF](https://theupdateframework.github.io/specification/latest/)
+- G06 · [MITRE CWE-770](https://cwe.mitre.org/data/definitions/770.html)
+- G07 · [OWASP SQL](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) · [SQLite WAL](https://www.sqlite.org/wal.html)
+- G08 · [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)

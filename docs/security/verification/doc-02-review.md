@@ -21,6 +21,8 @@ EarlyCliLauncherTest covers required arguments. DocumentAdmissionCompletionTest 
 
 **FIND-DOC-21** · Medium · CLI and intake owners · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#doc-02) · [Return criteria](../requirements/SD-DOC-02.md#acceptance)
 
+[G08](ops-05-review.md#g08) exercised status, stale and repeated resume on file and JDBC journals across successive JVMs. Concurrent host roles and audit are open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

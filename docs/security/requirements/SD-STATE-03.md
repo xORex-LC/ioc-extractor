@@ -43,8 +43,8 @@ Runtime → temporary or durable copy → restore or disposal. Assume trusted ho
 | Clause | Control or dependency | Related tests | Open cases |
 | --- | --- | --- | --- |
 | .1 | [SqliteUserVersionSchemaMigrator](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java), [ServiceSchemaMigrations](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/ServiceSchemaMigrations.java), [DataframeFormatMigrations](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/DataframeFormatMigrations.java), [DataframeSchemaReconciler](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/DataframeSchemaReconciler.java) | [SqliteUserVersionSchemaMigratorIT](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigratorIT.java), [DataframeSchemaReconcilerIT](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/DataframeSchemaReconcilerIT.java) | B-01, C-01 |
-| .2 | [deployment.md](../../../docs/guides/deployment.md), [application.yml](../../../packaging/templates/application.yml) | Target evidence needed | B-02, C-01 |
-| .3 | [G07](../verification/coverage-review.md#g07) · Proposed control | SQLite migration checks cannot establish file permissions, media confidentiality or backup authenticity. | B-03, C-01 |
+| .2 | [deployment.md](../../../docs/guides/deployment.md), [application.yml](../../../packaging/templates/application.yml) | [G04](../verification/state-03-review.md#g04) · Local subset only. Target evidence needed. | B-02, C-01 |
+| .3 | [G07](../verification/state-03-review.md#g07) · Proposed control | SQLite migration checks cannot establish file permissions, media confidentiality or backup authenticity. | B-03, C-01 |
 
 [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-03) · [Controls, tests and limits](../verification/state-03-review.md#evidence)
 
@@ -54,7 +54,7 @@ Runtime → temporary or durable copy → restore or disposal. Assume trusted ho
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
 | B-01 | .1 | Run previous, current and future fixtures and interrupt one step. Inspect versions, schema and rows after reopening. |
-| B-02 | .2 | Restore a matched set then a mismatched set offline. Require matching registration and receipt counts and identities for admission. Also withhold readiness for a consistent but stale set, missing referenced snapshot or pinned slice, foreign origin and mixed instants. Reconcile active rows, lineage, holds and next pending action. |
+| B-02 | .2 | Restore a matched set then a mismatched set offline. Require matching registration and receipt counts and identities for admission. Also withhold readiness for a consistent but stale set, missing referenced snapshot or pinned slice, foreign origin and mixed instants. Reconcile active rows, lineage, holds and next pending action. Identify the independent reference point and record who blocks intake before restart. Distinguish offline checks from runtime enforcement. |
 | B-03 | .3 | Track files through creation, failure, rotation, expiry and restore. Verify access by role and detect substitution against an independently protected inventory. Cleanup must retain pinned data. |
 | C-01 | All | Operations verifies denied unrelated-account access and successful recovery on an isolated local volume with SQLite locking. Justify encryption or equivalent isolation against media loss. Where keys are required, test recovery separately from the backup and refusal without keys. Use the [complete backup set](../../guides/daemon-operations.md#backup-and-recovery). Record approved RPO and RTO in seconds before the exercise. Require data loss interval and time to reconciled readiness respectively at or below these limits. Test equality and excess. |
 

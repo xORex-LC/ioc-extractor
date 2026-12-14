@@ -54,7 +54,7 @@
 
 [D3](../requirements/SD-DOC-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [C2](../requirements/SD-CSV-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance) · [E1](../requirements/SD-OUT-01.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance)
 
-Файл .csv в документном inbox проходит D3. Управляемый импорт включается отдельно и использует свой каталог. [C2.3](csv-02-review.md#evidence) охватывает преобразованные поля и исключение для машинного чтения. Проследить разрешённые значения через C3 до E1–E3. Кавычки CSV не подтверждают безопасность открытия в таблице. Обход не установлен.
+[Локальная сверка G03](csv-02-review.md#g03) · Одни байты прошли по разным путям обработки документа и управляемого импорта. Различать решения по строкам и всей поставке. Помимо E1–E3 учитывать программы чтения сохранённых оригиналов. Для одного отображения локально подтверждена точность полей E1 и E2. Реальная доставка E3 и открытие в таблицах не проверены. Обход не установлен.
 
 <a id="g04"></a>
 ## G04 · Восстановление и удаление
@@ -63,12 +63,14 @@
 
 Отработать [согласованное восстановление](../../../guides/daemon-operations.md#backup-and-recovery) после остановки всех писателей. Включить обе БД с сопутствующими файлами и WAL, файловые журналы, принятые исходники, снимки, связанные рабочие области, удерживаемые срезы, соответствующие исполняемые файлы и настройки, включая внешние пути. Отделить перестраиваемые проекции. Проверить целостность и внешние ключи, затем прикладные инварианты и цели восстановления в P3. Исключить автоматическое полное удаление по FIND-OPS-71 до подтверждений O7.
 
+[Локальная проверка G04](state-03-review.md#g04) · Восстановлена одна подготовленная поставка. Пять непригодных комплектов прошли проверки отдельных БД SQLite. Отдельная автономная сверка частично покрывает P3 B-02. Допуск на целевой среде и удаление остаются открытыми.
+
 <a id="g05"></a>
 ## G05 · Узел и актуальность
 
 [S1](../requirements/SD-SMB-01.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [E2](../requirements/SD-OUT-02.md#acceptance) · [E3](../requirements/SD-OUT-03.md#acceptance) · [P4](../requirements/SD-STATE-04.md#acceptance) · [L4](../requirements/SD-LIB-04.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance)
 
-[O3.3](ops-03-review.md#evidence) охватывает оба типа сессий. THR-SMB-05/06 связаны с проверками O3 и O5. В E2/E3 сверить манифест по независимому эталону. Включить целое прошлое поколение, неопределённость часов, пропуск обновления, откат и перезапуск получателя. Сохранить ING-16 открытым. Одного совпадения маркера недостаточно для проверки целостности и актуальности.
+[O3.3](ops-03-review.md#g05) охватывает сеансы данных и уведомлений. THR-SMB-05/06 связаны с O3 и O5. В [локальном сравнении E2/E3](out-03-review.md#g05) разделены поиск и проверка, после перезапуска сверено целое прошлое поколение. На реальном профиле проверить происхождение по независимому эталону, отзыв доступа, пропуск обновления, неопределённость часов, разрешённый откат и восстановление у получателя. Сохранить ING-16 открытым.
 
 <a id="g06"></a>
 ## G06 · Общие пределы ресурсов
@@ -77,19 +79,21 @@
 
 Объединить S1 B-06 и S3 B-05. Снять суммарные байты по тому и JVM, число ключей и исполнителей, задержку отмены и остатки файлов при насыщении. Проверить доставку сигнала до потери резерва, перезапуск и продвижение после очистки. Отдельно оценить текущую общую FIFO и проект очередей по источникам. [Правила оповещения](smb-import-queue-review.md#escalation) согласованы. Конкретные сроки и способ доставки открыты.
 
+[Локальные результаты G06](smb-pilot-review.md#g06) · Поток загрузки документа оставался заблокированным после прерывания. Две JVM учитывали общий резерв документов, снимки CSV учитывались отдельно. Совместная проверка на целевой среде открыта.
+
 <a id="g07"></a>
 ## G07 · SQL и копии данных
 
 [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance)
 
-[SEC-INP-3 и P1](state-01-review.md#evidence) дают частичные проверки. По каждому семейству указать источники структуры, типы параметров, связанные значения, отрицательную проверку и неизменность посторонних строк. SQL-инъекция не установлена. [P3.3](state-03-review.md#evidence) отдельно охватывает локальный доступ, независимую проверку целостности, хранение и потерю носителя. Успешная транзакция БД эти свойства не подтверждает.
+[G07](state-01-review.md#g07) связывает семейства запросов со сверкой двух схем и посторонних записей. SQL-инъекция не установлена. Для B-01 остаются остальные пути записи. В [P3.3](state-03-review.md#g07) зафиксированы права на локальные копии. Открыты права на установке, независимая сверка целостности, сроки и защита носителя.
 
 <a id="g08"></a>
 ## G08 · Права оператора и аудит
 
 [O1](../requirements/SD-OPS-01.md#acceptance) · [O2](../requirements/SD-OPS-02.md#acceptance) · [O3](../requirements/SD-OPS-03.md#acceptance) · [O4](../requirements/SD-OPS-04.md#acceptance) · [O5](../requirements/SD-OPS-05.md#acceptance) · [D2](../requirements/SD-DOC-02.md#acceptance) · [C4](../requirements/SD-CSV-04.md#acceptance) · [L2](../requirements/SD-LIB-02.md#acceptance) · [L3](../requirements/SD-LIB-03.md#acceptance) · [O7](../requirements/SD-OPS-07.md#acceptance)
 
-Сопоставить права чтения, продолжения, повтора, активации и удаления по каналам. Учесть неперечислимые источники настроек и переопределения. Loopback не идентифицирует пользователя. Сопоставить суммарный статус и потерю видимости с состоянием журнала. Проверить [O5.3](ops-05-review.md#evidence) при ротации и отказе аудита. OPS-10 открыт.
+[G08](ops-05-review.md#g08) сопоставляет права чтения, продолжения, повтора, активации и удаления. Сверить [полноту переопределений](ops-01-review.md#g08) и [потерю видимости очереди](csv-04-review.md#g08). OPS-10 открыт. Loopback не идентифицирует пользователя. Проверить права на хосте, сохранность намерения и независимые оповещения.
 
 <a id="g09"></a>
 ## G09 · Доверие к сборке и распространению
@@ -105,3 +109,7 @@
 - G01–G09 · [OWASP Threat Modeling](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html) · [NIST SSDF 1.1 PW.1, PW.2, PW.8](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf)
 - G03, G07, G08 · [OWASP ASVS 5.0.0 · 1.2.10, 1.2.4, V14, V16](https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
 - G04, G09 · [NIST CSF 2.0 · PR.DS-11, RC.RP-03, PR.PS-05](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) · [SQLite WAL](https://www.sqlite.org/wal.html)
+- G05 · [Microsoft SMB](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-security) · [TUF](https://theupdateframework.github.io/specification/latest/)
+- G06 · [MITRE CWE-770](https://cwe.mitre.org/data/definitions/770.html)
+- G07 · [OWASP SQL](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) · [SQLite WAL](https://www.sqlite.org/wal.html)
+- G08 · [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)

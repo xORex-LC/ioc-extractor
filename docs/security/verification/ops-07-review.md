@@ -23,6 +23,8 @@ Static review on 2026-12-13 · `deploy-local-root.sh` (353–358, 384–386) sto
 
 **FIND-OPS-71** · High · Release maintainer and operations · Confirmed design gap for .2 at uninstall.sh lines 67–81. The script tolerates a failed stop and can still purge with a valid marker. Live state could be lost. Require independent shutdown and backup evidence before purge. Keep automated purge out of use pending remediation and B-02 and C-01. [Execution record](service-review.md#ops-07) · [Return criteria](../requirements/SD-OPS-07.md#acceptance)
 
+[G04](state-03-review.md#g04) recovered one local import from a stopped copy. The exercise did not verify installation rollback, stop enforcement or survival of an external backup.
+
 <a id="decision"></a>
 ## 6 and 9. Partial design agreement
 

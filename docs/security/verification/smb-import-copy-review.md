@@ -39,6 +39,8 @@ Use A1 claimed on SMB, A2 waiting on the same source, an independent local B1 al
 
 Reuse the [same revision’s local run](smb-import-queue-review.md#local) on 2026-12-12. Product and build inputs unchanged. `make verify` passed including SpotBugs. SMB lifecycle (14) covers adoption and changed evidence with doubles. Snapshot store (3) covers size rejection and reuse. Factory tests (9) cover connection policy. These results cannot establish streaming limits or combined recovery. Four external managed SMB checks skipped. No fresh candidate or live server qualification.
 
+[G06](smb-pilot-review.md#g06) verified local contention and separate document and snapshot accounting. B-05 still needs cancellation and recovery on the target.
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

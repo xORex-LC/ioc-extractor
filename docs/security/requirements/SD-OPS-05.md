@@ -44,7 +44,7 @@ Operator → CLI or service → audit store. If intent cannot be retained, refus
 | --- | --- | --- | --- |
 | .1 | [LoggingDiagnosticSink](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSink.java), [RedactingDiagnosticContextFormatter](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatter.java) | [RedactingDiagnosticContextFormatterTest](../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatterTest.java), [LoggingDiagnosticSinkTest](../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSinkTest.java) | B-01, C-01 |
 | .2 | [LoggingPipelineDecisionTracer](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracer.java), [logback-spring.xml](../../../bootstrap/ioc-app/src/main/resources/logback-spring.xml) | [LoggingPipelineDecisionTracerTest](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracerTest.java) | B-02, C-01 |
-| .3 | [G08](../verification/coverage-review.md#g08) · Proposed control | Existing masks and logging tests do not establish end-to-end audit availability or actor identity. | B-03, C-01 |
+| .3 | [G08](../verification/ops-05-review.md#g08) · Proposed control | Existing masks and logging tests do not establish end-to-end audit availability or actor identity. | B-03, C-01 |
 
 [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#ops-05) · [Controls, tests and limits](../verification/ops-05-review.md#evidence)
 
@@ -55,7 +55,7 @@ Operator → CLI or service → audit store. If intent cannot be retained, refus
 | --- | --- | --- |
 | B-01 | .1 | Use synthetic secret markers during failed SMB and configuration checks. Keep error codes and confirm marker absence in every output. |
 | B-02 | .2 | Exercise four combinations. Only both enabled render, with sensitive URL components removed. Restore defaults and confirm silence. |
-| B-03 | .3 | Compare permitted and denied replay and configuration changes. Interrupt logging before and after commit. Recover one attributable outcome per ID. Check multiline fields, nested causes and suppressed exceptions for leakage or false records. |
+| B-03 | .3 | Compare permitted and denied replay and configuration changes. Interrupt logging before and after commit. Recover one attributable outcome per ID. Check multiline fields, nested causes and suppressed exceptions for leakage or false records. Distinguish loss of one output from loss of the protected intent record. Verify authorized recovery after restart. |
 | C-01 | All | Operations checks access and retention separately for archives, journal and sidecars after rotation and restart. Verify separate readers, rotation, restart, unavailable sink and independent alarm receipt. Compare D2 and C4 status with the ledger. |
 
 <a id="release"></a>

@@ -294,7 +294,7 @@ B1 B6 · With import enabled, daemon listing → ordered reservation → private
 
 B1 B5 · Operator file via import validate or daemon snapshot C1/S3 → source contract → typed rows. Only staged runtime rows reach C3.
 
-Contract → mapping → CSV reader. Deny an unauthorized exception at configuration. Under reject, discard the affected branch under its failure policy. Do not silently rewrite an IOC.
+Contract → mapping → CSV reader. Deny unauthorized preservation at configuration. Under `reject`, a prohibited field rejects the whole logical row. `accept-valid` allows the remaining valid rows. `reject-delivery` excludes all business changes but can leave a receipt. Do not silently rewrite an IOC.
 
 [STRIDE](THREAT-REGISTER.md#csv-02) · [CSV adapter and import application](verification/csv-02-review.md)
 
@@ -315,7 +315,7 @@ B1 B2 B5 B6 · Local operator → aggregate service ledger status or new linked 
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 
-B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon import including admitted replay → cross-artifact transaction. Both reach SQLite and E1/E2. CLI validate and status cannot promote.
+B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon import including admitted replay → cross-artifact transaction. Both reach SQLite and E1/E2. CLI validate and status cannot promote. Separate [statement inputs](verification/state-01-review.md#g07) from [access to copies](verification/state-03-review.md#g07).
 
 [STRIDE](THREAT-REGISTER.md#state-01) · [Storage and processing](verification/state-01-review.md)
 
@@ -331,7 +331,7 @@ B1 B2 B6 · Daemon restart → file or JDBC document journals and service DB pla
 
 B5 B6 · Operator selects local DB paths → startup opens SQLite → migration and artifact reconciliation → runtime writers. Assume exclusive upgrade access.
 
-Runtime → temporary or durable copy → restore or disposal. Assume trusted host administration. Isolate suspect copies, retain required evidence and block restore until independently reconciled.
+Runtime → temporary or durable copy → restore or disposal. Assume trusted host administration. Isolate suspect copies, retain required evidence and block restore until independently reconciled. [G04](verification/state-03-review.md#g04) also checks the expected recovery point across files.
 
 [STRIDE](THREAT-REGISTER.md#state-03) · [Storage and operations](verification/state-03-review.md)
 
@@ -375,7 +375,7 @@ B5 B6 · CLI export or daemon → configured profile → canonical snapshot → 
 
 B2 B5 B6 · CLI sync publish or all, daemon polling or event → E2 catalog → ledger pair → O3 share → consumer. Require exclusive target namespace.
 
-E2 slice → E3 marker → receiver history. Reject untrusted or regressive output. Retain prior use only inside its approved validity window, then suspend and alert.
+E2 slice → E3 marker → receiver history. Reject untrusted or regressive output. Retain prior use only inside its approved validity window, then suspend and alert. Compare with the [independent history](verification/out-03-review.md#g05) even if the CSV is unchanged.
 
 [STRIDE](THREAT-REGISTER.md#out-03) · [Publication, transport and receiver](verification/out-03-review.md)
 
@@ -407,7 +407,7 @@ B5 B6 · Root operator → ioc-config check/apply → staged YAML → service us
 
 B2 B5 B6 · CLI and daemon → configured SMBJ endpoint → share or separate CHANGE_NOTIFY session. Operators control host resolution, firewall, account and ACLs.
 
-Resolver → network policy → peer → share. If peer identity is uncertain, suspend affected I/O and notify operations. Restore only after revalidation. Polling still requires a trusted data session.
+Resolver → network policy → peer → share. If peer identity is uncertain, suspend affected I/O and notify operations. Restore only after revalidation. Polling still requires a trusted data session. Verify [revocation](verification/ops-03-review.md#g05) on active sessions. Account for [shared session waits](verification/smb-pilot-review.md#g06).
 
 [STRIDE](THREAT-REGISTER.md#ops-03) · [Transport and operations](verification/ops-03-review.md)
 
@@ -423,7 +423,7 @@ B5 B6 · Local observers → daemon Actuator → health consumers or CLI. Trust 
 
 B1 B2 B5 B6 · Document, configuration or SMB failure → producer → sink → CLI or daemon logs. Operators also retain rejection reports separately.
 
-Operator → CLI or service → audit store. If intent cannot be retained, refuse new privileged changes. Reconcile already committed work by receipt without replaying it to repair logging.
+Operator → CLI or service → audit store. If intent cannot be retained, refuse new privileged changes. Reconcile already committed work by receipt without replaying it to repair logging. [G08](verification/ops-05-review.md#g08) distinguishes single-output loss and missing audit evidence.
 
 [STRIDE](THREAT-REGISTER.md#ops-05) · [Observability, event producers and operations](verification/ops-05-review.md)
 

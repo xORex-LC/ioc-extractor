@@ -23,6 +23,13 @@ materializesReplayWithoutTouchingTheForwardSource isolates replay. Terminal test
 
 **FIND-CSV-41** · High · CLI, import and operations · Confirmed known gap for .3 [OPS-10](../../KNOWN-ISSUES.md#ops-10). JDBC and bootstrap own the nullable deadline and both consumers. The earlier deferral remains in force. Require B-03 before relying on recovery visibility. [Execution record](service-review.md#csv-04) · [Return criteria](../requirements/SD-CSV-04.md#acceptance)
 
+<a id="g08"></a>
+### G08 · Status versus the ledger
+
+2026-12-14 · `440b1d51` · SI-2. `ImportStatusCommand.call` and `DataframeImportHealthIndicator.health` used the same `JdbcImportStatusReader` and fixed clock in a quiescent fixture. A missing table raised a read error in both. Empty and terminal-only projections returned zero pending work. A synthetic projection with all ten nonterminal state labels and a terminal row gave ten pending entries. A past, equal or 2.9-second future deadline gave delays of 0, 0 and 2 seconds in both channels. The private candidate marker stayed out of both views and SQLite change counts stayed fixed for the timed cases. The projection tests rendering only.
+
+Separately, a real reservation on a newly migrated service database created a `DETECTED` head without a retry deadline. Both calls raised SQL exceptions while reading the optional timestamp (`JdbcImportStatusReader` 55–63). The CLI printed no successful status. The ledger returned the unchanged delivery afterward. This reproduces OPS-10 at the component boundary. Test the actual HTTP and CLI failure mapping and legal transition combinations before closing B-03. See [replay and audit](ops-05-review.md#g08).
+
 <a id="decision"></a>
 ## 6 and 9. Partial design agreement
 

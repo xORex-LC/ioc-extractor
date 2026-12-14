@@ -23,6 +23,15 @@ Factory tests cover unencrypted rejection and notification timeout mapping. SmbE
 
 **FIND-OPS-33** · Medium · Transport and operations · Encryption checks alone do not qualify resolver policy, firewall rules, peer binding or credential turnover. [G05](coverage-review.md#g05) · [B-03, C-01](../requirements/SD-OPS-03.md#acceptance)
 
+<a id="g05"></a>
+### G05 · Initial connection, reuse and revocation
+
+2026-12-13 · `440b1d51` · SI-2. Data and notification factories connect to the configured host and port. Both use `SmbjShareClientFactory.authenticate` 63–89 before share access. Under `required` it checks the SMB3 dialect and effective encryption. Local factory and reconnect tests do not establish the identity of a deployed peer.
+
+`SmbSessionPool` 61–115, 129–146 reuses a data client and refreshes its idle timestamp on success. `SmbChangeNotifyWatcher` 26–28, 148–164 opens a dedicated session with a default 30-minute age limit. Neither interval establishes how soon a revoked credential stops working.
+
+For B-03 and C-01, operations should verify the expected peer and an approved negative case for both sessions. Keep traffic active through rotation. Record last successful access with old authority, first denial, reconnection and recovery with new authority. Confirm file access and notification rights separately against the agreed deadline. Verify role-restricted diagnostics under [O5](../requirements/SD-OPS-05.md#acceptance). No live access, revocation deadline or receiver [freshness](out-03-review.md#g05) was qualified.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

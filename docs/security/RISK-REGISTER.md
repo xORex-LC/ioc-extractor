@@ -149,7 +149,7 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-CSV-21 | Medium × High = High | Schema evolution can overlap and redirect fields across lists. Require exact recognition within allowlists. | Low × High = Medium |
 | RISK-CSV-22 | Medium × High = High | Format drift is plausible and affects all later deliveries. Strict bounds reduce ambiguity. S2 owns queue progress. | Low × High = Medium |
-| RISK-CSV-23 | Medium × High = High | Free fields cross reader boundaries. Unintended evaluation can alter decisions. Restrict readers and qualify each mapping. | Low × High = Medium |
+| RISK-CSV-23 | Medium × High = High | Retained originals and configurable fields reach different readers. Evaluation can alter decisions. Restrict readers and qualify each mapping. [G03](verification/csv-02-review.md#g03) | Low × High = Medium |
 
 <a id="csv-03"></a>
 ## [SD-CSV-03](requirements/SD-CSV-03.md) · Import authority and canonical commit
@@ -190,7 +190,7 @@ For each section below the linked card names the accountable owner and review tr
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
 | RISK-STATE-31 | Medium × High = High | Upgrades can fail between files. Both intake paths depend on valid schema. Validate each role independently. | Low × High = Medium |
-| RISK-STATE-32 | Medium × High = High | Manual backup crosses permissions and files. Leakage or divergence affects the whole installation. Verify inventory and rights. | Low × High = Medium |
+| RISK-STATE-32 | Medium × High = High | Manual copies cross files and permissions. A stale set can pass integrity checks and lose confirmed work. Verify inventory, access and recovery point. [G04](verification/state-03-review.md#g04) | Low × High = Medium |
 | RISK-STATE-33 | Medium × High = High | Copies can leave the service identity boundary. Disclosure or substitution compromises protected data. Enforce per-location controls and verify origin. | Low × High = Medium |
 
 <a id="state-04"></a>

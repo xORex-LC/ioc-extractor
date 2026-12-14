@@ -21,6 +21,8 @@ Tests cover recursive schemas, shadowed null declarations and indexed migrations
 
 **FIND-LIB-31** · Medium · Config library and caller · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#lib-03) · [Return criteria](../requirements/SD-LIB-03.md#acceptance)
 
+[G08](ops-01-review.md#g08) compared the library coverage result with Spring binding and the IOC override report. Verify each supported source at the caller.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

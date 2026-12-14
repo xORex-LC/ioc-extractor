@@ -21,6 +21,8 @@ Tests reject duplicate JSON properties, missing atomic moves and partial trees, 
 
 **FIND-OUT-21** · Medium · Export, JDBC and CSV · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#out-02) · [Return criteria](../requirements/SD-OUT-02.md#acceptance)
 
+[G05](out-03-review.md#g05) compares discovery and strict lookup for two revisions with identical CSV. Verify the selected tree before use. The receiver needs a separate history.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

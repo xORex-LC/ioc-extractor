@@ -49,7 +49,7 @@ Stop invalid startup. Repeat validation after restart or concurrent changes. Bou
 | --- | --- | --- |
 | B-01 | .1 | Replace two rules with one complete rule and observe exactly one. Remove a required field and expect validation failure. |
 | B-02 | .2 | Check scalar and indexed spring.main.sources and ordinary profile. Only ordinary profile succeeds, no extra bean marker. |
-| C-01 | All | Operations compares service and checker inputs, profiles and winning source names without recording secrets. For YAML, imports, environment, JVM and CLI identify authorized writers and verify denied changes by a read-only role. |
+| C-01 | All | Operations compares service and checker inputs, profiles and winning source names without recording secrets. For YAML, imports, environment, JVM and CLI identify authorized writers and verify denied changes by a read-only role. For incomplete enumeration, compare binding with the reported source and flag any unresolved winner. [G08](../verification/ops-01-review.md#g08) |
 
 <a id="release"></a>
 ## 7. Release and CI

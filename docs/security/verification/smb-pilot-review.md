@@ -33,6 +33,31 @@ A delivery ID and sequence survive loss of a disk lease. The application must re
 2. With room for either copy alone, require the second to defer before writing. Protect the same free-space margin once per volume and include both paths’ unwritten commitments. Require shared accounting or disjoint enforced quotas. Process-local keys cannot coordinate the CLI.
 3. Cancel CSV during transfer and delay cleanup. Observe slot release, endpoint reuse and charge for the remaining file. Restart and recover. Repeat with document cancellation. Confirm that rejected bytes never reach the respective admission path. Verify a later eligible commit on each path independently, including IOC deadline and revision.
 
+<a id="g06"></a>
+### G06 · Session contention and storage accounting
+
+2026-12-13 · `440b1d51` · SI-2 for existing resource controls. The combined change to ordering and ownership still requires SI-3 review. B-06 and B-05 remain open.
+
+**Session wait.** [SmbSessionPool](../../../adapters/adapter-transport-smb/src/main/java/com/iocextractor/adapter/out/transport/smb/SmbSessionPool.java) serializes each operation by configured endpoint name. The document path starts `DownloadBudget` before transport and counts positive reads across retries. The managed SMB path checks declared size and evidence around a download without that budget (`SmbManagedImportSourceLifecycle` 287–325, `SmbjShareClient` 112–131).
+
+A local harness used three workers, two logical keys, simulated share clients, real transport orchestration and the local snapshot store. The CSV client paused after writing 65,536 bytes while holding the primary session. A document get on the second key completed with 65,536 bytes. The two files held 131,072 bytes together. This observation excludes metadata and other workloads.
+
+| Primary document get | Observed in one run |
+| --- | --- |
+| Elapsed limit 200 ms, no-progress limit 2 s | At 215 ms the waiting thread was interrupted and still blocked on monitor entry. |
+| Fixture released CSV after 1 s | The document call returned `ELAPSED` at 1,002 ms. Its destination was empty. The harness removed it. |
+| Next operation | The snapshot matched, its partial was gone and a new get on the primary key succeeded. Two clients opened in total. |
+
+The deadline initiated cancellation. The holder controlled when the waiter could return. These timings describe controlled contention. Network return time remains unverified. Measure queue wait, cancellation signal, writer exit, handle release, cleanup and next admission separately. Keep FIND-SMB-01 and FIND-SMB-08 open.
+
+**Volume.** Two JVMs shared the document workspace root. One held the full synthetic document allocation of 262,144 bytes through `reserveLanding`. The other could not reserve one more document byte, yet `LocalFilesystemImportSnapshotStore` materialized 65,536 bytes on the landing volume. The document reservation became available again after close. This held with workspace and landing on ext4 and with landing on separate tmpfs. The test exercised independent accounting, with ample physical space. It did not exhaust a disk or establish a common quota. FIND-SMB-09 remains open.
+
+**Scope of limits.** `SyncConfig` 207–215, 334–353 wires document reservation and sizes the pool by the larger distinct endpoint count for fetch or publish, minimum one, with 64 queued per key. `DataframeImportRuntimeConfiguration` 149–176, 501–506 uses a separate snapshot store and executor with at least two workers, otherwise source count plus one, and one queued per key. These are local settings. The current global FIFO can still hold later deliveries. Proposed source queues cannot by themselves release a shared session or reserve disk across processes.
+
+**Deployment boundary.** The [template](../../../packaging/templates/application.yml) gives the document path a 512 MiB source limit, 8 GiB total workspace disk limit and 64 MiB storage headroom. The optional import profile limits a snapshot to 256 MiB. The [systemd template](../../../packaging/templates/ioc-extractor.service) specifies `MemoryMax=1G` and `TasksMax=512`. Verify effective settings, child processes and the separate CLI on the target. Local executor, signal coalescing, diagnostic sampling and masking tests establish component behavior. They do not measure combined memory or prove alert delivery.
+
+**Recommendation.** Keep document and import admission in the application and transport cancellation in the adapter. Require shared accounting per volume or enforce disjoint quotas. Count surviving partials and retained files until cleanup. This review requires no changes to shared library APIs. Still missing are combined parser, staging, SQLite, log and retention peaks, real CLI and daemon overlap, CSV cancellation, restart, protected headroom, alarm delivery and subsequent commits. No remote share or installed service was used.
+
 <a id="decision"></a>
 ## Decisions required before pilot closure
 

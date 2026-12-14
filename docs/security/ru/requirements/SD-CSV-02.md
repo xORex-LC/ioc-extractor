@@ -35,7 +35,7 @@ B1 B5 · Файл оператора через import validate или сним�
 
 Отклонять структурные ошибки. Изолировать проверку от поставки и при параллельной работе. После перезапуска использовать только совпадающие свидетельства.
 
-Контракт → преобразование → программа чтения CSV. Запретить неправомерное исключение в конфигурации. При reject отклонить затронутую ветвь с учётом политики отказа. Исключить скрытое изменение IOC.
+Контракт → преобразование → программа чтения CSV. Запретить сохранение без полномочия при настройке. При `reject` запрещённое поле отклоняет всю логическую строку. `accept-valid` допускает остальные корректные строки. `reject-delivery` исключает все бизнес-изменения, при этом возможна квитанция. Исключить скрытое изменение IOC.
 
 <a id="trace"></a>
 ## 5. Реализация и подтверждения
@@ -44,7 +44,7 @@ B1 B5 · Файл оператора через import validate или сним�
 | --- | --- | --- | --- |
 | .1 | [ImportValidateCommand](../../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/ImportValidateCommand.java), [DataframeImportValidationService](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/DataframeImportValidationService.java), [DataframeImportRecognizer](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/contract/DataframeImportRecognizer.java), [DataframeImportRowMapper](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/mapping/DataframeImportRowMapper.java) | [DataframeImportRecognizerTest](../../../../core/ioc-application/src/test/java/com/iocextractor/application/dataframeimport/contract/DataframeImportRecognizerTest.java), [DataframeImportRowMapperTest](../../../../core/ioc-application/src/test/java/com/iocextractor/application/dataframeimport/mapping/DataframeImportRowMapperTest.java) | B-01, C-01 |
 | .2 | [CommonsCsvDelimitedRecordReader](../../../../adapters/adapter-csv/src/main/java/com/iocextractor/adapter/in/csv/CommonsCsvDelimitedRecordReader.java), [DelimitedInputLimitingReader](../../../../adapters/adapter-csv/src/main/java/com/iocextractor/adapter/in/csv/DelimitedInputLimitingReader.java), [DelimitedInputLimits](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/model/DelimitedInputLimits.java), [DataframeImportStagingService](../../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/DataframeImportStagingService.java) | [CommonsCsvDelimitedRecordReaderTest](../../../../adapters/adapter-csv/src/test/java/com/iocextractor/adapter/in/csv/CommonsCsvDelimitedRecordReaderTest.java) | B-02, C-01 |
-| .3 | [G03](../verification/coverage-review.md#g03) · Предлагаемая мера | Тесты преобразования частично проверяют отказ. Политика потребителя и сквозное совпадение решений открыты. | B-03, C-01 |
+| .3 | [G03](../verification/csv-02-review.md#g03) · DataframeImportCatalogCompiler, DataframeImportRowMapper | Сверен один локальный контракт. Проверить всех потребителей. | B-03, C-01 |
 
 [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#csv-02) · [Меры, тесты и ограничения](../verification/csv-02-review.md#evidence)
 
@@ -55,8 +55,8 @@ B1 B5 · Файл оператора через import validate или сним�
 | --- | --- | --- |
 | B-01 | .1 | Переставить заголовки и добавить дубликат через псевдоним. Ожидать прежний отпечаток, затем отказ. После проверки сверить неизменность журнала и данных. |
 | B-02 | .2 | Проверить корректные строки, короткую строку, неверную кодировку и слишком длинное поле. При отказе нет частичных бизнес-данных. |
-| B-03 | .3 | Сопоставить исходное и итоговое поля в validate и импорте. Проверить начальные пробелы, каждый из = + - @, появление префикса после преобразования, обычный текст и оба варианта полномочий. Сверить точность разрешённого машинного значения, отсутствие запрещённой записи и изменений журнала и БД при просмотре. |
-| C-01 | Все | Эксплуатация сверяет каталоги источников CLI и демона и неизменность файла при проверке. Сверить документный вход D3 и каталоги импорта C1 с фактическими потребителями E1–E3. Исключить таблицы до отдельной квалификации. |
+| B-03 | .3 | Сопоставить предварительную проверку и подготовку на исходных и итоговых полях. Проверить пробелы, каждый из = + - @, появление префикса после преобразования, обычный текст и оба варианта полномочий. Сверить точность разрешённых значений. Сопоставить обе политики ошибок строк с квитанциями и бизнес-изменениями. Проверка сохраняет вход и состояние импорта. Отдельно учесть инициализацию хранилища при запуске CLI. |
+| C-01 | Все | Эксплуатация сверяет каталоги CLI и демона и неизменность файла при проверке. Различать входы D3 и C1. Установить права доступа и фактические программы чтения оригиналов, снимков, конечных и карантинных копий и E1–E3. Исключить таблицы до отдельной проверки. |
 
 <a id="release"></a>
 ## 7. Выпуск и CI

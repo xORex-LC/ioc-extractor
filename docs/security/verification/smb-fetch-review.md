@@ -133,7 +133,7 @@ and promote prepared or reopened work. Use these locations with the pinned revis
 ### Findings and disposition
 
 - **OPS-12 · High impact, confirmed design limitation.** `RemoteFetchService.java` lines 152–159 and 214 onward. A competing writer can invalidate the ownership assumption. Require coordinated writers for this profile. [Closure criteria](../../../docs/KNOWN-ISSUES.md#ops-12) include exclusive publication and recovery tests. Distinct names and atomic visibility alone cannot establish exclusivity.
-- **FIND-SMB-01 · Confirmed evidence gap, implementation severity undetermined.** C-01–02 block a target cancellation claim. The transport owner must record actual cleanup before promising a maximum delay.
+- **FIND-SMB-01 · Confirmed evidence gap, implementation severity undetermined.** C-01–02 block a target cancellation claim. The transport owner must record actual cleanup before promising a maximum delay. [G06](smb-pilot-review.md#g06) separates interruption during session wait from actual return.
 - **FIND-SMB-02 · Confirmed evidence gap for .5 and .7.** An empty inbox can also mean consumption. Intake and storage owners must establish B-01 and B-05 via independent admission and database observations. This blocks an end-to-end claim.
 - **Recovery review.** After a successful move and before durable FETCHED, reconcile the original key, landed file, run and receipts. Check both file present and already consumed. Record repeat observation and any deadline change separately from rejection. This belongs to the [delivery protocol](../../dev/sync.md).
 

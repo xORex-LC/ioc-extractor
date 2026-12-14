@@ -196,7 +196,7 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-CSV-21 | T/E | Overlapping contracts could let a supplier choose unintended mappings by header order. | RISK-CSV-21 |
 | THR-CSV-22 | D/T | A malformed large delivery could stall the head or silently shift columns. | RISK-CSV-22 |
-| THR-CSV-23 | T/E | A provider supplies text which a transform or change of reader turns into a spreadsheet instruction. | RISK-CSV-23 |
+| THR-CSV-23 | T/E | A spreadsheet interprets provider text after transformation, or an operator opens a retained original that still contains rejected fields. | RISK-CSV-23 |
 
 <a id="csv-03"></a>
 ## [SD-CSV-03](requirements/SD-CSV-03.md) · Import authority and canonical commit
@@ -237,7 +237,7 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-STATE-31 | T/D | An operator restarts an older binary after partial upgrade, risking data loss or downtime. | RISK-STATE-31 |
-| THR-STATE-32 | I/T | An administrator restores mixed snapshots or leaves WAL readable, exposing IOC data or losing receipt correspondence. | RISK-STATE-32 |
+| THR-STATE-32 | I/T | An administrator exposes WAL or restores a stale, incomplete or mixed set. IOC data leaks or receipts, registrations and files diverge despite individually valid databases. | RISK-STATE-32 |
 | THR-STATE-33 | I/T | An unrelated local account or a backup reader obtains or replaces a less protected sidecar or temporary copy. | RISK-STATE-33 |
 
 <a id="state-04"></a>

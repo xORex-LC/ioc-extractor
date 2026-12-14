@@ -23,6 +23,23 @@ Tests cover embedded values, URL handling and both trace gates. Producer owners 
 
 **FIND-OPS-53** · Medium · Observability, event producers and operations · Existing masks and logging tests do not establish end-to-end audit availability or actor identity. [G08](coverage-review.md#g08) · [B-03, C-01](../requirements/SD-OPS-05.md#acceptance)
 
+<a id="g08"></a>
+### G08 · Who can act and what survives?
+
+2026-12-14 · `440b1d51` · SI-2 · Local CLI commands, Spring components, two journal implementations and synthetic data. The roles below are proposed duties for operations. They require enforcement and verification on the host.
+
+| Authority | Observed boundary | Still required |
+| --- | --- | --- |
+| Reader · D2, C4, O4 | `ingest status` reads the journal. [Import status and Actuator](csv-04-review.md#g08) share a reader. The template exposes health and info on loopback with details and maps DEGRADED to HTTP 200. | Check identities allowed to read each channel. Compare body, queue state and last successful poll. Alert separately on read failure or missing observations. |
+| Recovery operator · D2 | [DocumentAdmissionOperations](../../../core/ioc-application/src/main/java/com/iocextractor/application/ingest/admission/DocumentAdmissionOperations.java) 28–42 checks held state and version. Across three successive JVMs both file and JDBC journals rejected a stale request, resumed the exact version once and rejected reuse. Empty, named and missing status left the held record unchanged where present. | Require distinct rights for inspection and resume. Verify concurrent daemon access, registered order and attribution on the host. |
+| Replay operator · C4 | A real `ImportReplayCommand` in an isolated application context created a linked child with the same source. Replaying a nonterminal parent failed. After restart the same explicit child ID returned the terminal child. Two deliveries and two receipts remained. | Verify denied callers and missing evidence separately. A new child ID requests another occurrence. Preserve operation identity across retries. |
+| Configuration maintainer · O1–O3, L3 | [Inspection scope](ops-01-review.md#g08) depends on enumerable declarations. `ioc-config` 97–139 stages and validates, locks apply, saves the old file and checks readiness. Activation fixtures simulated service management. | Bind approval to all effective inputs and writers. Restrict backups and rejected candidates. Verify peer access and revocation under [O3](ops-03-review.md#g05). |
+| Removal operator · O7 | [FIND-OPS-71](ops-07-review.md#evidence) remains open. | Require a confirmed stop and independently recoverable copy outside the removal tree. No purge was run. |
+
+**Rotation and loss.** With the daemon logging profile an older synthetic event rolled into a readable gzip archive. A new event reached the current ECS file. We stopped only the file appender before replay. A control event reached the console only, and the child reached `SNAPSHOT_PINNED`. On restart ECS recorded child activity. The two terminal reports agreed with their receipts on public mutations (parent 2, child 0). That count alone says nothing about internal provenance or renewal.
+
+**Recommendation for O5.3.** A delivery ID links business effects. Actor and authorization require independent evidence. Have the caller or a protected host service record actor, role, target, time and operation ID before a privileged change. If intent cannot be retained, refuse new privileged mutations. Reconcile committed work by ID and alert independently on missing outcomes. This remains a proposal. Console logging remained active. Total audit loss, denied OS users, post-commit interruption, journal retention and alarm receipt remain unverified. Masking and MDC belong to L2. Authorization belongs to the caller and operations.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

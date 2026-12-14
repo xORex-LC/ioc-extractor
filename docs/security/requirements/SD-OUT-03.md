@@ -55,8 +55,8 @@ E2 slice → E3 marker → receiver history. Reject untrusted or regressive outp
 | --- | --- | --- |
 | B-01 | .1 | Accept intact final output. In an isolated fixture change equal-length bytes with unchanged marker. Confirm rejection even if ledger reports success. |
 | B-02 | .2 | Repeat matching commit then change binding or marker. Require no overwrite, stable original pair and continued progress on unrelated targets. |
-| B-03 | .3 | Accept a newer authorized revision with identical bytes. After restart reject an intact older version and an untrusted replacement of both manifest and files. Distinguish an authorized rollback. |
-| C-01 | All | Operations and receiver verify denied third-party writes, interrupted rename recovery and independent payload validation on a dedicated test share. Disconnect updates through the validity deadline. At equality observe refusal, alert and later recovery at the receiver even when publication succeeded. |
+| B-03 | .3 | Accept a newer authorized revision with identical bytes. After restart reject an intact older version and an untrusted replacement of both manifest and files. Distinguish an authorized rollback. Include a lagging artifact in a multi-artifact profile. Compare with an independent history. [G05](../verification/out-03-review.md#g05) |
+| C-01 | All | Operations and receiver verify denied third-party writes, interrupted rename recovery and independent payload validation on a dedicated test share. Disconnect updates through the validity deadline. At equality observe refusal, alert and later recovery at the receiver even when publication succeeded. Include clock uncertainty overlapping expiry and missing time evidence. Record the last use and the alert time. |
 
 <a id="release"></a>
 ## 7. Release and CI

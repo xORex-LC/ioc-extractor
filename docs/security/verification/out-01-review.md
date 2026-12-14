@@ -21,6 +21,8 @@ Tests cover rename and acknowledgment loss, expiry-only empty CSV and encoding l
 
 **FIND-OUT-11** · Medium · CSV adapter and storage · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#out-01) · [Return criteria](../requirements/SD-OUT-01.md#acceptance)
 
+[G03](csv-02-review.md#g03) checked two local projections against canonical fields. Machine parsing preserves permitted values. Reader access and spreadsheet interpretation remain open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 
