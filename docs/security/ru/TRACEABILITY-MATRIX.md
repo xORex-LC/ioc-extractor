@@ -32,13 +32,13 @@
 
 | Актив и цель | Угроза и риск | Пункты | Мера | [План проверок](requirements/SD-SMB-02.md#acceptance) |
 |---|---|---|---|---|
-| ASSET-SMB-05 → OBJ-SMB-05 | THR-SMB-08 → RISK-SMB-08 | .1, .3, .4, .6 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · Допуск и завершение | A-01–03, B-01–04, C-02 |
-| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .3, .6, .7 | [Владение файлом и восстановление](verification/smb-import-queue-review.md#ownership) | A-02, B-02–03, B-05, C-01–02 |
-| ASSET-SMB-07 → OBJ-SMB-07 | THR-SMB-10 → RISK-SMB-10 | .1, .3, .5, .8 | FIFO источника и политика слияния | A-01, B-01–04, B-07–08, C-02 |
-| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · [Подтверждение записи](verification/smb-import-queue-review.md#receipt) | B-01, B-03–05, B-08 |
-| ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-12 → RISK-SMB-12 | .6, .7 | SEC-LOG-1, OPS-10 | A-03, B-05, C-02 |
-| ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-13 → RISK-SMB-13 | .7 | Повторный импорт и очистка | B-05, C-01 |
-| ASSET-SMB-05/07 → OBJ-SMB-05/07 | THR-SMB-20 → RISK-SMB-20 | .1, .6, .8 | Привязка источника и сверка | B-06, B-08 |
+| ASSET-SMB-05 → OBJ-SMB-05 | THR-SMB-08 → RISK-SMB-08 | .1, .3, .4, .6 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · Допуск и завершение · [Оповещение](verification/smb-import-queue-review.md#escalation) · [Планирование](verification/smb-import-queue-review.md#scheduling) · [Классификация отказов](verification/smb-import-queue-review.md#classification) · [FIND-SMB-03](verification/smb-import-queue-review.md#finding-03) | A-01–03, B-01–04, B-06, C-02 |
+| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .3, .6, .7 | [Владение файлом и восстановление](verification/smb-import-queue-review.md#ownership) · [Повторный импорт](verification/smb-import-queue-review.md#replay) | A-02, B-02–03, B-05, C-01–02 |
+| ASSET-SMB-07 → OBJ-SMB-07 | THR-SMB-10 → RISK-SMB-10 | .1, .3, .5, .7, .8 | FIFO источника и политика слияния · [Классификация отказов](verification/smb-import-queue-review.md#classification) · [Время при повторном импорте](verification/smb-import-queue-review.md#historical-replay) · [После истечения срока](verification/smb-import-queue-review.md#expired-replay) · [Нет исходных отметок](verification/smb-import-queue-review.md#missing-time) · [Первая вставка](verification/smb-import-queue-review.md#first-insert) · [Время поставщика](verification/smb-import-queue-review.md#supplier-time) | A-01–03, B-01–05, B-07–08, C-02 |
+| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · [Подтверждение записи](verification/smb-import-queue-review.md#receipt) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) | B-01, B-03–05, B-08 |
+| ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-12 → RISK-SMB-12 | .6, .7 | SEC-LOG-1, OPS-10 · [Оповещение](verification/smb-import-queue-review.md#escalation) · [Повторный импорт](verification/smb-import-queue-review.md#replay) · [FIND-SMB-05](verification/smb-import-queue-review.md#finding-05) | A-03, B-05, C-01–02 |
+| ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-13 → RISK-SMB-13 | .7 | [.7](verification/smb-import-queue-review.md#replay) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) · [FIND-SMB-12](verification/smb-import-queue-review.md#finding-12) | B-05, C-01 |
+| ASSET-SMB-05/07 → OBJ-SMB-05/07 | THR-SMB-20 → RISK-SMB-20 | .1, .3, .6, .8 | Привязка источника и сверка · [Оповещение](verification/smb-import-queue-review.md#escalation) · [Планирование](verification/smb-import-queue-review.md#scheduling) · [Классификация отказов](verification/smb-import-queue-review.md#classification) | A-02–03, B-02, B-06, B-08, C-02 |
 
 <a id="copy"></a>
 ## [SD-SMB-03](requirements/SD-SMB-03.md#requirements)
@@ -62,7 +62,7 @@
 | ASSET-DOC-01 → OBJ-DOC-01 | THR-DOC-01 → RISK-DOC-01 | .1 | A-01, B-01, C-01 | FIND-DOC-01 |
 | ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-02 → RISK-DOC-02 | .2, .5 | A-02, B-02, C-01 | FIND-DOC-01 |
 | ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-03 → RISK-DOC-03 | .3 | A-03, C-01 | FIND-DOC-01 |
-| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 |
+| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 · [G01](verification/state-02-review.md#g01) |
 
 <!-- service-review -->
 <a id="doc-02"></a>
@@ -120,7 +120,7 @@
 | Цель | Риск | Требование | Проверки | Ревью |
 | --- | --- | --- | --- | --- |
 | ASSET-CSV-31 → OBJ-CSV-31 | THR-CSV-31 → RISK-CSV-31 | [SD-CSV-03.1](requirements/SD-CSV-03.md#requirements) | [B-01, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) |
-| ASSET-CSV-32 → OBJ-CSV-32 | THR-CSV-32 → RISK-CSV-32 | [SD-CSV-03.2](requirements/SD-CSV-03.md#requirements) | [B-02, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) |
+| ASSET-CSV-32 → OBJ-CSV-32 | THR-CSV-32 → RISK-CSV-32 | [SD-CSV-03.2](requirements/SD-CSV-03.md#requirements) | [B-02, C-01](requirements/SD-CSV-03.md#acceptance) | [FIND-CSV-31](verification/csv-03-review.md#evidence) · [G01](verification/state-02-review.md#g01) |
 
 <a id="csv-04"></a>
 ## [SD-CSV-04](requirements/SD-CSV-04.md) · Статус импорта и повтор по команде оператора
@@ -137,14 +137,14 @@
 | Цель | Риск | Требование | Проверки | Ревью |
 | --- | --- | --- | --- | --- |
 | ASSET-STATE-11 → OBJ-STATE-11 | THR-STATE-11 → RISK-STATE-11 | [SD-STATE-01.1](requirements/SD-STATE-01.md#requirements) | [B-01, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) |
-| ASSET-STATE-12 → OBJ-STATE-12 | THR-STATE-12 → RISK-STATE-12 | [SD-STATE-01.2](requirements/SD-STATE-01.md#requirements) | [B-02, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) |
+| ASSET-STATE-12 → OBJ-STATE-12 | THR-STATE-12 → RISK-STATE-12 | [SD-STATE-01.2](requirements/SD-STATE-01.md#requirements) | [B-02, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) · [G01](verification/state-02-review.md#g01) |
 
 <a id="state-02"></a>
 ## [SD-STATE-02](requirements/SD-STATE-02.md) · Восстановление допуска
 
 | Цель | Риск | Требование | Проверки | Ревью |
 | --- | --- | --- | --- | --- |
-| ASSET-STATE-21 → OBJ-STATE-21 | THR-STATE-21 → RISK-STATE-21 | [SD-STATE-02.1](requirements/SD-STATE-02.md#requirements) | [B-01, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) |
+| ASSET-STATE-21 → OBJ-STATE-21 | THR-STATE-21 → RISK-STATE-21 | [SD-STATE-02.1](requirements/SD-STATE-02.md#requirements) | [B-01, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) · [G01](verification/state-02-review.md#g01) |
 | ASSET-STATE-22 → OBJ-STATE-22 | THR-STATE-22 → RISK-STATE-22 | [SD-STATE-02.2](requirements/SD-STATE-02.md#requirements) | [B-02, C-01](requirements/SD-STATE-02.md#acceptance) | [FIND-STATE-21](verification/state-02-review.md#evidence) |
 
 <a id="state-03"></a>

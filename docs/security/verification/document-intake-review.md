@@ -27,6 +27,8 @@ Keep the paired JVM and bounded exchange under [ADR 0049](../../ADR/0049-isolate
 | FIND-DOC-01 · .1–.3 · Medium | Open, confirmed evidence gap. No target selected for C-01. Operations must demonstrate file privacy, quotas, diagnostic handling and cleanup on the installed profile before claiming containment. Intake owns A-01–03 and B-01–02. |
 | FIND-DOC-02 · .4–.5 · High | Open, confirmed evidence gap. Component results alone cannot establish absence of partial or duplicate writes. Before approval intake and storage must compare A-04 and B-01–03 against independent database observations and reassess RISK-DOC-04. |
 
+2026-12-13 · [G01 evidence and limits](state-02-review.md#g01) cover part of B-03 on `440b1d51`. The finding remains open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

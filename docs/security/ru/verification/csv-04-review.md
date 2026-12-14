@@ -19,7 +19,7 @@ materializesReplayWithoutTouchingTheForwardSource проверяет изоля�
 
 [DataframeImportAdmissionServiceTest](../../../../core/ioc-application/src/test/java/com/iocextractor/application/dataframeimport/DataframeImportAdmissionServiceTest.java), [LocalImportTerminalStoreIT](../../../../adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/LocalImportTerminalStoreIT.java), [DataframeImportHealthIndicatorTest](../../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/DataframeImportHealthIndicatorTest.java)
 
-[Проверка чтения](service-review.md#probe) · для B-03 воспроизведён сбой при NULL на уровне чтения. Сквозная проверка CLI и health открыта.
+[Проверка чтения](service-review.md#probe) · [Проверки компонентов 13.12.2026](smb-import-queue-review.md#current-evidence) подтвердили сбой по B-03 в команде CLI и индикаторе состояния. Сквозные проверки поставляемой CLI и HTTP открыты.
 
 **FIND-CSV-41** · High · CLI, импорт и эксплуатация · Подтверждённый известный пробел по .3 [OPS-10](../../../KNOWN-ISSUES.md#ops-10). JDBC и bootstrap отвечают за срок с NULL и оба клиента. Прежнее решение об отсрочке сохраняется. До подтверждения наблюдаемости нужна B-03. [Результаты проверки](service-review.md#csv-04) · [Условия возврата](../requirements/SD-CSV-04.md#acceptance)
 

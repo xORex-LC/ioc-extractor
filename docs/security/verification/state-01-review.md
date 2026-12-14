@@ -25,6 +25,8 @@ SQL tests reject invalid names and types. Lifecycle tests roll back the last art
 
 These checks cover selected declarations, bindings and PRAGMA presets. Complete the [G07](coverage-review.md#g07) statement inventory before closing B-01.
 
+2026-12-13 · [G01 evidence and limits](state-02-review.md#g01) cover part of B-02 on `440b1d51`. The finding remains open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

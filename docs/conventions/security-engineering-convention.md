@@ -111,6 +111,12 @@ and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174). A table can assign
 a keyword to a whole row. Record priority (Critical, High, Medium, Low)
 separately. Scheduling priority cannot relax an obligation.
 
+Specify the property the service must preserve and how a reviewer can observe it.
+Record the mechanism and deployment assumptions separately. Bind a requirement
+to a technology only when that technology creates the obligation. When storage
+technology, data layout or intake changes, reassess the affected threats and
+repeat the applicable checks. See [recovery across retries](../security/requirements/SD-STATE-02.md#g01).
+
 Keep a trace in both directions. From a risk, find the obligation, control,
 case and result. From a result, find the clause and the harm it addresses.
 For example, [RISK-SMB-02](../security/RISK-REGISTER.md#smb-fetch) leads

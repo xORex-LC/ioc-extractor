@@ -118,11 +118,11 @@ to the configured service identity and to each supported entry point.
 |---|---|---|
 | OBJ-SMB-05 · THR-SMB-08 (D) | Producer → admission. A stable out-of-policy object repeatedly fails before pinning. Other sources wait behind it. | Classify permanent failures, avoid registering the unchanged object again and bound time to escalation. |
 | OBJ-SMB-06 · THR-SMB-09 (S/T/E) | Inbox → processing. A producer reuses a name during recovery or retains private write rights. An unrelated object might be accepted or removed. | Probe capabilities, verify ACLs separately, reconcile candidate and claimed evidence before adoption. |
-| OBJ-SMB-07 · THR-SMB-10 (T/D) | Concurrent sources submit conflicting updates. Completion order may change the result or a worker may skip a deferred predecessor. | Choose the minimum per source. Test merge precedence in both completion orders. |
+| OBJ-SMB-07 · THR-SMB-10 (T/D) | Concurrent sources submit conflicting updates. A future timestamp can suppress later updates. Completion order may change the result or a worker may skip a deferred predecessor. Operator replay may extend validity or return expired IOCs to downstream systems without fresh confirmation. | Choose the minimum per source. Test merge precedence in both completion orders. Validate supplier time, preserve the selected time and verify the deadline. |
 | OBJ-SMB-06/07 · THR-SMB-11 (R/T) | Snapshot → databases. A worker restarts after a partial durable effect. A second worker may attribute old bytes to a new delivery or apply a commit twice. | Verify pin, report, disposition and commit receipt independently. Separate operator replay from recovery. |
 | OBJ-SMB-05/06 · THR-SMB-12 (I/R/D) | Service → operator. Missing status masks a stalled head. Excess diagnostic detail can disclose paths or input to readers. | Test both retry deadline states, restrict readers and retain safe correlation through restart. |
-| OBJ-SMB-05/06 · THR-SMB-13 (E/T/D) | Replay and retention → admission. An operator requests replay of an early rejection lacking retained bytes, or cleanup races materialization. A fresh unresolved occurrence can block FIFO or lose evidence. | Check replay eligibility, pin retained bytes against cleanup and reconcile only the exact owned object. |
-| OBJ-SMB-05, OBJ-SMB-07 · THR-SMB-20 (S/T/D) | A delayed, duplicate or misrouted event prompts the wrong worker. Lost events can delay a ready source. | Recheck source, version and durable head. Reconcile independently of events and recover by receipt. |
+| OBJ-SMB-05/06 · THR-SMB-13 (E/T/D) | Replay and retention → admission. An operator requests replay of an early rejection lacking retained bytes, or cleanup races materialization. A fresh unresolved occurrence can block FIFO or lose evidence. A count limit can select unexpired evidence for removal. | Check replay eligibility, pin retained bytes against cleanup and reconcile only the exact owned object. |
+| OBJ-SMB-05, OBJ-SMB-07 · THR-SMB-20 (S/T/D) | A delayed, duplicate or misrouted event prompts the wrong worker. Lost events can delay a ready source. A sustained stream from a higher-priority source can also crowd out other ready sources. | Recheck source, version and durable head. Reconcile independently of events and recover by receipt. Verify progress under contention. |
 
 <a id="copy"></a>
 ## SD-SMB-03 · STRIDE
@@ -228,7 +228,7 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-STATE-21 | T/R | A daemon crash between databases could make an acknowledged row look pending, risking duplicate mutation. | RISK-STATE-21 |
+| THR-STATE-21 | T/R | After interruption the journal can lag the commit. Treating unavailable or contradictory evidence as absence could repeat a change. Treating an incomplete plan as complete could conceal missing work. | RISK-STATE-21 |
 | THR-STATE-22 | T/D | Concurrent resume and recovery could overwrite newer state and stall later deliveries. | RISK-STATE-22 |
 
 <a id="state-03"></a>

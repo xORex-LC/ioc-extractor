@@ -14,7 +14,7 @@ Update the language links and this index in the same change.
 | ID and scenario | Russian | Accountable owner | Design decision | Boundary |
 |---|---|---|---|---|
 | [SD-SMB-01 · Bounded document fetch](SD-SMB-01.md) | [RU](../ru/requirements/SD-SMB-01.md) | Document intake in `ioc-application` | Accepted · 3 · 2026-12-13 | B2 → B1, host storage and recovery |
-| [SD-SMB-02 · Source-scoped import queues](SD-SMB-02.md) | [RU](../ru/requirements/SD-SMB-02.md) | Managed import in `ioc-application` | Draft · 2026-12-13 · [.2, .4 and .5 agreed](SD-SMB-02.md#history) | B2 and B1, per-source order and recovery |
+| [SD-SMB-02 · Source-scoped import queues](SD-SMB-02.md) | [RU](../ru/requirements/SD-SMB-02.md) | Managed import in `ioc-application` | Draft · 2026-12-13 · [.1–.7 agreed](SD-SMB-02.md#history) · [.8 partially agreed](SD-SMB-02.md#requirements) | B2 and B1, per-source order and recovery |
 | [SD-SMB-03 · Managed CSV snapshots](SD-SMB-03.md) | [RU](../ru/requirements/SD-SMB-03.md) | Managed import in `ioc-application` | Draft · 2026-12-12 | B2, B5, B6, resource limits and recovery |
 | [SD-DOC-01 · Document intake](SD-DOC-01.md) | [RU](../ru/requirements/SD-DOC-01.md) | Document intake in `ioc-application` | Draft · 2026-12-13 | B1, B5, B6, parser and recovery |
 | [SD-DOC-02 · Inspect and resume document admissions](SD-DOC-02.md) | [RU](../ru/requirements/SD-DOC-02.md) | CLI and intake owners | Draft · 2026-12-13 | B1 B5 B6 |
@@ -25,8 +25,8 @@ Update the language links and this index in the same change.
 | [SD-CSV-02 · CSV recognition and preview](SD-CSV-02.md) | [RU](../ru/requirements/SD-CSV-02.md) | CSV adapter and import application | Draft · 2026-12-13 | B1 B5 |
 | [SD-CSV-03 · Import authority and canonical commit](SD-CSV-03.md) | [RU](../ru/requirements/SD-CSV-03.md) | Import application and JDBC storage | Draft · 2026-12-13 | B1 B5 B6 |
 | [SD-CSV-04 · Import status and operator replay](SD-CSV-04.md) | [RU](../ru/requirements/SD-CSV-04.md) | CLI, import and operations | Draft · 2026-12-13 · [.3 agreed](SD-CSV-04.md#history) | B1 B2 B5 B6 |
-| [SD-STATE-01 · Canonical writes](SD-STATE-01.md) | [RU](../ru/requirements/SD-STATE-01.md) | Storage and processing | Draft · 2026-12-13 | B1 B5 B6 |
-| [SD-STATE-02 · Recovering durable admissions](SD-STATE-02.md) | [RU](../ru/requirements/SD-STATE-02.md) | Application and JDBC | Draft · 2026-12-13 | B1 B2 B6 |
+| [SD-STATE-01 · Canonical writes](SD-STATE-01.md) | [RU](../ru/requirements/SD-STATE-01.md) | Storage and processing | Draft · 2026-12-13 · [G01 agreed](SD-STATE-01.md#owners) | B1 B5 B6 |
+| [SD-STATE-02 · Recovering durable admissions](SD-STATE-02.md) | [RU](../ru/requirements/SD-STATE-02.md) | Application and JDBC | Draft · 2026-12-13 · [G01 agreed](SD-STATE-02.md#g01) | B1 B2 B6 |
 | [SD-STATE-03 · Database upgrade and restore](SD-STATE-03.md) | [RU](../ru/requirements/SD-STATE-03.md) | Storage and operations | Draft · 2026-12-13 | B5 B6 |
 | [SD-STATE-04 · Validity and time admission](SD-STATE-04.md) | [RU](../ru/requirements/SD-STATE-04.md) | Lifecycle and host operations | Draft · 2026-12-13 | B5 B6 |
 | [SD-STATE-05 · Evidence retention and cleanup](SD-STATE-05.md) | [RU](../ru/requirements/SD-STATE-05.md) | Maintenance and storage | Draft · 2026-12-13 | B1 B2 B6 |

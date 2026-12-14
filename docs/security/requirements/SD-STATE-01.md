@@ -25,7 +25,7 @@ B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon impo
 <a id="owners"></a>
 ## 3. Responsibilities and options
 
-Storage to retain distinct commit scopes or budget longer locks for a single document transaction.
+Keep the current atomic unit per flow under [G01](SD-STATE-02.md#g01). Recover document commits per artifact against the registered plan. Managed CSV import commits all authorized changes and the receipt in one transaction under [SD-SMB-02.5](SD-SMB-02.md#requirements) and [SD-CSV-03.2](SD-CSV-03.md#requirements). A different boundary requires a separate decision.
 
 <a id="failure"></a>
 ## 4. Failure and recovery
@@ -60,3 +60,5 @@ Roll back failed transactions. Lifecycle ID reservations may leave gaps. Recover
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-13 · The project owner retained the [commit boundaries](#owners) under G01. Qualification remains open.

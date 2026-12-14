@@ -36,7 +36,11 @@ Across 13 classes and eight groups, P means a plan existed (40), H partial cover
 
 [D1](../requirements/SD-DOC-01.md#acceptance) · [P1](../requirements/SD-STATE-01.md#acceptance) · [P2](../requirements/SD-STATE-02.md#acceptance) · [C3](../requirements/SD-CSV-03.md#acceptance)
 
-Corrected RISK-DOC-04 and RISK-STATE-21 using the unchanged axes. Medium × Critical gives Critical. Low × Critical remains a High forecast. Both FAIL decisions stand. Intake and storage must reaffirm the axes. Compare D1 B-03 and P1 B-02 surviving document artifacts with atomic C3 B-02 import and P2 B-01/C-01 receipt recovery. Require one logical effect after restart, with matching lineage, deadlines and revisions.
+Corrected RISK-DOC-04 and RISK-STATE-21 using the unchanged axes. Medium × Critical gives Critical. Low × Critical remains a High forecast. Both FAIL decisions stand. Intake and storage must verify both axes for the target profile. Compare D1 B-03 and P1 B-02 surviving document artifacts with atomic C3 B-02 import and P2 B-01/C-01 receipt recovery. Require one logical effect after restart, with matching lineage, deadlines and revisions.
+
+2026-12-13 · The project owner agreed to the [recovery contract](../requirements/SD-STATE-02.md#g01) and [current atomic units](../requirements/SD-STATE-01.md#owners). This decision covers the design only. Reassess the likelihood of harmful recovery separately from the likelihood of interruption. No residual risk was accepted.
+
+2026-12-13 · [G01 recovery review](state-02-review.md#g01) on `440b1d51` found no repeat effect in the local comparisons. The installation template uses file journals alongside the two databases. The evidence supports revisiting both likelihoods but does not establish Medium across profiles or qualify a reduction to Low. Independent review, remaining B/C cases and owner decisions are open.
 
 <a id="g02"></a>
 ## G02 · Purpose and accuracy
@@ -71,7 +75,7 @@ Rehearse [coordinated recovery](../../guides/daemon-operations.md#backup-and-rec
 
 [S1](../requirements/SD-SMB-01.md#acceptance) · [S2](../requirements/SD-SMB-02.md#acceptance) · [S3](../requirements/SD-SMB-03.md#acceptance) · [D1](../requirements/SD-DOC-01.md#acceptance) · [C1](../requirements/SD-CSV-01.md#acceptance) · [P5](../requirements/SD-STATE-05.md#acceptance) · [P6](../requirements/SD-STATE-06.md#acceptance) · [O6](../requirements/SD-OPS-06.md#acceptance) · [L1](../requirements/SD-LIB-01.md#acceptance) · [L2](../requirements/SD-LIB-02.md#acceptance)
 
-Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. Notification time T remains open.
+Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and worker counts, cancellation latency and retained files at saturation. Check alert delivery before reserve loss, restart and fair progress after cleanup. Assess current global FIFO separately from proposed source queues. The [notification rule](smb-import-queue-review.md#escalation) is agreed. Timing values and delivery mechanism remain open.
 
 <a id="g07"></a>
 ## G07 · SQL and stored copies

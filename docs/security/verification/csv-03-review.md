@@ -21,6 +21,8 @@ Compiler tests reject excess authority. JDBC tests cover reverse completion, slo
 
 **FIND-CSV-31** · Medium · Import application and JDBC storage · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#csv-03) · [Return criteria](../requirements/SD-CSV-03.md#acceptance)
 
+2026-12-13 · [G01 evidence and limits](state-02-review.md#g01) cover part of B-02 on `440b1d51`. The finding remains open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

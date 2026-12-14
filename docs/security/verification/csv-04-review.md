@@ -19,7 +19,7 @@ materializesReplayWithoutTouchingTheForwardSource isolates replay. Terminal test
 
 [DataframeImportAdmissionServiceTest](../../../core/ioc-application/src/test/java/com/iocextractor/application/dataframeimport/DataframeImportAdmissionServiceTest.java), [LocalImportTerminalStoreIT](../../../adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/LocalImportTerminalStoreIT.java), [DataframeImportHealthIndicatorTest](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/DataframeImportHealthIndicatorTest.java)
 
-[Reader probe](service-review.md#probe) · B-03 reproduced the NULL failure at the reader boundary. CLI and health integration remain open.
+[Reader probe](service-review.md#probe) · [Component checks on 2026-12-13](smb-import-queue-review.md#current-evidence) reproduced the B-03 failure in both the CLI command and health indicator. Packaged CLI and HTTP checks remain open.
 
 **FIND-CSV-41** · High · CLI, import and operations · Confirmed known gap for .3 [OPS-10](../../KNOWN-ISSUES.md#ops-10). JDBC and bootstrap own the nullable deadline and both consumers. The earlier deferral remains in force. Require B-03 before relying on recovery visibility. [Execution record](service-review.md#csv-04) · [Return criteria](../requirements/SD-CSV-04.md#acceptance)
 

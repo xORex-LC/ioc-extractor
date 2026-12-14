@@ -53,7 +53,7 @@ A delivery ID and sequence survive loss of a disk lease. The application must re
 | 2 · SMB and detection | FIND-SMB-06, 07. Bound enumeration and isolate source histories. | 03 A-01–02, B-01 under concurrent complete and interrupted scans. |
 | 3 · import, JDBC and operations | FIND-SMB-03, 05, OPS-10. Classify outcomes, preserve age and expose safe alarms before enabling early rejection. | 02 A-01–03, B-02–03, B-05 with both deadline states and no FIFO bypass. |
 | 4 · transport and storage | FIND-SMB-01, 08, 09. Enforce streaming limits, cancellation and volume reservations. | 03 A-03–05, B-03–05 and 01 B-03, B-06. Verify safe recovery across both paths. |
-| 5 · import and source adapters | FIND-SMB-04, 10. Integrate steps 3–4 with quarantine, evidence, replay and retention. | 02 B-01, B-04–05 and 03 B-02, B-04 across restart and upgrade. |
+| 5 · import and source adapters | FIND-SMB-04, 10, 12. Integrate steps 3–4 with quarantine, evidence, replay and retention. | 02 B-01, B-04–05 and 03 B-02, B-04 across restart and upgrade. |
 | 6 · maintainers and operations | Review all applicable clauses, including checks outside the focused subsets above. Qualify supported targets under OPS-8. | Fresh candidate reports for A/B, separate C evidence per profile, risk reassessment and explicit release decision. |
 
 Keep orchestration in `ioc-application` and transport behavior in adapters. No shared library API change proposed. Reassess compatibility if a reusable contract changes. The next service-wide review starts with remaining CLI and daemon intake, parser IPC and CSV admission beyond this pilot.

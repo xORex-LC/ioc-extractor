@@ -201,6 +201,8 @@ flowchart TD
 - A reserved occurrence can acquire an observation rank before owning bytes. The processing object may exist while the ledger still says CLAIMING. A complete local copy can precede SNAPSHOT_PINNED. Reconcile all three stores after interruption. Replay materializes retained local bytes through admission without claiming a producer file. Validation and status cannot authorize promotion.
 - Trace a business change back from the dataframe transaction and `import_commit` through the staged plan, contract, pinned snapshot, delivery and source. FIFO selects the import head. The separate observation rank governs precedence against documents. Later snapshots can wait while detection continues. No general outage of document ingestion follows from this queue alone.
 
+- Under the [target replay policy](requirements/SD-SMB-02.md#expired-replay), distinguish operator replay from a new producer confirmation through export and publication. A replay ID alone gives no authority to deliver an expired observation to a security system.
+
 Revisit on changes to source mapping, ownership, retry, order, replay or retention. The diagram shows the current normal path. Early rejection in the card is proposed.
 
 <a id="copy"></a>
@@ -244,7 +246,7 @@ SMB fetch → inbox ← local producer    │
                                           ↓ framed text + outcome
                          parent → private spool → policy + sealed plan
                                                          ↓
-daemon recovery ← service DB ← commit evidence ← canonical SQLite
+daemon recovery ← admission + source journals, service DB plan and canonical commit evidence
 ```
 
 The CLI operator chooses a readable path. Inbox writers supply bytes under the daemon's configured root. Fetch ends at [handoff](requirements/SD-SMB-01.md). Neither names nor headings authenticate a sender. An input owner must finish publishing before intake. Pinning preserves a particular copy and cannot prove the producer's intent.
@@ -320,7 +322,7 @@ B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon impo
 <a id="state-02"></a>
 ## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions
 
-B1 B2 B6 · Daemon restart → service DB claim → dataframe registration and commit proof → finish source handling. Both databases must belong to the same installation.
+B1 B2 B6 · Daemon restart → file or JDBC document journals and service DB plan, or service DB import ledger → dataframe registration and commit evidence → source disposition. Check the [recovery set](verification/state-02-review.md#g01) as a unit.
 
 [STRIDE](THREAT-REGISTER.md#state-02) · [Application and JDBC](verification/state-02-review.md)
 
