@@ -238,7 +238,7 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-STATE-31 | T/D | An operator restarts an older binary after partial upgrade, risking data loss or downtime. | RISK-STATE-31 |
+| THR-STATE-31 | T/D | An interrupted upgrade can leave earlier steps committed. An older binary may be incompatible. | RISK-STATE-31 |
 | THR-STATE-32 | I/T | An administrator exposes WAL or restores a stale, incomplete or mixed set. IOC data leaks or receipts, registrations and files diverge despite individually valid databases. | RISK-STATE-32 |
 | THR-STATE-33 | I/T | An unrelated local account or a backup reader obtains or replaces a less protected sidecar or temporary copy. | RISK-STATE-33 |
 
@@ -255,24 +255,24 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-STATE-51 | T | Slow consumers can keep delivery pending past cleanup, risking premature deletion. | RISK-STATE-51 |
-| THR-STATE-52 | D | Producer backlog can grow faster than cleanup and halt SQLite writes. | RISK-STATE-52 |
+| THR-STATE-51 | T | Slow delivery or a registered replay may still need evidence selected for deletion. | RISK-STATE-51 |
+| THR-STATE-52 | D | Protected entries can occupy every batch while eligible entries accumulate and threaten disk reserves. | RISK-STATE-52 |
 
 <a id="state-06"></a>
 ## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-STATE-61 | T/R | A listener failure could lose delivery or duplicate effects if a consumer trusts hints. | RISK-STATE-61 |
-| THR-STATE-62 | D | Repeated remote notifications during a slow listing could starve other sources. | RISK-STATE-62 |
+| THR-STATE-61 | T/R | Queue rejection, lost hints or duplicates can leave consumers with stale or repeated deliveries if listeners bypass the ledger. | RISK-STATE-61 |
+| THR-STATE-62 | D | Slow listings under repeated signals can delay other sources or outlive downstream services. | RISK-STATE-62 |
 
 <a id="out-01"></a>
 ## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OUT-11 | T | Concurrent expiry during ingestion could leave readers with stale data marked current. | RISK-OUT-11 |
-| THR-OUT-12 | T | Producer text in custom columns could become a spreadsheet expression when a user opens machine output. | RISK-OUT-12 |
+| THR-OUT-11 | T | An interruption after replacement during overlapping updates can leave readers behind the required generation. | RISK-OUT-11 |
+| THR-OUT-12 | T | A reader may conflate missing fields with literal text or interpret producer text as a spreadsheet expression. | RISK-OUT-12 |
 
 <a id="out-02"></a>
 ## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
@@ -287,8 +287,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OUT-31 | T/R | A receiver trusting only the marker could consume damaged remote files. | RISK-OUT-31 |
-| THR-OUT-32 | T/D | An operator sharing a destination could lose unrelated files during retry cleanup. | RISK-OUT-32 |
+| THR-OUT-31 | T/R | After a lost response, marker recovery can mask inconsistent payloads from a receiver that trusts sender status. | RISK-OUT-31 |
+| THR-OUT-32 | T/I/D | Reusing a target ID can route work to the prior directory and release local evidence. Sharing a root also risks unrelated files during retry cleanup. | RISK-OUT-32 |
 | THR-OUT-33 | S/T | A writer presents an older intact slice or replaces both payload and local reference. A receiver accepts stale instructions. | RISK-OUT-33 |
 
 <a id="out-04"></a>
@@ -312,8 +312,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OPS-21 | T | Concurrent editors change imported settings between validation and restart and redirect delivery. | RISK-OPS-21 |
-| THR-OPS-22 | D | Operator applies valid but unusable settings. Failed recovery can stop intake. | RISK-OPS-22 |
+| THR-OPS-21 | T | Concurrent edits or different profile filenames can change execution policy or recipients between validation and startup. | RISK-OPS-21 |
+| THR-OPS-22 | D | An unhealthy change can halt intake. Failed rollback preparation can leave the live configuration path empty. | RISK-OPS-22 |
 
 <a id="ops-03"></a>
 ## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
@@ -330,14 +330,14 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-OPS-41 | I | An unapproved observer on a shared host reads queue and endpoint state. | RISK-OPS-41 |
-| THR-OPS-42 | T/D | Automation relying on HTTP alone accepts degraded service and prolongs an outage. | RISK-OPS-42 |
+| THR-OPS-42 | T/D | Automation mistakes a successful ping or HTTP code for readiness while intake is degraded or the aggregate read has failed. | RISK-OPS-42 |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OPS-51 | I | A support reader receives sensitive producer data through unchecked free text or nested causes. | RISK-OPS-51 |
+| THR-OPS-51 | I | A support reader receives sensitive URL parameters from captured CLI output or producer data from nested exceptions. | RISK-OPS-51 |
 | THR-OPS-52 | I/D | An operator leaves detailed tracing enabled and broadens access to IOC while filling log storage. | RISK-OPS-52 |
 | THR-OPS-53 | R/I | An operator action cannot be attributed after log loss or misleading record boundaries obscure its outcome. | RISK-OPS-53 |
 

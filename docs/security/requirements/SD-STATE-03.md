@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · `440b1d51` |
 | Owner for all clauses | Storage and operations |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#state-03) · [RISK-REGISTER](../RISK-REGISTER.md#state-03) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -37,6 +37,8 @@ A failed step stops startup. Inspect already committed steps in both files befor
 
 Runtime → temporary or durable copy → restore or disposal. Assume trusted host administration. Isolate suspect copies, retain required evidence and block restore until independently reconciled.
 
+Before restart compare retained publication pairs, target bindings and pending files against the same recovery point. A successful per-file SQLite check cannot release intake.
+
 <a id="trace"></a>
 ## 5. Implementation and evidence
 
@@ -53,9 +55,9 @@ Runtime → temporary or durable copy → restore or disposal. Assume trusted ho
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Run previous, current and future fixtures and interrupt one step. Inspect versions, schema and rows after reopening. |
-| B-02 | .2 | Restore a matched set then a mismatched set offline. Require matching registration and receipt counts and identities for admission. Also withhold readiness for a consistent but stale set, missing referenced snapshot or pinned slice, foreign origin and mixed instants. Reconcile active rows, lineage, holds and next pending action. Identify the independent reference point and record who blocks intake before restart. Distinguish offline checks from runtime enforcement. |
-| B-03 | .3 | Track files through creation, failure, rotation, expiry and restore. Verify access by role and detect substitution against an independently protected inventory. Cleanup must retain pinned data. |
+| B-01 | .1 | Run previous, current and future fixtures and interrupt one step. Inspect versions, schema and rows after reopening. Stop a child process before the final version update for each role. Require the previous committed step to survive and only the interrupted step to run again. |
+| B-02 | .2 | Restore a matched set then a mismatched set offline. Require matching registration and receipt counts and identities for admission. Also withhold readiness for a consistent but stale set, missing referenced snapshot or pinned slice, foreign origin and mixed instants. Reconcile active rows, lineage, holds and next pending action. Identify the independent reference point and record who blocks intake before restart. Distinguish offline checks from runtime enforcement. Include committed work still in WAL and compare the queue and effective destination before resuming the exact outstanding action. |
+| B-03 | .3 | Track files through creation, failure, rotation, expiry and restore. Verify access by role and detect substitution against an independently protected inventory. Cleanup must retain pinned data. Include a same-length change to a held file with the marker intact. |
 | C-01 | All | Operations verifies denied unrelated-account access and successful recovery on an isolated local volume with SQLite locking. Justify encryption or equivalent isolation against media loss. Where keys are required, test recovery separately from the backup and refusal without keys. Use the [complete backup set](../../guides/daemon-operations.md#backup-and-recovery). Record approved RPO and RTO in seconds before the exercise. Require data loss interval and time to reconciled readiness respectively at or below these limits. Test equality and excess. |
 
 <a id="release"></a>
@@ -69,3 +71,5 @@ Runtime → temporary or durable copy → restore or disposal. Assume trusted ho
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · Proposed .3 and B-03. Extend C-01. Approval pending.
+
+2026-12-14 · [Interrupted final steps and pending publication](../verification/state-03-review.md#restore-set).

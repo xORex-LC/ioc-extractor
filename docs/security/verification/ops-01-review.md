@@ -39,6 +39,8 @@ With sync disabled, the packaged checker accepted a synthetic two-endpoint impor
 
 **RISK-OPS-12.** Retain Low × Critical = High only under controlled write access. An unreviewed source can change execution policy while the candidate remains valid. Before [activation](ops-02-review.md#evidence), bootstrap and operations should compare loaded locations, profiles, winning sources and the complete route list without logging credentials. Hold activation on unexplained differences. Align search locations if compatibility allows, otherwise inventory and protect each additional input. Reassess after changes to the unit, working directory or imports. [G08](#g08) still applies. FIND-OPS-11 remains open pending installed comparison and role checks. No change to the configuration library API.
 
+2026-12-14 · [O2 · FIND-OPS-22](ops-02-review.md#profile) also reproduced a difference between two explicit locations in the same directory. Check profile siblings even when no file changes.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

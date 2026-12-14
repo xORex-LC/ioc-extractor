@@ -299,6 +299,8 @@ The 13 selected suites passed on JDK 21.0.11 with 50 Surefire and 102 Failsafe t
 
 2026-12-14 · [C4](csv-04-review.md#replay) confirms registration before evidence availability under .7 and a deadline extension on active replay under .8. The local comparison covers part of B-07. The SMB path remains open.
 
+2026-12-14 · [FIND-STATE-52](state-05-review.md#replay) confirms loss of retained input after replay registration at the ordinary age cutoff. Include concurrent cleanup and restart in [SD-SMB-02.7](../requirements/SD-SMB-02.md#replay).
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

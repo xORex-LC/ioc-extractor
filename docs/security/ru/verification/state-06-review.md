@@ -2,7 +2,7 @@
 
 [English](../../verification/state-06-review.md) · [SD-STATE-06](../requirements/SD-STATE-06.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-06)
 
-1 · Ретроспективное ревью действующих мер · SI-2 · 2026-12-13 · 6899d35d · Bootstrap и приложение
+1 · Ретроспективное ревью действующих мер · SI-2 · 2026-12-14 · `440b1d51` · Bootstrap и приложение
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#state-06) · [THREAT-REGISTER](../THREAT-REGISTER.md#state-06) · [RISK-REGISTER](../RISK-REGISTER.md#state-06)
 
@@ -20,6 +20,22 @@
 [RemoteFetchDetectionCoordinatorTest](../../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/RemoteFetchDetectionCoordinatorTest.java), [DaemonPublishSchedulerTest](../../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/DaemonPublishSchedulerTest.java), [LifecycleDeadlineSchedulerTest](../../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LifecycleDeadlineSchedulerTest.java)
 
 **FIND-STATE-61** · Medium · Bootstrap и приложение · Подтверждён пробел в свидетельствах. Пределы проверок указаны выше. [Результаты проверки](service-review.md#state-06) · [Условия возврата](../requirements/SD-STATE-06.md#acceptance)
+
+<a id="delivery"></a>
+### B-01 · Потеря, отказ при постановке и повтор событий
+
+Для одного получателя оставили срез в ожидании, пропустили одно событие и получили отказ для другого при заполнении очереди на два места. [Защита от очистки](state-05-review.md#slices) сохранила все три среза. В новой JVM [DaemonPublishScheduler](../../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/DaemonPublishScheduler.java#L88) сверил файловый каталог с журналом SQLite. После двух дополнительных сигналов на срез и ещё одного прохода суммарно было три обращения к транспорту после перезапуска, четыре успешные записи с учётом прежней доставки и ни одного заблокированного среза.
+
+Слушатели вызваны напрямую с настоящими манифестами, файлами, исполнителем по ключам и имитацией транспорта. Проверен итог в журнале. Диспетчеризация Spring, потеря ответа после удалённой записи, смена получателей и результат на SMB остаются для E3 и C-01.
+
+<a id="shutdown"></a>
+### B-02 · Обнаружение при остановке
+
+При двух исполнителях задержали один обход и подали 200 чередующихся сигналов уведомления и опроса для этого источника. Второй источник продвинулся до снятия задержки. Для первого прошёл один дополнительный обход. В отдельной проверке имитатор транспорта задержал завершение после запроса прерывания до снятия ограниченной по времени блокировки. В [RemoteFetchDetectionCoordinator](../../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/RemoteFetchDetectionCoordinator.java#L130) вызов `close()` вернул управление примерно через пять секунд при работающем потоке. Новые сигналы и отложенный обход не запустили работу. После снятия блокировки начатый обход передал ещё одно событие тестовому получателю и завершился.
+
+Пункт .2 ограничивает новые запуски. Уже начатый обход может завершиться позже. [ExecutorService](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ExecutorService.html#shutdownNow()) запрашивает прерывание без гарантии завершения. В Bootstrap нужно выбрать между отказом в приёме поздних событий и ожиданием потоков с сохранением доступности зависимостей. Предпочтительно закрывать приём и восстанавливать работу по сохранённому состоянию. В C-01 проследить за слушателем, очередью, транспортом и завершением потоков при остановке и перезапуске демона. Последующая запись не установлена. [Объём общих проверок](state-05-review.md#slices).
+
+2026-12-14 · Результат выше ограничен неизменным получателем. [E3 · FIND-OUT-32](out-03-review.md#binding) показывает, почему для повтора и очистки нужна единая проверка привязки.
 
 <a id="decision"></a>
 ## 6 и 9. Ожидается решение

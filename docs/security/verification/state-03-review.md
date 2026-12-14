@@ -2,7 +2,7 @@
 
 [Русская версия](../ru/verification/state-03-review.md) · [SD-STATE-03](../requirements/SD-STATE-03.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-03)
 
-1 · Retrospective review of existing controls · SI-2 · 2026-12-13 · 6899d35d · Storage and operations
+1 · Retrospective review of existing controls · SI-2 · 2026-12-14 · `440b1d51` · Storage and operations
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#state-03) · [THREAT-REGISTER](../THREAT-REGISTER.md#state-03) · [RISK-REGISTER](../RISK-REGISTER.md#state-03)
 
@@ -57,6 +57,37 @@ Recovery reached `TERMINAL` with `COMPLETED_WITH_ERRORS`. The single receipt mat
 | ECS log and rolled archive | Both `0640` in the [rotation exercise](ops-05-review.md#g08). | Separate log readers from writers and audit custodians. Verify journal access, expiry and independent loss detection. |
 
 The file modes describe new fixtures. Verify inherited permissions, ACLs, ownership after rotation and restore, access denial by role, retention and media protection with key recovery on the installed profile. The matching local hashes share a trust boundary.
+
+<a id="interruption"></a>
+### B-01 · Restart during the last migration step
+
+2026-12-14 · `440b1d51` · [SqliteUserVersionSchemaMigrator](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteUserVersionSchemaMigrator.java#L85) applies one transaction per version. A temporary hook stopped a child JVM after the final step's SQL and a test insert, before updating `user_version` and committing. Reopening the file independently gave these results.
+
+| Database | Starting version | After interruption | After retry | Future version refused |
+| --- | --- | --- | --- | --- |
+| Service | 17 | 18, no parser attempt columns | 19 | 20 |
+| Dataframe | 13 | 14, no time checkpoint table | 15 | 16 |
+
+The prior test row survived and the uncommitted row was absent. Only the interrupted step ran on retry. Another migration applied nothing. The preceding migration plan refused the upgraded file. The current plan refused a synthetic higher version without changing schema or the retained test row. Integrity and foreign key checks passed. This covers the actual SQL on sparse local fixtures. It does not establish a transaction across both files, complete historical data conversion or power-loss durability.
+
+<a id="restore-set"></a>
+### B-02 and B-03 · What the next worker will do
+
+After a synthetic terminal import, an isolated publisher registered two slices and completed one against a file double. The child JVM stopped without normal connection close. The stopped inventory contained a nonempty service WAL, both databases, import files, slice trees and a separate target descriptor. A local comparison used the original hashes recorded before copying.
+
+| Copy | Offline result |
+| --- | --- |
+| Matched set | The next JVM sent only the pending slice. A further pass attempted nothing. |
+| Service database without WAL and SHM | Both publication records disappeared. The terminal import and its receipt still agreed. |
+| Missing held slice | Pending pair remained without its files. |
+| Changed destination | The target descriptor differed from the saved path despite intact slices. |
+| Changed CSV of equal length | Marker and manifest still agreed. The payload digest differed. |
+
+Both databases in all five sets passed `quick_check`, `integrity_check` and `foreign_key_check`. The namespace, registration, admission order, receipt, snapshot and stage also matched. Only the complete copy was admitted to the publication probe. The offline comparison is a proposed operator control. It does not run at daemon startup. The local inventory shared the fixture's trust boundary.
+
+[SQLite WAL](https://www.sqlite.org/wal.html) can contain committed changes. Before intake, operations should compare the stopped set against a separately protected recovery point, including [destination bindings](out-03-review.md#binding), pending actions and held bytes. Preserve the suspect copy on disagreement. FIND-STATE-31 and FIND-STATE-33 remain open for target access, media protection and measured recovery against approved RPO and RTO.
+
+**Shared P3 and O2 evidence** · Offline Maven selection on JDK 21.0.11, 31 classes, 150 Surefire and 129 Failsafe tests passed without skips. The packaging contract passed. Temporary probes are additional. No full reactor or deployment qualification.
 
 <a id="decision"></a>
 ## 6 and 9. Decision pending

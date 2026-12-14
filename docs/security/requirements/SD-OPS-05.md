@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Observability, event producers and operations |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#ops-05) · [RISK-REGISTER](../RISK-REGISTER.md#ops-05) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -42,7 +42,7 @@ Operator → CLI or service → audit store. If intent cannot be retained, refus
 
 | Clause | Control or dependency | Related tests | Open cases |
 | --- | --- | --- | --- |
-| .1 | [LoggingDiagnosticSink](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSink.java), [RedactingDiagnosticContextFormatter](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatter.java) | [RedactingDiagnosticContextFormatterTest](../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatterTest.java), [LoggingDiagnosticSinkTest](../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSinkTest.java) | B-01, C-01 |
+| .1 | [HealthCommand](../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/HealthCommand.java#L93), [LoggingDiagnosticSink](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSink.java), [RedactingDiagnosticContextFormatter](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatter.java) | [RedactingDiagnosticContextFormatterTest](../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatterTest.java), [LoggingDiagnosticSinkTest](../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSinkTest.java) | B-01, C-01 |
 | .2 | [LoggingPipelineDecisionTracer](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracer.java), [logback-spring.xml](../../../bootstrap/ioc-app/src/main/resources/logback-spring.xml) | [LoggingPipelineDecisionTracerTest](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracerTest.java) | B-02, C-01 |
 | .3 | [G08](../verification/ops-05-review.md#g08) · Proposed control | Existing masks and logging tests do not establish end-to-end audit availability or actor identity. | B-03, C-01 |
 
@@ -53,8 +53,8 @@ Operator → CLI or service → audit store. If intent cannot be retained, refus
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Use synthetic secret markers during failed SMB and configuration checks. Keep error codes and confirm marker absence in every output. |
-| B-02 | .2 | Exercise four combinations. Only both enabled render, with sensitive URL components removed. Restore defaults and confirm silence. |
+| B-01 | .1 | Use synthetic secret markers during failed SMB and configuration checks. Keep error codes and confirm marker absence in every output. Check explicit health URLs in table and JSON modes on success, malformed replies, connection failure and HTTP errors. Inspect stdout, stderr and retained transcripts. |
+| B-02 | .2 | Exercise four combinations. Only both enabled render, with sensitive URL components removed. Restore defaults and confirm silence. Check user information, query and fragment independently. |
 | B-03 | .3 | Compare permitted and denied replay and configuration changes. Interrupt logging before and after commit. Recover one attributable outcome per ID. Check multiline fields, nested causes and suppressed exceptions for leakage or false records. Distinguish loss of one output from loss of the protected intent record. Verify authorized recovery after restart. |
 | C-01 | All | Operations checks access and retention separately for archives, journal and sidecars after rotation and restart. Verify separate readers, rotation, restart, unavailable sink and independent alarm receipt. Compare D2 and C4 status with the ledger. |
 
@@ -69,3 +69,5 @@ Operator → CLI or service → audit store. If intent cannot be retained, refus
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · Proposed .3 and B-03. Extend C-01. Approval pending.
+
+2026-12-14 · [Include direct CLI output and exception trees](../verification/ops-05-review.md#outputs).

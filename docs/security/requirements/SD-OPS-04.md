@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Bootstrap and operations |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#ops-04) · [RISK-REGISTER](../RISK-REGISTER.md#ops-04) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,8 +47,8 @@ Concurrent probes are observations. After restart query again. Parsed non-UP ret
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare approved local requests and denied external access before and after restart, including info. |
-| B-02 | .2 | With nested UP and aggregate DEGRADED at HTTP 200 expect exit 1. Restore aggregate UP and expect 0. |
+| B-01 | .1 | Compare approved local requests and denied external access before and after restart, including info. Confirm the listener belongs to the expected unit and inspect effective overrides. |
+| B-02 | .2 | With nested UP and aggregate DEGRADED at HTTP 200 expect exit 1. Restore aggregate UP and expect 0. Compare a failing import status read with ping, aggregate and CLI on one ledger. Test contradictory HTTP and body status separately. Require successful HTTP and aggregate UP before activation. |
 | C-01 | All | Operations verifies bind overrides, endpoint audience and rollback on persistent degradation in O2. Check permitted local readers individually and observe loss of status independently of process health. |
 
 <a id="release"></a>
@@ -60,3 +60,5 @@ Concurrent probes are observations. After restart query again. Parsed non-UP ret
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · [Extend aggregate and activation checks](../verification/ops-04-review.md#aggregate).

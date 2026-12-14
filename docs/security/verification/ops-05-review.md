@@ -2,7 +2,7 @@
 
 [Русская версия](../ru/verification/ops-05-review.md) · [SD-OPS-05](../requirements/SD-OPS-05.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#ops-05)
 
-1 · Retrospective review of existing controls · SI-2 · 2026-12-13 · 6899d35d · Observability, event producers and operations
+1 · Retrospective review of existing controls · SI-2 · 2026-12-14 · 440b1d51 · Observability, event producers and operations
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#ops-05) · [THREAT-REGISTER](../THREAT-REGISTER.md#ops-05) · [RISK-REGISTER](../RISK-REGISTER.md#ops-05)
 
@@ -40,9 +40,29 @@ Tests cover embedded values, URL handling and both trace gates. Producer owners 
 
 **Recommendation for O5.3.** A delivery ID links business effects. Actor and authorization require independent evidence. Have the caller or a protected host service record actor, role, target, time and operation ID before a privileged change. If intent cannot be retained, refuse new privileged mutations. Reconcile committed work by ID and alert independently on missing outcomes. This remains a proposal. Console logging remained active. Total audit loss, denied OS users, post-commit interruption, journal retention and alarm receipt remain unverified. Masking and MDC belong to L2. Authorization belongs to the caller and operations.
 
+<a id="outputs"></a>
+### B-01–B-03 · What reaches each reader?
+
+2026-12-14 · `440b1d51` · Synthetic markers, loopback and local files only. No live credentials or SMB server.
+
+**FIND-OPS-54 · Medium · RISK-OPS-51 · SD-OPS-05.1 · FAIL** · CLI and operations · High confidence
+
+With an explicit health URL containing a synthetic token in its query, [HealthCommand](../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/HealthCommand.java#L143) printed the marker in the success table (exit 0). A statusless error response printed it to [stderr](../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/HealthCommand.java#L93) (exit 2). A retained transcript can disclose credentials to support readers. Exposure requires an operator-supplied sensitive URL. The [activation path](ops-04-review.md#aggregate) passes host and port. The CLI writes directly to the console outside the logging masks.
+
+Keep credentials out of arguments. Prefer a fixed endpoint label and bounded error code. Reject credential-bearing overrides or omit sensitive parts from every rendering and exception. Retest stdout and stderr for successful, malformed, failed and unreachable responses, including JSON mode. Preserve exit semantics and verify access to retained copies under [G07](coverage-review.md#g07).
+
+| Path | Observed result and limit |
+| --- | --- |
+| SMB failure → diagnostic | [SmbExceptionMapper](../../../adapters/adapter-transport-smb/src/main/java/com/iocextractor/adapter/out/transport/smb/SmbExceptionMapper.java#L26) mapped a simulated authentication error and cleanup failure. AUTH_FAILED survived. The original, nested and cleanup markers were absent from console and ECS. Existing transport exceptions pass through. |
+| Separate synthetic producer → [SyncDiagnosticReporter](../../../core/ioc-application/src/main/java/com/iocextractor/application/sync/SyncDiagnosticReporter.java#L26) → [LoggingDiagnosticSink](../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSink.java#L45) | A controlled reason still carried the attached cause and suppressed text to both outputs. CR/LF produced multiple console lines and one valid ECS record with the markers in the error field. This tests the producer contract. It does not establish a credential leak from SMB. |
+| Packaged configuration check | Valid input exited 0. Unknown setting and malformed YAML exited 78 with CONFIG.UNKNOWN_PROPERTY and CONFIG.YAML_INVALID respectively. Neither stream contained the password marker. |
+| [LoggingPipelineDecisionTracer](../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracer.java#L43) | Only enabled + TRACE among four combinations emitted a decision in ECS. The URL retained host and path. User information and query markers were absent. Restoring defaults silenced decisions. Fragments and free text require separate review. |
+
+FIND-OPS-51 remains open for other producers, reports, archives and access. [L2](lib-02-review.md#decision) owns encoding and context handling. Producers must supply safe exception trees. [G08](#g08) leaves FIND-OPS-53 open for protected intent, independent alarms and attribution.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 
-Design Gate · **NOT VERIFIED**. Resolve the open finding and residual estimates before approval.
+Design Gate · **FAIL · FIND-OPS-54**. Close the CLI disclosure and verify remaining channels before approval.
 
 Project owner retains risk decisions. No merge or release decision.

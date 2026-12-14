@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · `440b1d51` |
 | Owner for all clauses | CSV adapter and storage |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#out-01) · [RISK-REGISTER](../RISK-REGISTER.md#out-01) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,9 +47,9 @@ Before rename keep old file. Recover missed acknowledgments from P1 state withou
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Interleave two generations and interrupt after rename. Compare file rows and acknowledged generation through recovery. |
-| B-02 | .2 | Round-trip Unicode, delimiters and formula-like text through an independent machine parser. Reject incompatible unquoted values before replacement. Preserve exact machine values. Exclude spreadsheet use until a separate profile is qualified against the intended reader, including transformed free text. |
-| C-01 | All | Operations verifies restricted directory rights and old-or-new complete visibility to concurrent readers on the target filesystem. |
+| B-01 | .1 | Interleave two generations and interrupt after rename. Compare file rows and acknowledged generation through recovery. Compare exact rows at restart before and after reconciliation without new input. |
+| B-02 | .2 | Round-trip Unicode, delimiters and formula-like text through an independent machine parser. Reject incompatible unquoted values before replacement. Preserve exact machine values. Exclude spreadsheet use until a separate profile is qualified against the intended reader, including transformed free text. Check that the intended reader distinguishes the quoted null token from a missing field. |
+| C-01 | All | Operations verifies restricted directory rights and old-or-new complete visibility to concurrent readers on the target filesystem. Run with the actual writer and reader identities and verify the permissions of each replacement. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Before rename keep old file. Recover missed acknowledgments from P1 state withou
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · [Recovery and reader checks](../verification/out-01-review.md#generation).

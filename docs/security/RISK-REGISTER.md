@@ -191,9 +191,9 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-STATE-31 | Medium × High = High | Upgrades can fail between files. Both intake paths depend on valid schema. Validate each role independently. | Low × High = Medium |
-| RISK-STATE-32 | Medium × High = High | Manual copies cross files and permissions. A stale set can pass integrity checks and lose confirmed work. Verify inventory, access and recovery point. [G04](verification/state-03-review.md#g04) | Low × High = Medium |
-| RISK-STATE-33 | Medium × High = High | Copies can leave the service identity boundary. Disclosure or substitution compromises protected data. Enforce per-location controls and verify origin. | Low × High = Medium |
+| RISK-STATE-31 | Medium × High = High | Upgrades can fail between files. Both intake paths depend on valid schema. Validate each role independently. · [B-01](verification/state-03-review.md#interruption) | Low × High = Medium |
+| RISK-STATE-32 | Medium × High = High | Manual copies cross files and permissions. A stale set can pass integrity checks and lose confirmed work. Verify inventory, access and recovery point. [G04](verification/state-03-review.md#g04) · [B-02](verification/state-03-review.md#restore-set) | Low × High = Medium |
+| RISK-STATE-33 | Medium × High = High | Copies can leave the service identity boundary. Disclosure or substitution compromises protected data. Enforce per-location controls and verify origin. · [B-03](verification/state-03-review.md#restore-set) | Low × High = Medium |
 
 <a id="state-04"></a>
 ## [SD-STATE-04](requirements/SD-STATE-04.md) · Validity and time admission
@@ -208,24 +208,24 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-STATE-51 | Medium × High = High | Normal outages overlap timers. Lost proof may prevent recovery. Revalidate ownership before deletion. | Low × High = Medium |
-| RISK-STATE-52 | Medium × High = High | Shared disk magnifies sustained pressure. Monitor backlog and qualify admission reserves. | Low × High = Medium |
+| RISK-STATE-51 | Medium × High = High | Replay can outlive the parent archive. Coordinate replay and deletion before either claims the archive. Recheck delivery dependencies. [FIND-STATE-52](verification/state-05-review.md#replay) · [B-01](verification/state-05-review.md#slices) | Low × High = Medium |
+| RISK-STATE-52 | Medium × High = High | Stable references can prevent cleanup while the shared disk fills. Require bounded progress and measure headroom during recovery. [FIND-STATE-53](verification/state-05-review.md#batches) | Low × High = Medium |
 
 <a id="state-06"></a>
 ## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-STATE-61 | Medium × High = High | Process restarts interrupt dispatch. Stale lists affect consumers. Require ledger checks and periodic recovery. | Low × High = Medium |
-| RISK-STATE-62 | Medium × High = High | Bursts are routine under load and can stall ingestion. Coalesce and verify fairness under contention. | Low × High = Medium |
+| RISK-STATE-61 | Medium × High = High | A restart can interrupt delivery and leave stale lists. Reconcile from the catalog and ledger after restart. Check remote confirmation separately. [B-01](verification/state-06-review.md#delivery) | Low × High = Medium |
+| RISK-STATE-62 | Medium × High = High | Bursts can delay intake while a slow listing holds a worker. Coalesce per source and qualify late events and worker termination. [B-02](verification/state-06-review.md#shutdown) | Low × High = Medium |
 
 <a id="out-01"></a>
 ## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OUT-11 | Medium × High = High | Normal overlapping updates affect whole lists. Verify actual generation before acknowledgment. | Low × High = Medium |
-| RISK-OUT-12 | Low × High = Medium | SEC-OUT-1 limits default fields. Interpretation outside the profile could alter decisions. Restrict consumer profiles. | Low × High = Medium |
+| RISK-OUT-11 | Medium × High = High | Normal overlapping updates affect whole lists. Verify actual generation before acknowledgment. · [B-01](verification/out-01-review.md#generation) | Low × High = Medium |
+| RISK-OUT-12 | Low × High = Medium | SEC-OUT-1 limits default fields. Interpretation outside the profile could alter decisions. Restrict consumer profiles. · [B-02](verification/out-01-review.md#dialect) | Low × High = Medium |
 
 <a id="out-02"></a>
 ## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
@@ -240,9 +240,9 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OUT-31 | Medium × High = High | Separate verification by consumers is uncertain. Incorrect lists affect downstream enforcement. Require receiver qualification. | Low × High = Medium |
-| RISK-OUT-32 | Low × High = Medium | Dedicated roots reduce overlap. Directory removal has broad impact. Require binding and ACL verification. | Low × High = Medium |
-| RISK-OUT-33 | Medium × High = High | An intact previous generation can remain available. Stale lists misdirect controls. Verify independent origin and durable ordering. | Low × High = Medium |
+| RISK-OUT-31 | Medium × High = High | Separate verification by consumers is uncertain. Incorrect lists affect downstream enforcement. Require receiver qualification. · [B-01](verification/out-03-review.md#receipt) | Low × High = Medium |
+| RISK-OUT-32 | Medium × High = High | Reconfiguration can overlap queued work even with dedicated roots. Delivery to an obsolete path and loss of local copies are plausible. Check binding, isolation and ACLs before release. · [FIND-OUT-32](verification/out-03-review.md#binding) | Low × High = Medium |
+| RISK-OUT-33 | Medium × High = High | An intact previous generation can remain available. Stale lists misdirect controls. Verify independent origin and durable ordering. · [B-03](verification/out-03-review.md#history-check) | Low × High = Medium |
 
 <a id="out-04"></a>
 ## [SD-OUT-04](requirements/SD-OUT-04.md) · IOC eligibility by purpose
@@ -265,8 +265,8 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-21 | Medium × High = High | Config updates can overlap and affect all endpoints. Serializing all writers limits drift. | Low × High = Medium |
-| RISK-OPS-22 | Medium × High = High | Semantic checks cannot predict service health. Rehearsed recovery limits prolonged outage. | Low × High = Medium |
+| RISK-OPS-21 | Medium × High = High | Stable files can select different settings by name. Lock all writers and validate the final source set. · [FIND-OPS-22](verification/ops-02-review.md#profile) | Low × High = Medium |
+| RISK-OPS-22 | Medium × High = High | An unhealthy activation can coincide with a restore error. Prepare the replacement before changing the live path. · [FIND-OPS-23](verification/ops-02-review.md#rollback) | Low × High = Medium |
 
 <a id="ops-03"></a>
 ## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
@@ -282,17 +282,17 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-41 | Medium × Medium = Medium | Local access is plausible. Operational metadata reveals workload. Restrict observers to reduce exposure. | Low × Medium = Low |
-| RISK-OPS-42 | Medium × High = High | HTTP-only monitoring is common and can mask failed intake. Require aggregate status. | Low × High = Medium |
+| RISK-OPS-41 | Medium × Medium = Medium | Local access is plausible. Operational metadata reveals workload. Restrict observers to reduce exposure. · [Listener](verification/ops-04-review.md#aggregate) | Low × Medium = Low |
+| RISK-OPS-42 | Medium × High = High | HTTP-only monitoring is common and can mask failed intake. Require aggregate status. · [B-02 · OPS-10](verification/ops-04-review.md#aggregate) | Low × High = Medium |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-51 | Medium × High = High | Routine errors cross several outputs. An exposed credential affects storage. Control each producer before rendering. | Low × High = Medium |
-| RISK-OPS-52 | Medium × Medium = Medium | Temporary overrides can persist. Local rotation limits disruption. Require expiry and capacity checks. | Low × Medium = Low |
-| RISK-OPS-53 | Medium × High = High | Independent CLI and daemon channels can lose context. Untraceable recovery can repeat mutations. Preserve durable correlation and signal loss separately. | Low × High = Medium |
+| RISK-OPS-51 | Medium × High = High | Routine errors cross several outputs. An exposed credential affects storage. Control each producer before rendering. · [FIND-OPS-54](verification/ops-05-review.md#outputs) | Low × High = Medium |
+| RISK-OPS-52 | Medium × Medium = Medium | Temporary overrides can persist. Local rotation limits disruption. Require expiry and capacity checks. · [B-02 · TRACE](verification/ops-05-review.md#outputs) | Low × Medium = Low |
+| RISK-OPS-53 | Medium × High = High | Independent CLI and daemon channels can lose context. Untraceable recovery can repeat mutations. Preserve durable correlation and signal loss separately. · [Exception boundaries](verification/ops-05-review.md#outputs) | Low × High = Medium |
 
 <a id="ops-06"></a>
 ## [SD-OPS-06](requirements/SD-OPS-06.md) · Installed execution boundary

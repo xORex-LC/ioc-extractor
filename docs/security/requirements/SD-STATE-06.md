@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · `440b1d51` |
 | Owner for all clauses | Bootstrap and application |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#state-06) · [RISK-REGISTER](../RISK-REGISTER.md#state-06) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -32,6 +32,8 @@ Application to retain periodic reconciliation despite polling cost. Event-only d
 
 Reconcile from persisted work on restart. Detection close cancels schedules, waits up to 5s then requests interruption. Confirm actual worker exit separately.
 
+Proposed shutdown policy for C-01. Close admission to new work before stopping dependencies. Treat any late completion as a hint and reconcile on restart. If draining is required, keep dependencies available until workers exit and report a timeout explicitly.
+
 <a id="trace"></a>
 ## 5. Implementation and evidence
 
@@ -47,9 +49,9 @@ Reconcile from persisted work on restart. Detection close cancels schedules, wai
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Drop then duplicate a completion event. Observe one durable delivery outcome after reconciliation and restart. |
-| B-02 | .2 | Hold one scan, repeat signals and release. Verify one trailing scan, progress on another key with capacity, no relaunch after close. |
-| C-01 | All | Operations measures backlog recovery and worker termination through daemon restart with notifications disabled and enabled. |
+| B-01 | .1 | Drop then duplicate a completion event. Observe one durable delivery outcome after reconciliation and restart. Include rejected dispatch at capacity and compare transport calls with ledger outcomes. |
+| B-02 | .2 | Hold one scan, repeat signals and release. Verify one trailing scan, progress on another key with capacity, no relaunch after close. Delay a running listing past close and record any late event separately. |
+| C-01 | All | Operations measures backlog recovery and worker termination through daemon restart with notifications disabled and enabled. Verify shutdown order and disposition of late work at the listener and transport. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +62,5 @@ Reconcile from persisted work on restart. Detection close cancels schedules, wai
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · [Queue saturation and late completion](../verification/state-06-review.md#shutdown).

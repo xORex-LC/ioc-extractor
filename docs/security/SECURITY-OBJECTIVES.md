@@ -141,8 +141,8 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-STATE-31 → OBJ-STATE-31 | Schema versions → recoverable migration | Storage and operations |
-| ASSET-STATE-32 → OBJ-STATE-32 | Backup set → private and consistent recovery | Storage and operations |
+| ASSET-STATE-31 → OBJ-STATE-31 | Schema versions → resume from the last committed step | Storage and operations |
+| ASSET-STATE-32 → OBJ-STATE-32 | Backup set → protect and reconcile data and pending actions | Storage and operations |
 | ASSET-STATE-33 → OBJ-STATE-33 | Stored IOC and evidence → controlled copies throughout retention | Storage and operations |
 
 <a id="state-04"></a>
@@ -158,24 +158,24 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-STATE-51 → OBJ-STATE-51 | Recovery proof → preserve outstanding work | Maintenance and storage |
-| ASSET-STATE-52 → OBJ-STATE-52 | Free space → sustained progress | Maintenance and storage |
+| ASSET-STATE-51 → OBJ-STATE-51 | Recovery evidence → retain input through replay and delivery | Maintenance and storage |
+| ASSET-STATE-52 → OBJ-STATE-52 | Free space → advance past protected registrations | Maintenance and storage |
 
 <a id="state-06"></a>
 ## [SD-STATE-06](requirements/SD-STATE-06.md) · Control events and reconciliation
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-STATE-61 → OBJ-STATE-61 | Durable work → reliable resumption | Bootstrap and application |
-| ASSET-STATE-62 → OBJ-STATE-62 | Executor capacity → independent progress | Bootstrap and application |
+| ASSET-STATE-61 → OBJ-STATE-61 | Durable work → reconcile lost, rejected and repeated hints | Bootstrap and application |
+| ASSET-STATE-62 → OBJ-STATE-62 | Executor capacity → independent progress and controlled shutdown | Bootstrap and application |
 
 <a id="out-01"></a>
 ## [SD-OUT-01](requirements/SD-OUT-01.md) · Mutable CSV projection
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-OUT-11 → OBJ-OUT-11 | Projection generation → complete replacement | CSV adapter and storage |
-| ASSET-OUT-12 → OBJ-OUT-12 | CSV semantics → intended interpretation | CSV adapter and storage |
+| ASSET-OUT-11 → OBJ-OUT-11 | Projection generation → acknowledge only installed coverage | CSV adapter and storage |
+| ASSET-OUT-12 → OBJ-OUT-12 | CSV semantics → preserve values and missing fields for the intended reader | CSV adapter and storage |
 
 <a id="out-02"></a>
 ## [SD-OUT-02](requirements/SD-OUT-02.md) · Immutable export and identity
@@ -190,8 +190,8 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-OUT-31 → OBJ-OUT-31 | Delivery receipt → verified consumption | Publication, transport and receiver |
-| ASSET-OUT-32 → OBJ-OUT-32 | Destination binding → exclusive retries | Publication, transport and receiver |
+| ASSET-OUT-31 → OBJ-OUT-31 | Published bytes → verify content before adoption | Publication, transport and receiver |
+| ASSET-OUT-32 → OBJ-OUT-32 | Destination binding → restrict retries and release to the intended recipient | Publication, transport and receiver |
 | ASSET-OUT-33 → OBJ-OUT-33 | Accepted generation → authenticated and current view | Publication, transport and receiver |
 
 <a id="out-04"></a>
@@ -215,8 +215,8 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-OPS-21 → OBJ-OPS-21 | Active settings → checked identity | Installation maintainer and operations |
-| ASSET-OPS-22 → OBJ-OPS-22 | Daemon continuity → observable rollback | Installation maintainer and operations |
+| ASSET-OPS-21 → OBJ-OPS-21 | Active settings → validate the same effective sources | Installation maintainer and operations |
+| ASSET-OPS-22 → OBJ-OPS-22 | Daemon continuity → recover the live file and report failed recovery | Installation maintainer and operations |
 
 <a id="ops-03"></a>
 ## [SD-OPS-03](requirements/SD-OPS-03.md) · Shared SMB policy
@@ -233,14 +233,14 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
 | ASSET-OPS-41 → OBJ-OPS-41 | Health details → authorized visibility | Bootstrap and operations |
-| ASSET-OPS-42 → OBJ-OPS-42 | Activation signal → correct readiness | Bootstrap and operations |
+| ASSET-OPS-42 → OBJ-OPS-42 | Activation signal → aggregate readiness of the intended service | Bootstrap and operations |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-OPS-51 → OBJ-OPS-51 | Failure records → bounded disclosure | Observability, event producers and operations |
+| ASSET-OPS-51 → OBJ-OPS-51 | CLI output and failure records → bounded disclosure | Observability, event producers and operations |
 | ASSET-OPS-52 → OBJ-OPS-52 | Trace volume → authorized observation | Observability, event producers and operations |
 | ASSET-OPS-53 → OBJ-OPS-53 | Privileged action record → attributable outcome under failure | Observability, event producers and operations |
 

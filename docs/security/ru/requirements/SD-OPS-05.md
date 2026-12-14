@@ -4,7 +4,7 @@
 
 | Поле | Значение |
 | --- | --- |
-| Проект | Черновик · 2026-12-13 · SI-2 · 6899d35d |
+| Проект | Черновик · 2026-12-14 · SI-2 · 440b1d51 |
 | Владелец всех пунктов | Наблюдаемость, источники событий и эксплуатация |
 | Основания | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#ops-05) · [RISK-REGISTER](../RISK-REGISTER.md#ops-05) |
 | Состояние | Ревью действующего пути. Исключения и изменения API не предложены. |
@@ -42,7 +42,7 @@ B1 B2 B5 B6 · Ошибка документа, конфигурации или 
 
 | Пункт | Мера или зависимость | Связанные тесты | Открытые случаи |
 | --- | --- | --- | --- |
-| .1 | [LoggingDiagnosticSink](../../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSink.java), [RedactingDiagnosticContextFormatter](../../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatter.java) | [RedactingDiagnosticContextFormatterTest](../../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatterTest.java), [LoggingDiagnosticSinkTest](../../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSinkTest.java) | B-01, C-01 |
+| .1 | [HealthCommand](../../../../adapters/adapter-cli-picocli/src/main/java/com/iocextractor/adapter/in/cli/HealthCommand.java#L93), [LoggingDiagnosticSink](../../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSink.java), [RedactingDiagnosticContextFormatter](../../../../platform/platform-diagnostics-logging/src/main/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatter.java) | [RedactingDiagnosticContextFormatterTest](../../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/RedactingDiagnosticContextFormatterTest.java), [LoggingDiagnosticSinkTest](../../../../platform/platform-diagnostics-logging/src/test/java/com/iocextractor/observability/diagnostics/LoggingDiagnosticSinkTest.java) | B-01, C-01 |
 | .2 | [LoggingPipelineDecisionTracer](../../../../bootstrap/ioc-app/src/main/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracer.java), [logback-spring.xml](../../../../bootstrap/ioc-app/src/main/resources/logback-spring.xml) | [LoggingPipelineDecisionTracerTest](../../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/LoggingPipelineDecisionTracerTest.java) | B-02, C-01 |
 | .3 | [G08](../verification/ops-05-review.md#g08) · Предлагаемая мера | Тесты маскирования и журналирования не подтверждают сквозную доступность аудита и личность инициатора. | B-03, C-01 |
 
@@ -53,8 +53,8 @@ B1 B2 B5 B6 · Ошибка документа, конфигурации или 
 
 | Проверка | Пункт | Действие и результат |
 | --- | --- | --- |
-| B-01 | .1 | Внести тестовые метки при ошибках SMB и конфигурации. Сохранить коды ошибок и подтвердить отсутствие меток во всех каналах. |
-| B-02 | .2 | Проверить четыре сочетания. Только два включённых условия дают вывод со скрытыми чувствительными частями URL. После сброса вывод отсутствует. |
+| B-01 | .1 | Внести тестовые метки при ошибках SMB и конфигурации. Сохранить коды ошибок и подтвердить отсутствие меток во всех каналах. Проверить явный URL команды health в режимах таблицы и JSON при успехе, повреждённом ответе, сбое соединения и ошибке HTTP. Сверить stdout, stderr и сохранённые копии. |
+| B-02 | .2 | Проверить четыре сочетания. Только два включённых условия дают вывод со скрытыми чувствительными частями URL. После сброса вывод отсутствует. Проверить данные пользователя, параметры запроса и фрагмент отдельно. |
 | B-03 | .3 | Сравнить разрешённый и запрещённый повтор и смену настроек. Прервать журналирование до и после фиксации. Восстановить один исход с инициатором на ID. Проверить многострочные поля, вложенные и подавленные исключения на раскрытие и ложные записи. Различать потерю одного канала и потерю защищённой записи намерения. Проверить разрешённое восстановление после перезапуска. |
 | C-01 | Все | Эксплуатация проверяет доступ и хранение отдельно для архивов, журнала и отчётов после ротации и перезапуска. Проверить разные права читателей, ротацию, перезапуск, недоступность приёмника и получение независимого сигнала. Сверить статус D2 и C4 с журналом. |
 
@@ -69,3 +69,5 @@ B1 B2 B5 B6 · Ошибка документа, конфигурации или 
 2026-12-13 · Первый проект. Пересмотреть при изменении потока, полномочий, поведения зависимостей или условий восстановления.
 
 2026-12-13 · Предложены .3 и B-03. Расширена C-01. Согласование открыто.
+
+2026-12-14 · [Учтены прямой вывод CLI и дерево исключений](../verification/ops-05-review.md#outputs).

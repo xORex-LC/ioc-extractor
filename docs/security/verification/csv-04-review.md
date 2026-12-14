@@ -41,7 +41,7 @@ The [ioc](../../../packaging/templates/ioc#L14) wrapper requires root and runs t
 | One `SNAPSHOT_PINNED` replay with no retry deadline | Exit 1, no successful status | HTTP 500 |
 | Both terminal after restart | Exit 0, no pending deliveries | HTTP 200, zero pending |
 
-Both failures reached [JdbcImportStatusReader](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportStatusReader.java#L61) on the same head. **FIND-CSV-41 remains open.** Read the nullable deadline without losing absence. Retain the distinct error path for a failed query. Delivery, registration, mask and commit rows stayed equal across the paired reads. The test marker stayed out of status output and the component response. A separate `CLAIMING` retry with a deadline returned exit 0 and a pending count of one. The CLI recovery flag belongs to that process. Aggregate HTTP health, concurrent transitions and target permissions remain open.
+Both failures reached [JdbcImportStatusReader](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportStatusReader.java#L61) on the same head. **FIND-CSV-41 remains open.** Read the nullable deadline without losing absence. Retain the distinct error path for a failed query. Delivery, registration, mask and commit rows stayed equal across the paired reads. The test marker stayed out of status output and the component response. A separate `CLAIMING` retry with a deadline returned exit 0 and a pending count of one. The CLI recovery flag belongs to that process. Concurrent transitions and target permissions remain open.
 
 <a id="replay"></a>
 ### B-02 · Registration and confirmation
@@ -56,6 +56,10 @@ Both failures reached [JdbcImportStatusReader](../../../adapters/adapter-store-j
 ### B-02 · After expiry
 
 With `renew-unchanged` disabled, we waited until a 15-second lifecycle had expired. On separate copies of the same databases we compared an operator replay with fresh supplier input. Source, contract fingerprint and snapshot digest matched. Only the operator request had a replay link. Both created a new active lifecycle, advanced the revision and put the IOC back into the mutable CSV. Only the fresh supplier delivery met the [S2.8 eligibility rule](../requirements/SD-SMB-02.md#expired-replay). This extends FIND-CSV-42. We did not test immutable export or recipient delivery.
+
+2026-12-14 · [FIND-STATE-52](state-05-review.md#replay) confirms loss of retained input after replay registration at the ordinary age cutoff. Include concurrent cleanup and restart in [SD-SMB-02.7](../requirements/SD-SMB-02.md#replay).
+
+2026-12-14 · [O4](ops-04-review.md#aggregate) confirmed HTTP 500 for aggregate health during OPS-10 while ping remained UP.
 
 <a id="decision"></a>
 ## 6 and 9. Partial design agreement
