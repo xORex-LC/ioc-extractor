@@ -370,7 +370,7 @@ For each section below the linked card names the accountable owner and review tr
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
 | RISK-BUILD-41 | Low × Critical = High | Protected refs restrict changes but a wrong release affects every installer. Bind jobs to a verified tag and retain High for repository authority. | Low × Critical = High |
-| RISK-BUILD-42 | Medium × High = High | Partial uploads are plausible and can block deployment. Reconcile exact assets and restrict replacement to reviewed drafts. | Low × High = Medium |
+| RISK-BUILD-42 | Medium × High = High | [Partial mutation](verification/build-04-review.md#g09) reproduced locally. An inconsistent set can block installation. Reduction assumes comparison before writing and after retry. | Low × High = Medium |
 | RISK-BUILD-43 | Medium × High = High | Cached copies outlive distribution changes. Untrusted software affects installations. Maintain independent evidence and a withdrawal channel. | Low × High = Medium |
 
 <a id="build-05"></a>

@@ -100,7 +100,7 @@
 
 [O6](../requirements/SD-OPS-06.md#acceptance) · [BLD1](../requirements/SD-BUILD-01.md#acceptance) · [BLD2](../requirements/SD-BUILD-02.md#acceptance) · [BLD3](../requirements/SD-BUILD-03.md#acceptance) · [BLD4](../requirements/SD-BUILD-04.md#acceptance) · [BLD5](../requirements/SD-BUILD-05.md#acceptance)
 
-Сверить оба архива и установленную пару. Проверить реальные ограничения службы и CLI для родителя и дочернего процесса. Нужен состав артефактов, среды выполнения и баз рекомендаций со сроками актуальности. Проверить идентичность защищённого задания, независимые подтверждения загрузки и отзыв по [BLD4.3](build-04-review.md#evidence), включая потребителей библиотек. Удалённая проверка и публикация в рамках обзора не проводились.
+14.12.2026 · `440b1d51` · SI-2 · Сопоставлены [состав сборки](build-01-review.md#g09), [проверки CI](build-02-review.md#g09), [два отчёта](build-03-review.md#g09) и [установка](ops-06-review.md#g09). Для [выпуска](build-04-review.md#g09) и [библиотек](build-05-review.md#g09) доступ к GitHub ограничили чтением. Архив v0.3.0 совпал с записью выпуска. На хосте другая сборка. Сохраняются вопросы к происхождению входов, актуальности бюллетеней, состоянию черновика после отказа и отзыву у получателей. Допуска нет.
 
 ## Свидетельства и ориентиры
 
@@ -113,3 +113,4 @@
 - G06 · [MITRE CWE-770](https://cwe.mitre.org/data/definitions/770.html)
 - G07 · [OWASP SQL](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) · [SQLite WAL](https://www.sqlite.org/wal.html)
 - G08 · [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+- G09 · [SLSA 1.2](https://slsa.dev/spec/v1.2/verifying-artifacts) · [GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)

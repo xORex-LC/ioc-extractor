@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Release owner |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#build-04) · [RISK-REGISTER](../RISK-REGISTER.md#build-04) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -54,7 +54,7 @@ Build evidence → distribution → operator cache. Preserve contested bytes and
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
 | B-01 | .1 | Compare a valid annotated tag with mismatched source metadata in a local fixture. Verify no draft write on disagreement. |
-| B-02 | .2 | Compare local simulated complete, interrupted and conflicting destinations. Require byte equality after allowed repair and preserve conflicting assets. |
+| B-02 | .2 | Check complete and interrupted sets. Combine a missing archive or stale notes with a conflicting checksum. Require refusal before any write. For an allowed repair add only missing files, interrupt and recheck all bytes and notes on retry. |
 | B-03 | .3 | In a simulation dispute a matching cached artifact, then present conflicting evidence. Require a hold and traceable notification. Resume only with a newly authorized reference. |
 | C-01 | All | Release owner compares downloaded hashes to independently retained build evidence and confirms protected tag identity. Rehearse operator acknowledgement, unavailable channel escalation, key rotation and clean client resolution with BLD5 without public writes. |
 
@@ -69,3 +69,5 @@ Build evidence → distribution → operator cache. Preserve contested bytes and
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · Proposed .3 and B-03. Extend C-01. Approval pending.
+
+2026-12-14 · Refined B-02 for mixed draft state after [G09](../verification/build-04-review.md#g09). Owner decision pending.

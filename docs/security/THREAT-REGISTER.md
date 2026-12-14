@@ -417,7 +417,7 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-BUILD-41 | S/T | A recovery operator selects a different branch while repairing a tagged draft, publishing unrelated bytes. | RISK-BUILD-41 |
-| THR-BUILD-42 | T/R | A second run after interrupted upload mixes archives and digests, misleading operators. | RISK-BUILD-42 |
+| THR-BUILD-42 | T/R | After interruption a retry partly changes the draft before failing. An operator may mistake inconsistent notes, archive and checksum for a verified set. | RISK-BUILD-42 |
 | THR-BUILD-43 | S/T | Consumers continue installing an authentic-looking archive after its provenance or signing authority is disputed. | RISK-BUILD-43 |
 
 <a id="build-05"></a>

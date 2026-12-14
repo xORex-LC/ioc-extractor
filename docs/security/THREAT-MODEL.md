@@ -497,6 +497,8 @@ B3 B4 · Dependabot and reviewed updates → Maven graph. Scheduled or manual wo
 
 B3 B4 B6 · Tag push or manual dispatch → validated source → archive and digest → privileged draft → release owner and installer O6. Trust includes repository tag controls.
 
+[Repair](verification/build-04-review.md#g09) changes notes, archive and checksum in separate operations. Reread all three after failure before promotion.
+
 Build evidence → distribution → operator cache. Preserve contested bytes and identity. Block reuse and same-version replacement pending disposition. Evaluate installed copies separately.
 
 [STRIDE](THREAT-REGISTER.md#build-04) · [Release owner](verification/build-04-review.md)

@@ -100,7 +100,7 @@ Run S1 B-06 and S3 B-05 together. Record total bytes per volume and JVM, key and
 
 [O6](../requirements/SD-OPS-06.md#acceptance) · [BLD1](../requirements/SD-BUILD-01.md#acceptance) · [BLD2](../requirements/SD-BUILD-02.md#acceptance) · [BLD3](../requirements/SD-BUILD-03.md#acceptance) · [BLD4](../requirements/SD-BUILD-04.md#acceptance) · [BLD5](../requirements/SD-BUILD-05.md#acceptance)
 
-Compare both executables and the installed pair. Verify the effective service and CLI restrictions on parent and worker. Require artifact, runtime and advisory inventories with freshness limits. Check protected workflow identity, independent download evidence and [BLD4.3](build-04-review.md#evidence) withdrawal including library consumers. No remote verification or publication in this review.
+2026-12-14 · `440b1d51` · SI-2 · Compared [packaged bytes](build-01-review.md#g09), [CI checks](build-02-review.md#g09), [both reports](build-03-review.md#g09) and [one installation](ops-06-review.md#g09). GitHub access for the [release](build-04-review.md#g09) and [libraries](build-05-review.md#g09) was read-only. The v0.3.0 archive matched its record. The host ran a separate build. Input provenance, feed currency, failed draft repair and withdrawal at clients remain open. No clearance.
 
 ## Evidence and reference points
 
@@ -113,3 +113,4 @@ The [local run](service-review.md#gates) predates the additions. Existing tests 
 - G06 · [MITRE CWE-770](https://cwe.mitre.org/data/definitions/770.html)
 - G07 · [OWASP SQL](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) · [SQLite WAL](https://www.sqlite.org/wal.html)
 - G08 · [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+- G09 · [SLSA 1.2](https://slsa.dev/spec/v1.2/verifying-artifacts) · [GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)

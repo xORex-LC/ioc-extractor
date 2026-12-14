@@ -333,7 +333,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
 | ASSET-BUILD-41 → OBJ-BUILD-41 | THR-BUILD-41 → RISK-BUILD-41 | [SD-BUILD-04.1](requirements/SD-BUILD-04.md#requirements) | [B-01, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#evidence) |
-| ASSET-BUILD-42 → OBJ-BUILD-42 | THR-BUILD-42 → RISK-BUILD-42 | [SD-BUILD-04.2](requirements/SD-BUILD-04.md#requirements) | [B-02, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#evidence) |
+| ASSET-BUILD-42 → OBJ-BUILD-42 | THR-BUILD-42 → RISK-BUILD-42 | [SD-BUILD-04.2](requirements/SD-BUILD-04.md#requirements) | [B-02, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-41](verification/build-04-review.md#g09) |
 | ASSET-BUILD-43 → OBJ-BUILD-43 | THR-BUILD-43 → RISK-BUILD-43 | [SD-BUILD-04.3](requirements/SD-BUILD-04.md#requirements) | [B-03, C-01](requirements/SD-BUILD-04.md#acceptance) | [FIND-BUILD-43](verification/build-04-review.md#evidence) |
 
 <a id="build-05"></a>
