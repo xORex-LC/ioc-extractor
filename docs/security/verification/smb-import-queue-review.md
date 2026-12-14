@@ -162,7 +162,7 @@ Keep service time and the accepted mutation fixed while varying the supplier tim
 2. Restart and reconcile. Verify the archive still causes no delivery. Then admit identical bytes as a fresh source confirmation. Check the new lifecycle and revision, including [byte-identical export under ADR 0022](../../ADR/0022-revision-significant-identical-export.md). Repeat the archive replay and verify it neither suppresses the new lifecycle nor extends its deadline.
 3. Recover a committed operation from its receipt. Check for duplicate effects. Keep earlier slices and recipient withdrawal outside the claim about new deliveries.
 
-The checks are planned. Independent review and risk disposition remain open.
+The [local post-expiry comparison](csv-04-review.md#expiry) failed the operator exclusion. The exact boundary, mixed input, downstream checks, independent review and risk disposition remain open.
 
 <a id="missing-time"></a>
 ### Missing original timestamps · .8
@@ -294,6 +294,10 @@ remain open. No live server or release candidate was qualified.
 **RISK-SMB-11 · B-04 partial evidence.** A separate two-database check compared an uninterrupted staged delivery with interruptions before and after canonical commit. Reopening both databases and retrying the same ID produced one `import_commit`, matching rows, provenance, validity deadlines, revisions and slot assignment for masks and hashes. Recovery after commit succeeded without the stage. An unavailable receipt store left `PROMOTING` pending. `JdbcCanonicalImportWriterContractIT` (782–817) also checked nine receipt mismatches. This supports the [commit rule](#receipt) for the tested cases. Reporting, quarantine, independent queues and migration still need joint evidence.
 
 The 13 selected suites passed on JDK 21.0.11 with 50 Surefire and 102 Failsafe tests, none skipped. The [snapshot cases](smb-import-copy-review.md#residual) and the separate commit comparison were additional local exercises. See the [joint decision](smb-pilot-review.md#residual).
+
+2026-12-14 · C1 confirms [the same conflict in CLAIMING](csv-01-review.md#local) and [blocking between two local sources](csv-01-review.md#queue). Both belong to the shared admission and processing path.
+
+2026-12-14 · [C4](csv-04-review.md#replay) confirms registration before evidence availability under .7 and a deadline extension on active replay under .8. The local comparison covers part of B-07. The SMB path remains open.
 
 <a id="decision"></a>
 ## 6 and 9. Decision

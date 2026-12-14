@@ -107,48 +107,50 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-DOC-21 | Medium × High = High | Concurrent maintenance is plausible and loss of durable intent can disrupt ordered intake. Require compare-and-replace and check recovery on both stores to reduce likelihood. | Low × High = Medium |
-| RISK-DOC-22 | Medium × Medium = Medium | Requires shared access and affects incident reconstruction. Restricted accounts and correlated audit reduce ambiguity if retained through restart. | Low × Medium = Low |
+| RISK-DOC-21 | Medium × High = High | Concurrent maintenance is plausible and loss of durable intent can disrupt ordered intake. Require compare-and-replace and check recovery on both stores to reduce likelihood. [D2](verification/doc-02-review.md#residual) | Low × High = Medium |
+| RISK-DOC-22 | Medium × Medium = Medium | Loss of access can hide a hold or disclose a path. Shared identities hinder investigation. Reduction requires explicit failure without internal details, restricted accounts and retained audit. [FIND-DOC-22](verification/doc-02-review.md#access) | Low × Medium = Low |
 
 <a id="doc-03"></a>
 ## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-DOC-31 | Medium × High = High | Normal slow copies may distort several lists. Atomic publication reduces exposure assuming cooperative writers. | Low × High = Medium |
+| RISK-DOC-31 | Medium × High = High | Normal slow copies may distort several lists. Atomic publication reduces exposure assuming cooperative writers. [D3](verification/doc-03-review.md#residual) | Low × High = Medium |
 | RISK-DOC-32 | Low × High = Medium | Private claims constrain access. Incorrect archival can lose a delivery. Retain low likelihood only with protected directories. | Low × High = Medium |
+| RISK-DOC-33 | Medium × High = High | JDBC intake is optional. A routine parser decision can stall the entire ordered queue. Align persisted decisions and qualify recovery on both schemas. [FIND-DOC-33](verification/doc-03-review.md#disposition) | Low × High = Medium |
 
 <a id="doc-04"></a>
 ## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-DOC-41 | High × Medium = High | Any writer controls headings. Mistakes distort metadata. Explicit consumer separation limits reliance. Residual likelihood concerns reliance, since the supplier still controls the heading. | Low × Medium = Low |
-| RISK-DOC-42 | Medium × High = High | JDK override and large files can coincide and block intake. Retain qualified patterns and budgets. | Low × High = Medium |
+| RISK-DOC-41 | High × Medium = High | Any writer controls headings. Mistakes distort metadata. Explicit consumer separation limits reliance. Residual likelihood concerns reliance, since the supplier still controls the heading. · [D4](verification/doc-04-review.md#local) | Low × Medium = Low |
+| RISK-DOC-42 | Medium × High = High | JDK override and large files can coincide and block intake. Retain qualified patterns and budgets. · [D4](verification/doc-04-review.md#local) | Low × High = Medium |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-DOC-51 | Low × High = Medium | Preflight narrows mistakes. Wrong lists harm downstream decisions. Require registry validation after overrides. | Low × High = Medium |
-| RISK-DOC-52 | Medium × High = High | Recoverable errors are plausible and omissions affect lists. Require visible outcome and precommit checks. | Low × High = Medium |
+| RISK-DOC-51 | Low × High = Medium | Preflight narrows mistakes. Wrong lists harm downstream decisions. Require registry validation after overrides. · [D5](verification/doc-05-review.md#policy) | Low × High = Medium |
+| RISK-DOC-52 | Medium × High = High | Recoverable errors are plausible and omissions affect lists. Require visible outcome and precommit checks. · [D5](verification/doc-05-review.md#policy) | Low × High = Medium |
+| RISK-DOC-53 | Medium × High = High | A preview may coincide with due work or explicitly authorised activation. All local lists can change. Reduce likelihood only after isolating preview and checking recovery. [FIND-DOC-53](verification/doc-05-review.md#preview) | Low × High = Medium |
 
 <a id="csv-01"></a>
 ## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-CSV-11 | Medium × High = High | Normal replacement can misattribute data across artifacts. Atomic ownership plus cooperative writers reduce exposure. | Low × High = Medium |
-| RISK-CSV-12 | Medium × High = High | Concurrent feeds can exhaust shared storage despite individual caps. Verify aggregate reservation with S3. | Low × High = Medium |
+| RISK-CSV-11 | Medium × High = High | Filename reuse leaves disputed ownership. The lower estimate requires a durable hold and verified producer isolation. See RISK-SMB-09. · [B-01](verification/csv-01-review.md#local) | Low × High = Medium |
+| RISK-CSV-12 | Medium × High = High | A file cap still allows a shared backlog. The lower estimate requires S3 capacity controls and independent progress under S2. See RISK-SMB-08. · [B-02](verification/csv-01-review.md#queue) | Low × High = Medium |
 
 <a id="csv-02"></a>
 ## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-CSV-21 | Medium × High = High | Schema evolution can overlap and redirect fields across lists. Require exact recognition within allowlists. | Low × High = Medium |
-| RISK-CSV-22 | Medium × High = High | Format drift is plausible and affects all later deliveries. Strict bounds reduce ambiguity. S2 owns queue progress. | Low × High = Medium |
+| RISK-CSV-21 | Medium × High = High | Schema evolution can overlap and redirect fields across lists. Require exact recognition within allowlists. · [B-01/B-02](verification/csv-02-review.md#local) | Low × High = Medium |
+| RISK-CSV-22 | Medium × High = High | Format drift is plausible and affects all later deliveries. Strict bounds reduce ambiguity. S2 owns queue progress. · [CLI effects](verification/csv-02-review.md#preview) | Low × High = Medium |
 | RISK-CSV-23 | Medium × High = High | Retained originals and configurable fields reach different readers. Evaluation can alter decisions. Restrict readers and qualify each mapping. [G03](verification/csv-02-review.md#g03) | Low × High = Medium |
 
 <a id="csv-03"></a>
@@ -164,17 +166,17 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-CSV-41 | Medium × High = High | Shared administration is plausible. Unapproved updates affect lists. Verify separation at the host. | Low × High = Medium |
-| RISK-CSV-42 | Medium × High = High | Lost acknowledgement is plausible and can distort active membership. Stable request identity reduces duplicates. | Low × High = Medium |
-| RISK-CSV-43 | High × Medium = High | A valid NULL deadline can obscure status. On 2026-12-13 the project owner [agreed to .3](requirements/SD-CSV-04.md#history). Risk remains unaccepted. Low is a forecast conditional on the OPS-10 fix and successful B-03. | Low × Medium = Low |
+| RISK-CSV-41 | Medium × High = High | Shared administration is plausible. Unapproved updates affect lists. Verify separation at the host. · [B-01](verification/csv-04-review.md#status) | Low × High = Medium |
+| RISK-CSV-42 | Medium × High = High | A stable ID limits duplicate requests. A single authorized replay can still extend validity or [reactivate an expired IOC](verification/csv-04-review.md#expiry). The lower estimate requires S2.7–.8 and receipt checks. · [FIND-CSV-42](verification/csv-04-review.md#replay) | Low × High = Medium |
+| RISK-CSV-43 | High × Medium = High | A valid NULL deadline can obscure status. On 2026-12-13 the project owner [agreed to .3](requirements/SD-CSV-04.md#history). Risk remains unaccepted. Low is a forecast conditional on the OPS-10 fix and successful B-03. · [B-03](verification/csv-04-review.md#status) | Low × Medium = Low |
 
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-STATE-11 | Low × High = Medium | Checked names limit likelihood. Wrong matches affect all exports. Retain full key checks on every path. | Low × High = Medium |
-| RISK-STATE-12 | Medium × High = High | Shared volume makes pressure plausible. Consumers lose updates. Require independent commit evidence. | Low × High = Medium |
+| RISK-STATE-11 | Low × High = Medium | Checked names limit likelihood. Wrong matches affect all exports. Retain full key checks on every path. · [B-01](verification/state-01-review.md#local) | Low × High = Medium |
+| RISK-STATE-12 | Medium × High = High | After capacity returns, a stalled writer delays updates for consumers. The lower estimate requires safe pool recovery and independent commit checks. · [FIND-STATE-12](verification/state-01-review.md#local) | Low × High = Medium |
 
 <a id="state-02"></a>
 ## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions

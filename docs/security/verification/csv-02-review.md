@@ -2,7 +2,7 @@
 
 [Русская версия](../ru/verification/csv-02-review.md) · [SD-CSV-02](../requirements/SD-CSV-02.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#csv-02)
 
-1 · Retrospective review of existing controls · SI-2 · 2026-12-13 · 6899d35d · CSV adapter and import application
+1 · Retrospective review of existing controls · SI-2 · 2026-12-14 · 440b1d51 · CSV adapter and import application
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#csv-02) · [THREAT-REGISTER](../THREAT-REGISTER.md#csv-02) · [RISK-REGISTER](../RISK-REGISTER.md#csv-02)
 
@@ -41,6 +41,27 @@ Before admission, preview left input bytes unchanged and created no delivery, re
 In both `accept-valid` runs the snapshot and terminal `source.csv` retained all seven original rows, including rejected text. An independent strict CSV parser recovered the exact canonical `(mask, source)` pairs from the mutable projection and the `reputation-lists` slice. We checked membership, artifact hashes and the manifest digest against `_SUCCESS`. [Publication](../../../core/ioc-application/src/main/java/com/iocextractor/application/sync/ArtifactPublishService.java) passes files to [SMB](../../../adapters/adapter-transport-smb/src/main/java/com/iocextractor/adapter/out/transport/smb/SmbFileTransport.java) without cell conversion. An existing matching marker can end delivery without rereading remote content.
 
 **Recommendation.** Keep `reject` as the default. Limit preservation to explicitly authorized machine recipients. Inventory readers of originals, snapshots, terminal and quarantine copies as well as E1–E3. Keep spreadsheet use outside the profile pending [separate qualification](../../../docs/known-issues/OUT-2.md). This comparison covers one mapping. It did not exercise a spreadsheet, live E3, recipient access or all mappings. The source grant alone cannot establish how a recipient opens a file.
+
+<a id="local"></a>
+### Recognition and staging · 2026-12-14 · 440b1d51
+
+Using one synthetic catalog, we validated each file and separately staged a snapshot of the same bytes. [DataframeImportRecognizer](../../../core/ioc-application/src/main/java/com/iocextractor/application/dataframeimport/contract/DataframeImportRecognizer.java#L32) requires a single allowed plan. [CommonsCsvDelimitedRecordReader](../../../adapters/adapter-csv/src/main/java/com/iocextractor/adapter/in/csv/CommonsCsvDelimitedRecordReader.java#L40) enforces record structure.
+
+| Inputs | Both paths |
+| --- | --- |
+| Standard, reordered or aliased headers, quoted separator with escaped quote and newline, field of 1,048,576 ASCII characters | Five accepted, one row each with the same contract fingerprint |
+| Alias plus original, missing header, two matching plans, malformed UTF-8, short or extra row width after a valid row, field one character over | Seven refused. Malformed input can fail during recognition before row diagnostics. |
+
+Four separate managed deliveries with duplicate headers, malformed encoding or either width error ended `REJECTED` without masks or commit receipts. The next valid delivery succeeded once. This covers structural failure separately from [G03 row policy](#g03). Staging the largest field does not establish its eligibility for canonical storage.
+
+<a id="preview"></a>
+### CLI effects
+
+With one completed delivery, `import validate` returned 0 for valid input and 3 for ambiguous and short input. The accepted fingerprint matched the daemon in that profile. Logical dumps of both SQLite databases, the submitted files and the existing files outside SQLite stayed equal.
+
+We also ran the packaged CLI on a pre-activation database copy with explicit expiry on activation and separately after a validity deadline. Five checks on the copy and one after expiry preserved logical dataframe contents and all five CSV hashes. Startup can create directories. These observations apply to the tested profiles only. Preview grants no ownership or permission to write.
+
+Keep FIND-CSV-21 and FIND-CSV-23 open. Repeat B-01–B-03 on the deployed catalogs, limits and grants. C-01 still needs actual file access and reader evidence. No live SMB or spreadsheet evaluation.
 
 <a id="decision"></a>
 ## 6 and 9. Decision pending

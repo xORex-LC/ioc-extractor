@@ -2,7 +2,7 @@
 
 [English](../../verification/state-01-review.md) · [SD-STATE-01](../requirements/SD-STATE-01.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-01)
 
-1 · Ретроспективное ревью действующих мер · SI-2 · 2026-12-13 · 6899d35d · Хранение и обработка
+1 · Ретроспективное ревью действующих мер · SI-2 · 2026-12-14 · 440b1d51 · Хранение и обработка
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#state-01) · [THREAT-REGISTER](../THREAT-REGISTER.md#state-01) · [RISK-REGISTER](../RISK-REGISTER.md#state-01)
 
@@ -11,7 +11,7 @@
 <a id="evidence"></a>
 ## 7–8. Источники и проверка
 
-В режиме совместимости write вызывает отдельный обработчик. При активном TTL confirm фиксирует каждый артефакт отдельно, promote при импорте объединяет их. JdbcSql проверяет имена и очищает параметры. В шаблоне одно соединение записи на БД.
+В режиме совместимости write вызывает отдельный обработчик. При активном TTL confirm фиксирует каждый артефакт отдельно, promote при импорте объединяет их. JdbcSql проверяет имена и очищает параметры. Для основной базы шаблон задаёт `write-max` 1 и `read-max` 2. [SqliteDataSourceFactory](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteDataSourceFactory.java#L44) суммирует их для одного пула.
 
 [JdbcCanonicalArtifactRepository](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java), [JdbcCanonicalLifecycleWriter](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriter.java), [JdbcCanonicalImportWriter](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java), [JdbcSql](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcSql.java), [JdbcCanonicalMatchPlanner](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalMatchPlanner.java)
 
@@ -48,9 +48,23 @@
 
 14.12.2026 · `440b1d51` · SI-2 · Частичная проверка B-02. После отката [поставка CSV](state-02-review.md#residual) получила ID 3 и 4, в чистом контрольном прогоне были 1 и 2. При [новом запуске CLI](document-intake-review.md#residual) хеш получил ID 2 после предыдущего резервирования. Между независимыми прогонами сравнивать бизнес-ключи. В одном комплекте восстановления требовать сохранения зафиксированных ID, отдельно сверять происхождение, сроки и ревизии. Пропуск номера сам по себе не доказывает дублирования строк. Остаётся проверить одновременную запись и восстановление после сбоя диска.
 
+<a id="local"></a>
+### B-01 и B-02 · Восстановление SQLite · 14.12.2026
+
+Использовали файловые базы WAL, тестовые схемы JDBC для масок и хешей, фиксированные часы и размеры пула из шаблона. Оба пути сохранили многоязычный текст с кавычками и переводами строк. С контрольными прогонами без отказа сверили схему, бизнес-ключи, значения, происхождение, сроки, ревизии и квитанции. Посторонняя строка сохранила значения. Блокировка записи другим соединением остановила фиксацию CSV. Перед успешной фиксацией независимый читатель видел прежние строки и квитанции.
+
+| Исчерпание ёмкости SQLite | До восстановления | После повторного открытия пула |
+| --- | --- | --- |
+| Документ, второй артефакт в [JdbcCanonicalLifecycleWriter](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriter.java#L248) | Первый зафиксирован, квитанция `STAGING`, второго нет | Добавлен только недостающий артефакт. Одна квитанция `COMPLETE` охватывает оба. |
+| CSV в [JdbcCanonicalImportWriter](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java#L267) | Нет обеих новых ветвей и новой квитанции | Обе ветви зафиксированы вместе. После удаления подготовленных данных повтор вернул `ALREADY_COMMITTED`. |
+
+**FIND-STATE-12 · High · Хранение JDBC · B-02 не пройден при повторе через прежний пул.** После снятия ограничения размера базы по страницам две последовательные попытки на каждом пути завершились ошибкой при завершении транзакции. Новый пул позволил восстановить каждую операцию с первой попытки. Результат подтверждён и при немедленном открытии нового пула. Ложного успеха, частичной фиксации CSV и дублирования бизнес-строк не наблюдали. Дополнительные пропуски ID допустимы при отдельном резервировании. Вывод ограничен проверенными соединениями и локальной средой.
+
+Сохранить границы фиксации G01. Если [JdbcLifecycleTransactions](../../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleTransactions.java#L75) не может подтвердить завершение транзакции и восстановление состояния соединения, исключить это соединение из пула и перед повтором сверить устойчивые свидетельства. Нужна регрессионная проверка обоих путей при возврате ёмкости без остановки службы. По FIND-STATE-11 остаются другие семейства SQL, конкуренция на стенде, физические отказы и проверка перезапуска.
+
 <a id="decision"></a>
 ## 6 и 9. Ожидается решение
 
-Design Gate · **NOT VERIFIED**. До утверждения рассмотреть открытое замечание и остаточные оценки.
+Design Gate · **FAIL · FIND-STATE-12**. Подтвердить восстановление после возврата ёмкости и пересмотреть открытые риски.
 
 Решения по рискам остаются за владельцем проекта. Слияние и выпуск не оценивались.

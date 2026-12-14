@@ -263,6 +263,8 @@ Each [CLI invocation](verification/document-intake-review.md#residual) has its o
 
 B1 B5 B6 · Local operator → picocli ingest status or resume → admission journal → daemon. The OS grants journal access. Only the daemon acts on the file.
 
+A [conditional release](verification/doc-02-review.md#residual) changes scheduling. The daemon still owns disposition. [Loss of journal access](verification/doc-02-review.md#access) can mislead the operator.
+
 [STRIDE](THREAT-REGISTER.md#doc-02) · [CLI and intake owners](verification/doc-02-review.md)
 
 <a id="doc-03"></a>
@@ -270,12 +272,16 @@ B1 B5 B6 · Local operator → picocli ingest status or resume → admission jou
 
 B1 B6 · Local writer or S1 → shared inbox → private claim → D1 → archive or rejection. Trust ends at publication.
 
-[STRIDE](THREAT-REGISTER.md#doc-03) · [Daemon intake and operations](verification/doc-03-review.md)
+A [durable rejection](verification/doc-03-review.md#disposition) connects parser policy, the service journal, physical disposition and registration. Failure to record the decision can hold later ranks.
+
+[STRIDE](THREAT-REGISTER.md#doc-03) · [Daemon intake, JDBC and operations](verification/doc-03-review.md)
 
 <a id="doc-04"></a>
 ## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
 
 B1 B5 · Writer text from D1 → private refanged text → matches and nearest preceding marker → classified views for D5. Trust only operator rules.
+
+The [source label](verification/doc-04-review.md#local) follows the text into downstream lists. Observation registration separately records the invocation origin.
 
 [STRIDE](THREAT-REGISTER.md#doc-04) · [Domain, processing and adapter owners](verification/doc-04-review.md)
 
@@ -284,12 +290,16 @@ B1 B5 · Writer text from D1 → private refanged text → matches and nearest p
 
 B1 B5 B6 · CLI or daemon → D4 views and operator plan → registered local destinations → private preparation → policy → P1. Only trusted registries define operations.
 
+The [write checkpoint](verification/doc-05-review.md#policy) controls new rows. [Preview](verification/doc-05-review.md#preview) also reaches P4 and E1 through lifecycle admission before reading the document.
+
 [STRIDE](THREAT-REGISTER.md#doc-05) · [Application, Camel adapter and bootstrap](verification/doc-05-review.md)
 
 <a id="csv-01"></a>
 ## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
 
 B1 B6 · With import enabled, daemon listing → ordered reservation → private claim → C2 snapshot. Producers close files before transfer.
+
+The service must remember a conflict after a restart even if the second name disappears. Apply [S2](requirements/SD-SMB-02.md#requirements) to local admission and isolate delays by source.
 
 [STRIDE](THREAT-REGISTER.md#csv-01) · [Import admission and filesystem adapter](verification/csv-01-review.md)
 
@@ -299,6 +309,8 @@ B1 B6 · With import enabled, daemon listing → ordered reservation → private
 B1 B5 · Operator file via import validate or daemon snapshot C1/S3 → source contract → typed rows. Only staged runtime rows reach C3.
 
 Contract → mapping → CSV reader. Deny unauthorized preservation at configuration. Under `reject`, a prohibited field rejects the whole logical row. `accept-valid` allows the remaining valid rows. `reject-delivery` excludes all business changes but can leave a receipt. Do not silently rewrite an IOC.
+
+Check the submitted file and the owned snapshot independently. A successful preview cannot authorize a later delivery. Compare startup effects on existing stores and projections as well as row counts.
 
 [STRIDE](THREAT-REGISTER.md#csv-02) · [CSV adapter and import application](verification/csv-02-review.md)
 
@@ -316,12 +328,16 @@ B1 B5 B6 · Configured supplier via C2 → sealed stage → due head → active 
 
 B1 B2 B5 B6 · Local operator → aggregate service ledger status or new linked occurrence → retained terminal evidence → C2 and C3. Assume host-controlled CLI access.
 
+The host controls status and replay privileges. Check the retained unit before registration. An operator request identifies an action. Only eligible supplier evidence may extend the validity deadline.
+
 [STRIDE](THREAT-REGISTER.md#csv-04) · [CLI, import and operations](verification/csv-04-review.md)
 
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 
 B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon import including admitted replay → cross-artifact transaction. Both reach SQLite and E1/E2. CLI validate and status cannot promote. Separate [statement inputs](verification/state-01-review.md#g07) from [access to copies](verification/state-03-review.md#g07).
+
+After a storage error, check the receipt and transaction state separately. The next writer must use a known clean connection and recover only outstanding work.
 
 [STRIDE](THREAT-REGISTER.md#state-01) · [Storage and processing](verification/state-01-review.md)
 

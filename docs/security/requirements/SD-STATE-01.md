@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Storage and processing |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#state-01) · [RISK-REGISTER](../RISK-REGISTER.md#state-01) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -20,7 +20,7 @@ B1 B5 B6 · CLI extract or daemon → document commits per artifact. Daemon impo
 | Clause | Obligation | Risk | Required outcome |
 | --- | --- | --- | --- |
 | SD-STATE-01.1 | DATA · MUST · High | RISK-STATE-11 | JDBC binds values, validates identifiers and refuses ambiguous identity before mutation. |
-| SD-STATE-01.2 | REC · MUST · Critical | RISK-STATE-12 | Writer publishes only committed effects and never reports incomplete plans as complete. |
+| SD-STATE-01.2 | REC · MUST · Critical | RISK-STATE-12 | Writer publishes only committed effects and never reports incomplete plans as complete. After a storage failure, resume from durable evidence using a connection with known transaction state. |
 
 <a id="owners"></a>
 ## 3. Responsibilities and options
@@ -48,8 +48,8 @@ Roll back failed transactions. Lifecycle ID reservations may leave gaps. Recover
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
 | B-01 | .1 | Round-trip quoted text. Reject invalid column or ambiguous match. Compare schema and unrelated keys before and after. Inventory both stores by statement family including schema, migrations, ledgers, health and diagnostics. Trace each identifier and SQL type to a closed declaration and each external value to binding. Check unauthorized structure is refused before execution. Record the writer mode and repeat for independent service keys. [G07](../verification/state-01-review.md#g07) |
-| B-02 | .2 | Interrupt the last artifact. Expect earlier document commits recoverable, no imported rows or import receipt before commit. Retry once and compare IDs. Compare lineage and receipts for uniqueness. Reserved IDs may leave gaps. Compare row provenance, TTL, revisions and one logical effect per accepted operation after recovery. |
-| C-01 | All | Operations checks concurrent writers on an isolated target volume. Verify durable rows against receipts after disk recovery. |
+| B-02 | .2 | Interrupt the last artifact. Expect earlier document commits recoverable, no imported rows or import receipt before commit. Retry once and compare IDs. Compare lineage and receipts for uniqueness. Reserved IDs may leave gaps. Compare row provenance, TTL, revisions and one logical effect per accepted operation after recovery. Restore capacity after a write failure. Compare a retry through the running pool with a fresh pool. Require both to recover without a manual restart of the service. |
+| C-01 | All | Operations checks concurrent writers on an isolated target volume. Verify durable rows against receipts after disk recovery. Distinguish a database size limit from exhaustion of the filesystem hosting the database and WAL. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -62,3 +62,5 @@ Roll back failed transactions. Lifecycle ID reservations may leave gaps. Recover
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · The project owner retained the [commit boundaries](#owners) under G01. Qualification remains open.
+
+2026-12-14 · Proposed .2 and B-02 recovery clarification. G01 commit boundaries stand. [Local review](../verification/state-01-review.md#local)

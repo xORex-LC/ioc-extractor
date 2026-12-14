@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | CSV adapter and import application |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#csv-02) · [RISK-REGISTER](../RISK-REGISTER.md#csv-02) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -53,8 +53,8 @@ Contract → mapping → CSV reader. Deny unauthorized preservation at configura
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Permute approved headers and add an alias duplicate. Expect same fingerprint then refusal. Verify unchanged ledger and canonical rows after preview. |
-| B-02 | .2 | Test valid rows and a short row, malformed encoding and a field over its limit. Observe refusal without partial business rows. |
+| B-01 | .1 | Compare preview and staging for reordered and aliased headers. Require the same fingerprint. Reject missing or duplicate canonical headers and zero or multiple matches. Compare input, ledgers, canonical state and projections before and after CLI startup and validation. |
+| B-02 | .2 | Check quoted records and exact limits. Refuse malformed encoding, short or extra width after a valid record and each limit exceeded by one. Verify no partial business rows and successful processing of the next valid file. |
 | B-03 | .3 | Compare preview and staging on raw and transformed fields. Cover whitespace, each of = + - @, a prefix exposed by a transform, neutral text and both authority states. Verify exact permitted values. Compare both row policies against final receipts and business changes. Preview must leave input and import state intact. Distinguish storage initialization at CLI startup. |
 | C-01 | All | Operations compares CLI and daemon catalogs and verifies unchanged input during preview. Separate D3 from C1. Inventory access and actual readers of originals, snapshots, terminal and quarantine copies and E1–E3. Exclude spreadsheets until separately qualified. |
 
@@ -69,3 +69,5 @@ Contract → mapping → CSV reader. Deny unauthorized preservation at configura
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · Proposed .3 and B-03. Extend C-01. Approval pending.
+
+2026-12-14 · Refined B-01 and B-02 after the [local review](../verification/csv-02-review.md#local). Approval pending.

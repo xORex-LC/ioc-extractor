@@ -21,9 +21,25 @@ boundedScannerContinuesFromItsLastDirectoryPosition checks both modes. restartDo
 
 **FIND-DOC-31** · Medium · Daemon intake and operations · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#doc-03) · [Return criteria](../requirements/SD-DOC-03.md#acceptance)
 
+<a id="residual"></a>
+### D3 · Ownership across restarts
+
+2026-12-14 · `440b1d51` · SI-2 · B-01 and B-02, local Linux filesystem. Both scanner modes excluded staging and hidden names. A matching CSV was deferred with a future timestamp and at 1999 ms, then eligible at 2000 and 2001 ms. The [filter](../../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/IngestFileListFilter.java#L67) cannot prove that the writer closed the file. Publish closed files from excluded staging and restrict private directories. [S1](smb-fetch-review.md#decision) retains its own collision and version obligations.
+
+Each of eight cases used three JVMs with file or JDBC journals and SQLite registration. After a private move but before recording the claim, a replacement appeared under the original name. [Recovery](../../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/OrderedDocumentAdmissionHandler.java#L250) kept rank 1 and left the replacement untouched. In unambiguous cases after a second interruption, [archive](../../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/FileSystemSourceLifecycle.java#L174) or [rejection](../../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/DocumentRejectionFiles.java#L47) finished from the moved file. With both private and destination files present, both survived and registration remained open. These cases exercised physical disposition without canonical promotion. C-01 and FIND-DOC-31 still require installed volume, writer and reader checks.
+
+<a id="disposition"></a>
+### FIND-DOC-33 · Rejection cannot complete on the JDBC profile
+
+High · High confidence for the local behavior · Blocks proposed .3 · Intake and JDBC owners. Eight [parser outcomes](../../../adapters/adapter-ingest/src/test/java/com/iocextractor/adapter/in/ingest/FileSourceMessageHandlerIT.java#L437) were supplied at the preparation boundary. All eight reached finalized rejection with a file journal. With JDBC one finished and seven remained held. The [installation template](../../../packaging/templates/application.yml#L514) selects a file journal independently of service database storage.
+
+The [dispatcher](../../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/DurableDocumentDispatcher.java#L446) and [persisted rejection vocabulary](../../../adapters/adapter-store-jdbc/src/main/resources/com/iocextractor/adapter/out/store/jdbc/service/v16__document_rejection.sql#L23) disagree. The [failed transition](../../../adapters/adapter-ingest/src/main/java/com/iocextractor/adapter/in/ingest/DurableDocumentDispatcher.java#L494) leaves private input intact. A later admission reached preparation but could not advance past the held head. A separate restart and [resume](doc-02-review.md#residual) check with attempt reservation preserved the retry limit. The preparation stub ran twice after reserving parser attempts. A third launch was refused. The hold persisted.
+
+Recommend a forward migration and explicit recovery of existing holds. Preserve order and evidence. Verify fresh and upgraded schemas with both ledgers before accepting the JDBC profile. Changing the ledger setting alone does not migrate pending work. Recheck after changes to parser outcomes, schema or queue order. No real parser, SMB service or host outage was involved in this comparison.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 
-Design Gate · **NOT VERIFIED**. Resolve the open finding and residual estimates before approval.
+Design Gate · **FAIL · FIND-DOC-33**. Resolve the mismatch with proposed .3 and reassess the open risks before approval.
 
 Project owner retains risk decisions. No merge or release decision.

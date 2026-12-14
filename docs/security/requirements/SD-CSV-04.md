@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | CLI, import and operations |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#csv-04) · [RISK-REGISTER](../RISK-REGISTER.md#csv-04) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -20,7 +20,7 @@ B1 B2 B5 B6 · Local operator → aggregate service ledger status or new linked 
 | Clause | Obligation | Risk | Required outcome |
 | --- | --- | --- | --- |
 | SD-CSV-04.1 | TRUST · MUST · High | RISK-CSV-41 | Restrict replay to authorized operators and expose only aggregate status without raw input or paths. |
-| SD-CSV-04.2 | REC · MUST · High | RISK-CSV-42 | Bind each authorized replay to terminal parent, source and distinct child ID. Block missing evidence from promotion. |
+| SD-CSV-04.2 | REC · MUST · High | RISK-CSV-42 | Bind each authorized replay to terminal parent, source and distinct child ID. Block missing evidence from promotion. Apply [S2.7](SD-SMB-02.md#replay) before registration. Keep original observation time and eligibility under [S2.8](SD-SMB-02.md#expired-replay). |
 | SD-CSV-04.3 | REC · MUST · High | RISK-CSV-43 | CLI and Actuator must report every valid delivery state, including those without a scheduled retry. Both must distinguish a read error from an empty queue, successful processing and failed processing. Reading status must neither change a delivery nor trigger replay. |
 
 <a id="owners"></a>
@@ -51,10 +51,10 @@ Absent evidence can leave a reserved retry. Inspect ledger before repeating afte
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare status output with ledger counts and synthetic private markers. Confirm no marker disclosure and no delivery creation by status. |
-| B-02 | .2 | Repeat one ID during retention and restart. Expect at most one matching child and unchanged parent. Reject nonterminal parent. |
+| B-01 | .1 | Compare status output with ledger counts and synthetic private markers. Confirm no marker disclosure and no delivery creation by status. Compare command exit, HTTP component status, ledger and receipts on the same head. |
+| B-02 | .2 | Repeat one ID during retention and restart. Expect at most one matching child and unchanged parent. Reject nonterminal parent. Refuse missing evidence before registration. Compare both renewal settings. Check original time, deadline, revision, receipt and active membership after restart. Cover expired and active rows and a fresh supplier delivery separately. |
 | B-03 | .3 | Run CLI and the Actuator indicator against the same quiescent SQLite fixture with a fixed clock. Cover an empty queue, terminal deliveries only and all legal states. Exclude terminal deliveries from the counts and queue head. Compare the CLI sum with the nonterminal total and check the queue head against the ledger. Where valid, test no deadline (delay absent), due or past (0 s) and future (remaining whole seconds). Force a read error and verify distinct failure in both views. In every case verify unchanged deliveries and no replay. |
-| C-01 | All | Operations verifies host role separation and audit attribution with a synthetic retained unit and read-only identity. |
+| C-01 | All | Operations verifies host role separation and audit attribution with a synthetic retained unit and read-only identity. Demonstrate that a status-only operator cannot request a replay through the installed launcher. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -69,3 +69,5 @@ For releases affecting managed import, a violation of .3 or missing evidence of 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
 
 2026-12-13 · The project owner agreed to .3 only (MUST · High) because a missing retry deadline is valid. Clauses .1 and .2 remain under review. The card remains a draft.
+
+2026-12-14 · Proposed .2 and B-01/B-02 clarifications. The agreement on .3 stands. [Local review](../verification/csv-04-review.md#replay)

@@ -58,7 +58,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
 | ASSET-DOC-21 → OBJ-DOC-21 | Admission rank and retry → preserve a single recovery decision | CLI and intake owners |
-| ASSET-DOC-22 → OBJ-DOC-22 | Operator record → limit disclosure and attribute interventions | CLI and intake owners |
+| ASSET-DOC-22 → OBJ-DOC-22 | Status and audit → distinguish unavailable from empty, limit disclosure and attribute interventions | CLI and intake owners |
 
 <a id="doc-03"></a>
 ## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
@@ -67,6 +67,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-DOC-31 → OBJ-DOC-31 | Input → whole delivery | Daemon intake and operations |
 | ASSET-DOC-32 → OBJ-DOC-32 | Claim → preserve occurrence | Daemon intake and operations |
+| ASSET-DOC-33 → OBJ-DOC-33 | Rejection record → maintain ordered intake after a terminal parser decision | Daemon intake and JDBC owners |
 
 <a id="doc-04"></a>
 ## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
@@ -83,14 +84,15 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-DOC-51 → OBJ-DOC-51 | Plan → approved destinations | Application, Camel adapter and bootstrap |
 | ASSET-DOC-52 → OBJ-DOC-52 | Canonical rows → enforce policy | Application, Camel adapter and bootstrap |
+| ASSET-DOC-53 → OBJ-DOC-53 | Existing lists → preserve active rows and projections during preview | Application, bootstrap and lifecycle owners |
 
 <a id="csv-01"></a>
 ## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-CSV-11 → OBJ-CSV-11 | Delivery → exclusive ownership | Import admission and filesystem adapter |
-| ASSET-CSV-12 → OBJ-CSV-12 | Snapshot → bounded complete bytes | Import admission and filesystem adapter |
+| ASSET-CSV-11 → OBJ-CSV-11 | Delivery → exclusive ownership through recovery | Import admission and filesystem adapter |
+| ASSET-CSV-12 → OBJ-CSV-12 | Snapshot → complete bounded bytes and progress for unrelated sources | Import admission and filesystem adapter |
 
 <a id="csv-02"></a>
 ## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
@@ -115,7 +117,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
 | ASSET-CSV-41 → OBJ-CSV-41 | Operator authority → separated access | CLI, import and operations |
-| ASSET-CSV-42 → OBJ-CSV-42 | Replay lineage → attributable request | CLI, import and operations |
+| ASSET-CSV-42 → OBJ-CSV-42 | Replay lineage → preserve original observation and distinguish operator requests | CLI, import and operations |
 | ASSET-CSV-43 → OBJ-CSV-43 | Status evidence → preserve visibility across retry states | CLI, import and operations |
 
 <a id="state-01"></a>
@@ -124,7 +126,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
 | ASSET-STATE-11 → OBJ-STATE-11 | Row identity → preserve schema and full keys | Storage and processing |
-| ASSET-STATE-12 → OBJ-STATE-12 | Committed rows → preserve transaction scope | Storage and processing |
+| ASSET-STATE-12 → OBJ-STATE-12 | Committed rows → preserve transaction scope and recover after storage failure | Storage and processing |
 
 <a id="state-02"></a>
 ## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions

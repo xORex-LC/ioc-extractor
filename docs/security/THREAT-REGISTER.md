@@ -155,7 +155,7 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-DOC-21 | T/D | An operator acts on stale status while the daemon advances the same registration. A second release could replay work or lose evidence. | RISK-DOC-21 |
-| THR-DOC-22 | I/R | A shared operator session can expose admission metadata or obscure who released a hold. | RISK-DOC-22 |
+| THR-DOC-22 | I/R | A shared operator session can expose admission metadata or obscure who released a hold. An unreadable journal may look empty or disclose error details. | RISK-DOC-22 |
 
 <a id="doc-03"></a>
 ## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
@@ -164,6 +164,7 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-DOC-31 | T | A writer pauses mid-copy. A prefix can reach IOC storage. | RISK-DOC-31 |
 | THR-DOC-32 | S/T | A replacement during restart could inherit a prior observation and its disposition. | RISK-DOC-32 |
+| THR-DOC-33 | D | A supported journal cannot represent a terminal decision. The held head prevents later admissions from completing. | RISK-DOC-33 |
 
 <a id="doc-04"></a>
 ## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
@@ -180,14 +181,15 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-DOC-51 | T | A bad configuration could route values to an unintended artifact. | RISK-DOC-51 |
 | THR-DOC-52 | T/R | A caller mistakes partial success for full coverage after rejected values. | RISK-DOC-52 |
+| THR-DOC-53 | T/D | An operator previews a document against a populated database. Lifecycle admission changes the lists before the document write decision. | RISK-DOC-53 |
 
 <a id="csv-01"></a>
 ## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-CSV-11 | S/T | A producer reuses a filename during transfer, confusing the selected delivery. | RISK-CSV-11 |
-| THR-CSV-12 | D/T | A growing file may consume shared space or leave partial input for C2. | RISK-CSV-12 |
+| THR-CSV-11 | S/T | After a producer reuses a filename, a retry may resume without resolving conflicting ownership. | RISK-CSV-11 |
+| THR-CSV-12 | D/T | An oversized file can consume shared capacity and delay unrelated sources even if no partial snapshot reaches C2. | RISK-CSV-12 |
 
 <a id="csv-02"></a>
 ## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
@@ -212,7 +214,7 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-CSV-41 | I/E | A shared status account could also initiate deliveries affecting active IOC. | RISK-CSV-41 |
-| THR-CSV-42 | R/T | An operator repeats an interrupted command with a fresh UUID and unintentionally refreshes validity. | RISK-CSV-42 |
+| THR-CSV-42 | R/T | An archive replay may extend validity or reactivate an expired IOC without a fresh supplier confirmation. A new request ID on a retry can also create a second occurrence. | RISK-CSV-42 |
 | THR-CSV-43 | D/R | Normal delivery with no retry deadline can prevent operators and health checks from distinguishing a blocked queue from a query failure. | RISK-CSV-43 |
 
 <a id="state-01"></a>
@@ -221,7 +223,7 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-STATE-11 | T | Input producer controls values. Misinterpreted fields could overwrite unrelated rows. | RISK-STATE-11 |
-| THR-STATE-12 | T/D | Disk exhaustion during producer bursts could leave false success for partial work. | RISK-STATE-12 |
+| THR-STATE-12 | T/D | Capacity pressure can interrupt a write. Reusing an uncertain transaction state can prevent recovery or obscure which effects committed. | RISK-STATE-12 |
 
 <a id="state-02"></a>
 ## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions

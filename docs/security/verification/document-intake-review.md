@@ -40,6 +40,8 @@ Calling [extract](../../../adapters/adapter-cli-picocli/src/main/java/com/iocext
 
 **RISK-DOC-04.** Keep Critical provisional. This case showed neither false success nor double application under one ID. An operator treating another command as a retry can change provenance and validity. Check the earlier plan and effects before authorizing a new observation. Intake and storage should retain explicit new-run semantics and assess same-ID resume separately, including ownership and evidence retention. High remains conditional on caller checks for incomplete input, policy rejection, abrupt termination and coherent recovery. FIND-DOC-02 remains open.
 
+2026-12-14 · [D5 B-03](doc-05-review.md#preview) separates fresh document promotion from changes to existing rows and projections during lifecycle admission. Recheck both effects on preview.
+
 <a id="decision"></a>
 ## 6 and 9. Decision
 

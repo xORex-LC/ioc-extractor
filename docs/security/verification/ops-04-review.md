@@ -21,6 +21,8 @@ HealthCommandTest checks UP, DOWN, component rendering and statusless responses.
 
 **FIND-OPS-41** · Medium · Bootstrap and operations · Confirmed evidence gap. See the mapped case limits above. [Execution record](service-review.md#ops-04) · [Return criteria](../requirements/SD-OPS-04.md#acceptance)
 
+2026-12-14 · [C4 B-03](csv-04-review.md#status) reproduced OPS-10 at the loopback HTTP component and CLI on one ledger. The aggregate response, installed listener and access controls still need separate checks.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

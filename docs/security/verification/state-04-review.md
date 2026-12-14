@@ -40,6 +40,8 @@ With exact UTC equal to each remaining deadline, the read excluded the row and e
 
 Retain High for RISK-STATE-41 pending host qualification. On uncertainty defer the affected operation and preserve the record. Check the source before authorizing recovery. FIND-STATE-41 and [ING-16](../../../docs/KNOWN-ISSUES.md#ing-16) remain open.
 
+2026-12-14 · [D5 B-03](doc-05-review.md#preview) separates fresh document promotion from changes to existing rows and projections during lifecycle admission. Recheck both effects on preview.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

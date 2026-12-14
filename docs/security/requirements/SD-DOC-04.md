@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Domain, processing and adapter owners |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#doc-04) · [RISK-REGISTER](../RISK-REGISTER.md#doc-04) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -48,7 +48,7 @@ Keep concurrent cursors separate. Discard incomplete work on interruption, retry
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
 | B-01 | .1 | Compare identical IOC with no marker and two successive markers. Expect absent and last labels with unchanged access rights. |
-| B-02 | .2 | Compare both engines on split tokens and verify accepted ASCII field at cap versus rejection one byte over with no partial row. |
+| B-02 | .2 | Compare both engines on split tokens and UTF-16 offsets. Check ASCII and multibyte values one byte below, at and above the field cap. Reject overflow before recording that value. Check cleanup. |
 | C-01 | All | Operations measures worker progress and memory on the selected engine with the supported large corpus and confirms subsequent intake. |
 
 <a id="release"></a>
@@ -60,3 +60,5 @@ Keep concurrent cursors separate. Discard incomplete work on interruption, retry
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Extended B-02 after the [local review](../verification/doc-04-review.md#local). Approval pending.

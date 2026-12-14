@@ -62,7 +62,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | ASSET-DOC-01 → OBJ-DOC-01 | THR-DOC-01 → RISK-DOC-01 | .1 | A-01, B-01, C-01 | FIND-DOC-01 |
 | ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-02 → RISK-DOC-02 | .2, .5 | A-02, B-02, C-01 | FIND-DOC-01 |
 | ASSET-DOC-02 → OBJ-DOC-02 | THR-DOC-03 → RISK-DOC-03 | .3 | A-03, C-01 | FIND-DOC-01 |
-| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 · [G01](verification/state-02-review.md#g01) · [D1](verification/document-intake-review.md#residual) |
+| ASSET-DOC-03 → OBJ-DOC-03 | THR-DOC-04 → RISK-DOC-04 | .4, .5 | A-04, B-01, B-02, B-03 | FIND-DOC-02 · [G01](verification/state-02-review.md#g01) · [D1](verification/document-intake-review.md#residual) · [D5 B-03](verification/doc-05-review.md#preview) |
 
 <!-- service-review -->
 <a id="doc-02"></a>
@@ -70,48 +70,50 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-DOC-21 → OBJ-DOC-21 | THR-DOC-21 → RISK-DOC-21 | [SD-DOC-02.1](requirements/SD-DOC-02.md#requirements) | [B-01, C-01](requirements/SD-DOC-02.md#acceptance) | [FIND-DOC-21](verification/doc-02-review.md#evidence) · [G08](verification/ops-05-review.md#g08) |
-| ASSET-DOC-22 → OBJ-DOC-22 | THR-DOC-22 → RISK-DOC-22 | [SD-DOC-02.2](requirements/SD-DOC-02.md#requirements) | [B-02, C-01](requirements/SD-DOC-02.md#acceptance) | [FIND-DOC-21](verification/doc-02-review.md#evidence) · [G08](verification/ops-05-review.md#g08) |
+| ASSET-DOC-21 → OBJ-DOC-21 | THR-DOC-21 → RISK-DOC-21 | [SD-DOC-02.1](requirements/SD-DOC-02.md#requirements) | [B-01, C-01](requirements/SD-DOC-02.md#acceptance) | [FIND-DOC-21](verification/doc-02-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [D2](verification/doc-02-review.md#residual) |
+| ASSET-DOC-22 → OBJ-DOC-22 | THR-DOC-22 → RISK-DOC-22 | [SD-DOC-02.2](requirements/SD-DOC-02.md#requirements) | [B-02, C-01](requirements/SD-DOC-02.md#acceptance) | [FIND-DOC-21](verification/doc-02-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [FIND-DOC-22](verification/doc-02-review.md#access) |
 
 <a id="doc-03"></a>
 ## [SD-DOC-03](requirements/SD-DOC-03.md) · Inbox ownership and disposition
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-DOC-31 → OBJ-DOC-31 | THR-DOC-31 → RISK-DOC-31 | [SD-DOC-03.1](requirements/SD-DOC-03.md#requirements) | [B-01, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-31](verification/doc-03-review.md#evidence) |
-| ASSET-DOC-32 → OBJ-DOC-32 | THR-DOC-32 → RISK-DOC-32 | [SD-DOC-03.2](requirements/SD-DOC-03.md#requirements) | [B-02, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-31](verification/doc-03-review.md#evidence) |
+| ASSET-DOC-31 → OBJ-DOC-31 | THR-DOC-31 → RISK-DOC-31 | [SD-DOC-03.1](requirements/SD-DOC-03.md#requirements) | [B-01, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-31](verification/doc-03-review.md#evidence) · [D3](verification/doc-03-review.md#residual) |
+| ASSET-DOC-32 → OBJ-DOC-32 | THR-DOC-32 → RISK-DOC-32 | [SD-DOC-03.2](requirements/SD-DOC-03.md#requirements) | [B-02, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-31](verification/doc-03-review.md#evidence) · [D3](verification/doc-03-review.md#residual) |
+| ASSET-DOC-33 → OBJ-DOC-33 | THR-DOC-33 → RISK-DOC-33 | [SD-DOC-03.3](requirements/SD-DOC-03.md#requirements) | [B-03, C-01](requirements/SD-DOC-03.md#acceptance) | [FIND-DOC-33](verification/doc-03-review.md#disposition) |
 
 <a id="doc-04"></a>
 ## [SD-DOC-04](requirements/SD-DOC-04.md) · IOC extraction and attribution
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-DOC-41 → OBJ-DOC-41 | THR-DOC-41 → RISK-DOC-41 | [SD-DOC-04.1](requirements/SD-DOC-04.md#requirements) | [B-01, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) |
-| ASSET-DOC-42 → OBJ-DOC-42 | THR-DOC-42 → RISK-DOC-42 | [SD-DOC-04.2](requirements/SD-DOC-04.md#requirements) | [B-02, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) |
+| ASSET-DOC-41 → OBJ-DOC-41 | THR-DOC-41 → RISK-DOC-41 | [SD-DOC-04.1](requirements/SD-DOC-04.md#requirements) | [B-01, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) · [D4](verification/doc-04-review.md#local) |
+| ASSET-DOC-42 → OBJ-DOC-42 | THR-DOC-42 → RISK-DOC-42 | [SD-DOC-04.2](requirements/SD-DOC-04.md#requirements) | [B-02, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) · [D4](verification/doc-04-review.md#local) |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-DOC-51 → OBJ-DOC-51 | THR-DOC-51 → RISK-DOC-51 | [SD-DOC-05.1](requirements/SD-DOC-05.md#requirements) | [B-01, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-51](verification/doc-05-review.md#evidence) |
-| ASSET-DOC-52 → OBJ-DOC-52 | THR-DOC-52 → RISK-DOC-52 | [SD-DOC-05.2](requirements/SD-DOC-05.md#requirements) | [B-02, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-51](verification/doc-05-review.md#evidence) |
+| ASSET-DOC-51 → OBJ-DOC-51 | THR-DOC-51 → RISK-DOC-51 | [SD-DOC-05.1](requirements/SD-DOC-05.md#requirements) | [B-01, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-51](verification/doc-05-review.md#evidence) · [D5](verification/doc-05-review.md#policy) |
+| ASSET-DOC-52 → OBJ-DOC-52 | THR-DOC-52 → RISK-DOC-52 | [SD-DOC-05.2](requirements/SD-DOC-05.md#requirements) | [B-02, B-03, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-51](verification/doc-05-review.md#evidence) · [D5](verification/doc-05-review.md#policy) · [FIND-DOC-53](verification/doc-05-review.md#preview) |
+| ASSET-DOC-53 → OBJ-DOC-53 | THR-DOC-53 → RISK-DOC-53 | [SD-DOC-05.3](requirements/SD-DOC-05.md#requirements) | [B-03, C-01](requirements/SD-DOC-05.md#acceptance) | [FIND-DOC-53](verification/doc-05-review.md#preview) |
 
 <a id="csv-01"></a>
 ## [SD-CSV-01](requirements/SD-CSV-01.md) · Local CSV ownership and snapshot
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-CSV-11 → OBJ-CSV-11 | THR-CSV-11 → RISK-CSV-11 | [SD-CSV-01.1](requirements/SD-CSV-01.md#requirements) | [B-01, C-01](requirements/SD-CSV-01.md#acceptance) | [FIND-CSV-11](verification/csv-01-review.md#evidence) |
-| ASSET-CSV-12 → OBJ-CSV-12 | THR-CSV-12 → RISK-CSV-12 | [SD-CSV-01.2](requirements/SD-CSV-01.md#requirements) | [B-02, C-01](requirements/SD-CSV-01.md#acceptance) | [FIND-CSV-11](verification/csv-01-review.md#evidence) |
+| ASSET-CSV-11 → OBJ-CSV-11 | THR-CSV-11 → RISK-CSV-11 | [SD-CSV-01.1](requirements/SD-CSV-01.md#requirements) | [B-01, C-01](requirements/SD-CSV-01.md#acceptance) | [FIND-CSV-11](verification/csv-01-review.md#evidence) · [B-01](verification/csv-01-review.md#local) · [FIND-SMB-13](verification/smb-import-queue-review.md#finding-13) |
+| ASSET-CSV-12 → OBJ-CSV-12 | THR-CSV-12 → RISK-CSV-12 | [SD-CSV-01.2](requirements/SD-CSV-01.md#requirements) | [B-02, C-01](requirements/SD-CSV-01.md#acceptance) | [FIND-CSV-11](verification/csv-01-review.md#evidence) · [B-02](verification/csv-01-review.md#queue) · [FIND-SMB-03](verification/smb-import-queue-review.md#finding-03) |
 
 <a id="csv-02"></a>
 ## [SD-CSV-02](requirements/SD-CSV-02.md) · CSV recognition and preview
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-CSV-21 → OBJ-CSV-21 | THR-CSV-21 → RISK-CSV-21 | [SD-CSV-02.1](requirements/SD-CSV-02.md#requirements) | [B-01, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-21](verification/csv-02-review.md#evidence) |
-| ASSET-CSV-22 → OBJ-CSV-22 | THR-CSV-22 → RISK-CSV-22 | [SD-CSV-02.2](requirements/SD-CSV-02.md#requirements) | [B-02, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-21](verification/csv-02-review.md#evidence) |
+| ASSET-CSV-21 → OBJ-CSV-21 | THR-CSV-21 → RISK-CSV-21 | [SD-CSV-02.1](requirements/SD-CSV-02.md#requirements) | [B-01, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-21](verification/csv-02-review.md#evidence) · [B-01/B-02](verification/csv-02-review.md#local) |
+| ASSET-CSV-22 → OBJ-CSV-22 | THR-CSV-22 → RISK-CSV-22 | [SD-CSV-02.2](requirements/SD-CSV-02.md#requirements) | [B-02, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-21](verification/csv-02-review.md#evidence) · [CLI effects](verification/csv-02-review.md#preview) · [B-02](verification/csv-02-review.md#local) |
 | ASSET-CSV-23 → OBJ-CSV-23 | THR-CSV-23 → RISK-CSV-23 | [SD-CSV-02.3](requirements/SD-CSV-02.md#requirements) | [B-03, C-01](requirements/SD-CSV-02.md#acceptance) | [FIND-CSV-23](verification/csv-02-review.md#evidence) · [G03](verification/csv-02-review.md#g03) |
 
 <a id="csv-03"></a>
@@ -127,17 +129,17 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-CSV-41 → OBJ-CSV-41 | THR-CSV-41 → RISK-CSV-41 | [SD-CSV-04.1](requirements/SD-CSV-04.md#requirements) | [B-01, C-01](requirements/SD-CSV-04.md#acceptance) | [Pending](verification/csv-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) |
-| ASSET-CSV-42 → OBJ-CSV-42 | THR-CSV-42 → RISK-CSV-42 | [SD-CSV-04.2](requirements/SD-CSV-04.md#requirements) | [B-02, C-01](requirements/SD-CSV-04.md#acceptance) | [Pending](verification/csv-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) |
-| ASSET-CSV-43 → OBJ-CSV-43 | THR-CSV-43 → RISK-CSV-43 | [SD-CSV-04.3](requirements/SD-CSV-04.md#requirements) | [B-03, C-01](requirements/SD-CSV-04.md#acceptance) | [FIND-CSV-41](verification/csv-04-review.md#evidence) · [G08](verification/csv-04-review.md#g08) |
+| ASSET-CSV-41 → OBJ-CSV-41 | THR-CSV-41 → RISK-CSV-41 | [SD-CSV-04.1](requirements/SD-CSV-04.md#requirements) | [B-01, C-01](requirements/SD-CSV-04.md#acceptance) | [Pending](verification/csv-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [B-01](verification/csv-04-review.md#status) |
+| ASSET-CSV-42 → OBJ-CSV-42 | THR-CSV-42 → RISK-CSV-42 | [SD-CSV-04.2](requirements/SD-CSV-04.md#requirements) | [B-02, C-01](requirements/SD-CSV-04.md#acceptance) | [Pending](verification/csv-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [FIND-CSV-42](verification/csv-04-review.md#replay) · [Expiry](verification/csv-04-review.md#expiry) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) |
+| ASSET-CSV-43 → OBJ-CSV-43 | THR-CSV-43 → RISK-CSV-43 | [SD-CSV-04.3](requirements/SD-CSV-04.md#requirements) | [B-03, C-01](requirements/SD-CSV-04.md#acceptance) | [FIND-CSV-41](verification/csv-04-review.md#evidence) · [G08](verification/csv-04-review.md#g08) · [B-03](verification/csv-04-review.md#status) |
 
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-STATE-11 → OBJ-STATE-11 | THR-STATE-11 → RISK-STATE-11 | [SD-STATE-01.1](requirements/SD-STATE-01.md#requirements) | [B-01, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) · [G07](verification/state-01-review.md#g07) |
-| ASSET-STATE-12 → OBJ-STATE-12 | THR-STATE-12 → RISK-STATE-12 | [SD-STATE-01.2](requirements/SD-STATE-01.md#requirements) | [B-02, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) · [G01](verification/state-02-review.md#g01) |
+| ASSET-STATE-11 → OBJ-STATE-11 | THR-STATE-11 → RISK-STATE-11 | [SD-STATE-01.1](requirements/SD-STATE-01.md#requirements) | [B-01, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) · [G07](verification/state-01-review.md#g07) · [B-01](verification/state-01-review.md#local) |
+| ASSET-STATE-12 → OBJ-STATE-12 | THR-STATE-12 → RISK-STATE-12 | [SD-STATE-01.2](requirements/SD-STATE-01.md#requirements) | [B-02, C-01](requirements/SD-STATE-01.md#acceptance) | [FIND-STATE-11](verification/state-01-review.md#evidence) · [G01](verification/state-02-review.md#g01) · [FIND-STATE-12](verification/state-01-review.md#local) |
 
 <a id="state-02"></a>
 ## [SD-STATE-02](requirements/SD-STATE-02.md) · Recovering durable admissions
@@ -162,7 +164,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
 | ASSET-STATE-41 → OBJ-STATE-41 | THR-STATE-41 → RISK-STATE-41 | [SD-STATE-04.1](requirements/SD-STATE-04.md#requirements) | [B-01, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) · [P4](verification/state-04-review.md#residual) |
-| ASSET-STATE-42 → OBJ-STATE-42 | THR-STATE-42 → RISK-STATE-42 | [SD-STATE-04.2](requirements/SD-STATE-04.md#requirements) | [B-02, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) |
+| ASSET-STATE-42 → OBJ-STATE-42 | THR-STATE-42 → RISK-STATE-42 | [SD-STATE-04.2](requirements/SD-STATE-04.md#requirements) | [B-02, C-01](requirements/SD-STATE-04.md#acceptance) | [FIND-STATE-41](verification/state-04-review.md#evidence) · [D5 B-03](verification/doc-05-review.md#preview) |
 
 <a id="state-05"></a>
 ## [SD-STATE-05](requirements/SD-STATE-05.md) · Evidence retention and cleanup

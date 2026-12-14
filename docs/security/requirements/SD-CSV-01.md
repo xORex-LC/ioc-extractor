@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 440b1d51 |
 | Owner for all clauses | Import admission and filesystem adapter |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#csv-01) · [RISK-REGISTER](../RISK-REGISTER.md#csv-01) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -25,12 +25,14 @@ B1 B6 · With import enabled, daemon listing → ordered reservation → private
 <a id="owners"></a>
 ## 3. Responsibilities and options
 
-Operations should require compatible atomic volumes over copy fallback. Apply S2 order decisions and S3 aggregate capacity checks separately from transport timers.
+Operations must verify atomic transfer between the configured directories on the target volume. Stop the claim if that guarantee is unavailable. The application owns per-source ordering under S2. Check aggregate capacity under S3 separately from transport timers.
 
 <a id="failure"></a>
 ## 4. Failure and recovery
 
 Keep durable delivery on retry. Both original and claimed present means conflict. Existing snapshot reuse requires protected storage. Current global head may delay other sources.
+
+Apply [SD-SMB-02.1–.6](SD-SMB-02.md#requirements) to local sources as well. A file limit cannot classify a conflicting claim or authorize disposal. Keep the delivery pending while ownership is uncertain.
 
 <a id="trace"></a>
 ## 5. Implementation and evidence
@@ -47,8 +49,8 @@ Keep durable delivery on retry. Both original and claimed present means conflict
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Restart after move with and without a replacement. Preserve both on conflict, otherwise reuse the same delivery ID. |
-| B-02 | .2 | At the cap compare digest with source. At cap + 1 and on disk failure verify no published snapshot or C3 receipt. |
+| B-01 | .1 | Restart after transfer and after copy. Reuse the same ID and order on clean recovery. On conflict preserve both files and alert. After the conflict disappears and retries fall due, require operator resolution before any pin or disposal. |
+| B-02 | .2 | Compare length and digest just below and at the cap. On excess, changed evidence or disk failure verify no published snapshot or C3 receipt. A second source must progress independently across restart. |
 | C-01 | All | Operations verifies disjoint roots, atomic claim and denial of writer access to snapshots after restart. |
 
 <a id="release"></a>
@@ -60,3 +62,5 @@ Keep durable delivery on retry. Both original and claimed present means conflict
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Refined B-01 and B-02 after the [local review](../verification/csv-01-review.md#local). Approval pending.

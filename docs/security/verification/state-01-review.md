@@ -2,7 +2,7 @@
 
 [Русская версия](../ru/verification/state-01-review.md) · [SD-STATE-01](../requirements/SD-STATE-01.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#state-01)
 
-1 · Retrospective review of existing controls · SI-2 · 2026-12-13 · 6899d35d · Storage and processing
+1 · Retrospective review of existing controls · SI-2 · 2026-12-14 · 440b1d51 · Storage and processing
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#state-01) · [THREAT-REGISTER](../THREAT-REGISTER.md#state-01) · [RISK-REGISTER](../RISK-REGISTER.md#state-01)
 
@@ -11,7 +11,7 @@
 <a id="evidence"></a>
 ## 7–8. Sources and verification
 
-Repository write delegates compatibility mode. Lifecycle confirm commits per artifact, import promote across artifacts. JdbcSql checks identifiers and clears bindings. Template write pool size 1 per DB.
+Repository write delegates compatibility mode. Lifecycle confirm commits per artifact, import promote across artifacts. JdbcSql checks identifiers and clears bindings. The dataframe template sets `write-max` to 1 and `read-max` to 2. [SqliteDataSourceFactory](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/SqliteDataSourceFactory.java#L44) sums them for a single pool.
 
 [JdbcCanonicalArtifactRepository](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalArtifactRepository.java), [JdbcCanonicalLifecycleWriter](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriter.java), [JdbcCanonicalImportWriter](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java), [JdbcSql](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcSql.java), [JdbcCanonicalMatchPlanner](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalMatchPlanner.java)
 
@@ -48,9 +48,23 @@ The [G07 comparison](#g07) adds both databases and a statement family inventory.
 
 2026-12-14 · `440b1d51` · SI-2 · Partial B-02. After rollback the [CSV delivery](state-02-review.md#residual) received IDs 3 and 4 instead of 1 and 2 in a fresh control. The new [CLI run](document-intake-review.md#residual) inserted hash ID 2 after an earlier reservation. Compare business keys across independent runs. Within a recovery set require unchanged committed IDs and verify provenance, deadlines and revisions separately. A gap alone gives no evidence of duplicate rows. Competing writers and disk recovery remain open.
 
+<a id="local"></a>
+### B-01 and B-02 · Local SQLite recovery · 2026-12-14
+
+We used file-backed WAL databases, the JDBC test schemas for masks and hashes, fixed clocks and the template pool limits. Quoted multilingual text and line breaks survived document and import writes. We compared schema, business keys, values, provenance, validity, revisions and receipts against uninterrupted runs. The unrelated row retained its values. A separate write lock prevented CSV promotion. An independent reader saw the prior rows and receipts just before a successful commit.
+
+| SQLite capacity failure | Durable state before recovery | After reopening the pool |
+| --- | --- | --- |
+| Document, second artifact in [JdbcCanonicalLifecycleWriter](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalLifecycleWriter.java#L248) | First artifact committed, receipt `STAGING`, second artifact absent | Only the missing artifact was added. One `COMPLETE` receipt covered both. |
+| CSV in [JdbcCanonicalImportWriter](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcCanonicalImportWriter.java#L267) | Neither branch nor a new commit receipt was visible | Both branches committed together. After stage removal, retry returned `ALREADY_COMMITTED`. |
+
+**FIND-STATE-12 · High · JDBC storage · B-02 recovery failed with the existing pool.** After removing the database page limit, two consecutive retries on each path failed during transaction completion. A fresh pool recovered each operation on its first attempt. The result also held when reopening immediately. The checks found no false success, incomplete CSV commit or duplicate business row. Additional ID gaps are compatible with separate reservations. We did not establish the behavior of every connection or physical volume.
+
+Keep the G01 commit boundaries. If [JdbcLifecycleTransactions](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcLifecycleTransactions.java#L75) cannot confirm transaction cleanup, retire the affected connection and reconcile durable evidence before retry. Require a regression on both paths with capacity restored while the service stays running. FIND-STATE-11 remains open for other SQL families, target concurrency, physical storage faults and restart qualification.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 
-Design Gate · **NOT VERIFIED**. Resolve the open finding and residual estimates before approval.
+Design Gate · **FAIL · FIND-STATE-12**. Demonstrate recovery after capacity returns and reassess the open risks.
 
 Project owner retains risk decisions. No merge or release decision.
