@@ -12,26 +12,34 @@ states belong to [Security Engineering](../SECURITY-ENGINEERING.md).
 
 ## Context and flows
 
+Current paths at `440b1d51` on 2026-12-14. Brackets indicate separate
+components. The arrows show authority or data transfer. Optional routes
+require their own configuration and admission checks.
+
 ```text
- [untrusted document] ── B1 ──┐
-                              │
- [remote SMB source] ── B2 ───┤
-                              ▼
-                      [IOC runtime process]
-                       │       │       │
-                       │       │       └──▶ [logs / diagnostics]
-                       │       └───────────▶ [SQLite truth + ledgers]
-                       └───────────────────▶ [CSV/export + manifest]
-                                                    │
-                                                    └── B6 ──▶ [SMB/downstream consumer]
+B5  settings, secrets, CLI and optional time evidence ─► [app JVM]
+B1  local document ──────┐
+B2  SMB fetch ─► inbox ──┴─► [app JVM] ◄─private IPC─► [parser JVM / Tika]
+B1  local managed CSV ───┐
+B2  SMB managed CSV ─────┴─► [app JVM] ─► managed import
 
- [Maven repositories] ── B3 ──┐
-                               ├──▶ [CI build] ──▶ [release jar + checksum]
- [GitHub/workflows] ──── B4 ───┘                         │
-                                                         └── B6 ──▶ [operator host]
-
- [operator config + secrets] ───────── B5 ─────────────▶ [IOC runtime process]
+[app JVM] ─┬─► logs and diagnostic output
+           ├─► service SQLite + configured intake journal
+           └─► dataframe SQLite ─┬─► mutable CSV ─► B6 readers
+                                 └─► slice + manifest ─┬─► B6 readers
+                                                       └─► B2 SMB ─► B6 receiver
+B5  health CLI / activation ─► daemon Actuator (default loopback)
+B3  repositories and tools ─► B4 CI ─┬─► release archive + checksum ─► B6 host
+                                     └─► library bundles ─► B6 consumers
 ```
+
+The archive pairs the app and worker. The [child process](../../adapters/adapter-source-process/)
+has a separate heap and a cleared environment. File and network authority
+still depend on the host. Compare the [daemon unit](../../packaging/templates/ioc-extractor.service)
+with the [transient CLI](../../packaging/templates/ioc) before applying resource assumptions.
+A document CSV enters the parser. Only a managed source enters the import contract.
+The [assessment](verification/security-baseline-assessment-report.md) distinguishes
+observed controls from proposed outcomes in the scenarios below.
 
 ## Trust assumptions
 
@@ -39,7 +47,7 @@ states belong to [Security Engineering](../SECURITY-ENGINEERING.md).
 - The supported deployment uses a single-tenant Linux host, dedicated service identity and host-owned settings. Deny other local users write access to runtime, configuration and release directories.
 - Documents, remote metadata and bytes, Maven artifacts and action code still require checks inside the boundary. Individual input files carry no sender signature.
 - Machine consumers depend on CSV values. Review spreadsheet use separately. Release identity and export integrity have separate owners.
-- The actuator is local. Public APIs, an authentication boundary and multi-tenancy require new design review.
+- The default Actuator listener uses loopback. Verify effective overrides and local readers. Public APIs, an authentication boundary and multi-tenancy require new design review.
 
 <a id="consumer-use"></a>
 ### How security systems use the lists at B6
@@ -64,18 +72,22 @@ no assurance for the current service.
 
 Use [STRIDE](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html)
 as prompts for spoofing, tampering, repudiation, disclosure, denial of service
-and privilege elevation. The table indexes recorded scenarios. A dash means
-there is no separate entry in the current scope. Read the [register](THREAT-REGISTER.md)
+and privilege elevation. The table indexes recorded scenarios. A check denotes a recorded scenario, without implying a tested mitigation. Read the [register](THREAT-REGISTER.md)
 for preconditions and gaps.
 
 | Boundary | S | T | R | I | D | E |
 |---|---:|---:|---:|---:|---:|---:|
-| [B1 · Documents and IOC](THREAT-REGISTER.md#b1) | ✓ | ✓ | — | ✓ | ✓ | ✓ |
+| [B1 · Documents and IOC](THREAT-REGISTER.md#b1) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [B2 · Remote SMB storage](THREAT-REGISTER.md#b2) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [B3 · Dependencies and build tooling](THREAT-REGISTER.md#b3) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [B4 · GitHub Actions](THREAT-REGISTER.md#b4) | — | ✓ | — | ✓ | ✓ | ✓ |
-| [B5 · Operator configuration](THREAT-REGISTER.md#b5) | — | ✓ | — | ✓ | — | ✓ |
+| [B4 · GitHub Actions](THREAT-REGISTER.md#b4) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [B5 · Operator configuration](THREAT-REGISTER.md#b5) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [B6 · Release delivery, hosts and output consumers](THREAT-REGISTER.md#b6) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+Read the summary together with the detailed rows. Examples include
+THR-DOC-04 for disputed B1 effects, THR-BUILD-41 and THR-BUILD-22 for
+B4 identity and accountability, and THR-OPS-33, THR-OPS-53 and THR-OPS-22
+for peer selection, operator attribution and configuration outages at B5.
 
 <a id="fetch-flow"></a>
 ## SD-SMB-01 · document fetch
@@ -165,7 +177,7 @@ and a planned control or [tracked issue](../KNOWN-ISSUES.md).
 <a id="queue"></a>
 ## SD-SMB-02 · current global queue and target isolation
 
-The diagram shows current behavior. Under [ADR 0052](../ADR/0052-source-scoped-import-queues.md) events wake a scheduler that checks each source head in the service ledger. Independent deliveries converge at a shared commit stage. Source authority and conflict policy govern updates. Broker ingress is outside this model.
+The diagram shows current behavior. The ledger selects one global unfinished head before checking its retry time. In the **target design** under [ADR 0052](../ADR/0052-source-scoped-import-queues.md) events wake a scheduler that checks each source head in the service ledger. Independent deliveries converge at a shared commit stage. Source authority and conflict policy govern updates. Broker ingress is outside this model.
 
 [Profile and revision](requirements/SD-SMB-02.md#scope) · [Scenarios](THREAT-REGISTER.md#queue) · [Risk](RISK-REGISTER.md#queue)
 
@@ -281,7 +293,7 @@ A [durable rejection](verification/doc-03-review.md#disposition) connects parser
 
 B1 B5 · Writer text from D1 → private refanged text → matches and nearest preceding marker → classified views for D5. Trust only operator rules.
 
-The [source label](verification/doc-04-review.md#local) follows the text into downstream lists. Observation registration separately records the invocation origin.
+A lexical candidate can survive with unknown host features. Verify [match scope](verification/doc-04-review.md#scope-check) before use. The [source label](verification/doc-04-review.md#local) follows the text into downstream lists. Observation registration separately records the invocation origin.
 
 [STRIDE](THREAT-REGISTER.md#doc-04) · [Domain, processing and adapter owners](verification/doc-04-review.md)
 
@@ -328,7 +340,7 @@ B1 B5 B6 · Configured supplier via C2 → sealed stage → due head → active 
 
 B1 B2 B5 B6 · Local operator → aggregate service ledger status or new linked occurrence → retained terminal evidence → C2 and C3. Assume host-controlled CLI access.
 
-The host controls status and replay privileges. Check the retained unit before registration. An operator request identifies an action. Only eligible supplier evidence may extend the validity deadline.
+The host controls status and replay privileges. Check the retained unit before registration. An operator request identifies an action. The proposed rule reserves renewal to eligible supplier evidence. Current replay can [renew](verification/csv-04-review.md#replay) or [reactivate](verification/csv-04-review.md#expiry) an IOC.
 
 [STRIDE](THREAT-REGISTER.md#csv-04) · [CLI, import and operations](verification/csv-04-review.md)
 
@@ -411,9 +423,9 @@ Recheck [time authority before visibility](verification/out-02-review.md#residua
 
 B2 B5 B6 · CLI sync publish or all, daemon polling or event → E2 catalog → ledger pair → O3 share → consumer. Require exclusive target namespace.
 
-E2 slice → E3 marker → receiver history. Reject untrusted or regressive output. Retain prior use only inside its approved validity window, then suspend and alert. Compare with the [independent history](verification/out-03-review.md#g05) even if the CSV is unchanged.
+**Proposed receiver contract.** E2 slice → E3 marker → receiver history. Reject untrusted or regressive output. Retain prior use only inside its approved validity window, then suspend and alert. Compare with the [independent history](verification/out-03-review.md#g05) even if the CSV is unchanged.
 
-Compare the current destination with the durable pair before retry and retention. The receiver makes a separate decision to adopt the data.
+**Proposed retry condition.** Compare the current destination with the durable pair before retry and retention. The receiver makes a separate decision to adopt the data.
 
 [STRIDE](THREAT-REGISTER.md#out-03) · [Publication, transport and receiver](verification/out-03-review.md)
 
@@ -422,7 +434,7 @@ Compare the current destination with the durable pair before retry and retention
 
 B1 B2 B5 B6 · Authorized document (D4/D5) or managed import (C2/C3) → canonical record and provenance (P1/P4) → projection or slice (E1/E2) → local or SMB receiver (E3) → enrichment or automatic blocking.
 
-Assume trustworthy channel configuration. A writer can still be mistaken. Check eligibility at the point of use and on every correction. External enforcement remains outside current runtime authority.
+Assume trustworthy channel configuration. A writer can still be mistaken. Permission to receive a host need not include [the full URL](verification/out-04-review.md#fields). Check eligibility at the point of use and on every correction. External enforcement remains outside current runtime authority.
 
 [STRIDE](THREAT-REGISTER.md#out-04) · [Data owner and receiving integration](verification/out-04-review.md)
 
@@ -449,7 +461,7 @@ Staging changes the filename used to resolve profile inputs. Restoring the previ
 
 B2 B5 B6 · CLI and daemon → configured SMBJ endpoint → share or separate CHANGE_NOTIFY session. Operators control host resolution, firewall, account and ACLs.
 
-Resolver → network policy → peer → share. If peer identity is uncertain, suspend affected I/O and notify operations. Restore only after revalidation. Polling still requires a trusted data session. Verify [revocation](verification/ops-03-review.md#g05) on active sessions. Account for [shared session waits](verification/smb-pilot-review.md#g06).
+**Target peer and recovery policy.** Resolver → network policy → peer → share. If peer identity is uncertain, suspend affected I/O and notify operations. Restore only after revalidation. Polling still requires a trusted data session. Verify [revocation](verification/ops-03-review.md#g05) on active sessions. Account for [shared session waits](verification/smb-pilot-review.md#g06).
 
 Verify [route permissions independently of encryption](verification/ops-03-review.md#residual).
 
@@ -460,7 +472,9 @@ Verify [route permissions independently of encryption](verification/ops-03-revie
 
 B5 B6 · Local observers → daemon Actuator → health consumers or CLI. Trust host users and the selected endpoint. CLI URL overrides host and port.
 
-The aggregate depends on the import ledger. A reachable component can survive loss of the aggregate signal. [Evidence](verification/ops-04-review.md#aggregate)
+When managed import is active the aggregate depends on its ledger. Configuration activation uses the health CLI. [Installation and release activation](verification/ops-04-review.md#callers) check selected components. A reachable component can survive loss of the aggregate signal. [Evidence](verification/ops-04-review.md#aggregate)
+
+Probe the intended unit after restart. A nested status can disagree with the overall result. Bound response consumption even when the listener is local.
 
 [STRIDE](THREAT-REGISTER.md#ops-04) · [Bootstrap and operations](verification/ops-04-review.md)
 
@@ -469,7 +483,7 @@ The aggregate depends on the import ledger. A reachable component can survive lo
 
 B1 B2 B5 B6 · Document, configuration or SMB failure → producer → sink → CLI or daemon logs. Operators also retain rejection reports separately.
 
-Operator → CLI or service → audit store. If intent cannot be retained, refuse new privileged changes. Reconcile already committed work by receipt without replaying it to repair logging. [G08](verification/ops-05-review.md#g08) distinguishes single-output loss and missing audit evidence.
+**Proposed audit boundary.** Operator → CLI or service → audit store. If intent cannot be retained, refuse new privileged changes. Reconcile already committed work by receipt without replaying it to repair logging. [G08](verification/ops-05-review.md#g08) distinguishes single-output loss and missing audit evidence.
 
 The health CLI also renders the selected URL directly. A captured terminal session becomes another copy outside logging filters. [Evidence](verification/ops-05-review.md#outputs)
 
@@ -489,7 +503,9 @@ Verify [the Java runtime separately from the parser receipt](verification/ops-06
 
 B5 B6 · Root operator → deployment scripts → unit, binary, configuration and databases. Operator serializes all maintenance and excludes other writers.
 
-The deletion scope includes local rollback sets. Operations supplies evidence of a separate, restorable copy outside that scope before purge.
+The [standalone installer](verification/ops-07-review.md#installer-recovery) may attempt restart despite restoration errors. The deletion scope includes local rollback sets. The agreed requirement calls for an independent restorable copy. [Purge](verification/ops-07-review.md) checks neither that copy nor successful shutdown.
+
+A restored file can differ from the unit loaded by the service manager. Compare both before restart. The external recovery set must also preserve work that survived in a WAL and the destination of pending deliveries.
 
 [STRIDE](THREAT-REGISTER.md#ops-07) · [Release maintainer and operations](verification/ops-07-review.md)
 
@@ -498,6 +514,8 @@ The deletion scope includes local rollback sets. Operations supplies evidence of
 
 B3 B6 · Library clients → caller-owned keys and pool → callback. Service events → Spring listeners → P6. Code in one JVM shares authority.
 
+Admission, dispatch and delivery have distinct outcomes. P6 reconciles incomplete work from slices and the ledger. [Local checks](verification/lib-01-review.md#admission)
+
 [STRIDE](THREAT-REGISTER.md#lib-01) · [Concurrency, events and Spring adapter maintainers](verification/lib-01-review.md)
 
 <a id="lib-02"></a>
@@ -505,12 +523,16 @@ B3 B6 · Library clients → caller-owned keys and pool → callback. Service ev
 
 B3 B6 · Caller details → diagnostic batch → policy. Caller fields → SLF4J and thread context → O5 readers. Clients select values and provider.
 
+The caller owns OPERATION volume, callback failure policy and exception content. Context restoration covers touched keys on the owning thread. [Local checks](verification/lib-02-review.md#counts)
+
 [STRIDE](THREAT-REGISTER.md#lib-02) · [Diagnostics and logging library owners](verification/lib-02-review.md)
 
 <a id="lib-03"></a>
 ## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
 
 B3 B6 · Consumer record and Spring property sources → declarations and coverage → caller policy O1. Source implementations run in the caller JVM.
+
+The caller combines two observations. Inspection enumerates names and gaps. Binding resolves effective values and replaces lists across sources. A dynamic key can cross into diagnostics even when no value is read.
 
 [STRIDE](THREAT-REGISTER.md#lib-03) · [Config library and caller](verification/lib-03-review.md)
 
@@ -545,6 +567,8 @@ A [check result](verification/build-02-review.md#residual) names a revision. The
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment
 
 B3 B4 · Dependabot and reviewed updates → Maven graph. Scheduled or manual workflow → NVD refresh → reactor and standalone consumer assessment → release review.
+
+The workflow selects a branch. Its checked-out script controls refresh and scan scope. A successful schedule may skip scanning. Reviewers need the job result, both revisions, feed timestamps and the actual inventories.
 
 [STRIDE](THREAT-REGISTER.md#build-03) · [CI and security maintainers](verification/build-03-review.md)
 

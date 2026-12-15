@@ -1,5 +1,9 @@
 # Security verification
 
+[Security baseline assessment · 2026-12-14](security-baseline-assessment-report.md) · [Findings and remediation](baseline-findings.md) · [Coverage and evidence](baseline-coverage.md)
+
+[Reconciled remediation queue](remediation-queue.md) · [RU](../ru/verification/remediation-queue.md) · 38 designs, 76 open records and closure criteria.
+
 Use the [review template](review-template.md) ([RU](../ru/verification/review-template.md))
 for a proposal or pull request. Keep reusable reviews here. Link the
 [requirements](../requirements/README.md), [matrix](../TRACEABILITY-MATRIX.md)
