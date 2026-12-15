@@ -33,6 +33,12 @@ commands and prerequisites for the individual checks.
 
 - Run `make test-module MODULE=path/to/module` for focused Java changes.
 - Run `make pre-push` for the reactor, PMD, shell contracts and documentation.
+- For changes to GitHub templates, contribution workflows or issue tooling,
+  run `make github-bootstrap` once and `make github-contract-test` separately
+  from `make pre-push`. See the [tooling guide](tools/ci/github/README.md).
+- To update the [registry](docs/KNOWN-ISSUES.md), edit the
+  [English and Russian cards](docs/known-issues/README.md#updating-the-registry)
+  and regenerate both catalogs. Filing an issue through a form requires no registry edit.
 - For dependency changes, run `make third-party-notices`. Check new or changed
   license entries against the upstream license and notice files for that
   version. Include the updated [Third-party notices](THIRD-PARTY-NOTICES.txt)

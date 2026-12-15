@@ -9,6 +9,7 @@ local details. The [repository README](../README.md) is the application entry po
 |---|---|
 | Root UPPERCASE maps/policies | What applies to the whole project? |
 | [conventions/](conventions/README.md) | How do we design, implement, test and review changes? |
+| [known-issues/](known-issues/README.md) | How do we record a confirmed problem and update both catalogs? |
 | [security/](security/README.md) | Which objectives, threats, risks, requirements and evidence apply? |
 | [dev/](dev/) capabilities | How does one capability work internally? |
 | [ADR/](ADR/README.md) decisions | Why did we decide this at that time? |
@@ -30,10 +31,13 @@ local details. The [repository README](../README.md) is the application entry po
 | [TESTING](TESTING.md) | [RU](ru/TESTING.md) | Test lifecycle, meaningful coverage, quality gates and evidence |
 | [DIAGNOSTICS-CATALOG](DIAGNOSTICS-CATALOG.md) | — | Generated diagnostic codes and metadata |
 | [LOGGING-CATALOG](LOGGING-CATALOG.md) | — | Generated logging actions and fields |
-| [KNOWN-ISSUES](KNOWN-ISSUES.md) | [RU](ru/KNOWN-ISSUES.md) | Open defects, qualification limits, deferred work and stable dispositions |
+| [KNOWN-ISSUES](KNOWN-ISSUES.md) | [RU](ru/KNOWN-ISSUES.md) | Generated index of open defects, qualification limits, deferred work and past decisions |
 
 ## Engineering and security
 
+- [Contributing](../CONTRIBUTING.md) explains how to report a problem or submit a PR.
+  The [GitHub contribution workflow](conventions/github-contribution-convention.md)
+  covers triage, review and who can publish or close an issue.
 - [Architecture](conventions/architecture-convention.md), [coding](conventions/coding-convention.md),
   [testing](conventions/testing-convention.md) and [security engineering](conventions/security-engineering-convention.md)
   define the change workflow. [Translations](conventions/README.md).

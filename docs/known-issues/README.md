@@ -42,7 +42,25 @@ the issue summary but remain public in Git. Use self-contained text and absolute
 links in published sections. The registry links both languages to the issue.
 For the Russian equivalents see the [translated example](ru/OPS-10.md).
 
-Run `make known-issues-generate`, inspect both catalogs, then run
-`make known-issues-check` and `make docs`. The catalog introduction and compatibility
-anchors belong to the [generator](../../tools/ci/github/registry.py).
-See [tool usage and recovery](../../tools/ci/github/README.md) for publication plans.
+## Updating the registry
+
+1. Check the catalog for an existing ID. Confirm with the owner that the
+   finding can enter public Git. Route suspected vulnerabilities through the
+   [private reporting process](../../.github/SECURITY.md). Excluding a card
+   from issue publication still leaves its contents public in Git.
+2. Edit `docs/known-issues/<ID>.md` and `docs/known-issues/ru/<ID>.md`.
+   To associate a user report, set `github.management` to `linked` and
+   `github.number` to the verified issue number. The maintainer closes the
+   report separately. Closing a card keeps both files and their evidence.
+3. From the repository root, run `make github-bootstrap` once to install
+   the [tool dependencies](../../tools/ci/github/README.md#local-entry-points).
+   Run `make known-issues-generate` and inspect the diff for both catalogs.
+   Include the cards and any regenerated changes in the same PR.
+4. Run `make known-issues-check` and `make docs`. To compare with live issues,
+   run `make known-issues-preview` with authenticated GitHub CLI access.
+   This only reads GitHub. Publishing requires a separate
+   [reviewed plan](../../tools/ci/github/README.md#preparing-a-plan).
+
+For changes to shared catalog text, edit the [English](../../tools/ci/github/introduction.txt)
+and [Russian](../../tools/ci/github/introduction-ru.txt) introductions and regenerate.
+The [generator](../../tools/ci/github/registry.py) owns compatibility anchors.
