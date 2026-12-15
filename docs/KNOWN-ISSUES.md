@@ -12,6 +12,7 @@ results. This document owns the remaining problem, impact and completion conditi
 Statuses reviewed **2026-12-03** against the `0.3.0-SNAPSHOT` source and retained
 qualification evidence. A source review, passing focused test or historical load
 result does not establish a fresh full release gate or qualify another deployment.
+The December 5 release verification updates the SRC-3 and ING-16 entries below.
 
 ## How to use the registry
 

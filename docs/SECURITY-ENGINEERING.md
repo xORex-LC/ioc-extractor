@@ -22,14 +22,19 @@ Operations, а не как заявленный compliance level.
 
 ## Связь с остальной документацией
 
+- [Стандарт безопасного проектирования](conventions/ru/security-engineering-convention.md) задаёт порядок
+  оценки влияния изменения, [ревью](security/ru/verification/review-template.md)
+  и ведения [карточек требований](security/requirements/README.md).
+  Принятие требования `SD-*` и подтверждение меры `SEC-*` учитываются отдельно.
 - [PRINCIPLES.md](PRINCIPLES.md) задаёт общие инженерные принципы;
 - [ARCHITECTURE.md](ARCHITECTURE.md) и [BOUNDARIES.md](BOUNDARIES.md) описывают
   архитектурные границы и их автоматическое enforcement;
 - [RELEASE-PROCESS.md](RELEASE-PROCESS.md) потребляет security-gates при выборе,
   сборке, публикации и deployment release candidate;
-- [THREAT-MODEL.md](THREAT-MODEL.md) трассирует активы × границы доверия ×
-  угрозы × контроли и делает явным остаточный риск (risk-based STRIDE per
-  boundary);
+- [Модель угроз](security/ru/THREAT-MODEL.md) описывает границы и потоки.
+  [Реестр угроз](security/ru/THREAT-REGISTER.md) связывает сценарии с мерами,
+  [реестр рисков](security/ru/RISK-REGISTER.md) хранит оценки и решения,
+  [матрица](security/ru/TRACEABILITY-MATRIX.md) ведёт к подтверждениям.
 - [KNOWN-ISSUES.md](KNOWN-ISSUES.md) регистрирует конкретные обнаруженные gaps и
   осознанные seams, но не каждую возможную идею из roadmap;
 - [ADR/](ADR/) фиксирует значимые и труднообратимые security-решения;
@@ -142,18 +147,19 @@ supported contract не входят. Их появление является �
 | ID | Контроль | Состояние | Enforcement / evidence |
 |---|---|---|---|
 | `SEC-GOV-1` | Project-wide security policy и control registry | Manual | этот tracked документ, карта в [README.md](README.md), обязательный review вместе с изменением security boundary |
-| `SEC-GOV-2` | Baseline threat model (risk-based STRIDE per boundary), asset×threat×control трассировка | Manual | [THREAT-MODEL.md](THREAT-MODEL.md); living baseline пересматривается при новой границе доверия или изменении supported deployment/output consumer |
+| `SEC-GOV-2` | Baseline threat model (risk-based STRIDE per boundary), asset×threat×control трассировка | Manual | [THREAT-MODEL.md](security/ru/THREAT-MODEL.md); living baseline пересматривается при новой границе доверия или изменении supported deployment/output consumer |
+| `SEC-GOV-3` | Ревью требований безопасного проектирования | Manual | [Порядок работы](conventions/ru/security-engineering-convention.md#workflow), [реестр](security/requirements/README.md), ссылки на пункты и проверки в PR. Автоматизация оценивается отдельно. |
 | `SEC-ARC-1` | Inward dependency rule и изоляция внешних libraries в adapters | Enforced | module graph, ArchUnit и Maven reactor; [BOUNDARIES.md](BOUNDARIES.md) |
 | `SEC-CFG-1` | Strict `ioc.*` startup boundary | Enforced | unknown-key preflight, typed binding, semantic validation и `CONFIG.*` failure analysis; semantic check отклоняет scalar/indexed `spring.main.sources` до создания дополнительных бинов, фиксирует lifecycle и отделяет разрешённые Boot imports от ограниченного состава контекста; [ADR-0016](ADR/0016-config-preflight-strict-binding.md), [configuration](dev/configuration.md) |
 | `SEC-INP-1` | RE2-safe regex contract | Enforced | RE2/J по умолчанию, JDK fallback и RE2-compatible patterns; [processing.md](dev/processing.md) |
-| `SEC-INP-2` | Bounded resource policy для document parsing | Planned | gap зарегистрирован как `SRC-2` в [KNOWN-ISSUES.md](KNOWN-ISSUES.md); activation — отдельный hardening slice |
+| `SEC-INP-2` | Ограничение ресурсов при разборе документов | Enforced в пределах профиля | Допуск, частная копия, изолированная JVM и контроль ресурсов по [ADR-0049](ADR/ru/0049-isolated-document-parser.md). [SRC-2](ru/KNOWN-ISSUES.md#src-2) закрыт для проверенного профиля. Пределы хоста проверяет оператор. |
 | `SEC-INP-3` | Параметризованный durable-write contract | Enforced + Monitored | шесть regression-тестов останавливают build при ослаблении известных trust boundaries: business values bind'ятся, configured identifiers соответствуют `[A-Za-z][A-Za-z0-9_]*`, internal identifiers — `[A-Za-z_][A-Za-z0-9_]*` и quote-ятся, SQL types allowlisted; health PRAGMA закрыты typed enum + literal execute-sites. SpotBugs автоматически сигнализирует о новых non-constant JDBC entry points, а exact-baseline gate блокирует их до исправления или явного reviewed disposition |
-| `SEC-INP-4` | Bounded managed CSV intake и source authority ceiling | Enforced | strict charset/dialect/header recognition, snapshot/field/record/row/column bounds, formula rejection, declarative artifact/routing/merge ceiling и safe row diagnostics; [dataframe import](dev/dataframe-import.md) |
+| `SEC-INP-4` | Bounded managed CSV intake и source authority ceiling | Enforced | strict charset/dialect/header recognition, snapshot/field/record/row/column bounds, проверка формул после преобразований по политике `reject` либо `machine-only-preserve` при явном разрешении источнику ([границы проверки](security/ru/verification/coverage-review.md#g03)), declarative artifact/routing/merge ceiling и safe row diagnostics; [dataframe import](dev/dataframe-import.md) |
 | `SEC-OUT-1` | CSV spreadsheet formula-injection applicability contract | Manual + Enforced defaults | для shipped default profile path `not_applicable`: marker matches начинаются с `БИБ`/`Письмо`, остальные колонки ограничены indicator/value/const contract; универсальной output-neutralization нет, configuration-dependent seam отслеживается как `OUT-2`; будущий фикс обязан учитывать machine-consumer semantics |
 | `SEC-LOG-1` | Маскирование зарегистрированных IOC-полей и контролируемые сообщения об ошибках | Enforced для описанных путей | Форматтер заменяет `indicator`/`value`/`item` на отпечатки при INFO и выше, URL-helper обрабатывает распознанные user-info/query. Контролируемые отчёты и диагностики ошибок конфигурации, чтения документов, отклонения строки при маппинге и SMB ограничивают вывод на стороне producer. Область действия и проверки описаны в [observability](dev/observability.md#disclosure-and-redaction) и [configuration failure reports](dev/configuration-failure-reports.md). |
 | `SEC-DATA-1` | Atomic durable protocols и checksummed immutable export slices | Enforced | ledgers, manifests, `_SUCCESS`, checksum verification и recovery contracts; [sync.md](dev/sync.md) |
 | `SEC-DATA-2` | Managed-import ownership, immutable evidence и exactly-once promotion | Enforced | local atomic move либо SMB server-side rename, private hashed snapshot, sealed stage, one-transaction promotion и dataframe receipt; protected source/report terminal unit |
-| `SEC-DATA-3` | Managed-import SMB private namespace и bounded remote terminal evidence | Designed | ADR-0025 требует operator-provisioned namespace, source capability gate, producer-denial negative test и exact remote-first terminal purge с ledger-last recovery; implementation gaps зарегистрированы как `OPS-3`/`OPS-9`, server-family evidence — `OPS-8` |
+| `SEC-DATA-3` | Пространство SMB и очистка управляемого импорта | Enforced в приложении + Manual в среде | [Проверка возможностей и очистка](dev/ru/dataframe-import.md) выполняются сервисом. [OPS-9](ru/KNOWN-ISSUES.md#ops-9) закрыт. Права поставщика и семантика сервера требуют проверки на каждой цели по [OPS-8](ru/KNOWN-ISSUES.md#ops-8). |
 | `SEC-DATA-4` | Fail-closed SMB transport encryption policy | Enforced; live qualification pending | `encryption=required` по умолчанию ограничивает negotiation SMB3 dialects и проверяет effective session encryption до share I/O; `preferred`/`disabled` требуют явной настройки; ADR-0026 и opt-in live contract |
 
 ### 4.2. Dependencies, CI и supply chain
@@ -179,8 +185,8 @@ supported contract не входят. Их появление является �
 
 | ID | Контроль | Состояние | Enforcement / evidence |
 |---|---|---|---|
-| `SEC-REL-1` | Version → tag → commit → build metadata → SHA-256 identity chain | Configured | Slices 2–5 реализовали embedded/CLI/deployment identity, checksum verification и [tag/manual draft workflow](../.github/workflows/release.yml); первый tag run остаётся operational proof до состояния `Enforced` |
-| `SEC-REL-2` | Exact-candidate dependency scan до tag | Manual | [RELEASE-PROCESS](RELEASE-PROCESS.md) требует успешный manual `Dependency Security` run на точном candidate commit до создания tag. Текущий 0.3.0 HEAD `3307d1e2` квалифицирован [run 34374294199](https://github.com/xORex-LC/ioc-extractor/actions/runs/34374294199); после изменения HEAD финальный candidate требует нового scan |
+| `SEC-REL-1` | Версия → тег → коммит → метаданные сборки → SHA-256 | Enforced для проверок идентичности в процессе выпуска | [Публикация 0.3.0](../.github/release-evidence/0.3.0.md#published-release-2026-12-05) подтверждает сборку тега и сверку публичных файлов. Защиту ссылок и происхождение следующей поставки проверять отдельно. |
+| `SEC-REL-2` | Проверка зависимостей точного кандидата до создания тега | Manual | [Порядок выпуска](RELEASE-PROCESS.md) требует проверки точного коммита. Для выпущенного 0.3.0 на `b98072e2` зафиксирован [запуск 47514860115](https://github.com/xORex-LC/ioc-extractor/actions/runs/47514860115). При изменении коммита проверку повторить. |
 | `SEC-REL-3` | SBOM как release asset | Planned | trigger — выбран consumer/use case; формат и retention фиксируются до включения |
 | `SEC-REL-4` | Build provenance/attestation | Planned | trigger — доверенная CI release build и consumer verification; ориентир — [SLSA](https://slsa.dev/spec/v1.2/) |
 | `SEC-OPS-1` | Dedicated non-root daemon и systemd sandbox/resource limits | Enforced для packaged deployment | `NoNewPrivileges`, filesystem/device/kernel/namespace restrictions, `LimitCORE`, memory/CPU/task limits; [packaging README](../packaging/README.md#systemd-hardening) |
@@ -345,8 +351,8 @@ condition. Suppression может технически скрыть повтор
 
 | Этап | Обязательные действия | Блокирующее условие | Evidence |
 |---|---|---|---|
-| Design нового boundary | определить assets, trust boundary, abuse/resource cases | неизвестна модель доверия или ownership | design doc/ADR/issue |
-| Code/PR | tests, boundaries, config/docs consistency | красный `verify`, нарушенная граница, secret в diff | CI run и review |
+| Проектирование и пересмотр границы | определить [уровень влияния](conventions/ru/security-engineering-convention.md#impact), проверить цели, риски, требования, меры и отказы | нет требуемого [решения по проекту](conventions/ru/security-engineering-convention.md#gates) | обоснование SI, применимые пункты, запись ревью и при необходимости ADR |
+| Code/PR | тесты, границы, настройки, документация и [приёмка](conventions/ru/security-engineering-convention.md#gates) | провал `verify`, нарушение границы, секрет в изменениях или отсутствие обязательных подтверждений | запуск CI и решение по PR |
 | Dependency change | tree, advisory/release notes, compatibility tests | необработанный новый Critical/High или непонятный graph drift | PR + scan/tree summary |
 | Scheduled security | Dependabot weekly + aggregate Dependency-Check через день | job failure требует triage, но не ломает обычный PR CI | GitHub alert/run/report |
 | Release candidate | fresh exact-commit scan, unused suppression check, full release gate | нет отчёта либо есть untriaged Critical/High | workflow URL + HTML/JSON artifact |
@@ -394,9 +400,8 @@ merge. Публикация требует его отдельного подт�
 file/SMB boundaries и long-running daemon:
 
 - regex идёт через RE2/J по умолчанию, а patterns остаются RE2-compatible;
-- Tika и parser dependencies изолированы в source adapter;
-- parser failures превращаются в controlled diagnostics, но общий resource
-  budget ещё не реализован — это открытый `SRC-2`;
+- Tika выполняется в отдельной JVM с контролем допуска и ресурсов.
+  Ошибки разбора преобразуются в диагностику в пределах SEC-INP-2.
 - daemon ограничен systemd sandbox и cgroup resource controls;
 - actuator bind'ится на loopback и не включает shutdown endpoint;
 - SMB credentials редактируются, а оператору предписываются минимальные remote
@@ -490,7 +495,7 @@ Roadmap определяет порядок и triggers, но не выдаёт 
 - запустить Java/GitHub Actions SAST в non-blocking режиме;
 - получить baseline и разобрать noise до введения blocking policy;
 - блокировать только согласованные severity/confidence classes;
-- поддерживать [THREAT-MODEL.md](THREAT-MODEL.md) baseline и расширять его при
+- поддерживать [THREAT-MODEL.md](security/ru/THREAT-MODEL.md) baseline и расширять его при
   новом parser, transport, network API, auth boundary или durable/wire format;
 - реализовать `SEC-VER-3`: negative/fuzz/property корпус прежде всего вокруг
   document parsing, paths, manifests и resource budgets.

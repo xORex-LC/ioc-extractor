@@ -23,7 +23,7 @@ This README describes the active `0.3.0` development line. For a released
 installation, use the documentation and packaging files from its matching tag.
 [Releases](https://github.com/xORex-LC/ioc-extractor/releases) ·
 [Documentation](docs/README.md) · [Operator guides in Russian](docs/guides/ru/README.md) ·
-[Library catalog](docs/guides/libraries/README.md)
+[Library catalog](docs/guides/libraries/README.md) · [Security](#security)
 
 ```text
 local document or SMB source
@@ -193,11 +193,22 @@ coordinates, published versions, examples and qualification limits for each
 library. They cover keyed concurrency, structured diagnostics, typed SLF4J logging,
 Spring Boot property inspection, local control events and recoverable UTC estimates.
 
+## Security
+
+**[Report a suspected vulnerability privately](https://github.com/xORex-LC/ioc-extractor/security/advisories/new).**
+Keep details out of public issues and pull requests. The [security policy](.github/SECURITY.md)
+explains which versions are in scope and what to include in a report.
+
+IOC Extractor parses untrusted documents in a separate JVM with resource limits.
+The host controls which files and network services the parser can access.
+See the [threat model](docs/security/THREAT-MODEL.md) for trust boundaries and
+the [security controls](docs/SECURITY-ENGINEERING.md) for deployment assumptions.
+The [security records](docs/security/README.md) link requirements to checks and known gaps.
+
 ## Development and contribution
 
 Start with [Contributing](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
-Use issues for bug reports and feature proposals. Submit suspected vulnerabilities
-through the [Security policy](.github/SECURITY.md).
+Use issues for ordinary bugs and feature proposals.
 
 ```bash
 make test

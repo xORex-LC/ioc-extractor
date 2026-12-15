@@ -1,17 +1,19 @@
 ---
 title: "Roadmap инженерного релиза 0.3.0"
 version: "0.3.0"
-status: "Accepted"
+status: "Archived"
 source_of_truth: false
 language: "ru"
 ---
 
 # Roadmap инженерного релиза 0.3.0
 
+Архив планирования релиза, опубликованного 2026-12-05.
+[Итоговая квалификация](../../../.github/release-evidence/ru/0.3.0.md#published-release-2026-12-05).
 ## Назначение и границы
 
 0.3.0 — engineering/hardening-релиз существующего IOC Extractor. Этот комплект
-содержит только принятый scope, оставшуюся работу и условия закрытия релиза.
+сохраняет принятый объём, решения о переносах и условия выпуска.
 Постоянные правила находятся в [RELEASE-PROCESS](../../RELEASE-PROCESS.md),
 [CONVENTIONS](../../CONVENTIONS.md), [TESTING](../../TESTING.md) и архитектурных
 картах. Roadmap не заменяет эти документы и принятые ADR.
@@ -29,7 +31,7 @@ DATA-AGGREGATE-01. Они меняют lifecycle, управляемый имп�
 Полное модульное ревью оставшихся scopes исключено из 0.3.0 решением
 2026-12-02; обязательные проверки изменений и кандидата сохраняются.
 `verified` глобального инструментария не закрывает модульные cells.
-Текущие состояния и очередь находятся в
+Итоговые состояния и отложенные задачи находятся в
 [матрице](status-matrix.md); порядок — в [модели выполнения](execution-model.md).
 
 | ID | Outcome / release contract |
@@ -103,29 +105,16 @@ claim. Общий release остаётся открытым до выполне�
 DoD оформляется review с причиной, affected goals, влиянием на evidence и новым
 disposition. MUST нельзя молча перенести в backlog.
 
-## Остаток после принятых переносов — 2026-12-02
+## Завершение релиза
 
-BASE, DATA в принятом scope, BUILD, общие TEST controls, шесть RC publications
-и DOC baseline завершены. Зачтены также QUAL/RETIRE/ARCH/TEST шести библиотек;
-RETIRE-APP-11 удалён. Повторное внедрение инструментов, перевод документации,
-повторная публикация исходных RC и реализация ARCH-6/CODE-6 не являются
-оставшейся обязательной работой этого релиза.
+Приложение опубликовано из `b98072e2`. Проверки исходников, свежий анализ
+зависимостей, установка, миграция, восстановление, Trusted Time и целевой SMB
+подтверждены. Остаточная задержка OUT-4 принята для измеренного профиля.
+[Результаты на опубликованном архиве](../../../.github/release-evidence/ru/0.3.0.md#published-release-2026-12-05).
 
-| Остаток | Что ещё не подтверждено / результат закрытия |
-|---|---|
-| Module review/dispositions | Исключены из 0.3.0 по QUAL-REVIEW-1: полное ревью 23 scopes перенесено в патчевый релиз. Сохранены шесть прежних зачётов и partial evidence выполненных исправлений; при возврате сверить актуальный inventory и остаток |
-| SEC | Завершить repository/workflow/publication control review, current dependency/advisory applicability SRC-3 и SEC-LOG-1. Исключение двух security docs не исключает эти obligations; текущие external settings и fresh scan не подтверждаются старым run или текстом policy |
-| Known operational/resource risks | ING-11/13, OUT-3, SRC-2, OPS-11/13/14/15 исправлены в согласованном объёме. ING-18 и EXP-7 также закрыты. Сохраняются ограничения для старых запусков ING-11, измеренный профиль SRC-2 и отдельная приёмка ING-15/16 и OUT-4. Исправление OPS-10/12 отложено |
-| Library/tooling evidence | Согласован выпуск только приложения. TOOL-8 закрыт восстановлением `46845953175`, TOOL-6 квалифицирован в CI `46920546939`. TOOL-7 остаётся открытым до повторного сбоя, остаточный риск принят владельцем для 0.3.0. TOOL-9 нужен перед первым независимым выпуском библиотеки. [Решение по релизу](../../../.github/release-evidence/ru/0.3.0.md#library-tooling-disposition-2026-12-03) |
-| Measurements/targets | ING-15 отложен в нагрузочный CI по TOOL-3. ING-16 и OUT-4 проверяются на финальном архиве по своим критериям. TOOL-11 закрыт в локальном развёртывании, нагрузка lifecycle имеет отдельные пороги |
-| R030-REL | Выбрать clean source/version/toolchain/targets; fresh source gates, один bundle/digest, compatibility, install/upgrade/coordinated rollback, curated notes, residual risks и final go/no-go. Publication — отдельная авторизация |
-
-Сверка scope выполняется от чистого merge-коммита
-`1093ffe24ab5eadb0c42572ce6365197af7f3715` на `release-0.3.0-preparation`.
-SRC-2 имеет собственные engineering source/archive/target evidence; финальная
-продуктовая версия, архив для публикации и go/no-go остаются отдельными.
-Эта правка documentation/scope не обновляет результаты Maven/PMD/security
-проверок нового рабочего дерева. Подробная очередь — в [матрице](status-matrix.md).
+Модульное ревью возвращается по QUAL-REVIEW-1. ING-15 входит в отдельную работу
+по нагрузочному CI по TOOL-3. Условия продолжения по ING-16, OPS-8, TOOL-7 и
+TOOL-9 хранятся в [реестре известных проблем](../../KNOWN-ISSUES.md).
 
 ## Сохранённая evidence
 

@@ -22,4 +22,4 @@ Broader marker/free-text policy; validate/reject or add explicit spreadsheet enc
 
 ## Ownership and references
 
-Output/security; [threat model](../THREAT-MODEL.md)
+Output/security; [threat model](../security/THREAT-MODEL.md)

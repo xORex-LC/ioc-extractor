@@ -8,6 +8,8 @@ deliveries into canonical IOC data, mutable CSV projections and immutable export
 slices. It runs as a synchronous oneshot CLI or a daemon with durable intake,
 recovery and remote synchronization.
 
+[Architecture change convention](conventions/architecture-convention.md)
+
 ## Dependency direction and responsibility
 
 ```mermaid
@@ -228,7 +230,7 @@ their explicit support limits.
 
 Untrusted document/CSV input, credentials, transport encryption and protected
 release inputs cross separate trust boundaries. [SECURITY-ENGINEERING.md](SECURITY-ENGINEERING.md)
-and [THREAT-MODEL.md](THREAT-MODEL.md) own the controls and residual risks;
+and [THREAT-MODEL.md](security/THREAT-MODEL.md) own the controls and residual risks;
 [KNOWN-ISSUES.md](KNOWN-ISSUES.md) records unresolved obligations.
 
 Update this map when runtime ownership, transaction scope, dependency direction

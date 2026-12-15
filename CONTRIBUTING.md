@@ -19,8 +19,11 @@ Open an issue before changing a public API, configuration, storage format or
 release behavior. Describe the outcome a user can verify and discuss the scope
 with the maintainer. A small editorial fix can go straight to a pull request.
 
-Before implementation, assess the [security impact](docs/conventions/github-contribution-convention.md#impact).
-For SI-2 and SI-3, discuss the design with the maintainer first.
+Before implementation, record the [security impact](docs/conventions/security-engineering-convention.md#impact)
+and check the [requirements register](docs/security/requirements/README.md).
+For SI-2 and SI-3 use the [review template](docs/security/verification/review-template.md)
+and obtain the maintainer’s design decision first. For SI-0 and SI-1 a
+short assessment in the change description usually suffices.
 
 ## Build and check
 
@@ -30,6 +33,12 @@ commands and prerequisites for the individual checks.
 
 - Run `make test-module MODULE=path/to/module` for focused Java changes.
 - Run `make pre-push` for the reactor, PMD, shell contracts and documentation.
+- For changes to GitHub templates, contribution workflows or issue tooling,
+  run `make github-bootstrap` once and `make github-contract-test` separately
+  from `make pre-push`. See the [tooling guide](tools/ci/github/README.md).
+- To update the [registry](docs/KNOWN-ISSUES.md), edit the
+  [English and Russian cards](docs/known-issues/README.md#updating-the-registry)
+  and regenerate both catalogs. Filing an issue through a form requires no registry edit.
 - For dependency changes, run `make third-party-notices`. Check new or changed
   license entries against the upstream license and notice files for that
   version. Include the updated [Third-party notices](THIRD-PARTY-NOTICES.txt)
@@ -50,7 +59,7 @@ Use `Closes #123` only for independent tasks completed by merging into `main`.
 
 Use the [PR template](.github/pull_request_template.md) for the change,
 operator actions, security impact, checks and
-[merge recommendation](docs/conventions/github-contribution-convention.md#gates).
+[merge recommendation](docs/conventions/security-engineering-convention.md#gates).
 Link the design decision where applicable. Map each affected requirement
 revision and clause to its checks and gaps, or explain why guarantees are
 unchanged. For an editorial fix a sentence per section is enough.

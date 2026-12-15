@@ -64,11 +64,12 @@ slot and bypass the byte budget for preparation. Claimed input never disappears 
 an executor rejects a hint: the journal remains the recoverable queue. A coalesced
 hint accelerates dispatch; a one-second journal scan is its correctness backstop.
 
-Full polling (`ioc.ingestion.detect.use-watch-service=false`) is the default
-correctness path. The optional WatchService scanner suits reliable local
-filesystems only: quiet-period rejects enter its retry set, but it has no periodic
-full-listing backstop for lost OS events. The dispatcher's journal scan recovers
-already admitted jobs; it cannot discover files missed by that scanner.
+Polling is the default (`ioc.ingestion.detect.use-watch-service=false`).
+Both modes advance a bounded directory scan across polls. On reliable local
+filesystems optional WatchService hints can fill up to half of each scan
+budget. The remaining capacity continues the directory traversal even if
+events are lost. A pass can span several polls and gives no atomic snapshot.
+The dispatcher scans its journal separately to recover admitted work.
 
 The default filter accepts `*.htm`, `*.html` and `*.docx`, excluding `*.tmp`,
 `*.part` and hidden names. The quiet-period filter accepts a file when its

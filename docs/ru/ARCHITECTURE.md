@@ -8,6 +8,8 @@ CSV-поставки в canonical IOC data, mutable CSV-проекции и immu
 Приложение работает как синхронный oneshot CLI или daemon с durable intake,
 recovery и удалённой синхронизацией.
 
+[Правила изменения архитектуры](../conventions/ru/architecture-convention.md)
+
 ## Направление зависимостей и ответственность
 
 ```mermaid
@@ -232,7 +234,7 @@ Parser-level hostile-input budgets и SMB server-family qualification сохра
 
 Недоверенный document/CSV input, credentials, transport encryption и защищённые
 release inputs пересекают разные trust boundaries.
-[SECURITY-ENGINEERING.md](../SECURITY-ENGINEERING.md) и [THREAT-MODEL.md](../THREAT-MODEL.md)
+[SECURITY-ENGINEERING.md](../SECURITY-ENGINEERING.md) и [THREAT-MODEL.md](../security/ru/THREAT-MODEL.md)
 владеют controls и residual risks;
 [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) фиксирует незавершённые обязательства.
 

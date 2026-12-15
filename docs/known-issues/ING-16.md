@@ -25,8 +25,10 @@ prove a host-clock adjustment. The original 2.061-s failure and later
 ## Completion criteria
 
 Optional Trusted Time now bounds automatic UTC corrections and requires fresh
-host evidence after an unclean restart. Qualify the policy under load and on the
-target deployment before enabling it. Close the remaining investigation with
-clock/progress evidence and disposition.
+host evidence after an unclean restart. Release `0.3.0` qualified those scenarios
+and a bounded load with synthetic host evidence on the published archive.
+Validate the clock policy in the target environment before enabling it. Close the
+historical investigation with clock/progress evidence and disposition.
+[Release qualification](../../.github/release-evidence/0.3.0.md#published-release-2026-12-05)
 See [ingestion](../dev/ingestion.md#receipts-and-retry) and
 [lifecycle](../dev/canonical-record-lifecycle.md#trusted-time-admission).

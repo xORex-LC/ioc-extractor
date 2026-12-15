@@ -1,10 +1,10 @@
 # GitHub issue intake and publication review
 
-[Русская версия](../ru/verification/github-issues-review.md) · [Procedure](../../conventions/github-contribution-convention.md) · [Security policy](../../SECURITY-ENGINEERING.md)
+[Русская версия](../ru/verification/github-issues-review.md) · [Procedure](../../conventions/security-engineering-convention.md) · [CI boundary](../THREAT-MODEL.md#build-02) · [SD-BUILD-02](../requirements/SD-BUILD-02.md)
 
 ## 1. Impact
 
-13 December 2026, baseline b98072e2. Repository and CI owners. Templates are SI-1.
+13 December 2026, baseline e50850e8. Repository and CI owners. Templates are SI-1.
 Reading public metadata and generating catalogs are SI-2. Publishing changes
 to a public repository adds write authority and crosses a trust boundary, SI-3.
 Scope includes forks, local agents, the default branch, retries and recovery.
@@ -13,7 +13,7 @@ No change to the application, release permissions or operator host.
 ## 2–3. Assets, threats and coverage
 
 Preserve the confidentiality of undisclosed findings, integrity of user reports
-and availability of the engineering history. Review the CI boundary in both directions.
+and availability of the engineering history. Review B4 in both directions.
 Untrusted issues and PRs reach local data and read-only previews. Only the
 protected main workflow can reach the publisher, using reviewed repository
 code and fresh issue state. Review all callers again when changing credentials,
@@ -21,15 +21,15 @@ workflow triggers, dependencies, the label catalog or the source of the plan.
 
 | Scenario | Current estimate and reason | Proposed treatment and remaining uncertainty |
 |---|---|---|
-| Instructions or a malicious link in issue text | High × High = High. Anyone can submit instructions, and execution could expose a workstation. | Read fixed metadata fields. No external commands from text. Human-requested review only. Inspect local agent handling independently. |
-| PR code uses write authority | Low × Critical = High. A privileged workflow change could compromise the project. | Separate read and write jobs. Restrict activation, event, repository and revision. Administrators and approved main code remain trusted. |
-| Stale approval or overwritten user work | Medium × High = High. Concurrent edits can invalidate an otherwise valid decision. | Check plans against current state, preserve human text, serialize writes. The API read and update are separate operations. Verify the last-writer race on a disposable target before activation. |
+| Instructions or a malicious link in issue text | High × High = Critical (arithmetic corrected 2026-12-14, unchanged axes). This is inherent exposure if instructions are executed. Actual residual risk is unverified. Anyone can submit instructions, and execution could expose a workstation. | Read fixed metadata fields. No external commands from text. Human-requested review only. Inspect local agent handling independently. |
+| PR code uses write authority, RISK-BUILD-21 | Low × Critical = High. A privileged workflow change could compromise the project. | Separate read and write jobs. Restrict activation, event, repository and revision. Administrators and approved main code remain trusted. |
+| Stale approval or overwritten user work, RISK-BUILD-22 | Medium × High = High. Concurrent edits can invalidate an otherwise valid decision. | Check plans against current state, preserve human text, serialize writes. The API read and update are separate operations. Verify the last-writer race on a disposable target before activation. |
 | Duplicate after a lost response | Medium × Medium = Medium. Retries can repeat public notifications. | No blind retries. Inspect identity and resulting state. Stop on uncertainty. |
 | Undisclosed finding copied to public Git | Medium × High = High. A single commit is enough for disclosure. | Triage privately before committing. Exclusion from sync does not protect a tracked file. |
 
 ## 4–6. Design and review criteria
 
-Check job permissions and the freshness of the evidence.
+Apply SD-BUILD-02.1 to job permissions and SD-BUILD-02.2 to current evidence.
 Use the following proposed acceptance criteria for this change.
 
 | Case | Expected observation |
@@ -72,10 +72,16 @@ interruption during a write and a lost server response remain unverified on
 GitHub. A simultaneous edit can still be lost. Inspect issue history after
 an interruption. Recheck permissions and workflow code at the target revision.
 
+[Existing review](build-02-review.md#decision) retains FIND-BUILD-21.
+The existing Codecov job checks out candidate code and invokes its script
+with OIDC request authority. This permission alone does not grant release
+access. Verify relying parties, token availability and artifact provenance
+before changing the existing risk disposition.
+
 <a id="decision"></a>
 ## 9. Decision
 
 Production activation **NOT VERIFIED**. Independent SI-3 review, the remaining
 C-01 scenarios and the owner decision are pending.
-This review covers only issue automation. No exception,
+The existing design failure for RISK-BUILD-21 remains open. No exception,
 risk acceptance, merge or release authorization is implied.

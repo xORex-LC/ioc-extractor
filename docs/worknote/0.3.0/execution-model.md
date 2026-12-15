@@ -1,16 +1,18 @@
 ---
 title: "Модель выполнения 0.3.0"
 version: "0.3.0"
-status: "Accepted"
+status: "Archived"
 source_of_truth: false
 language: "ru"
 ---
 
 # Модель выполнения 0.3.0
 
+Архив планирования релиза, опубликованного 2026-12-05.
+[Итоговая квалификация](../../../.github/release-evidence/ru/0.3.0.md#published-release-2026-12-05).
 Рабочая единица: `release + goal + scope + stage + work-item`.
 [Release contract](engineering-release.md) задаёт границы;
-[status matrix](status-matrix.md) — фактическую очередь. Политики качества,
+[status matrix](status-matrix.md) — итоговое состояние работ. Политики качества,
 публикации и документации определены в опубликованных документах, а не здесь.
 
 ## Состояния и ownership
@@ -31,7 +33,7 @@ language: "ru"
 крупную capability можно делить на slices. Глобальное закрытие TEST/BUILD/LIB
 не закрывает QUAL/RETIRE/ARCH/TEST/DOC cells модуля автоматически.
 
-## Оставшийся порядок
+## Порядок работ до выпуска
 
 1. Сверить незакрытые cells и intake с текущим кодом/контрактами; не открывать
    заново уже устранённые regex/POM/dependency findings.
@@ -78,7 +80,7 @@ publication без отдельной авторизации.
 
 Новые временные журналы в этот комплект не добавляются. Постоянные outcomes
 переходят в owning capability/guide, Javadoc/README, ADR, KNOWN-ISSUES либо
-release record. Roadmap хранит только оставшуюся работу и ссылки на outcomes.
+release record. Roadmap хранит решения о составе релиза и ссылки на итоговые результаты.
 Для DOC используется [очередь](documentation/remaining-work.tsv), а не старый
 полный census файлов и хешей. Accepted ADR original provenance сохраняется
 по протоколу R030-DOC.

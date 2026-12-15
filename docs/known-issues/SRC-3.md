@@ -32,8 +32,13 @@ report for main](https://github.com/xORex-LC/ioc-extractor/actions/runs/43816366
 also flagged SQLite. The release source selects sqlite-jdbc 3.54.1.0 with SQLite
 3.54.1, which includes the fixes for ten reported engine CVEs. CVE-2026-119586
 concerns the separate `sqlite3` recovery CLI. The application uses the embedded
-JDBC library and never invokes `.recover`. The fresh candidate security gate
-remains open. See the [SQLite advisory table](https://www.sqlite.org/cves.html).
+JDBC library and never invokes `.recover`.
+[SQLite advisory table](https://www.sqlite.org/cves.html)
+
+Release `0.3.0` passed a fresh scan on `b98072e2`. All six reported Medium
+matches have a disposition for the packaged dependency set. Repeat the
+applicability review when the dependency set, routes or advisory data change.
+[Release scan and qualification](../../.github/release-evidence/0.3.0.md#published-release-2026-12-05)
 
 ## Completion criteria
 

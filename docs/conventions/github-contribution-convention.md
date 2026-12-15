@@ -27,25 +27,21 @@ into a public record. ADRs explain choices and release records identify shipped 
 <a id="impact"></a>
 ## Security impact
 
-- SI-0. Guarantees, checks and instructions are unchanged. Give a brief reason.
-- SI-1. A local change preserves trust boundaries and controls. Show regression evidence.
-- SI-2. A threat, requirement or control changes. Explain the risk and how you checked the control.
-- SI-3. Trust boundaries or fundamental guarantees change. Check consumers and recovery too. Seek independent review.
+Before implementation, assess the [security impact](security-engineering-convention.md#impact)
+and explain the chosen level. Assess priority, defect severity and SI separately.
+For SI-2 and SI-3, obtain the maintainer’s design decision.
 
 <a id="gates"></a>
 ## From proposal to merge
 
-1. Follow [the impact assessment](#impact) before implementation.
-   Record the reason for the impact level. Priority, defect severity and SI are
-   independent. Obtain the applicable design decision, including for SI-2 and SI-3.
-2. Open a draft for early feedback. Keep one reviewable outcome per PR.
+1. Open a draft for early feedback. Keep one reviewable outcome per PR.
    Reference every issue it addresses. Split independent fixes. Describe affected
    contracts, upgrades, verification and remaining limitations.
-3. Before marking ready, update tests and documentation, inspect the publication
+2. Before marking ready, update tests and documentation, inspect the publication
    preview and check the current revision. For Dependabot the maintainer records
    impact and review in a comment, checks transitive changes, licenses and consumers.
-4. The maintainer reviews the diff, exact proposed issue operations, current CI
-   and manual evidence. Record the [decision](#gates).
+3. The maintainer reviews the diff, exact proposed issue operations, current CI
+   and manual evidence. Record the [decision](security-engineering-convention.md#gates).
    Revisit changed evidence after any update. Merge does not authorize a release.
 
 Use `Refs #123` for user issues, registry-controlled closure, partial fixes and

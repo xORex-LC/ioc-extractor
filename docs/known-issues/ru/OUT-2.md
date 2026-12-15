@@ -15,4 +15,4 @@ CSV quoting не нейтрализует spreadsheet formulas; штатные s
 
 ## Владение и ссылки
 
-Вывод/безопасность; [threat model](../../THREAT-MODEL.md)
+Вывод/безопасность; [threat model](../../security/ru/THREAT-MODEL.md)
