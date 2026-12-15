@@ -76,6 +76,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-DOC-41 → OBJ-DOC-41 | Provenance → descriptive only | Domain, processing and adapter owners |
 | ASSET-DOC-42 → OBJ-DOC-42 | Processing budget → bounded work | Domain, processing and adapter owners |
+| ASSET-DOC-43 → OBJ-DOC-43 | Match semantics → preserve the intended scope of an actionable indicator | Domain, processing and adapter owners |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
@@ -201,6 +202,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-OUT-41 → OBJ-OUT-41 | IOC provenance → use limited to authorized purpose | Data owner and receiving integration |
 | ASSET-OUT-42 → OBJ-OUT-42 | Correction → bounded use of superseded data | Data owner and receiving integration |
+| ASSET-OUT-43 → OBJ-OUT-43 | Restricted IOC components → distribute only authorized content | Data owner and receiving integration |
 
 <a id="ops-01"></a>
 ## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
@@ -233,7 +235,8 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
 | ASSET-OPS-41 → OBJ-OPS-41 | Health details → authorized visibility | Bootstrap and operations |
-| ASSET-OPS-42 → OBJ-OPS-42 | Activation signal → aggregate readiness of the intended service | Bootstrap and operations |
+| ASSET-OPS-42 → OBJ-OPS-42 | Activation decision → require aggregate readiness of the intended unit | Bootstrap and operations |
+| ASSET-OPS-43 → OBJ-OPS-43 | Health client resources → bounded response processing | Bootstrap and operations |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
@@ -251,14 +254,15 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-OPS-61 → OBJ-OPS-61 | Executable identity → approved runtime | Packaging and host operations |
 | ASSET-OPS-62 → OBJ-OPS-62 | Host capacity → bounded processes | Packaging and host operations |
+| ASSET-OPS-63 → OBJ-OPS-63 | JVM maintenance → assess the patch state of each running image | Packaging and host operations |
 
 <a id="ops-07"></a>
 ## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
 
 | Trace | Asset and objective | Owner |
 | --- | --- | --- |
-| ASSET-OPS-71 → OBJ-OPS-71 | Recovery set → coherent restart | Release maintainer and operations |
-| ASSET-OPS-72 → OBJ-OPS-72 | Retained data and recovery copy → authorized deletion with recovery preserved | Release maintainer and operations |
+| ASSET-OPS-71 → OBJ-OPS-71 | Recovery set → verify the loaded unit, program pair, settings and both DBs before restart | Release maintainer and operations |
+| ASSET-OPS-72 → OBJ-OPS-72 | Retained work → preserve a verified recovery set outside the removal scope | Release maintainer and operations |
 
 <a id="lib-01"></a>
 ## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
@@ -307,6 +311,7 @@ Follow the [traceability matrix](TRACEABILITY-MATRIX.md) to the requirements and
 | --- | --- | --- |
 | ASSET-BUILD-21 → OBJ-BUILD-21 | Runner authority → restrict privileged jobs | Repository and CI owners |
 | ASSET-BUILD-22 → OBJ-BUILD-22 | Checks → attributable results for the reviewed commit | Repository and CI owners |
+| ASSET-BUILD-23 → OBJ-BUILD-23 | Gate policy → independently authorize effective changes | Repository and CI owners |
 
 <a id="build-03"></a>
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment

@@ -32,6 +32,23 @@ globalTypePriorityAndMarkersMatchBatchOracleAcrossPagesAndCommits covers page bo
 
 Keep [RE2/J](https://github.com/google/re2j) as the default. These checks cover selected values and patterns. They establish neither a JDK cost bound nor worker capacity on the installed corpus. FIND-DOC-41 and C-01 remain open.
 
+<a id="scope-check"></a>
+### B-03 · Match scope
+
+2026-12-14 · `440b1d51` · **FIND-DOC-43 · Medium · High Confidence** for a coverage gap.
+[Shipped rules](../../../packaging/templates/application.yml#L185) match lexical candidates.
+`RegexIndicatorExtractor` resolves overlapping spans in configured order.
+`NetworkAddressParser` rejects ambiguous octets and unsupported host syntax.
+`DefaultIndicatorFeatureExtractor.extract` can return UNKNOWN with false flags.
+`FeaturePredicates` and the empty last mask rule leave broad codes available
+where routing allows the value. The configured domain expression has an ASCII
+alphabetic suffix. Hash length and character checks establish syntax only.
+`ExactIndicatorParser.parse` requires one whole token and a successful network
+parse for processed import. Ordinary mapped columns have separate contracts.
+
+No demonstrated receiver misclassification. Compare the results before
+relying on a route for decisions. B-03 and receiver qualification remain open.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

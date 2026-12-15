@@ -21,7 +21,7 @@ workflow triggers, dependencies, the label catalog or the source of the plan.
 
 | Scenario | Current estimate and reason | Proposed treatment and remaining uncertainty |
 |---|---|---|
-| Instructions or a malicious link in issue text | High × High = High. Anyone can submit instructions, and execution could expose a workstation. | Read fixed metadata fields. No external commands from text. Human-requested review only. Inspect local agent handling independently. |
+| Instructions or a malicious link in issue text | High × High = Critical (arithmetic corrected 2026-12-14, unchanged axes). This is inherent exposure if instructions are executed. Actual residual risk is unverified. Anyone can submit instructions, and execution could expose a workstation. | Read fixed metadata fields. No external commands from text. Human-requested review only. Inspect local agent handling independently. |
 | PR code uses write authority, RISK-BUILD-21 | Low × Critical = High. A privileged workflow change could compromise the project. | Separate read and write jobs. Restrict activation, event, repository and revision. Administrators and approved main code remain trusted. |
 | Stale approval or overwritten user work, RISK-BUILD-22 | Medium × High = High. Concurrent edits can invalidate an otherwise valid decision. | Check plans against current state, preserve human text, serialize writes. The API read and update are separate operations. Verify the last-writer race on a disposable target before activation. |
 | Duplicate after a lost response | Medium × Medium = Medium. Retries can repeat public notifications. | No blind retries. Inspect identity and resulting state. Stop on uncertainty. |

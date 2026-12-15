@@ -305,7 +305,7 @@ library-publication-test.py ✓, library-api-test.py ✓
 <a id="probe"></a>
 ### C4 and O4 · [OPS-10](../../../ru/KNOWN-ISSUES.md#ops-10)
 
-Локальная проверка использовала JdbcImportStatusReader из пакета, SQLite JDBC 3.54.1.0, таблицу в памяти, часы на 1000 мс от начала эпохи и одну запись SNAPSHOT_PINNED. На JDK 21.0.11 и 21.0.13.1 до вставки счётчики пусты, после вставки получена единица с задержкой 2 с для срока 3000 или 0 с для 500. SQL NULL вызвал `java.sql.SQLException: Bad value for type Long`. Воспроизведён сбой чтения. Совместную проверку CLI и Actuator ещё предстоит провести. Решение об отсрочке сохраняется.
+Локальная проверка использовала JdbcImportStatusReader из пакета, SQLite JDBC 3.54.1.0, таблицу в памяти, часы на 1000 мс от начала эпохи и одну запись SNAPSHOT_PINNED. На JDK 21.0.11 и 21.0.13.1 до вставки счётчики пусты, после вставки получена единица с задержкой 2 с для срока 3000 или 0 с для 500. SQL NULL вызвал `java.sql.SQLException: Bad value for type Long`. Воспроизведён сбой чтения. Впоследствии в [C4](csv-04-review.md#status) и [O4](ops-04-review.md#aggregate) сопоставили CLI и Actuator на одном локальном журнале. Целевая проверка открыта. Решение об отсрочке сохраняется.
 
 <a id="inventory"></a>
 ### BLD1 and BLD3 · [0.3.0](../../../../.github/release-evidence/0.3.0.md#src-3-release-scan-triage)

@@ -305,7 +305,7 @@ library-publication-test.py ✓, library-api-test.py ✓
 <a id="probe"></a>
 ### C4 and O4 · [OPS-10](../../KNOWN-ISSUES.md#ops-10)
 
-The local probe used the packaged JdbcImportStatusReader, SQLite JDBC 3.54.1.0, an in-memory table, a clock at 1000 ms from epoch and one SNAPSHOT_PINNED record. On JDK 21.0.11 and 21.0.13.1 the counters were initially empty. After insertion the count was one with a 2 s delay for a deadline of 3000 or 0 s for 500. SQL NULL raised `java.sql.SQLException: Bad value for type Long`. This reproduces the reader failure. Combined CLI and Actuator verification remains pending. The deferral stands.
+The local probe used the packaged JdbcImportStatusReader, SQLite JDBC 3.54.1.0, an in-memory table, a clock at 1000 ms from epoch and one SNAPSHOT_PINNED record. On JDK 21.0.11 and 21.0.13.1 the counters were initially empty. After insertion the count was one with a 2 s delay for a deadline of 3000 or 0 s for 500. SQL NULL raised `java.sql.SQLException: Bad value for type Long`. This reproduces the reader failure. The [later C4](csv-04-review.md#status) and [O4](ops-04-review.md#aggregate) checks observed both on one local ledger. Target verification remains pending. The deferral stands.
 
 <a id="inventory"></a>
 ### BLD1 and BLD3 · [0.3.0](../../../.github/release-evidence/0.3.0.md#src-3-release-scan-triage)

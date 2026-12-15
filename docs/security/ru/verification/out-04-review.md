@@ -19,6 +19,13 @@
 
 [G02](coverage-review.md#g02) · [E4](service-review.md#out-04) · [B-01, B-02, C-01](../requirements/SD-OUT-04.md#acceptance)
 
+<a id="fields"></a>
+### B-03 · Получатель и разрешённые поля
+
+2026-12-14 · `440b1d51` · **FIND-OUT-43 · Medium · Высокая уверенность** в отсутствии подтверждений для получателя. `LowerHostTransformTest` проверяет сохранение суффикса URL. [Сопоставление masks](../../../../packaging/templates/application.yml#L226) переносит значения в локальную выдачу и при отключённой публикации SMB. Для подробных адресов проверить [forbidden_url](../../../../packaging/templates/application.yml#L263) через `AddressUrlValueProvider` и [url_match в агрегате](../../../../packaging/templates/application.yml#L288). В masks одноимённый столбец получает код из `MatchUrlValueProvider`. В агрегате там может быть сам IOC. Проверить [три профиля](../../../../packaging/templates/application.yml#L479).
+
+Маркер, контрольная сумма, кавычки CSV и шифрование сеанса оставляют полномочия читателей в ведении владельца профиля. Раскрытие не установлено. При изменениях сверять права, назначения и сроки хранения.
+
 <a id="decision"></a>
 ## 6 и 9. Решение открыто
 

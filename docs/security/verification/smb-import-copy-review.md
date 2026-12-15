@@ -35,6 +35,18 @@ Use A1 claimed on SMB, A2 waiting on the same source, an independent local B1 al
 - **FIND-SMB-07 · Medium · .2**. Confirmed synchronization mismatch. One adapter serves multiple SMB sources (runtime configuration 167–174). Source-specific locks protect operations on one shared `HashMap` including structural updates and iteration (lifecycle 48, 88–94, 168–177). The endpoint lock ends before sample updates. Concurrent failure remains unobserved. SMB owner to isolate per-source history and verify A-02, B-01. See [Java 21 synchronization contract](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html).
 - **FIND-SMB-10 · High impact · .6–.7**. Evidence gap. The store 64–101, 145–167 checks files and digest and can adopt existing bytes. Correct ownership across crash, late writers and target ACLs remains unverified. Import and operations own B-04 and C-02 under [OPS-8](../../KNOWN-ISSUES.md#ops-8). No substitution demonstrated.
 
+<a id="fixture"></a>
+**C-02 qualification limit · 2026-12-14 · 440b1d51.** In
+[SmbManagedImportHardeningContractIT](../../../adapters/adapter-transport-smb/src/test/java/com/iocextractor/adapter/out/transport/smb/SmbManagedImportHardeningContractIT.java#L53)
+the fixture selects the first detected candidate without checking its identity
+before claim, disposition and purge. The denial checks accept any runtime
+exception. Cleanup does not include an unexpectedly created denial probe.
+An unrelated failure could satisfy an assertion and unrelated input on a
+shared target could be lost. No live execution. Keep FIND-SMB-10 open.
+Use a dedicated empty target, require a uniquely owned candidate throughout,
+check the specific permission denial with a positive control and verify exact
+cleanup even on unexpected success. Treat transport failure as inconclusive.
+
 ### Verification scope
 
 Reuse the [same revision’s local run](smb-import-queue-review.md#local) on 2026-12-12. Product and build inputs unchanged. `make verify` passed including SpotBugs. SMB lifecycle (14) covers adoption and changed evidence with doubles. Snapshot store (3) covers size rejection and reuse. Factory tests (9) cover connection policy. These results cannot establish streaming limits or combined recovery. Four external managed SMB checks skipped. No fresh candidate or live server qualification.

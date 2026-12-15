@@ -41,6 +41,17 @@ A local comparator rejected stale, absent, duplicate, foreign and unsuccessful c
 
 **RISK-BUILD-21 stays High.** CI owners should verify the intended workflow, application, event, attempt, checked-out revision and mandatory job conclusions together. Separate advisory telemetry from required evidence. FIND-BUILD-21 remains open for effective authority and negative enforcement on protected changes. Repeat after policy, trigger or credential changes.
 
+<a id="policy-change"></a>
+### B-03 · Authority to change checks
+
+2026-12-14 · `440b1d51` · **FIND-BUILD-23 · Medium · Confirmed** provider
+configuration gap. [Build jobs](../../../.github/workflows/ci.yml#L20)
+execute checkout logic. GitHub API read-back of ruleset 27737840 and main
+protection found strict GitHub Actions contexts and zero required approving
+reviews. Neither required code-owner nor last-push approval. This leaves
+independent policy review to governance. No improper merge observed.
+C-01 and real enforcement of the proposed delta review remain unverified.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

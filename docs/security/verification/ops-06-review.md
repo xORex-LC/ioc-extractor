@@ -41,6 +41,31 @@ The same pair passed `--ioc.check-parser` on Temurin 21.0.11+10 and Ubuntu OpenJ
 
 **Scope across O1, O3 and O6.** A filtered offline Maven run on Temurin 21.0.11+10 passed 157 Surefire and 104 Failsafe tests in 27 classes without skips. The separate packaging and simulated activation/rollback suites passed. No installation, independent publisher verification, runtime advisory assessment or live check of process limits and write permissions. FIND-OPS-61 remains open. No new release or CI decision.
 
+<a id="advisories"></a>
+### B-03 · Runtime patch status
+
+2026-12-14 · `440b1d51` · **FIND-OPS-63 · High · Confirmed** version
+exposure and missing disposition. [Installer defaults](../../../packaging/install.sh#L284)
+for both architectures and this assessment’s Maven JVM select Temurin
+21.0.11+10. OpenJDK lists 21.0.11 in the affected range on
+[July 21](https://openjdk.org/groups/vulnerability/advisories/2026-07-21).
+The 21 column also calls for review of
+[August 18](https://openjdk.org/groups/vulnerability/advisories/2026-08-18),
+[October 20](https://openjdk.org/groups/vulnerability/advisories/2026-10-20),
+[October 21](https://openjdk.org/groups/vulnerability/advisories/2026-10-21),
+[October 24](https://openjdk.org/groups/vulnerability/advisories/2026-10-24)
+and [November 17](https://openjdk.org/groups/vulnerability/advisories/2026-11-17).
+Examples include CVE-2026-91403 in java.security and CVE-2026-114938 in the
+HotSpot compiler. Parent and worker both run Java code. Parser contracts
+and Maven SCA cannot establish a vendor backport or reachability of a
+particular defect. No exploitability or installed-host finding is inferred.
+
+Confirm vendor fixes for the exact build, qualify a patched replacement
+where necessary and verify both running images after restart. Local shell
+Java reported Ubuntu 21.0.13.1. This observation covers neither system Java
+on another host nor GitHub runners. Hold clearance of the default profile
+pending B-03 and C-01.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

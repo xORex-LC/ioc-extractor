@@ -12,10 +12,10 @@
 
 | Угроза | Вектор | Контроль | Остаточный риск |
 |---|---|---|---|
-| **T** — вредоносный regex-ввод (ReDoS) | подача строк с катастрофическим backtracking | `SEC-INP-1`: RE2/J по умолчанию, линейное время, RE2-совместимые паттерны | JDK-fallback движок теоретически уязвим — активируется только явным `engine: jdk`, оператор берёт риск осознанно |
+| **D** — истощение ресурсов регулярными выражениями | Дорогой перебор вариантов | SEC-INP-1 по умолчанию использует RE2/J и совместимые шаблоны | Явный выбор JDK меняет допущение |
 | **D** — исчерпание ресурсов парсера | крупные, вложенные и сжатые документы | SEC-INP-2 ограничивает допуск и работу отдельной JVM, SEC-OPS-1 ограничивает сервис | [SRC-2](../../ru/KNOWN-ISSUES.md#src-2) закрыт для проверенного профиля |
 | **T/D** — corrupted input → неверный durable write | битый документ проходит частично | `SEC-DATA-1`: atomic protocols, prepare→checkpoint→commit, failure-policy; parser failure → controlled diagnostic | нет частичного durable write по контракту; экстремальные ресурсные кейсы см. GAP выше |
-| **T/D/E** — hostile managed CSV либо превышение source authority | oversized field/row, ambiguous schema, formula payload или contract пытается изменить запрещённый artifact/field | `SEC-INP-4`: private bounded snapshot, strict streaming parse/exact-one recognition, formula policy, versioned mapping и startup-compiled source authority ceiling; `SEC-DATA-2` не допускает partial canonical apply | per-file cryptographic producer signature не поддерживается; доступ на запись в inbox остаётся trust decision источника |
+| **T/D/E** — превышение лимитов или полномочий управляемого CSV | Неоднозначная схема, размеры полей и строк, формулы | SEC-INP-4 ограничивает распознавание, поля, строки, формулы и полномочия. SEC-DATA-2 защищает атомарную запись | Проверить права на входной каталог и пределы [локальной](verification/csv-01-review.md) и [сетевой](verification/smb-import-copy-review.md) копии |
 | **T/I** — SQL injection из IOC/metadata | недоверенное значение меняет структуру durable query | `SEC-INP-3`: business values bind'ятся через `JdbcClient`/`PreparedStatement`; configured/internal identifiers проходят отдельные allow-list validators + quoting; health PRAGMA ограничены typed enum и literal execute-sites; известные границы закреплены regression-тестами | новые non-constant JDBC entry points видны в raw SpotBugs report и блокируются exact-baseline gate до исправления или явного reviewed disposition |
 | **I** — утечка содержимого документа или credentials в логи | значение попадает в поля, сообщение или стек исключения | `SEC-LOG-1`: маскирование зарегистрированных IOC-полей при INFO и выше, контролируемый контекст ошибок чтения и отклонения строки | Видимые пути источников и явно разрешённые per-item DEBUG/TRACE. Для свободного текста, `cause` и `suppressed` защита зависит от producer. [Граница маскирования](../../dev/ru/observability.md#раскрытие-данных-и-redaction) |
 | **T** — CSV formula injection в downstream spreadsheet | operator расширяет marker-regex так, что совпавший заголовок недоверенного документа после нормализации получает spreadsheet-dangerous prefix и попадает в `source` | `SEC-OUT-1`: для shipped default profile путь **not applicable** — marker matches начинаются с `БИБ`/`Письмо`, остальные колонки ограничены indicator/value/const contract | **Латентный:** универсальной output-neutralization нет; безопасность default profile держится на конфиге маркеров. `OUT-2`; будущий фикс должен учитывать machine-consumer semantics, а не безусловно менять значения |
@@ -46,11 +46,11 @@ consumer, а не на универсальную «экранирующую» �
 | **T** — path traversal через враждебные remote-имена | `../` или абсолютные пути в listing | safe-leaf extraction + null-safe normalized inbox-containment в fetch path; transport остаётся за портом; regression-корпус отклоняет dot, parent и trailing-separator имена до download | fuzz-корпус hostile remote names пока отсутствует (`SEC-VER-3`) |
 | **I** — утечка SMB credentials | вывод в лог/диагностику/health | `SEC-OPS-3`: redacted settings, host-owned secret config. `SEC-LOG-1`: адаптер преобразует ошибки SMBJ в контролируемую категорию и контекст операции | Логический endpoint и путь операции могут быть видимы. Собственные сообщения библиотек проходят через их логгеры. [Граница маскирования](../../dev/ru/observability.md#раскрытие-данных-и-redaction) |
 | **E** — избыточные права remote-аккаунта | over-privileged SMB user | `SEC-OPS-3`: operator guide минимальных прав (Manual) | Manual-контроль: зависит от дисциплины оператора |
-| **D** — недоступность/retry storm | сервер отдаёт ошибки/таймауты | keyed single-flight, bounded retry/backoff, reconcile backstop; `SEC-OPS-1` cgroup | — |
+| **D** — повторные попытки и недоступность | Ошибки сервера | Для передачи документа действует бюджет одной операции | [Головная поставка](verification/smb-import-queue-review.md) импорта может переноситься многократно. Сериализация и SEC-OPS-1 не ограничивают суммарную задержку |
 | **T** — подмена fetched-контента | MITM или подменённый файл на шаре | SEC-DATA-4, secure default `encryption: required` допускает только SMB3 и fail-closed проверяет effective session encryption до первого share request; downstream повторно применяет input controls границы 1 | `preferred`/`disabled` являются явным принятием доверия к сети; per-file signature источника не поддерживается |
-| **T/R** — гонка producer/consumer при managed import | файл меняется после listing либо disconnect происходит после claim rename | `SEC-DATA-2`: evidence compare, server-side rename в private namespace, read без concurrent write sharing, before/after evidence, hashed fsync local snapshot и idempotent orphan adoption | гарантия rename/share modes зависит от конкретного SMB server family; каждый supported family требует live contract qualification (`OPS-8`) |
+| **T/R** — гонка при импорте | Изменение после перечисления или обрыв захвата | SEC-DATA-2 сверяет признаки вокруг переименования и чтения, ограничивает совместную запись, сохраняет снимок с хешем. При восстановлении возможен захват оставшегося файла | [Конфликт владения](verification/smb-import-queue-review.md#finding-13) открыт. Свойства сервера проверить по OPS-8 |
 | **T/I/E** — producer либо лишняя identity входит в private managed-import namespace | неверная share/filesystem ACL открывает processing/terminal/quarantine | `SEC-DATA-3`: operator-provisioned fixed namespace, distinct producer/service identities, service positive capability gate и operator-run producer-denial test | приложение не может полноценно аудировать effective ACL другого principal. Проверка запрета для поставщика на каждой цели входит в OPS-8 |
-| **I/D/R** — remote terminal/quarantine evidence остаётся бессрочно или теряет cleanup authority | existing retention удаляет local/ledger evidence без source-side purge | `SEC-DATA-3`: exact regular-file remote purge первым, idempotent absence, contradiction fail-closed, terminal ledger row последним; replay source-detached | OPS-9 закрыт в своей области. Проверка конкретной среды остаётся в OPS-8 |
+| **I/D/R** — сохранение итоговых копий | Истечение полномочий очистки | SEC-DATA-3 сначала удаляет точный удалённый файл, принимает отсутствие, останавливается при противоречии и последним удаляет журнал. Повтор имеет отдельную судьбу на ресурсе | [Свидетельства родителя](verification/state-05-review.md#replay) могут исчезнуть до закрепления копии повтора. OPS-9 закрыт в своей области. Цели относятся к OPS-8 |
 
 <a id="b3"></a>
 ## B3 · dependencies и build tooling
@@ -61,7 +61,7 @@ consumer, а не на универсальную «экранирующую» �
 | **S/T** — компрометация Maven-артефакта/плагина | artifact с ожидаемыми coordinates/version содержит иные байты | версии закреплены, transport checksums проверяют целостность загрузки | **GAP:** нет project-owned independently trusted digest/provenance verification. `SEC-SCA-5` = `Planned`; механизм выбирается отдельно |
 | **T** — компрометация GitHub Action | mutable tag ref переезжает на вредоносный коммит | `SEC-CI-3`: full-SHA pinning + version comment, tools contract отклоняет tag refs, Dependabot обновляет | — |
 | **D/E** — сторонний build code истощает runner или использует его права | dependency/plugin выполняется во время build | pinning версий/SHA, read-only permissions, isolated hosted runner | Maven artifacts/plugins пока не имеют independent trusted digest verification (`SEC-SCA-5`) |
-| **I** — false green из-за скрытого suppression | широкое подавление прячет applicable finding | `SEC-SCA-4`: узкие selectors, `failBuildOnUnusedSuppressionRule=true`, suppression contract §7 | — |
+| **T/R** — скрытая находка | Слишком широкое исключение | SEC-SCA-4 задаёт узкие условия и отклоняет неиспользованные исключения | — |
 | **R** — недоказуемая disposition finding'а | «проверено» без evidence | `SEC-VER-*` + §11: workflow URL, report artifact, applicability rationale | Manual-дисциплина |
 
 <a id="b4"></a>
@@ -80,7 +80,7 @@ consumer, а не на универсальную «экранирующую» �
 
 | Угроза | Вектор | Контроль | Остаточный риск |
 |---|---|---|---|
-| **T/E** — неизвестное/несогласованное значение продолжает работу | опечатка в `ioc.*`/`IOC_*`, устаревший ключ | `SEC-CFG-1`: strict startup preflight на всех каналах, typed binding, `CONFIG.*` failure analysis | — |
+| **T/E** — выполнение с ошибочными настройками | Неизвестный или устаревший ключ | SEC-CFG-1 проверяет объявленные ключи IOC и связывание | [Активация](verification/ops-02-review.md) может выбрать другой набор настроек |
 | **I** — секрет в POM/YAML defaults/Git | commit credential | §9 п.1: secret только в Environment/host-owned config. `SEC-CI-5`: GitHub secret scanning и push protection включены, maintainer обрабатывает alerts | detection ограничено поддерживаемыми patterns; отсутствие alerts не доказывает отсутствие всех секретов |
 | **I** — ввод или secret в сообщении config failure | parser alias, converter exception, validator message/arguments, DEBUG cause | `SEC-LOG-1`: [контролируемые отчёты](../../dev/ru/configuration-failure-reports.md), schema paths без dynamic map keys, fixed categories, typed name transport, owned analyses без исходного cause; regression tests | filenames и unknown names видимы по IOC policy; произвольные framework startup/DEBUG-логи и appenders вне этой гарантии |
 | **E** — daemon от привилегированного пользователя | запуск от root | `SEC-OPS-1`: dedicated non-root user, `NoNewPrivileges`, systemd sandbox | — |
@@ -178,6 +178,7 @@ consumer, а не на универсальную «экранирующую» �
 | --- | --- | --- | --- |
 | THR-DOC-41 | S | Ошибочный заголовок писателя вводит потребителя списка в заблуждение. | RISK-DOC-41 |
 | THR-DOC-42 | D | Дорогие выражения оператора на длинном входе занимают обработчики. | RISK-DOC-42 |
+| THR-DOC-43 | T | Лексическое извлечение и дальнейшая интерпретация расходятся в определении объекта или области совпадения. Получатель принимает неоднозначное значение за пригодное к применению. | RISK-DOC-43 |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Исполнение плана и допуск к записи
@@ -303,6 +304,7 @@ consumer, а не на универсальную «экранирующую» �
 | --- | --- | --- | --- |
 | THR-OUT-41 | T/E | Разрешённый поставщик передаёт корректно оформленный ложный IOC. Получатель принимает право на обогащение за разрешение заблокировать легитимный объект. | RISK-OUT-41 |
 | THR-OUT-42 | T/R | Получатель продолжает использовать прежний список после исправления или истечения срока без нового среза. Квитанция доставки скрывает расхождение. | RISK-OUT-42 |
+| THR-OUT-43 | I | Получатель списка хостов получает полный URL с закрытыми параметрами запроса или фрагментом. | RISK-OUT-43 |
 
 <a id="ops-01"></a>
 ## [SD-OPS-01](requirements/SD-OPS-01.md) · Фактическая конфигурация
@@ -335,7 +337,8 @@ consumer, а не на универсальную «экранирующую» �
 | Угроза | STRIDE | Сценарий | Риск |
 | --- | --- | --- | --- |
 | THR-OPS-41 | I | Посторонний пользователь общего хоста читает состояние очередей и узлов. | RISK-OPS-41 |
-| THR-OPS-42 | T/D | Автоматизация считает успешный ping или код HTTP признаком готовности при деградации приёма или сбое чтения общего состояния. | RISK-OPS-42 |
+| THR-OPS-42 | T/D | Автоматизация принимает ping, код HTTP, статус компонента или вложенный UP при недоступном или деградировавшем общем состоянии. | RISK-OPS-42 |
+| THR-OPS-43 | D | Слишком большой ответ выбранной или ошибочно указанной службы исчерпывает ресурсы клиента и задерживает восстановление. | RISK-OPS-43 |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Раскрытие данных в диагностике
@@ -353,14 +356,15 @@ consumer, а не на универсальную «экранирующую» �
 | --- | --- | --- | --- |
 | THR-OPS-61 | S/T | Поставщик передаёт иную пару с совпадающими локальными суммами. Служба запускает несогласованный код. Корректная квитанция парсера не идентифицирует Java. | RISK-OPS-61 |
 | THR-OPS-62 | E/D | Оператор ослабляет лимиты службы. Конкурирующие процессы разбора могут нарушить работу хоста. | RISK-OPS-62 |
+| THR-OPS-63 | T/D | В установке с подтверждённым происхождением остаётся устаревшая среда выполнения. Сканирование артефактов Maven создаёт ложное впечатление защищённости. | RISK-OPS-63 |
 
 <a id="ops-07"></a>
 ## [SD-OPS-07](requirements/SD-OPS-07.md) · Обновление, восстановление и удаление
 
 | Угроза | STRIDE | Сценарий | Риск |
 | --- | --- | --- | --- |
-| THR-OPS-71 | T/D | Оператор возвращает только старую программу после смены схемы и теряет доступ к данным. | RISK-OPS-71 |
-| THR-OPS-72 | D | Оператор запрашивает полное удаление при верном маркере. Скрипт может продолжить работу после сбоя остановки либо удалить вместе с данными единственную копию для отката внутри установки. | RISK-OPS-72 |
+| THR-OPS-71 | T/D | При частичном восстановлении запрашивается запуск. Прежнее определение службы в памяти или несогласованные программа, настройки и БД могут прервать обработку. | RISK-OPS-71 |
+| THR-OPS-72 | D | При верном маркере полная очистка доходит до запроса удаления после ошибки остановки либо при единственной копии внутри установки. | RISK-OPS-72 |
 
 <a id="lib-01"></a>
 ## [SD-LIB-01](requirements/SD-LIB-01.md) · Исполнение по ключам и обратные вызовы событий
@@ -409,6 +413,7 @@ consumer, а не на универсальную «экранирующую» �
 | --- | --- | --- | --- |
 | THR-BUILD-21 | E | При неверных правах задания автор получает полномочия публикации и изменяет доверенные артефакты. У задания отчётности могут быть дополнительные права на получение токена. | RISK-BUILD-21 |
 | THR-BUILD-22 | R/T | Одновременные отправки оставляют успешный отчёт для старого кода и вводят рецензента в заблуждение. | RISK-BUILD-22 |
+| THR-BUILD-23 | T/E | Свежий отчёт для нужного коммита получен по ослабленным критериям, изменённым вместе с кандидатом. | RISK-BUILD-23 |
 
 <a id="build-03"></a>
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Оценка зависимостей

@@ -12,10 +12,10 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 
 | STRIDE | Scenario | Control and remaining exposure |
 |---|---|---|
-| T | Regex input triggers costly backtracking | SEC-INP-1 defaults to RE2/J with compatible patterns. Explicit JDK mode changes this assumption. |
+| D | Regex input triggers costly backtracking | SEC-INP-1 defaults to RE2/J with compatible patterns. Explicit JDK mode changes this assumption. |
 | D | Large, nested or compressed inputs exhaust parsing resources | SEC-INP-2 covers admission, isolated worker limits and typed rejection. SEC-OPS-1 bounds the service. [SRC-2](../KNOWN-ISSUES.md#src-2) covers a finite profile. |
 | T/D | Corrupt input causes a partial durable write | SEC-DATA-1 separates preparation, policy checks and commit. Parser failures produce controlled diagnostics. |
-| T/D/E | Managed CSV exceeds size or source authority, or matches ambiguous schemas | SEC-INP-4 bounds the private snapshot, schema recognition, fields, rows, formulas and source authority. SEC-DATA-2 guards atomic promotion. Inbox permissions matter without sender signatures. |
+| T/D/E | Managed CSV exceeds size or source authority, or matches ambiguous schemas | SEC-INP-4 covers recognition, fields, rows, formulas and source authority. Check [local](verification/csv-01-review.md) and [SMB](verification/smb-import-copy-review.md) copy limits separately. SEC-DATA-2 guards atomic promotion. Inbox permissions matter without sender signatures. |
 | T/I | IOC values or metadata change SQL structure | SEC-INP-3 binds values, validates and quotes identifiers, and restricts health statements. Regression tests and SpotBugs baseline review cover known boundaries. |
 | I | Documents or credentials reach logs | SEC-LOG-1 masks registered fields at INFO and above. Paths, DEBUG/TRACE and free-form exception chains require [producer review](../dev/observability.md#disclosure-and-redaction). |
 | T | Marker changes introduce spreadsheet formulas | SEC-OUT-1 relies on shipped marker prefixes and constrained columns. OUT-2 tracks arbitrary text. Preserve machine semantics when considering [spreadsheet handling](https://owasp.org/www-community/attacks/CSV_Injection). |
@@ -41,11 +41,11 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 | T | A remote listing supplies paths outside the inbox | Safe leaf extraction and normalized containment checks reject dot, parent and trailing separator names. Fuzz coverage remains open under SEC-VER-3. |
 | I | SMB credentials leak via logs or health | SEC-OPS-3 and SEC-LOG-1 restrict settings and error context. Paths, endpoint IDs and library logs have [separate limits](../dev/observability.md#disclosure-and-redaction). |
 | E | An account has excessive share permissions | SEC-OPS-3 depends on operator grants and review. |
-| D | Server errors trigger repeated work or unavailability | Keyed execution, bounded retries, reconciliation and SEC-OPS-1 limit pressure. |
+| D | Server errors trigger repeated work or unavailability | Document transfers share a retry budget per operation. Managed import can reschedule a delayed head repeatedly. Keyed execution and SEC-OPS-1 do not bound total delay. See [queue recovery](verification/smb-import-queue-review.md). |
 | T | Untrusted network or share changes fetched bytes | SEC-DATA-4 requires encrypted SMB3 sessions by default before share access. Weaker modes increase network trust. B1 still applies and files lack producer signatures. |
-| T/R | An import changes after listing or disconnects during claim | SEC-DATA-2 compares evidence around private rename and read, restricts write sharing and pins a flushed, hashed snapshot. Orphan adoption is idempotent. Verify server semantics under OPS-8. |
+| T/R | An import changes after listing or disconnects during claim | SEC-DATA-2 compares evidence around private rename and read, restricts write sharing and pins a flushed, hashed snapshot. Recovery attempts to adopt orphans. [Conflicting ownership](verification/smb-import-queue-review.md#finding-13) remains unresolved. Verify server semantics under OPS-8. |
 | T/I/E | Another principal enters a private import namespace | SEC-DATA-3 requires a provisioned namespace, distinct identities and a service capability check. Only the operator can verify producer denial for the target under OPS-8. |
-| I/D/R | Terminal copies outlive cleanup authority | SEC-DATA-3 removes the exact remote file first, accepts absence, stops on contradiction and removes the ledger last. Replay stays detached. OPS-9 is closed within scope. OPS-8 covers targets. |
+| I/D/R | Terminal copies outlive cleanup authority | SEC-DATA-3 removes the exact remote file first, accepts absence, stops on contradiction and removes the ledger last. Replay has separate remote disposition. [Parent evidence](verification/state-05-review.md#replay) can disappear before local replay pinning. OPS-9 is closed within scope. OPS-8 covers targets. |
 
 <a id="b3"></a>
 ## B3 · Dependencies and build tooling
@@ -56,7 +56,7 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 | S/T | A Maven artifact or plugin changes under the expected coordinates | Version pins and transport checksums lack independent provenance. SEC-SCA-5 is planned. |
 | T | A mutable Action reference changes | SEC-CI-3 pins full commit IDs. Tool checks reject tag references. Dependabot proposes updates. |
 | D/E | Third-party build code consumes resources or uses runner authority | Pins, read-only permissions and isolated runners limit exposure. Maven digest assurance remains pending under SEC-SCA-5. |
-| I | Overbroad suppression hides a finding | SEC-SCA-4 uses narrow selectors and fails on unused suppression rules. |
+| T/R | Overbroad suppression hides a finding | SEC-SCA-4 uses narrow selectors and fails on unused suppression rules. |
 | R | Finding disposition lacks evidence | Retain run URL, report and applicability rationale under security policy section 11. Manual review remains necessary. |
 
 <a id="b4"></a>
@@ -75,7 +75,7 @@ assumptions. They cannot establish effectiveness on a specific deployment.
 
 | STRIDE | Scenario | Control and remaining exposure |
 |---|---|---|
-| T/E | Invalid or obsolete settings permit unintended execution | SEC-CFG-1 checks all configuration channels, typed binding and startup failures. |
+| T/E | Invalid or obsolete settings permit unintended execution | SEC-CFG-1 checks declared IOC keys and binding. [Activation](verification/ops-02-review.md) can select a different effective configuration. |
 | I | Credentials enter versioned defaults | Use host or environment secrets. SEC-CI-5 scanning and push protection cover supported patterns only. |
 | I | Startup diagnostics expose inputs or secrets | SEC-LOG-1 restricts [failure reports](../dev/configuration-failure-reports.md) to controlled categories and schema paths. Unknown names, filenames and framework logs have different limits. |
 | E | The daemon runs as root | SEC-OPS-1 uses a dedicated user, NoNewPrivileges and service sandboxing. |
@@ -173,6 +173,7 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-DOC-41 | S | A writer supplies an inaccurate heading and misleads list consumers. | RISK-DOC-41 |
 | THR-DOC-42 | D | Costly operator expressions on long input can occupy preparation workers. | RISK-DOC-42 |
+| THR-DOC-43 | T | Lexical detection and downstream interpretation disagree on identity or match width. A consumer treats an ambiguous token as a qualified match. | RISK-DOC-43 |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
@@ -298,6 +299,7 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-OUT-41 | T/E | An authorized provider supplies a well-formed false IOC. A receiver treats enrichment authority as permission to block a legitimate object. | RISK-OUT-41 |
 | THR-OUT-42 | T/R | The receiver continues using a superseded list after a correction or expiry without a new slice. A delivery receipt hides the discrepancy. | RISK-OUT-42 |
+| THR-OUT-43 | I | A host-list recipient receives a complete URL including restricted query or fragment data. | RISK-OUT-43 |
 
 <a id="ops-01"></a>
 ## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
@@ -330,7 +332,8 @@ to the configured service identity and to each supported entry point.
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
 | THR-OPS-41 | I | An unapproved observer on a shared host reads queue and endpoint state. | RISK-OPS-41 |
-| THR-OPS-42 | T/D | Automation mistakes a successful ping or HTTP code for readiness while intake is degraded or the aggregate read has failed. | RISK-OPS-42 |
+| THR-OPS-42 | T/D | Automation accepts ping, HTTP status, component or nested UP despite an unavailable or degraded aggregate. | RISK-OPS-42 |
+| THR-OPS-43 | D | An oversized reply from a selected or misdirected listener exhausts probe resources and delays recovery. | RISK-OPS-43 |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
@@ -348,14 +351,15 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-OPS-61 | S/T | A distributor supplies a different pair with matching local checksums. Unapproved code runs as the service. A valid parser receipt does not identify Java. | RISK-OPS-61 |
 | THR-OPS-62 | E/D | Operator overrides relax service limits. Competing parser work can disrupt host workloads. | RISK-OPS-62 |
+| THR-OPS-63 | T/D | An authentic installation remains on a superseded runtime while a scan of Maven artifacts gives operators misplaced confidence. | RISK-OPS-63 |
 
 <a id="ops-07"></a>
 ## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-OPS-71 | T/D | Operator restores an old binary alone after a schema change and loses access to stored data. | RISK-OPS-71 |
-| THR-OPS-72 | D | An operator requests purge with a valid marker. Removal can proceed after a failed stop, or delete both live data and the only rollback copy inside the installation. | RISK-OPS-72 |
+| THR-OPS-71 | T/D | Recovery restarts after a partial restore. A stale loaded unit or mismatched program, configuration and databases can interrupt processing. | RISK-OPS-71 |
+| THR-OPS-72 | D | A valid marker permits a purge request to reach deletion after a failed stop or with the only recovery copy inside the installation. | RISK-OPS-72 |
 
 <a id="lib-01"></a>
 ## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
@@ -404,6 +408,7 @@ to the configured service identity and to each supported entry point.
 | --- | --- | --- | --- |
 | THR-BUILD-21 | E | A contributor reaches publication authority through mis-scoped job permissions, changing trusted artifacts. A reporting identity can carry additional token permissions. | RISK-BUILD-21 |
 | THR-BUILD-22 | R/T | Concurrent pushes leave a passing report for superseded code, misleading a reviewer. | RISK-BUILD-22 |
+| THR-BUILD-23 | T/E | A current report for the correct commit reflects weakened criteria changed with the candidate. | RISK-BUILD-23 |
 
 <a id="build-03"></a>
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment

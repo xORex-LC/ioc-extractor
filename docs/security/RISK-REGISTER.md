@@ -126,6 +126,7 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-DOC-41 | High × Medium = High | Any writer controls headings. Mistakes distort metadata. Explicit consumer separation limits reliance. Residual likelihood concerns reliance, since the supplier still controls the heading. · [D4](verification/doc-04-review.md#local) | Low × Medium = Low |
 | RISK-DOC-42 | Medium × High = High | JDK override and large files can coincide and block intake. Retain qualified patterns and budgets. · [D4](verification/doc-04-review.md#local) | Low × High = Medium |
+| RISK-DOC-43 | Medium × Medium = Medium | Unfamiliar syntax and differing rules are plausible. Incorrect enrichment is recoverable. Qualify explicit scope before use. For blocking reassess RISK-OUT-41. [Review](verification/doc-04-review.md#scope-check) | Low × Medium = Low |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Plan execution and write eligibility
@@ -251,6 +252,7 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-OUT-41 | Medium × Critical = Critical | Conditional on single-source blocking. Ordinary reporting errors are plausible and a critical service could be blocked. Require independent authorization per purpose. Reassess for enrichment alone. | Low × Critical = High |
 | RISK-OUT-42 | Medium × High = High | Update delays are plausible and extend incorrect decisions. Bound validity, reconcile revisions and require receiver feedback. | Low × High = Medium |
+| RISK-OUT-43 | Low × High = Medium | Restricted content and broader readers must coincide. Loss of private values can be serious. Avoid unapproved distribution. The forecast assumes a separately qualified limited dataset. Reassess unrestricted feeds independently. [Review](verification/out-04-review.md#fields) | Low × Medium = Low |
 
 <a id="ops-01"></a>
 ## [SD-OPS-01](requirements/SD-OPS-01.md) · Effective configuration
@@ -283,7 +285,8 @@ For each section below the linked card names the accountable owner and review tr
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
 | RISK-OPS-41 | Medium × Medium = Medium | Local access is plausible. Operational metadata reveals workload. Restrict observers to reduce exposure. · [Listener](verification/ops-04-review.md#aggregate) | Low × Medium = Low |
-| RISK-OPS-42 | Medium × High = High | HTTP-only monitoring is common and can mask failed intake. Require aggregate status. · [B-02 · OPS-10](verification/ops-04-review.md#aggregate) | Low × High = Medium |
+| RISK-OPS-42 | Medium × High = High | HTTP-only monitoring is common and can mask failed intake. Require aggregate status. · [B-02 · OPS-10](verification/ops-04-review.md#aggregate) · [Activation](verification/ops-04-review.md#activation) | Low × High = Medium |
+| RISK-OPS-43 | Low × Medium = Low | The usual listener is a trusted local service. A wrong or abnormal response can interrupt activation. Bound consumption and verify recovery. [Review](verification/ops-04-review.md#callers) | Low × Low = Low |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Diagnostic disclosure
@@ -301,14 +304,15 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-OPS-61 | Low × Critical = High | Protected release channels reduce likelihood. Executable substitution breaks trust. Require an independent reference. Recheck runtime origin on reuse. [O6](verification/ops-06-review.md#residual) | Low × Critical = High |
 | RISK-OPS-62 | Medium × High = High | Local overrides are plausible. Shared pressure affects multiple jobs. Check effective quotas and ownership. | Low × High = Medium |
+| RISK-OPS-63 | Medium × High = High | The default pin persists across installs. An applicable runtime defect could interrupt intake or compromise processing. Check vendor fixes and replace affected images. Reopen on advisory or image change. [Review](verification/ops-06-review.md#advisories) | Low × High = Medium |
 
 <a id="ops-07"></a>
 ## [SD-OPS-07](requirements/SD-OPS-07.md) · Upgrade, recovery and removal
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-OPS-71 | Medium × High = High | Different rollback paths invite confusion. Unavailable data stops processing. Rehearse coherent recovery. | Low × High = Medium |
-| RISK-OPS-72 | Medium × High = High | A failed stop or deletion of the only backup can cause irreversible loss. On 2026-12-13 the project owner [agreed to .2](requirements/SD-OPS-07.md#history). Risk remains unaccepted. Medium is a forecast conditional on remediation and successful B-02 and C-01. | Low × High = Medium |
+| RISK-OPS-71 | Medium × High = High | Different rollback paths invite confusion. [Installer recovery](verification/ops-07-review.md#installer-recovery) may attempt restart after restoration errors. Unavailable data stops processing. Rehearse coherent recovery. · [Restart](verification/ops-07-review.md#restart) | Low × High = Medium |
+| RISK-OPS-72 | Medium × High = High | A failed stop or deletion of the only backup can cause irreversible loss. On 2026-12-13 the project owner [agreed to .2](requirements/SD-OPS-07.md#history). Risk remains unaccepted. Medium is a forecast conditional on remediation and successful B-02 and C-01. · [Removal](verification/ops-07-review.md#removal) | Low × High = Medium |
 
 <a id="lib-01"></a>
 ## [SD-LIB-01](requirements/SD-LIB-01.md) · Keyed execution and event callbacks
@@ -357,6 +361,7 @@ For each section below the linked card names the accountable owner and review tr
 | --- | --- | --- | --- |
 | RISK-BUILD-21 | Low × Critical = High | Requires misconfiguration but compromises distribution. Separate credentials and verify protected job identity. High remains for administrator control. [BLD2](verification/build-02-review.md#residual) | Low × Critical = High |
 | RISK-BUILD-22 | Medium × High = High | Overlapping runs are routine and stale evidence can admit a failed build. Commit and run identity reduce confusion. | Low × High = Medium |
+| RISK-BUILD-23 | Low × High = Medium | A policy edit and unwarranted trust in the passing check must coincide. Bad output could reach release review. Require independent comparison and authorization. Recheck on workflow or rule changes. [Review](verification/build-02-review.md#policy-change) | Low × High = Medium |
 
 <a id="build-03"></a>
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Dependency assessment

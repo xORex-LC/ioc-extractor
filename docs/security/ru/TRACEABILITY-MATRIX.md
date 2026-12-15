@@ -89,6 +89,7 @@
 | --- | --- | --- | --- | --- |
 | ASSET-DOC-41 → OBJ-DOC-41 | THR-DOC-41 → RISK-DOC-41 | [SD-DOC-04.1](requirements/SD-DOC-04.md#requirements) | [B-01, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) · [D4](verification/doc-04-review.md#local) |
 | ASSET-DOC-42 → OBJ-DOC-42 | THR-DOC-42 → RISK-DOC-42 | [SD-DOC-04.2](requirements/SD-DOC-04.md#requirements) | [B-02, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-41](verification/doc-04-review.md#evidence) · [D4](verification/doc-04-review.md#local) |
+| ASSET-DOC-43 → OBJ-DOC-43 | THR-DOC-43 → RISK-DOC-43 | [SD-DOC-04.3](requirements/SD-DOC-04.md#requirements) | [B-03, C-01](requirements/SD-DOC-04.md#acceptance) | [FIND-DOC-43](verification/doc-04-review.md#scope-check) |
 
 <a id="doc-05"></a>
 ## [SD-DOC-05](requirements/SD-DOC-05.md) · Исполнение плана и допуск к записи
@@ -214,6 +215,7 @@
 | --- | --- | --- | --- | --- |
 | ASSET-OUT-41 → OBJ-OUT-41 | THR-OUT-41 → RISK-OUT-41 | [SD-OUT-04.1](requirements/SD-OUT-04.md#requirements) | [B-01, C-01](requirements/SD-OUT-04.md#acceptance) | [FIND-OUT-41](verification/out-04-review.md#evidence) |
 | ASSET-OUT-42 → OBJ-OUT-42 | THR-OUT-42 → RISK-OUT-42 | [SD-OUT-04.2](requirements/SD-OUT-04.md#requirements) | [B-02, C-01](requirements/SD-OUT-04.md#acceptance) | [FIND-OUT-42](verification/out-04-review.md#evidence) |
+| ASSET-OUT-43 → OBJ-OUT-43 | THR-OUT-43 → RISK-OUT-43 | [SD-OUT-04.1](requirements/SD-OUT-04.md#requirements) | [B-03, C-01](requirements/SD-OUT-04.md#acceptance) | [FIND-OUT-43](verification/out-04-review.md#fields) |
 
 <a id="ops-01"></a>
 ## [SD-OPS-01](requirements/SD-OPS-01.md) · Фактическая конфигурация
@@ -246,7 +248,8 @@
 | Цель | Риск | Требование | Проверки | Ревью |
 | --- | --- | --- | --- | --- |
 | ASSET-OPS-41 → OBJ-OPS-41 | THR-OPS-41 → RISK-OPS-41 | [SD-OPS-04.1](requirements/SD-OPS-04.md#requirements) | [B-01, C-01](requirements/SD-OPS-04.md#acceptance) | [FIND-OPS-41](verification/ops-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [Адрес](verification/ops-04-review.md#aggregate) |
-| ASSET-OPS-42 → OBJ-OPS-42 | THR-OPS-42 → RISK-OPS-42 | [SD-OPS-04.2](requirements/SD-OPS-04.md#requirements) | [B-02, C-01](requirements/SD-OPS-04.md#acceptance) | [FIND-OPS-41](verification/ops-04-review.md#evidence) · [B-02 · OPS-10](verification/ops-04-review.md#aggregate) |
+| ASSET-OPS-42 → OBJ-OPS-42 | THR-OPS-42 → RISK-OPS-42 | [SD-OPS-04.2](requirements/SD-OPS-04.md#requirements) | [B-02, C-01](requirements/SD-OPS-04.md#acceptance) | [FIND-OPS-41](verification/ops-04-review.md#evidence) · [B-02 · OPS-10](verification/ops-04-review.md#aggregate) · [FIND-OPS-42](verification/ops-04-review.md#callers) · [Активация](verification/ops-04-review.md#activation) |
+| ASSET-OPS-43 → OBJ-OPS-43 | THR-OPS-43 → RISK-OPS-43 | [SD-OPS-04.3](requirements/SD-OPS-04.md#requirements) | [B-03, C-01](requirements/SD-OPS-04.md#acceptance) | [FIND-OPS-43](verification/ops-04-review.md#callers) |
 
 <a id="ops-05"></a>
 ## [SD-OPS-05](requirements/SD-OPS-05.md) · Раскрытие данных в диагностике
@@ -264,14 +267,15 @@
 | --- | --- | --- | --- | --- |
 | ASSET-OPS-61 → OBJ-OPS-61 | THR-OPS-61 → RISK-OPS-61 | [SD-OPS-06.1](requirements/SD-OPS-06.md#requirements) | [B-01, C-01](requirements/SD-OPS-06.md#acceptance) | [FIND-OPS-61](verification/ops-06-review.md#evidence) · [O6](verification/ops-06-review.md#residual) |
 | ASSET-OPS-62 → OBJ-OPS-62 | THR-OPS-62 → RISK-OPS-62 | [SD-OPS-06.2](requirements/SD-OPS-06.md#requirements) | [B-02, C-01](requirements/SD-OPS-06.md#acceptance) | [FIND-OPS-61](verification/ops-06-review.md#evidence) |
+| ASSET-OPS-63 → OBJ-OPS-63 | THR-OPS-63 → RISK-OPS-63 | [SD-OPS-06.3](requirements/SD-OPS-06.md#requirements) | [B-03, C-01](requirements/SD-OPS-06.md#acceptance) | [FIND-OPS-63](verification/ops-06-review.md#advisories) |
 
 <a id="ops-07"></a>
 ## [SD-OPS-07](requirements/SD-OPS-07.md) · Обновление, восстановление и удаление
 
 | Цель | Риск | Требование | Проверки | Ревью |
 | --- | --- | --- | --- | --- |
-| ASSET-OPS-71 → OBJ-OPS-71 | THR-OPS-71 → RISK-OPS-71 | [SD-OPS-07.1](requirements/SD-OPS-07.md#requirements) | [B-01, C-01](requirements/SD-OPS-07.md#acceptance) | [Открыто](verification/ops-07-review.md#evidence) · [G04](verification/state-03-review.md#g04) |
-| ASSET-OPS-72 → OBJ-OPS-72 | THR-OPS-72 → RISK-OPS-72 | [SD-OPS-07.2](requirements/SD-OPS-07.md#requirements) | [B-02, C-01](requirements/SD-OPS-07.md#acceptance) | [FIND-OPS-71](verification/ops-07-review.md#evidence) · [G04](verification/state-03-review.md#g04) |
+| ASSET-OPS-71 → OBJ-OPS-71 | THR-OPS-71 → RISK-OPS-71 | [SD-OPS-07.1](requirements/SD-OPS-07.md#requirements) | [B-01, C-01](requirements/SD-OPS-07.md#acceptance) | [FIND-OPS-72](verification/ops-07-review.md#installer-recovery) · [G04](verification/state-03-review.md#g04) · [Запуск](verification/ops-07-review.md#restart) |
+| ASSET-OPS-72 → OBJ-OPS-72 | THR-OPS-72 → RISK-OPS-72 | [SD-OPS-07.2](requirements/SD-OPS-07.md#requirements) | [B-02, C-01](requirements/SD-OPS-07.md#acceptance) | [FIND-OPS-71](verification/ops-07-review.md#evidence) · [G04](verification/state-03-review.md#g04) · [Удаление](verification/ops-07-review.md#removal) · [Внешняя копия](verification/ops-07-review.md#external) |
 
 <a id="lib-01"></a>
 ## [SD-LIB-01](requirements/SD-LIB-01.md) · Исполнение по ключам и обратные вызовы событий
@@ -320,6 +324,9 @@
 | --- | --- | --- | --- | --- |
 | ASSET-BUILD-21 → OBJ-BUILD-21 | THR-BUILD-21 → RISK-BUILD-21 | [SD-BUILD-02.1](requirements/SD-BUILD-02.md#requirements) | [B-01, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) · [BLD2](verification/build-02-review.md#residual) |
 | ASSET-BUILD-22 → OBJ-BUILD-22 | THR-BUILD-22 → RISK-BUILD-22 | [SD-BUILD-02.2](requirements/SD-BUILD-02.md#requirements) | [B-02, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-21](verification/build-02-review.md#evidence) · [BLD2](verification/build-02-review.md#residual) |
+| ASSET-BUILD-23 → OBJ-BUILD-23 | THR-BUILD-23 → RISK-BUILD-23 | [SD-BUILD-02.3](requirements/SD-BUILD-02.md#requirements) | [B-03, C-01](requirements/SD-BUILD-02.md#acceptance) | [FIND-BUILD-23](verification/build-02-review.md#policy-change) |
+
+[Приём и публикация обращений](verification/github-issues-review.md) также используют SD-BUILD-02.1 для полномочий заданий и .2 для актуальности плана. Проверка в рабочей среде открыта.
 
 <a id="build-03"></a>
 ## [SD-BUILD-03](requirements/SD-BUILD-03.md) · Оценка зависимостей
