@@ -278,24 +278,24 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-LIB-11 → OBJ-LIB-11 | THR-LIB-11 → RISK-LIB-11 | [SD-LIB-01.1](requirements/SD-LIB-01.md#requirements) | [B-01, C-01](requirements/SD-LIB-01.md#acceptance) | [FIND-LIB-11](verification/lib-01-review.md#evidence) |
-| ASSET-LIB-12 → OBJ-LIB-12 | THR-LIB-12 → RISK-LIB-12 | [SD-LIB-01.2](requirements/SD-LIB-01.md#requirements) | [B-02, C-01](requirements/SD-LIB-01.md#acceptance) | [FIND-LIB-11](verification/lib-01-review.md#evidence) |
+| ASSET-LIB-11 → OBJ-LIB-11 | THR-LIB-11 → RISK-LIB-11 | [SD-LIB-01.1](requirements/SD-LIB-01.md#requirements) | [B-01, C-01](requirements/SD-LIB-01.md#acceptance) | [FIND-LIB-11](verification/lib-01-review.md#evidence) · [B-01](verification/lib-01-review.md#admission) |
+| ASSET-LIB-12 → OBJ-LIB-12 | THR-LIB-12 → RISK-LIB-12 | [SD-LIB-01.2](requirements/SD-LIB-01.md#requirements) | [B-02, C-01](requirements/SD-LIB-01.md#acceptance) | [FIND-LIB-11](verification/lib-01-review.md#evidence) · [B-02](verification/lib-01-review.md#restart) |
 
 <a id="lib-02"></a>
 ## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-LIB-21 → OBJ-LIB-21 | THR-LIB-21 → RISK-LIB-21 | [SD-LIB-02.1](requirements/SD-LIB-02.md#requirements) | [B-01, C-01](requirements/SD-LIB-02.md#acceptance) | [FIND-LIB-21](verification/lib-02-review.md#evidence) |
-| ASSET-LIB-22 → OBJ-LIB-22 | THR-LIB-22 → RISK-LIB-22 | [SD-LIB-02.2](requirements/SD-LIB-02.md#requirements) | [B-02, C-01](requirements/SD-LIB-02.md#acceptance) | [FIND-LIB-21](verification/lib-02-review.md#evidence) |
+| ASSET-LIB-21 → OBJ-LIB-21 | THR-LIB-21 → RISK-LIB-21 | [SD-LIB-02.1](requirements/SD-LIB-02.md#requirements) | [B-01, C-01](requirements/SD-LIB-02.md#acceptance) | [FIND-LIB-21](verification/lib-02-review.md#evidence) · [B-01](verification/lib-02-review.md#counts) |
+| ASSET-LIB-22 → OBJ-LIB-22 | THR-LIB-22 → RISK-LIB-22 | [SD-LIB-02.2](requirements/SD-LIB-02.md#requirements) | [B-02, C-01](requirements/SD-LIB-02.md#acceptance) | [FIND-LIB-21](verification/lib-02-review.md#evidence) · [B-02](verification/lib-02-review.md#context) |
 
 <a id="lib-03"></a>
 ## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-LIB-31 → OBJ-LIB-31 | THR-LIB-31 → RISK-LIB-31 | [SD-LIB-03.1](requirements/SD-LIB-03.md#requirements) | [B-01, C-01](requirements/SD-LIB-03.md#acceptance) | [FIND-LIB-31](verification/lib-03-review.md#evidence) · [G08](verification/ops-01-review.md#g08) |
-| ASSET-LIB-32 → OBJ-LIB-32 | THR-LIB-32 → RISK-LIB-32 | [SD-LIB-03.2](requirements/SD-LIB-03.md#requirements) | [B-02, C-01](requirements/SD-LIB-03.md#acceptance) | [FIND-LIB-31](verification/lib-03-review.md#evidence) |
+| ASSET-LIB-31 → OBJ-LIB-31 | THR-LIB-31 → RISK-LIB-31 | [SD-LIB-03.1](requirements/SD-LIB-03.md#requirements) | [B-01, C-01](requirements/SD-LIB-03.md#acceptance) | [FIND-LIB-31](verification/lib-03-review.md#evidence) · [G08](verification/ops-01-review.md#g08) · [Binding](verification/lib-03-review.md#binding) |
+| ASSET-LIB-32 → OBJ-LIB-32 | THR-LIB-32 → RISK-LIB-32 | [SD-LIB-03.2](requirements/SD-LIB-03.md#requirements) | [B-02, C-01](requirements/SD-LIB-03.md#acceptance) | [FIND-LIB-31](verification/lib-03-review.md#evidence) · [Output](verification/lib-03-review.md#names) |
 
 <a id="lib-04"></a>
 ## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
@@ -326,8 +326,8 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 
 | Objective | Exposure | Requirement | Cases | Review |
 | --- | --- | --- | --- | --- |
-| ASSET-BUILD-31 → OBJ-BUILD-31 | THR-BUILD-31 → RISK-BUILD-31 | [SD-BUILD-03.1](requirements/SD-BUILD-03.md#requirements) | [B-01, C-01](requirements/SD-BUILD-03.md#acceptance) | [FIND-BUILD-31](verification/build-03-review.md#evidence) |
-| ASSET-BUILD-32 → OBJ-BUILD-32 | THR-BUILD-32 → RISK-BUILD-32 | [SD-BUILD-03.2](requirements/SD-BUILD-03.md#requirements) | [B-02, C-01](requirements/SD-BUILD-03.md#acceptance) | [FIND-BUILD-31](verification/build-03-review.md#evidence) |
+| ASSET-BUILD-31 → OBJ-BUILD-31 | THR-BUILD-31 → RISK-BUILD-31 | [SD-BUILD-03.1](requirements/SD-BUILD-03.md#requirements) | [B-01, C-01](requirements/SD-BUILD-03.md#acceptance) | [FIND-BUILD-31](verification/build-03-review.md#evidence) · [Reports](verification/build-03-review.md#reports) |
+| ASSET-BUILD-32 → OBJ-BUILD-32 | THR-BUILD-32 → RISK-BUILD-32 | [SD-BUILD-03.2](requirements/SD-BUILD-03.md#requirements) | [B-02, C-01](requirements/SD-BUILD-03.md#acceptance) | [FIND-BUILD-31](verification/build-03-review.md#evidence) · [Refresh](verification/build-03-review.md#refresh) |
 
 <a id="build-04"></a>
 ## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity

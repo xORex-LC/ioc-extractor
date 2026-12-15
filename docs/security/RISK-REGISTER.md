@@ -315,24 +315,24 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-LIB-11 | Medium × High = High | Concurrent sources share capacity and stalled intake affects the service. Explicit rejection reduces contention under a bounded key set. | Low × High = Medium |
-| RISK-LIB-12 | Medium × High = High | Asynchronous listeners complicate acknowledgement and loss delays all consumers. Reconciliation limits exposure if maintained by each client. | Low × High = Medium |
+| RISK-LIB-11 | Medium × High = High | Concurrent sources share capacity and stalled intake affects the service. Explicit rejection reduces contention under a bounded key set. · [B-01](verification/lib-01-review.md#admission) | Low × High = Medium |
+| RISK-LIB-12 | Medium × High = High | Asynchronous listeners complicate acknowledgement and loss delays all consumers. Reconciliation limits exposure if maintained by each client. · [B-02](verification/lib-01-review.md#restart) | Low × High = Medium |
 
 <a id="lib-02"></a>
 ## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-LIB-21 | Medium × High = High | Small budgets are common and incorrect acceptance affects stored rows. Use aggregate policy evidence to reduce likelihood. | Low × High = Medium |
-| RISK-LIB-22 | Medium × High = High | Explicit masking depends on producers and leakage can expose credentials. Omission and scoped cleanup reduce risk when all producers participate. | Low × High = Medium |
+| RISK-LIB-21 | Medium × High = High | Small budgets are common and incorrect acceptance affects stored rows. Use aggregate policy evidence to reduce likelihood. · [B-01](verification/lib-02-review.md#counts) | Low × High = Medium |
+| RISK-LIB-22 | Medium × High = High | Explicit masking depends on producers and leakage can expose credentials. Omission and scoped cleanup reduce risk when all producers participate. · [B-02](verification/lib-02-review.md#context) | Low × High = Medium |
 
 <a id="lib-03"></a>
 ## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-LIB-31 | Medium × High = High | Custom sources are plausible and policy changes affect the service. Separate coverage and binding checks reduce uncertainty. | Low × High = Medium |
-| RISK-LIB-32 | Medium × High = High | Routine logging and secret-bearing overlays can compromise accounts. Caller filtering limits disclosure. | Low × High = Medium |
+| RISK-LIB-31 | Medium × High = High | Custom sources are plausible and policy changes affect the service. Separate coverage and binding checks reduce uncertainty. · [Binding](verification/lib-03-review.md#binding) | Low × High = Medium |
+| RISK-LIB-32 | Medium × High = High | Routine logging and secret-bearing overlays can compromise accounts. Caller filtering limits disclosure. · [Output](verification/lib-03-review.md#names) | Low × High = Medium |
 
 <a id="lib-04"></a>
 ## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
@@ -363,8 +363,8 @@ For each section below the linked card names the accountable owner and review tr
 
 | Risk | Current | Rationale and treatment | If verified |
 | --- | --- | --- | --- |
-| RISK-BUILD-31 | Medium × High = High | Scheduled runs can lag releases. Missed components affect distribution. Verify feed and artifact identity to reduce omissions. | Low × High = Medium |
-| RISK-BUILD-32 | Low × High = Medium | Environment separation limits exposure. Reuse outside the project can disrupt updates. Verify both log and artifact boundaries. | Low × High = Medium |
+| RISK-BUILD-31 | Medium × High = High | Scheduled runs can lag releases. Missed components affect distribution. Verify feed and artifact identity to reduce omissions. · [Reports](verification/build-03-review.md#reports) | Low × High = Medium |
+| RISK-BUILD-32 | Low × High = Medium | Environment separation limits exposure. Reuse outside the project can disrupt updates. Verify both log and artifact boundaries. · [Refresh](verification/build-03-review.md#refresh) | Low × High = Medium |
 
 <a id="build-04"></a>
 ## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity

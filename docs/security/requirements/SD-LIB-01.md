@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 398bdba1 |
 | Owner for all clauses | Concurrency, events and Spring adapter maintainers |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#lib-01) · [RISK-REGISTER](../RISK-REGISTER.md#lib-01) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,9 +47,9 @@ Shutdown rejects new submissions. On lost notification reconcile from storage on
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Hold one callback, fill N waiters, reject N+1, run another key on a spare worker and verify FIFO after release. |
-| B-02 | .2 | Compare successful and failed listener paths plus dropped event. After restart reconcile once and verify durable state independently. |
-| C-01 | All | Consumer owner verifies the published combination with a throwing pool rejection policy and confirms recovery without duplicates. Measure aggregate active keys and workers in the caller, including saturation and P6 recovery. |
+| B-01 | .1 | Hold one callback, fill N waiters, reject N+1, run another key on a spare worker and verify FIFO after release. Include zero, callback failure and close during work. Distinguish immediate refusal from later abandonment when the pool rejects dispatch. |
+| B-02 | .2 | Compare successful and failed listener paths plus dropped event. After restart reconcile once and verify durable state independently. Count publication, dispatch and receiver effects separately under observer exceptions and queue rejection. Repeat notifications after restart. |
+| C-01 | All | Consumer owner verifies the published combination with a throwing pool rejection policy and confirms recovery without duplicates. Measure aggregate active keys and workers in the caller, including saturation and P6 recovery. Record drain timeout, independent receiver evidence and remaining ledger entries. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Shutdown rejects new submissions. On lost notification reconcile from storage on
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · [Extend consumer cases after local review](../verification/lib-01-review.md#admission).

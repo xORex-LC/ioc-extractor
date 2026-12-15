@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 398bdba1 |
 | Owner for all clauses | Config library and caller |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#lib-03) · [RISK-REGISTER](../RISK-REGISTER.md#lib-03) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,9 +47,9 @@ Retain uncertainty for non-enumerable sources and repeated names. Reinspect effe
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare enumerable input with a composite containing a non-enumerable child. Check incomplete coverage and independently compare binding. |
-| B-02 | .2 | Use a shadowed declaration and a synthetic sensitive key. Check both source ordinals and absence of sensitive markers in rendered reports. |
-| C-01 | All | Consumer qualifies the published artifact against its Boot version and effective overlay order, checking both validation and reporting. |
+| B-01 | .1 | Compare enumerable input with a composite containing a non-enumerable child. Check incomplete coverage and independently compare binding. Include an opaque winner, an ambiguous environment key and an enumeration failure. Check coverage, status and bound fields separately. |
+| B-02 | .2 | Use a shadowed declaration and a synthetic sensitive key. Check both source ordinals and absence of sensitive markers in rendered reports. Mark dynamic keys, values and source labels independently. Inspect filtered diagnostics on both success and failure. |
+| C-01 | All | Consumer qualifies the published artifact against its Boot version and effective overlay order, checking both validation and reporting. Include indexed list replacement and compare the reported declarations with the actual bound record. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Retain uncertainty for non-enumerable sources and repeated names. Reinspect effe
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Clarified acceptance after [focused verification](../verification/lib-03-review.md#binding). C-01 remains open.

@@ -41,6 +41,8 @@ With sync disabled, the packaged checker accepted a synthetic two-endpoint impor
 
 2026-12-14 · [O2 · FIND-OPS-22](ops-02-review.md#profile) also reproduced a difference between two explicit locations in the same directory. Check profile siblings even when no file changes.
 
+2026-12-14 · [L3 · Name reporting](lib-03-review.md#names). Include dynamic CSV alias keys alongside values when checking diagnostic output.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

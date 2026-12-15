@@ -60,6 +60,8 @@ Keep credentials out of arguments. Prefer a fixed endpoint label and bounded err
 
 FIND-OPS-51 remains open for other producers, reports, archives and access. [L2](lib-02-review.md#decision) owns encoding and context handling. Producers must supply safe exception trees. [G08](#g08) leaves FIND-OPS-53 open for protected intent, independent alarms and attribution.
 
+2026-12-14 · [L2 B-02](lib-02-review.md#context) checked a colliding MDC key and partial URL masking through the packaged provider.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

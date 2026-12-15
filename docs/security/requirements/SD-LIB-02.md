@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 398bdba1 |
 | Owner for all clauses | Diagnostics and logging library owners |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#lib-02) · [RISK-REGISTER](../RISK-REGISTER.md#lib-02) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,9 +47,9 @@ Do not infer success from truncated samples. Close scopes on the owning thread a
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare budget one and a full reference stream with late errors. Check counts and decision after overflow. |
-| B-02 | .2 | Nest scopes, throw inside, reuse thread. Verify restored keys and no synthetic secret in fields, message or cause. |
-| C-01 | All | Consumer checks provider output and context isolation at supported log levels on a packaged JVM. Include OPERATION traffic and sink failure. Reconcile total volume, final failure and cleared MDC with O5. |
+| B-01 | .1 | Compare budget one and a full reference stream with late errors. Check counts and decision after overflow. Compare both built-in policies across stage boundaries. Reject marker input. Distinguish interrupted delivery from a complete merge with a resilient sink. |
+| B-02 | .2 | Nest scopes, throw inside, reuse thread. Verify restored keys and no synthetic secret in fields, message or cause. Include a colliding MDC key. Separately record the limits of partial URL masking and attached exceptions. |
+| C-01 | All | Consumer checks provider output and context isolation at supported log levels on a packaged JVM. Include OPERATION traffic and sink failure. Reconcile total volume, final failure and cleared MDC with O5. Measure retained records, delivery attempts and counts independently. Test actual appenders and provider failures. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Do not infer success from truncated samples. Close scopes on the owning thread a
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · [Extend consumer cases after local review](../verification/lib-02-review.md#counts).

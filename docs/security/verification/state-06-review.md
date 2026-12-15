@@ -37,6 +37,8 @@ Clause .2 covers new triggers. An existing worker may still finish. [ExecutorSer
 
 2026-12-14 · The fixed-target result above does not cover destination changes. [E3 · FIND-OUT-32](out-03-review.md#binding) shows why retry and retention must verify the same binding.
 
+2026-12-14 · [L1 B-02](lib-01-review.md#restart) also compared Spring publication, dispatch refusal and durable outcomes after observer failure.
+
 <a id="decision"></a>
 ## 6 and 9. Decision pending
 

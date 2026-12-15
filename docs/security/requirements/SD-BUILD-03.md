@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Design | Draft · 2026-12-13 · SI-2 · 6899d35d |
+| Design | Draft · 2026-12-14 · SI-2 · 398bdba1 |
 | Owner for all clauses | CI and security maintainers |
 | Sources | [SECURITY-OBJECTIVES](../SECURITY-OBJECTIVES.md#build-03) · [RISK-REGISTER](../RISK-REGISTER.md#build-03) |
 | Delivery | Existing path under review. No exceptions or API changes proposed. |
@@ -47,9 +47,9 @@ Keep refresh failures separate from scan failures. Preserve attribution across b
 
 | Case | Clause | Action and expected result |
 | --- | --- | --- |
-| B-01 | .1 | Compare complete reports with missing consumer output and an unresolved threshold case. Only the complete cleared set qualifies. |
-| B-02 | .2 | Use synthetic job metadata to check absence in scan and reports. Missing required update credential must fail explicitly. |
-| C-01 | All | CI owner correlates each protected run with revision, database timestamps and both inventories before release. Test a complete report just beyond the approved advisory age. Withhold clearance. Require separate assessment of installed JDK, native code and plugins. |
+| B-01 | .1 | Compare complete reports with missing consumer output and an unresolved threshold case. Only the complete cleared set qualifies. Reject a skipped job, a mismatched target or runtime hash, and an unresolved score of exactly 7.0. |
+| B-02 | .2 | Use synthetic job metadata to check absence in scan and reports. Missing required update credential must fail explicitly. Verify the selected branch and exercise missing data and both scanner failures independently. |
+| C-01 | All | CI owner correlates each protected run with revision, database timestamps and both inventories before release. Test a complete report just beyond the approved advisory age. Withhold clearance. Require separate assessment of installed JDK, native code and plugins. Record the workflow and checkout commits separately. Reconcile the archive digest, reported hashes and distributed files. |
 
 <a id="release"></a>
 ## 7. Release and CI
@@ -60,3 +60,5 @@ Keep refresh failures separate from scan failures. Preserve attribution across b
 ## 8. History
 
 2026-12-13 · First draft. Reopen when the flow, privileges, dependency behavior or recovery assumptions change.
+
+2026-12-14 · Clarified acceptance after [focused verification](../verification/build-03-review.md#reports). C-01 remains open.

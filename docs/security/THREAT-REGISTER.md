@@ -362,24 +362,24 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-LIB-11 | D | Client bursts on a hot key can delay independent sources if admission blocks the pool. | RISK-LIB-11 |
-| THR-LIB-12 | T/R | A client treats a successful callback as proof of delivery despite listener failure, losing pending work. | RISK-LIB-12 |
+| THR-LIB-11 | D | Client bursts on a hot key can delay independent sources if admission blocks the pool. Multiple keys fill the worker pool. A consumer assumes queued work will run after a later dispatch refusal. | RISK-LIB-11 |
+| THR-LIB-12 | T/R | A listener returns normally after queue rejection. A caller relying on publication alone loses pending work. | RISK-LIB-12 |
 
 <a id="lib-02"></a>
 ## [SD-LIB-02](requirements/SD-LIB-02.md) · Diagnostic and logging contracts
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-LIB-21 | T | Bursting producers can crowd a rejecting error out of a consumer sample, changing admission. | RISK-LIB-21 |
-| THR-LIB-22 | I | A client logs an unmasked field or leaves another operation’s context on a reused thread. | RISK-LIB-22 |
+| THR-LIB-21 | T | Bursting producers can crowd a rejecting error out of a consumer sample, changing admission. A consumer treats a merge interrupted by a sink failure as complete and misses a later rejection. | RISK-LIB-21 |
+| THR-LIB-22 | I | A producer leaves sensitive URL fragments or exception text visible or passes stale context to the next task. | RISK-LIB-22 |
 
 <a id="lib-03"></a>
 ## [SD-LIB-03](requirements/SD-LIB-03.md) · Configuration inspection API
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-LIB-31 | T | Caller treats an incomplete result as approval of an unseen override, applying unintended settings. | RISK-LIB-31 |
-| THR-LIB-32 | I | Diagnostic clients expose secrets when printing values or sensitive dynamic keys during migration. | RISK-LIB-32 |
+| THR-LIB-31 | T | A caller treats enumeration as approval. An opaque winner or a replaced list changes the settings actually used. | RISK-LIB-31 |
+| THR-LIB-32 | I | A client prints a declaration or migration result. A sensitive map key reaches shared logs even if values are absent. | RISK-LIB-32 |
 
 <a id="lib-04"></a>
 ## [SD-LIB-04](requirements/SD-LIB-04.md) · Time evidence and recovery API
@@ -410,8 +410,8 @@ to the configured service identity and to each supported entry point.
 
 | Threat | STRIDE | Scenario | Risk |
 | --- | --- | --- | --- |
-| THR-BUILD-31 | T/R | A stale database or omitted consumer graph masks changes relevant to shipped users. | RISK-BUILD-31 |
-| THR-BUILD-32 | I | A job owner inadvertently retains the update key in scan reports or logs. | RISK-BUILD-32 |
+| THR-BUILD-31 | T/R | A reviewer trusts a successful schedule or an older branch script. A skipped job, stale feed or omitted consumer graph hides unresolved matches. | RISK-BUILD-31 |
+| THR-BUILD-32 | I | Build code on a selected branch can expose the refresh credential through arguments, logs or retained artifacts. | RISK-BUILD-32 |
 
 <a id="build-04"></a>
 ## [SD-BUILD-04](requirements/SD-BUILD-04.md) · Application release identity
