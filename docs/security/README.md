@@ -7,6 +7,7 @@ Start with the [engineering convention](../conventions/security-engineering-conv
 | Record | Purpose | Russian |
 |---|---|---|
 | [Objectives](SECURITY-OBJECTIVES.md) | Assets, owners and guarantees | [RU](ru/SECURITY-OBJECTIVES.md) |
+| [Secure coding](secure-coding/README.md) | Rule cards, examples and [adoption status](secure-coding/adoption.md) | [RU](ru/secure-coding/adoption.md) |
 | [Threat model](THREAT-MODEL.md) | Flows, trust and coverage | [RU](ru/THREAT-MODEL.md) |
 | [Threat register](THREAT-REGISTER.md) | Scenarios and controls by boundary | [RU](ru/THREAT-REGISTER.md) |
 | [Risk register](RISK-REGISTER.md) | Exposure, treatment and remaining uncertainty | [RU](ru/RISK-REGISTER.md) |
