@@ -29,12 +29,40 @@ vulnerability disposition and suppression policy. This process consumes those
 requirements. Their implementation status must be supported by evidence, not
 inferred from a policy statement or workflow name.
 
+<a id="support-line"></a>
+## Development and support
+
+The project maintains one line from the latest stable application release.
+Ship all fixes, including emergency fixes, only in new versions of this line
+and retain them in subsequent versions. Never backport fixes to earlier
+branches or versions. This covers the application, libraries, dependencies,
+configuration, tools, builds, CI/CD, publication, installation, upgrades and
+recovery. Parallel maintenance or long-term support (LTS) requires a demonstrated
+need and a separate decision by the project owner.
+
+For a [report about an older delivery](../.github/SECURITY.md#scope-and-response),
+identify the affected versions, impact and upgrade path. If the issue persists,
+prioritize it by risk and fix it in current development. Include the verified
+fix in the next release of the affected product or family. When a fix is
+available, confirm which version first supplied it. Preserve each delivery's
+[acceptance, qualification and limits](../.github/release-evidence/README.md).
+[Secure Coding](security/secure-coding/adoption.md#scope) does not apply
+retroactively to historical releases or retained branches. Still verify
+backward compatibility, supported migrations, operational rollback and data
+recovery against the relevant previous versions.
+
+The release owner [assesses](conventions/security-engineering-convention.md#gates)
+the exact candidate, artifacts and target profiles separately from design,
+implementation, merge and target qualification. Urgent changes follow the same
+security requirements and release checks.
+
 ## Release identity model
 
 Keep these identities distinct:
 
 | Identity | Meaning | Authority |
 |---|---|---|
+| Branch | Integration or stabilization work for the current line | Moving Git reference |
 | Product version, `X.Y.Z[-rc.N]` | Application compatibility statement | Effective Maven product version |
 | Application tag, `vX.Y.Z[-rc.N]` | Immutable selected source | Annotated Git tag |
 | Library coordinate | Group, artifact and exact component/family version | Admitted component POM and bundle |
@@ -46,9 +74,10 @@ Keep these identities distinct:
 | Schema/protocol version | A durable or wire-format contract | Owning subsystem |
 
 The chain is source selection → build → qualified bytes → publication → target
-activation. Compare each link with its authority. A version or deployment ID
-alone does not identify binary bytes, and a checksum must be checked against the
-intended artifact from the approved distribution source.
+activation. Compare each link with its authority. Bind results to the revision,
+version, exact artifact and profile under review. Branch, version and deployment
+ID cannot establish byte identity.
+Check the digest against the intended artifact from the approved source.
 
 Source-level checks belong to the candidate commit; binary/stand checks belong
 to the exact bundle and target configuration. Rebuilding changes the candidate
@@ -88,36 +117,53 @@ Child parent declarations use the same revision:
 </parent>
 ```
 
-These are contextual POM fragments; replace the illustrative version for an
-actual build. Managed reactor dependencies use `${project.version}`, not
-`${revision}`, in this mode. A global `-Drevision`/`LIBRARY_VERSION` override
-versions the selected shared reactor; it does not independently version a
-component. A different mode requires the activation criteria below.
+Replace the illustrative version in these POM fragments for an actual build.
+In the [root POM](../pom.xml), managed `com.iocextractor` dependencies use
+`${project.version}`. Reusable libraries use `${project.version}` or `${revision}`
+for the same shared version. A global `-Drevision` or `LIBRARY_VERSION` override
+affects the selected reactor as a whole. Independent source versions remain
+pending under [TOOL-9](KNOWN-ISSUES.md#tool-9).
 
 ## Reusable library versions
 
 ### Release ownership and compatibility
 
-Reusable libraries own compatibility independently of the consuming service.
-The [library catalog](guides/libraries/README.md), component contracts and
-[ADR 0048](ADR/0048-independent-library-versions-and-reuse.md) identify owners
-and coupled release families. Exact-version core/adapter families advance
-together: releasing either member releases the declared family, including an
-unchanged partner. Each artifact retains its own source/tag, bundle and qualification.
-The required core is qualified before its adapter.
+Each [library](guides/libraries/README.md) owns its security and compatibility
+guarantees independently of IOC. Identify its latest published version in the
+[publication records](../.github/release-notes/README.md), including RCs.
+Review the implementation, the full supported public API (including overloads
+unused by IOC), external consumers and the exact distributed artifact.
+Verify IOC integration separately.
+
+Component contracts and [ADR 0048](ADR/0048-independent-library-versions-and-reuse.md)
+identify owners and coupled families. The events core and Spring adapter
+require exactly matching versions. Releasing either member advances the family
+version and releases both artifacts, even if one is unchanged. Each retains
+its own source identity, tag, bundle and qualification. Publish and qualify
+the core first.
 
 An unchanged library does not need a release merely because the service changes.
 Consumers select exact qualified versions and own upgrades. Repository location,
 parent build settings and publication credentials do not define compatibility.
 
-Compatibility includes source/binary API, validation and failure behavior,
-thread safety/ordering, resource ownership, emitted names/types and minimum
-Java/framework requirements. Review package moves, dependency upgrades and
-security fixes for observable impact as carefully as new APIs.
+Check source, binary and behavioral compatibility and the impact of upgrading
+on external consumers. Include validation, failures, thread safety, ordering,
+resource ownership, emitted names and types and minimum Java and framework
+requirements. Review package moves, dependency upgrades and security fixes
+for observable impact as carefully as new APIs.
 
-Published versions, including RCs, are immutable. A correction uses a new version
-and component tag. Recovery reuses original signed files and deployment identity;
-it does not rebuild, re-sign, overwrite or retag an existing coordinate.
+Published coordinates and artifacts, including RCs, are immutable. Correct
+them by releasing a new version of the affected library or family from current
+development with new component tags. Never rebuild, re-sign, overwrite or
+retag an existing coordinate.
+
+Resume publication with the original signed bundle and deployment ID. Before
+recording or using the ID as confirmed, verify its link to the authorized
+bundle even when the published files match ([К14.5](conventions/secure-coding-convention.md#k14-5)).
+Before retransmission, [verify the file set and bytes](conventions/secure-coding-convention.md#k13-2)
+and [reconcile each destination](conventions/secure-coding-convention.md#k13-3).
+Send only confirmed missing files as allowed by that repository. Stop on
+conflict or uncertainty.
 
 ### Library changes required by a service feature
 
@@ -247,10 +293,10 @@ identity, but published releases originate from clean selected source.
 
 ## Branches and tags
 
-Tags select release source; branch names describe workflow.
-
-- Integration, stabilization and maintenance branches have explicit owners and
-  support/backport purposes. A release branch is not publication evidence.
+- Assign owners for integration on `main` and stabilization on `release-*`.
+  Retaining a release branch neither extends support nor proves publication.
+- Current library admission requires the annotated component tag's commit to
+  be reachable from the matching `release-X.Y.Z` branch, including for RCs.
 - Application final/RC releases use annotated `vX.Y.Z`/`vX.Y.Z-rc.N` tags.
 - Component tags follow their protected publication admission and select that
   artifact's qualified source.
@@ -406,7 +452,7 @@ Preserve tag/source identity throughout publication and recovery.
 The [application workflow](../.github/workflows/release.yml) resolves exact
 source/tag/version, verifies annotation and commit selection for draft creation,
 injects source identity, runs one `clean verify`, rejects source-tree changes,
-and verifies packaged build metadata plus lightweight version output. The build
+and verifies packaged build metadata against lightweight `--version` output. The build
 job uses the paired executables to run a bounded parser smoke check and assemble
 their [third-party license materials](../packaging/licenses/README.md). A separate
 write-enabled job checks the archive digest and uses those bytes without another
@@ -435,7 +481,7 @@ Qualify the exact candidate bundle on the required stand before publication
 where the release plan requires it; promote the same approved bytes to targets.
 Use the supported [packaging protocol](../packaging/README.md), verify checksum
 before host mutation and compare installed version, full source identity,
-deployment ID, archive and executable digests, build information and local
+deployment ID, SHA-256 digests of the archive and executables, build information and local
 storage, artifact and document parser readiness.
 
 A release version alone does not prove installation-layout, configuration or
@@ -451,11 +497,11 @@ health contract.
 
 ### 7. Close and advance
 
-Record authorized publication, immutable tag/assets, required qualification and
-remaining dispositions. Merge/backport release-only fixes as supported, select
-the next development version, monitor the deployment window and issue a new
-version for corrections. Publication state and completion of all release
-acceptance obligations remain separately observable.
+Record authorized publication, immutable tags and assets, required qualification
+and outstanding decisions. Ensure every fix made during stabilization reaches
+`main` and remains in subsequent versions. Select the next development version
+and monitor deployment. Track publication separately from completion of all
+release acceptance obligations.
 
 ## Rollback and hotfix policy
 
@@ -475,10 +521,11 @@ reconciliation, moved input files, projections/slices and completed remote side
 effects may require separate recovery. Pause intake/sync for rollback-sensitive
 qualification; automatic local rollback cannot reverse remote effects.
 
-For a hotfix, reproduce/classify the defect, fix the supported line, run normal
-gates, publish a new compatible patch or an appropriate breaking version, and
-state remediation for already-upgraded data/configuration. Never replace an
-existing version's application bundle or Maven files.
+For a hotfix, reproduce and classify the defect, apply the
+[single-line policy](#support-line) and run the normal checks. Publish a new
+compatible patch or an appropriate breaking version. Explain how to repair
+data and configuration already upgraded. Never replace an existing version's
+application bundle or Maven files.
 
 ## Definition of Done
 
@@ -491,7 +538,8 @@ Close a product/component release when:
 - notes/docs explain observable changes, actions and remaining user impact;
 - immutable source/tag, packaged metadata, bundle hashes and repository origin agree;
 - required artifacts/signatures/checksums are present and validated;
-- publication is authorized and no unrecorded release blocker remains;
+- publication is authorized and no release blocker remains unresolved, including
+  any applicable [P0 hold](security/verification/remediation-queue.md#p0) at decision time;
 - deployment/recovery evidence exists for claimed supported paths;
 - next development ownership and post-release follow-up are recorded.
 
@@ -503,7 +551,12 @@ successful upload or documentation update alone does not establish all of them.
 New controls need an owner, consumer, verification contract and retained evidence
 before becoming release requirements. Examples include application authenticity/
 attestation, composition transparency/SBOM, independent version activation,
-automated backports, changelog assistance and reproducible-build comparison.
+changelog assistance and reproducible-build comparison.
+Apply the [qualification stages](security/secure-coding/adoption.md#automation)
+to new Secure Coding checks. Automated blocking by a new check requires separate
+authorization and evidence of enforcement at the release step. Assess confirmed
+violations under the existing [decision criteria](conventions/security-engineering-convention.md#gates)
+at any stage.
 Track their adoption/status with owning implementation and issue records.
 Do not describe a planned control as enforced or relax an adopted one silently.
 

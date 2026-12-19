@@ -19,10 +19,14 @@ Remove credentials, personal information and production data from attachments.
 
 ## Scope and response
 
-Reports are welcome for the latest stable application release, the current
-development branch and currently published libraries. Include the exact
-affected version when reporting older versions. Fixes are prepared for the
-active release line, with backports decided case by case.
+Reports are welcome for the latest stable application release, current
+development and published libraries, including release candidates. For older
+deliveries, include the exact version so maintainers can assess the impact,
+check whether the issue persists and identify a fixed version and upgrade path.
+
+Fixes, including emergency fixes, ship only in new versions of the
+[current line](../docs/RELEASE-PROCESS.md#support-line). The project does
+not backport fixes to earlier branches or versions.
 
 Maintainers use the private report to confirm affected versions, discuss fixes
 or workarounds and coordinate disclosure with the reporter. Published findings
