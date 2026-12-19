@@ -5,18 +5,22 @@
 Действующие требования · [SD-SMB-01, редакция 3](requirements/SD-SMB-01.md#requirements).
 От [активов и целей](SECURITY-OBJECTIVES.md) перейдите к [угрозам B2](THREAT-REGISTER.md#b2)
 и [предварительным оценкам](RISK-REGISTER.md). [Карта реализации](requirements/SD-SMB-01.md#trace)
-ведёт к коду и тестам. [Таблица проверок](requirements/SD-SMB-01.md#acceptance)
-задаёт точные наблюдения для каждого пункта.
+ведёт к коду и тестам.
+
+Каждая строка объединяет проверки по одному риску. Проверки и ожидаемые
+наблюдения для каждого пункта смотрите в таблице соответствующей карточки,
+например [SD-SMB-01](requirements/SD-SMB-01.md#acceptance). В скобках после
+номера проверки указаны пункты этой строки, к которым она относится.
 
 | Актив и цель | Угроза и риск | Пункты | Место применения мер | План проверок |
 |---|---|---|---|---|
-| ASSET-SMB-01 → OBJ-SMB-01 | THR-SMB-01 → RISK-SMB-01 | .1–.3, .6, .7 | Приложение, адаптеры SMB и рабочих областей | A-01–09, B-01–04, B-06–07, C-01–02 · [G06](verification/smb-pilot-review.md#g06) |
-| ASSET-SMB-02 → OBJ-SMB-02 | THR-SMB-02 → RISK-SMB-02 | .1, .4–.7 | Частный каталог, допуск и SQLite | A-01–06, A-10, B-01–02, B-04–05, B-07 |
+| ASSET-SMB-01 → OBJ-SMB-01 | THR-SMB-01 → RISK-SMB-01 | .1–.3, .6, .7 | Приложение, адаптеры SMB и рабочих областей | A-01–09, B-01–04, B-06–07, [B-12 (.1–.3, .6)](requirements/SD-SMB-01.md#acceptance), C-01–02 · [G06](verification/smb-pilot-review.md#g06) |
+| ASSET-SMB-02 → OBJ-SMB-02 | THR-SMB-02 → RISK-SMB-02 | .1, .4–.7 | Частный каталог, допуск и SQLite | A-01–06, A-10, B-01–02, B-04–05, B-07, [B-12 (.4–.5)](requirements/SD-SMB-01.md#acceptance) |
 | ASSET-SMB-02/04 → OBJ-SMB-02/04 | THR-SMB-03 → RISK-SMB-03 | .4, [SD-SMB-01.8](requirements/SD-SMB-01.md#requirements) | Приём, адаптер локальной файловой системы и эксплуатация, OPS-12 | [B-08, B-09, C-03](requirements/SD-SMB-01.md#acceptance) |
 | ASSET-SMB-03 → OBJ-SMB-03 | THR-SMB-04 → RISK-SMB-04 | .4–.6, .8, граница отказа | Журнал загрузки и подтверждения записи | B-04 до перемещения, B-09 после него |
 | ASSET-SMB-04 → OBJ-SMB-04 | THR-SMB-05 → RISK-SMB-05 | Условие поставки | SEC-DATA-4, владелец источника | Сверить роль поставщика, параметры сеанса и передачу закрытого файла · [O3 · SD-OPS-03 B-01, B-02, B-03, C-01](requirements/SD-OPS-03.md#acceptance) |
 | ASSET-SMB-04 → OBJ-SMB-04 | THR-SMB-06 → RISK-SMB-06 | Условие эксплуатации | SEC-OPS-3, SEC-LOG-1 | Сверить права и доступность диагностики по ролям · [O5 · SD-OPS-05 B-01, B-02, B-03, C-01](requirements/SD-OPS-05.md#acceptance) |
-| ASSET-SMB-01/03 → OBJ-SMB-01/03 | THR-SMB-07 → RISK-SMB-07 | .7, .8, [SD-SMB-01.9](requirements/SD-SMB-01.md#requirements) | Источник, приём и журнал загрузки · [FIND-SMB-11](verification/smb-fetch-review.md#fixed-name) | [B-10, B-11, B-12, C-04](requirements/SD-SMB-01.md#acceptance) |
+| ASSET-SMB-01/03 → OBJ-SMB-01/03 | THR-SMB-07 → RISK-SMB-07 | .7, .8, [SD-SMB-01.9](requirements/SD-SMB-01.md#requirements) | Источник, приём и журнал загрузки · [FIND-SMB-11](verification/smb-fetch-review.md#fixed-name) | [B-10, B-11, B-12 (.8–.9), C-04](requirements/SD-SMB-01.md#acceptance) |
 
 [Результаты ревью](verification/smb-fetch-review.md#decision) · [Решения](../adr/README.md) · [Исключения](SECURITY-EXCEPTIONS.md)
 
@@ -33,12 +37,18 @@
 | Актив и цель | Угроза и риск | Пункты | Мера | [План проверок](requirements/SD-SMB-02.md#acceptance) |
 |---|---|---|---|---|
 | ASSET-SMB-05 → OBJ-SMB-05 | THR-SMB-08 → RISK-SMB-08 | .1, .3, .4, .6 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · Допуск и завершение · [Оповещение](verification/smb-import-queue-review.md#escalation) · [Планирование](verification/smb-import-queue-review.md#scheduling) · [Классификация отказов](verification/smb-import-queue-review.md#classification) · [FIND-SMB-03](verification/smb-import-queue-review.md#finding-03) | A-01–03, B-01–04, B-06, C-02 |
-| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .3, .6, .7 | [Владение файлом и восстановление](verification/smb-import-queue-review.md#ownership) · [Повторный импорт](verification/smb-import-queue-review.md#replay) · [FIND-SMB-13](verification/smb-import-queue-review.md#finding-13) | A-02, B-02–03, B-05, C-01–02 |
+| ASSET-SMB-06 → OBJ-SMB-06 | THR-SMB-09 → RISK-SMB-09 | .2, .3, .6, .7 | [Владение файлом и восстановление](verification/smb-import-queue-review.md#ownership) · [Повторный импорт](verification/smb-import-queue-review.md#replay) · [FIND-SMB-13](verification/smb-import-queue-review.md#finding-13) | A-02, [B-01 (.2)](requirements/SD-SMB-02.md#acceptance), B-02–03, B-05, C-01–02 |
 | ASSET-SMB-07 → OBJ-SMB-07 | THR-SMB-10 → RISK-SMB-10 | .1, .3, .5, .7, .8 | FIFO источника и политика слияния · [Классификация отказов](verification/smb-import-queue-review.md#classification) · [Время при повторном импорте](verification/smb-import-queue-review.md#historical-replay) · [После истечения срока](verification/smb-import-queue-review.md#expired-replay) · [Нет исходных отметок](verification/smb-import-queue-review.md#missing-time) · [Первая вставка](verification/smb-import-queue-review.md#first-insert) · [Время поставщика](verification/smb-import-queue-review.md#supplier-time) | A-01–03, B-01–05, B-07–08, C-02 |
-| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · [Подтверждение записи](verification/smb-import-queue-review.md#receipt) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) · [B-04](verification/smb-import-queue-review.md#residual) | B-01, B-03–05, B-08 |
+| ASSET-SMB-06/07 → OBJ-SMB-06/07 | THR-SMB-11 → RISK-SMB-11 | .4, .5 | [Ранний отказ](verification/smb-import-queue-review.md#rejection) · [Подтверждение записи](verification/smb-import-queue-review.md#receipt) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) · [B-04](verification/smb-import-queue-review.md#residual) | B-01, B-03–05, B-08, [C-01 (.4)](requirements/SD-SMB-02.md#acceptance) |
 | ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-12 → RISK-SMB-12 | .6, .7 | SEC-LOG-1, OPS-10 · [Оповещение](verification/smb-import-queue-review.md#escalation) · [Повторный импорт](verification/smb-import-queue-review.md#replay) · [FIND-SMB-05](verification/smb-import-queue-review.md#finding-05) | A-03, B-05, C-01–02 |
 | ASSET-SMB-05/06 → OBJ-SMB-05/06 | THR-SMB-13 → RISK-SMB-13 | .7 | [.7](verification/smb-import-queue-review.md#replay) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) · [FIND-SMB-12](verification/smb-import-queue-review.md#finding-12) | B-05, C-01 |
 | ASSET-SMB-05/07 → OBJ-SMB-05/07 | THR-SMB-20 → RISK-SMB-20 | .1, .3, .6, .8 | Привязка источника и сверка · [Оповещение](verification/smb-import-queue-review.md#escalation) · [Планирование](verification/smb-import-queue-review.md#scheduling) · [Классификация отказов](verification/smb-import-queue-review.md#classification) | A-02–03, B-02, B-06, B-08, C-02 |
+
+Прямые связи указаны в [графе «Риск» карточки SD-SMB-02](requirements/SD-SMB-02.md#requirements).
+Возможная вспомогательная роль .3 и .6 для RISK-SMB-09 и .7 для RISK-SMB-10
+требует уточнения. После [проверок компонентов](verification/smb-import-queue-review.md#local)
+остаются неподтверждёнными сценарий B-01 с двумя источниками и права
+на целевом сервере в C-01.
 
 <a id="copy"></a>
 ## [SD-SMB-03](requirements/SD-SMB-03.md#requirements)
