@@ -1,19 +1,21 @@
 # Secure coding · Edition 1
 
-Use the [standard](../../conventions/secure-coding-convention.md) for rule text and the
-[adoption record](adoption.md) for its authority in a particular decision. The project
-owner approved the contents for documentation. New obligations await activation.
-The [security policy](../../SECURITY-ENGINEERING.md) owns implemented control states.
+[All of edition 1 is in force](adoption.md#scope). Start with an operation or
+standalone API contract in a specific profile. Follow the [practical guide](guidance/examples.md#practice)
+from design to a recommendation for the requested action.
 
 | Task | English | Russian |
 |---|---|---|
 | Select applicable requirements | [Standard](../../conventions/secure-coding-convention.md) | [RU](../../conventions/ru/secure-coding-convention.md) |
-| Check scope and timing | [Adoption record](adoption.md) | [RU](../ru/secure-coding/adoption.md) |
+| Check scope, changes and existing debt | [Adoption record](adoption.md#scope) | [RU](../ru/secure-coding/adoption.md#scope) |
+| Apply the rules to a feature or change | [Practical guide](guidance/examples.md#practice) | [RU](../ru/secure-coding/guidance/examples.md#practice) |
+| Determine review depth and follow the nine steps | [Impact](../../conventions/security-engineering-convention.md#impact), [workflow](../../conventions/security-engineering-convention.md#workflow) | [Impact](../../conventions/ru/security-engineering-convention.md#impact), [workflow](../../conventions/ru/security-engineering-convention.md#workflow) |
 | Review authority, settings, data, limits and time | [К01–К04](rules/input.md) | [RU](../ru/secure-coding/rules/input.md) |
 | Review files, execution, ownership, concurrency and recovery | [К05–К09](rules/state.md) | [RU](../ru/secure-coding/rules/state.md) |
 | Review diagnostics, external trust, operations, release and CI | [К10–К14](rules/delivery.md) | [RU](../ru/secure-coding/rules/delivery.md) |
-| Compare retry and JDBC outcomes | [Examples](guidance/examples.md) | [RU](../ru/secure-coding/guidance/examples.md) |
-| Record a decision | [Review template](../verification/review-template.md) | [RU](../ru/verification/review-template.md) |
+| Compare outcomes | [Retry](guidance/examples.md#k04-2), [JDBC](guidance/examples.md#k03-2), [readiness](guidance/examples.md#readiness) | [Retry](../ru/secure-coding/guidance/examples.md#k04-2), [JDBC](../ru/secure-coding/guidance/examples.md#k03-2), [readiness](../ru/secure-coding/guidance/examples.md#readiness) |
+| Qualify a new automated check | [Automation](adoption.md#automation) | [RU](../ru/secure-coding/adoption.md#automation) |
+| Record the review and decision | [Review template](../verification/review-template.md) | [RU](../ru/verification/review-template.md) |
 
 ## Following a rule
 
@@ -24,7 +26,7 @@ observation that distinguishes it. Follow the return link to check the exact
 scope of the obligation before evaluating an implementation.
 
 The 83 cards describe the selected wording against [C1–C8](../../conventions/secure-coding-convention.md#criteria).
-They include 58 rules retained as proposed and 25 clarified during selection.
+Selection retained 58 original formulations and clarified 25.
 Two further [candidate IDs](../../conventions/secure-coding-convention.md#reserved)
 are outside edition 1. There is no separate recommendations catalog for this edition.
 

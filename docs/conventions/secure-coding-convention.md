@@ -1,25 +1,25 @@
 # Secure coding · Edition 1
 
-[Русская версия](ru/secure-coding-convention.md) · [Adoption record](../security/secure-coding/adoption.md) · [Rule cards](../security/secure-coding/README.md) · [Examples](../security/secure-coding/guidance/examples.md)
+[Русская версия](ru/secure-coding-convention.md) · [Adoption record](../security/secure-coding/adoption.md) · [Rule cards](../security/secure-coding/README.md) · [Practical guide](../security/secure-coding/guidance/examples.md#practice)
 
 **Start with one operation or one independently usable API contract in a specific profile.** Identify its owner, the inputs it trusts and the effect it can produce. Select rules from **both** [general](#general) and [technology-specific](#technology) sections. Follow each rule ID to its rationale, counterexample, verification method and owner.
 
-The project owner selected 83 rules for edition 1. This text defines the standard for assessment. **The extensions and new obligations have no effective date yet.** The [security policy](../SECURITY-ENGINEERING.md), accepted [SD clauses](../security/requirements/README.md), applicable contracts and release rules continue to govern in their own scopes. A more general rule cannot relax a stricter one. The [adoption record](../security/secure-coding/adoption.md#scope) explains which obligations can affect a decision today.
+**[All of edition 1 is in force](../security/secure-coding/adoption.md#scope).** The project owner judged these 83 rules sufficient for the current project scope. Each row specifies what the implementation **MUST** do or **MUST NOT** do when its condition holds. All applicable rules in both sections are binding at the same time. Each extension applies in full. The origin codes record history only.
 
-Each row specifies what the implementation **MUST** do or **MUST NOT** do under the stated conditions once in force. Both sections carry equal weight. The origin column preserves the same codes in both languages.
+Apply the [security policy](../SECURITY-ENGINEERING.md), accepted [SD clauses](../security/requirements/README.md), contracts and release rules in their own scopes. A general rule cannot relax a stricter one. If obligations appear incompatible, record their exact wording, revisions and scope. Stop the dependent action and return to the affected [design step](security-engineering-convention.md#workflow) with the maintainer and contract owners. Obtain the authorized decision before proceeding.
 
 | Origin | Meaning at selection | Count |
 |---|---|---:|
 | Д | Existing obligation within its stated scope | 9 |
-| Ш | Extension of an existing obligation. The original scope remains binding | 29 |
-| П | Proposed obligation. Check for independently applicable requirements | 45 |
+| Ш | Extension of an existing obligation | 29 |
+| П | New obligation proposed during selection and adopted in edition 1 | 45 |
 
 An implementation may use an equivalent mechanism that meets every applicable obligation. A mandatory technology restriction still applies. An example in a card does not mandate that API. Edition 1 contains no new SHOULD or SHOULD NOT statements. For recommendations, a justified departure can still receive PASS if all other criteria hold. It cannot waive a mandatory obligation. MAY denotes an explicit permission.
 
 <a id="application"></a>
 ## Determine applicability
 
-Use the operation's real behavior, execution conditions and required guarantees. A missing safeguard does not make its requirement inapplicable. Files, modules and classes help locate implementations. Split a flow when the authority, conditions or effects differ.
+Start with the required guarantee. Use these questions to trace actual behavior and execution conditions. Compare the facts with the rules in both sections. Files, modules and classes help locate implementations. Split a flow when the authority, conditions or effects differ. A missing safeguard leaves the obligation in place. A C3 example in a card shows one qualifying path. Check other paths too, as in the [readiness example](../security/secure-coding/guidance/examples.md#readiness).
 
 | Question | What to identify |
 |---|---|
@@ -34,22 +34,22 @@ Use the operation's real behavior, execution conditions and required guarantees.
 | 9. Lifecycle | Concurrency, retry, cancellation, failure, recovery and termination |
 | 10. Execution context | Supported profiles, configurations, platforms, launch modes and external consumers |
 
-Trace every contributing component and name the owner of the end-to-end guarantee. Cover all supported modes and material configuration variants. Evaluate public library contracts from the external consumer's perspective, including overloads without callers in this repository. Group cases only when their conditions demonstrably coincide. Check each independent implementation.
+Trace every contributing component and name the owner of the end-to-end guarantee. Cover all supported modes and material configuration variants. Assess the entire supported public API of each library from the external consumer's perspective, including overloads without internal callers. Group cases or profiles only with proof of equivalent conditions and behavior for the property under review. Check each independent implementation.
 
 For example, К11.1 applies on every connection under `required`, including reconnects and separate notification sessions. The condition in that rule is absent under `preferred` or `disabled`. Assess other channel obligations separately. К04.12 still applies when the JDK engine is selected.
 
 | State for a rule, operation and profile | Record |
 |---|---|
-| APPLICABLE | Condition and establishing fact or obligation, responsible components and verification method |
+| APPLICABLE | Condition and establishing fact or obligation, owner, responsible components and verification method |
 | NOT APPLICABLE | Verifiable absence of the condition, scope of the conclusion and trigger for reconsideration |
 | UNDETERMINED | What was examined, missing fact, owner, means of resolution and return date or event |
 
-Keep unexamined cases in the queue. Once applicability is established, missing evidence leaves a verification gap. Record compliance, evidence sufficiency and any [exception](../security/SECURITY-EXCEPTIONS.md) separately. An exception changes neither applicability nor observed behavior.
+Keep unexamined cases in the queue. Repeat the selection for newly discovered paths, including those outside the threat model. Once applicability is established, missing evidence leaves a verification gap. Record compliance, evidence sufficiency and any [exception](../security/SECURITY-EXCEPTIONS.md) separately. An exception changes neither applicability nor observed behavior.
 
 <a id="review"></a>
 ## Record a review
 
-Use the [existing review template](../security/verification/review-template.md) and [security impact levels](security-engineering-convention.md#impact). Keep the standard edition separate from the code revision. For the applicable steps, cite relevant IDs, SD clause and revision, profile, owner, observation, evidence limits and requested action. The impact level sets the minimum record. This section adds no forms or approvals.
+Use one [review record](../security/verification/review-template.md) throughout the [Secure Design workflow](security-engineering-convention.md#workflow). The [impact level](security-engineering-convention.md#impact) sets the minimum. Distinguish the standard edition from the code revision. For the applicable steps cite rule IDs, relevant SD clauses and revisions, profile, owner, observations, limits of the [evidence](security-engineering-convention.md#evidence) and requested action. Check the [effect of existing debt](../security/secure-coding/adoption.md#decisions).
 
 - **Initial assessment.** Reconstruct the operation from input to effect and back through all initiators, failure paths and consumers. Preserve earlier decisions with their scope. Compare existing behavior against the applicable rules and distinguish what was binding when the decision was made.
 - **Change.** Begin with the base and proposed revisions, security impact and reason, affected guarantees, regression evidence, gaps and owners. SI-0 covers steps 1 and 7–9. SI-1 adds steps 2 and 4, with 3, 5 and 6 as needed. Reassess impact when the effect changes. SI-2 and SI-3 require all nine steps and coverage review. Record the design decision before production implementation for both, and for SI-1 when step 6 applies. For SI-3 deepen the analysis and seek qualified independent review. Record it or explain its absence and the maintainer’s response under the [existing procedure](security-engineering-convention.md#gates).
@@ -57,6 +57,8 @@ Use the [existing review template](../security/verification/review-template.md) 
 - **Evidence.** Distinguish source inspection from a run. Identify the expected outcome, observed call, substitutions and what failure the check detects. Separate component evidence (A), integrated effects and recovery (B), and a specific target environment (C). A passing component test alone cannot establish the chain or target behavior.
 
 For a full assessment, trace requirements to implementations, inspect real operations back to rules and threats, then search independently from **each** rule to possible applications. Include auxiliary code, automation and paths absent from the model. Reconcile against the Git tree and changes, account for generated and installed artifacts separately, and record omissions with owners and reopening triggers. Count examined operations, implementations and evidence separately from file inventory. Apply the [decision criteria](security-engineering-convention.md#gates) to each requested action.
+
+For changes to a Secure Coding check or its scope, see the [independent review requirement](../security/secure-coding/adoption.md#independent-review). The [reserved ID К14.6](#reserved) does not defer that duty.
 
 <a id="criteria"></a>
 ## Select and maintain rules
@@ -74,7 +76,13 @@ The project owner decides on a rule's exact wording and scope. Require eight sup
 | C7 · Feasibility | What feasible implementation or contractually permitted safe refusal works on the platform? What belongs to the environment? |
 | C8 · Independence and ownership | Who owns the action and what can fail separately while a related rule still holds? |
 
-A missing threat ID, existing defect or high repair cost alone does not disqualify a rule. Clarify, split, merge, defer or route an unsupported candidate to its actual owner. Repeat C1–C8 for a changed property or scope. Preserve the prior text in Git, identify affected decisions and reopen their conclusions. Updating an illustration alone does not revise an obligation. Keep retired and reserved IDs unavailable for reassignment.
+A missing threat ID, existing defect or high repair cost alone does not disqualify a rule. Retain rare rules that protect distinct, significant properties. Clarify, split, merge, defer or route an unsupported candidate to its actual owner.
+
+For a new class of errors, first check what the existing wording protects. Use reviews and fixes to clarify ambiguous applications in the [guide](../security/secure-coding/guidance/examples.md#practice). Illustrate the trigger, action, observable difference and what to record if facts are missing. Updating an example alone preserves the edition.
+
+For a remaining gap, identify the affected profiles, owner and observable difference. New rules and substantive changes, including changes to a condition or scope, require all of C1–C8 and a separate project owner decision. Preserve editions, IDs and qualification history in Git. Check affected cards and links. Identify decisions that relied on the prior wording and reopen the affected conclusions. Never reassign retired or reserved IDs.
+
+Reassess the set after significant changes to architecture, technology or trust boundaries. Distinguish its adequacy from review coverage and implementation compliance. Track [verification methods and automation maturity](../security/secure-coding/adoption.md#automation) separately.
 
 The criteria have their own revision, currently 1. Keep the date, owner, assessed code revision, original and revised wording, failed criteria and reasons in the selection record. Recheck all eight answers on the final wording, including preservation of earlier obligations if scope narrows. When changing a criterion, record the rationale, decision and affected assessments. Check a new criterion against the entire set and explain which conclusions still hold. A stack upgrade alone does not revise the criteria.
 
