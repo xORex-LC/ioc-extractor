@@ -33,37 +33,58 @@ Reclassify if the scope grows. Existing obligations apply at every level.
 | SI-2 | Affects an existing threat, requirement or control. Changing retry accounting on a known route. | All nine steps. Review the affected flows and the change to the threat model. |
 | SI-3 | Changes the trust model, a critical boundary or a fundamental guarantee. Giving a parser worker access to host credentials. | All nine steps in depth across the affected subsystem, consumers and recovery paths. Seek independent qualified review. |
 
+Use the [short form](../security/verification/review-template.md#short) for SI-0/1.
 For SI-0 a note such as “Corrected spelling in an introduction. No commands,
 defaults or obligations changed. Compared the rendered text” supplies the
 author's assessment. The maintainer records acceptance in the PR.
 For SI-1, identify what establishes unchanged behavior. A small diff or
-a patch version alone cannot establish that.
+a patch version alone cannot establish that. If an instruction changes what
+an operator does, assess the resulting operation and its effects.
 
 <a id="workflow"></a>
 ## One workflow for new and existing features
 
-For new work start with intended behavior. For existing work pin the revision,
-profile and target, then reconstruct the same decisions against what actually
-runs. Preserve earlier approvals with their scope. Identify missing evidence
-and its owner even if implementation is deferred. A retrospective review
-cannot grant approval retroactively.
+Keep one [review record](../security/verification/review-template.md) from proposal
+through acceptance. Use the [practical guide](../security/secure-coding/guidance/examples.md#practice)
+to follow the steps for your SI. Check open work against current obligations at
+the next decision. Preserve earlier approvals with their scope and date.
+
+- **New feature.** Start with intended behavior and the decision it enables.
+- **Initial review.** Pin the revision, effective profile and target. Reconstruct
+  the whole operation or independently usable API contract, including failure
+  and recovery. A retrospective review cannot grant approval retroactively.
+- **Change.** Compare the base and proposed revisions. Reconstruct any missing
+  baseline guarantee first. Follow the affected property through shared
+  mechanisms, unchanged callers and consumers. Check changes of purpose, as in
+  the [readiness example](../security/secure-coding/guidance/examples.md#readiness).
 
 | Step | Who does what | Output |
 |---|---|---|
-| 1. Impact | Owner compares entry points, data, privileges, defaults, dependencies, resources, persistent effects and prior exceptions. | SI, scope, exclusions and applicable steps. |
-| 2. Objectives | Owner identifies assets and whose interests they serve. Consider confidentiality, integrity, availability, authenticity, isolation, accountability and traceability. | Asset IDs and observable objectives. |
-| 3. Threats and risk | Owner and reviewer follow each entry to its effects and trace privileged effects back to all callers. Check actors, authority, overrides, failure, retries, concurrency and restart. | [Threat model](../security/THREAT-MODEL.md) changes, treatments and uncertainty. |
-| 4. Requirements | Owner checks existing clauses first. Derive missing obligations from objectives, risks, policies or external commitments. | Applicable revisions, proposed changes and justified exclusions. |
-| 5. Design | Owner compares options with adapter, library and operations owners. Define controls, safe failure and recovery, residual exposure and independent expected results. | Placement, trade-offs, decision records and verification plan. |
-| 6. Design review | Reviewer challenges steps 1–5. Maintainer decides before production implementation. | Recorded design decision and return conditions. |
-| 7. Implementation | Developers implement the reviewed design and update tests, contracts, settings and operator guidance together. | Diff and deviations, or observed locations for a retrospective. |
-| 8. Verification | Reviewer examines code and operational behavior against the clauses and looks for missed failure modes. | Scoped results, findings, remaining risks and gaps. |
-| 9. Acceptance | Maintainer decides on merge. Release owner evaluates the exact candidate and supported targets again. | Separate decisions for the requested actions. |
+| 1. Impact | Owner compares entry points, data, privileges, defaults, dependencies, resources, consumers, external and durable effects and prior exceptions. | Operation or API, profiles, exclusions, assumptions, SI with reasons and applicable steps. |
+| 2. Objectives | Owner identifies the asset, its owner, stakeholders and recipient. Consider confidentiality, integrity, availability, authenticity, isolation, accountability and traceability. | Asset IDs, permitted effect, forbidden outcome and harm. |
+| 3. Threats and risk | Owner and reviewer follow data across trust boundaries through transformations and decisions to effects and back to each initiator. Check authority, overrides, alternate paths, retries, concurrency, cancellation, failure, recovery and restart. | [Threat model](../security/THREAT-MODEL.md) changes, treatments and uncertainty. |
+| 4. Requirements | Owner checks SD clauses, contracts and policies. Independently select general and technology-specific Secure Coding rules using the [ten questions](secure-coding-convention.md#application), even outside the threat model. Derive missing requirements from objectives, risks and commitments. | Clause revisions and status, rule IDs and edition, reasons for applicability or exclusion, gaps and proposals. |
+| 5. Design | Owner compares options with application, port, adapter, library and operations owners. Identify where each control acts and which effect it must precede. Define safe failure and recovery. | Guarantee owner, trade-offs, compatibility, residual risk, decision records and verification plan with independently defined expected results. |
+| 6. Design review | Reviewer challenges steps 1–5. Maintainer checks that blockers are resolved and decides before production implementation. | [Design decision](#gates), review limits and return conditions. |
+| 7. Implementation | Developers apply the design in each affected implementation and update tests, contracts, settings, documentation and operator guidance together. | Diff and deviations, or observed locations for a retrospective. Reopen affected steps. |
+| 8. Verification | Reviewer checks actual paths against clauses and rules, revisits applicability and tests effects at the consumer, including missed failure modes. | [Evidence](#evidence) with scope and limits, findings, remaining risks and gaps. |
+| 9. Acceptance | Reviewer recommends a result per action. Maintainer decides on merge. Release owner reassesses the exact candidate, artifacts and supported targets. | Recommendation, blockers, decision owner and return conditions. Record each human decision once received. |
 
-Use the [review record](../security/verification/review-template.md) in a proposal or PR. Link existing
-artifacts with an applicability check. Preserve reusable scenario reviews
-in the [review index](../security/verification/README.md). Reopen the earliest affected step when an
-assumption fails, evidence expires, a new path emerges or an incident occurs.
+At step 4, check the exact SD clause, including partial agreements in draft
+cards. [Adoption of Secure Coding](../security/secure-coding/adoption.md#scope)
+leaves those decisions intact. Apply all obligations together. A general rule
+cannot relax a stricter one. If obligations conflict, stop the dependent action.
+Resolve the conflict with the maintainer and contract owners and obtain the
+authorized decision before proceeding.
+
+Use the [review index](../security/verification/README.md) for reusable scenarios.
+Link earlier evidence only after showing why the same conditions, observation
+point and validity still support this claim. Preserve facts before and after.
+Following the [review procedure](secure-coding-convention.md#review), reopen
+the earliest affected step when code, dependencies, JVM, platform, effective
+settings, roles, trust, consumers, purpose, CI, requirements or paths change,
+an assumption fails, evidence expires or an incident occurs. Assign each gap
+an owner and a return trigger even if implementation is deferred.
 
 <a id="risk"></a>
 ## From threats to decisions
@@ -98,6 +119,13 @@ records. Keep earlier ratings with their original scale until reassessed.
 ## Check coverage before a decision
 
 For SI-2 and SI-3 the reviewer must check each affected flow in both directions. Start at the entry point, then work back from a sensitive effect to every caller, privilege and recovery path. Include the installed profile, optional modes, shared resources and consumers. Use the [service example](../security/verification/coverage-review.md) to check relevant failure and abuse classes. Add new classes when the change introduces a different effect.
+
+Group supported profiles only when their behavior is demonstrably equivalent
+for this property. Check each independent implementation. For a library,
+review the entire supported public API from an external caller's perspective,
+including overloads without internal callers. Assess implementation, IOC integration and
+the [exact published artifact](../RELEASE-PROCESS.md#reusable-library-versions)
+separately. Check source, binary and behavioral compatibility.
 
 Record coverage as planned, partial, missing, unreviewed or inapplicable. For exclusions give the reason and reopening trigger. For gaps assign an owner, evidence and decision affected. Verify risk arithmetic, identifiers and links through the expected result and back. Keep conditional estimates separate from observed outcomes. Apply the existing gates. This is a manual review step.
 
@@ -160,26 +188,39 @@ Keep obligations, controls, proof and exceptions separate.
 
 **Design Gate (6).** For SI-2 and SI-3, require a recorded decision before
 production implementation. Require the same when step 6 applies to SI-1.
-Each material scenario needs treatment, each clause an accountable owner,
-enforcement point, failure outcome and feasible verification plan. Check
+Address each material scenario. For each applicable clause and rule, name an
+accountable owner, enforcement point, failure outcome and feasible verification plan. Check
 alternatives, deployment assumptions, dependencies, trade-offs and ADRs.
 Resolve blocking questions. For SI-3 record the independent review or explain
-its absence and how the maintainer addressed the limitation. A prototype
-can inform this decision. Tests may still be planned.
+its absence and how the maintainer addressed the limitation. A repeat run
+alone cannot establish independence. A prototype can inform this decision.
+Tests may still be planned.
 
 **Acceptance Gate (9).** Check the scope of the actual diff or candidate,
 completion of applicable steps, current documentation, proof for every
-applicable mandatory clause and all required automated and manual checks.
+applicable mandatory clause and rule and all required automated and manual checks.
 Resolve blocking findings, justify SHOULD deviations and confirm risk decisions.
 A target check deferred to release cannot support a target claim at merge.
-For a documentation-only change assess the document itself. Keep outstanding
-product claims open.
+For a text change, [check the impact on operator actions](#impact). If the
+instructions change what the operator does, also assess the affected
+operation. For an independent editorial correction verify the text itself.
+Keep outstanding product claims open. The maintainer decides on merge. The release owner
+reassesses the exact candidate, artifacts and target profiles for release.
+
+**Existing [security debt](../security/secure-coding/adoption.md#decisions).**
+Preserve [P0 holds](../security/verification/remediation-queue.md#p0) on the
+specified actions. Independent work may proceed once the review shows no
+effect on the property, including through shared mechanisms, callers,
+consumers, privileges, modes, failures and recovery. Keep the debt open.
+Do not introduce or worsen a violation without an expressly permitted and
+approved exception. In an affected operation, apply the criteria below to
+any remaining violation of a mandatory requirement even after a partial fix.
 
 | Result | Decision |
 |---|---|
 | PASS | All applicable criteria met for this action. |
-| PASS WITH EXCEPTIONS | Only expressly permitted deviations remain, each with valid approval. |
-| FAIL | Confirmed blocker, including any uncovered MUST or MUST NOT violation regardless of severity, or unapproved High or Critical residual risk. |
+| PASS WITH EXCEPTIONS | Only expressly permitted deviations remain, each approved and valid for this exact scope. All other criteria are met. |
+| FAIL | Confirmed blocker, including any MUST or MUST NOT violation without a valid exception regardless of severity, or unapproved High or Critical residual risk. |
 | NOT VERIFIED | Insufficient evidence to decide and no known blocker. |
 
 SI sets review depth. Rate a finding by demonstrated consequences and
@@ -190,14 +231,23 @@ An approved risk decision does not waive a violated clause.
 FAIL takes precedence over missing proof. Both FAIL and NOT VERIFIED stop
 the action when that decision is required. Record stage, action, revision,
 target, date, evidence and authorized decision maker. Preserve unresolved
-items across decisions. Never infer a release decision from a design or PR.
+items across decisions. Separate design approval, verification of the
+implementation, merge, release and target qualification. A merge decision
+applies only to its reviewed scope. Never infer release approval from it.
+For target qualification, identify who supplies the observations and who
+can accept them for that target. Cite the applicable authority, such as the
+agreed operating contract. If unclear, ask the project owner to establish
+that authority before relying on the qualification.
+
 For an unavailable mandatory check, use an equivalent method only if the
 owning policy permits it and the decision maker records why it suffices.
 
-**Exceptions.** The project owner must approve significant residual risk
-and each `EXC-` record before use. Record clause, deviation, scope, reason,
-risk, compensation, owner, approver, approval and expiry dates, early review
-triggers and exit conditions. Reopen on expiry or scope change. External
+**Exceptions.** Accepting residual risk requires the project owner's decision.
+The owner must separately approve each `EXC-` record before use. A debt
+record or absence of a repair deadline grants no exception. Record clause or
+rule, deviation, scope, reason, risk, compensation, owner, approver, approval
+and expiry dates, early review triggers and exit conditions. Reopen on
+expiry or scope change. External
 obligations require the competent authority's permission. No record here
 can bypass a required check, authorize scanner suppression or override release
 policy. Keep sensitive findings in the [private process](../../.github/SECURITY.md).
@@ -210,19 +260,32 @@ to fit observed behavior.
 <a id="evidence"></a>
 ## Verification and automation
 
-Use [test lifecycle](../TESTING.md) conventions. A checks a component,
+Choose a suitable method for each mandatory rule and profile. Use manual
+review, tests or direct observations as appropriate. Follow the
+[test lifecycle](../TESTING.md) conventions. A checks a component,
 B follows integrated effects through recovery, C qualifies a real target.
 These are scopes, with no new test tags. Explain omissions. In the PR or
 [release record](../../.github/release-evidence/README.md) connect each clause
-and case to date, revision, profile, method, expected and actual outcome,
-report and cleanup. Include artifact digest and target for C. Distinguish
+or rule and case to date, revision, profile, method, expected and actual
+outcome, report and cleanup. Identify the data, substitutes and observation
+point. Check success, boundaries, refusal without forbidden effects, retry
+and recovery. Distinguish inspecting a test from executing it. For C include
+the artifact digest and actual target, including the deployed JVM where
+relevant. Branch and version alone cannot identify the bytes. Distinguish
 failed, missing, stale, skipped, cancelled and inapplicable results.
 Only executed matching checks count as passed.
 
-Review manually today. Pilot automation for IDs and links, required fields,
-expiries and case results. Specify trigger, candidate, command, report,
-threshold, freshness, missing-result behavior and owner. Demonstrate both
-pass and failure on the intended branch before claiming enforcement.
+The review is manual. For a pilot on Secure Design records, consider
+checking IDs and links, required fields, expiry dates and case results. Specify trigger, candidate, command, report,
+threshold, freshness, missing-result behavior and owner. Apply the
+[qualification stages](../security/secure-coding/adoption.md#automation)
+to new Secure Coding checks. Verify report origin and authority for this
+revision, event, run, attempt and configuration. Assess execution, actual
+versus expected objects and substantive results separately. Prior success
+cannot cover an incomplete or cancelled attempt. Blocking requires separate
+authorization and demonstrated behavior on success, violation and missing
+evidence on the intended branch or release step. Assess confirmed violations
+under the [decision criteria](#gates) at any stage.
 
 The procedure adapts [NIST SSDF 1.1 PW.1, PW.2, PW.7 and PW.8](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf#page=20),
 OWASP SAMM [Threat Assessment](https://owaspsamm.org/model/design/threat-assessment/),
