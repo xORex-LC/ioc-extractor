@@ -259,8 +259,9 @@ with its ledger checkpoint. Fetch v15 scopes idempotency by source. Migration
 v17 drops unscoped fetch history and preserves scoped records. Document admission
 v16 records durable rejection
 intent and supports rejected occurrences without a content key.
-Nullable import status handling (OPS-10) remains an
-[open issue](../../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-10).
+`JdbcImportStatusReader` reads state counts and the FIFO head independently.
+It preserves absent retry deadlines and translates unreadable status to a
+value-free application failure. It does not acquire delivery ownership.
 
 `JdbcStorageHealthProbe` observes connection access, foreign keys, WAL and
 reported user_version. It returns `JdbcStorageHealth`, not an Actuator object.

@@ -472,7 +472,7 @@ curl --noproxy '*' --silent --show-error --max-time 5 \
 | OOM, termination или restart limit | Сопоставьте journal/kernel/cgroup evidence и JVM/unit limits; уменьшите concurrency/input budgets либо увеличьте ресурсы. Один `reset-failed` причину не устраняет. |
 | Schema/identity/lifecycle incompatibility | Прекратите дальнейшие записи; выполните migration или coordinated restore выбранного релиза. Не правьте version metadata вручную и не открывайте новые DB старым binary. |
 | Storage gate прошёл, SMB нет | Отдельно проверьте server/port/credentials/ACLs и effective encryption. Local promotion не квалифицирует remote endpoint; см. [remote storage](remote-storage-sync.md). |
-| Import health/status падает при pending head | Известный `OPS-10` касается nullable-deadline reader, а не доказывает failed canonical commit. Следуйте [managed import](dataframe-import.md), не исправляйте ledger SQL вручную. |
+| `IMPORT.STATUS_UNAVAILABLE` | Проверьте доступ к БД и [статус импорта](dataframe-import.md#наблюдение-за-выполнением) до вывода об исходе поставки. |
 | Локальное развёртывание сообщает о незавершённом восстановлении | Оставьте приём приостановленным. Используйте каталог попытки и [процедуру ручного восстановления](#ручной-application-rollback). |
 
 При обновлении service DB с историей fetch пройдите [переход журнала](remote-storage-sync.md#переход-с-прежнего-журнала-fetch).

@@ -66,7 +66,7 @@ package boundaries. The [module README](../../../../../../README.md) owns the as
 | [ManagedImportSourceAdapters](ManagedImportSourceAdapters.java), [RoutedManagedImportSourceLifecycle](RoutedManagedImportSourceLifecycle.java), [DataframeImportSnapshotResolver](DataframeImportSnapshotResolver.java) | Compose local/SMB ownership and resolve durable snapshots versus ephemeral local previews. |
 | [ManagedDataframeImportRuntime](ManagedDataframeImportRuntime.java), [DataframeImportRuntimeLifecycle](DataframeImportRuntimeLifecycle.java), [DataframeImportRuntimeState](DataframeImportRuntimeState.java) | Own recovery, reconcile/retention scheduling, bounded lanes and shutdown state. |
 | [DataframeImportSnapshotPinnedListener](DataframeImportSnapshotPinnedListener.java), [DataframeImportLaneObserver](DataframeImportLaneObserver.java), [DataframeImportRuntimeObserver](DataframeImportRuntimeObserver.java) | Coalesced hints and value-free runtime degradation/diagnostics. |
-| [LoggingDataframeImportObserver](LoggingDataframeImportObserver.java), [DataframeImportMetrics](DataframeImportMetrics.java), [DataframeImportHealthIndicator](DataframeImportHealthIndicator.java) | Durable-checkpoint ECS events, low-cardinality gauges and indexed status/readiness view. |
+| [LoggingDataframeImportObserver](LoggingDataframeImportObserver.java), [DataframeImportMetrics](DataframeImportMetrics.java), [DataframeImportHealthIndicator](DataframeImportHealthIndicator.java) | Durable-checkpoint ECS events, low-cardinality gauges and aggregate readiness. Unreadable status yields `OUT_OF_SERVICE`. |
 
 ## Export, sync and maintenance
 

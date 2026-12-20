@@ -203,9 +203,8 @@ An optional sync component can be `UNKNOWN` before its first observation or
 `DEGRADED` during recovery/backlog. Inspect individual components instead of
 interpreting aggregate status as proof of local readiness. The deployment gate
 checks local dependencies separately from optional remote availability.
-When managed import is enabled, its status/health read can fail for a pending
-head with no retry deadline (`OPS-10` in [known issues](../KNOWN-ISSUES.md)); this
-is an observation failure, not proof that the delivery rolled back or vanished.
+When managed import is enabled, check [import status](dataframe-import.md#observe-progress)
+and the component alongside the aggregate response. Check the body even on HTTP 200.
 
 ## Logs and diagnostics
 

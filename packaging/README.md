@@ -158,6 +158,10 @@ Installer `--server-port` renders that override only when explicitly supplied;
 its probes/config helper still use the chosen/default port. Keep unit, YAML,
 helper and health-client ports aligned. Remote sync is not a promotion gate. Full accepted service behavior still requires an operator smoke scenario.
 
+Both supplied health configurations map `OUT_OF_SERVICE` to HTTP 503 for
+all contributors. Check effective overrides and the response body after
+an upgrade. See [import monitoring](../docs/guides/dataframe-import.md#observe-progress).
+
 ## `uninstall.sh`
 
 Root-only removal validates prefix, account and installation shape. Without

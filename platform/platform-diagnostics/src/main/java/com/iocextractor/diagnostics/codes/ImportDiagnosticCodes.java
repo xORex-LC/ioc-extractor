@@ -39,7 +39,9 @@ public enum ImportDiagnosticCodes implements IocDiagnosticCode {
     RETENTION_CONTRADICTION(DiagnosticSeverity.FATAL, "import.retention-contradiction",
             "Managed import terminal source evidence is contradictory; cleanup remains closed"),
     CHANGE_SIGNAL_FAILED(DiagnosticSeverity.WARN, "import.change-signal-failed",
-            "Managed import change notification is unavailable; polling remains active");
+            "Managed import change notification is unavailable; polling remains active"),
+    STATUS_UNAVAILABLE(DiagnosticSeverity.ERROR, "import.status-unavailable",
+            "Managed import status is unavailable");
 
     private final DiagnosticSeverity severity;
     private final String messageKey;

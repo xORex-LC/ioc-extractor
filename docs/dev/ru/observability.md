@@ -299,8 +299,8 @@ counts и codes. Mask/hide касается только выбранных ко
 Health не выполняет работу и не доказывает успех каждого source/transaction.
 Clock/convergence и bounded retry могут дать DEGRADED; unsafe clock, failed recovery,
 blocked dispatch и durable failed delivery — DOWN по политике владельца.
-Чтение `dataframeImport` может упасть на pending head с null retry deadline
-(`OPS-10`); observation failure не является rollback signal. См. известные проблемы.
+При сбое [чтения журнала](dataframe-import.md) компонент `dataframeImport`
+сообщает `OUT_OF_SERVICE`. Отсутствие срока повтора допустимо.
 
 SMB metrics: `ioc.smb.connections.active`, `ioc.smb.sessions.active`,
 `ioc.smb.tree.connections.active`, `ioc.smb.session.opens`,

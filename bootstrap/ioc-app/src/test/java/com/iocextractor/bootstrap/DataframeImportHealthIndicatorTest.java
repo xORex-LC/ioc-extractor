@@ -1,6 +1,7 @@
 package com.iocextractor.bootstrap;
 
 import com.iocextractor.application.dataframeimport.DataframeImportSourceReadinessCoordinator;
+import com.iocextractor.application.dataframeimport.ImportStatusUnavailableException;
 import com.iocextractor.application.dataframeimport.model.ImportDeliverySequence;
 import com.iocextractor.application.dataframeimport.model.ImportDeliveryState;
 import com.iocextractor.application.dataframeimport.model.ImportDeliveryStatus;
@@ -126,6 +127,58 @@ class DataframeImportHealthIndicatorTest {
                 .containsEntry("code", "IMPORT.SOURCE_NAMESPACE_INCOMPATIBLE");
         assertThat(health.getDetails().toString())
                 .doesNotContain("smb-source", "path", "endpoint", "credential");
+    }
+
+    @Test
+    void unreadableStatusTakesPrecedenceOverSourceAndRuntimeFailures() {
+        var runtime = new DataframeImportRuntimeState();
+        runtime.failed(Instant.EPOCH, "IMPORT.CONSISTENCY_FAILED");
+        var incompatible = new ImportSourceId("incompatible");
+        var readiness = new DataframeImportSourceReadinessCoordinator(ImportSourceReadiness::namespaceIncompatible);
+        readiness.ready(incompatible);
+        var indicator = new DataframeImportHealthIndicator(() -> {
+            throw new ImportStatusUnavailableException(ImportStatusUnavailableException.Reason.ACCESS);
+        }, runtime, executorSnapshot(1, true), readiness);
+
+        var health = indicator.health();
+
+        assertThat(health.getStatus()).isEqualTo(Status.OUT_OF_SERVICE);
+        assertThat(health.getDetails()).containsOnly(Map.entry("code", "IMPORT.STATUS_UNAVAILABLE"));
+    }
+
+    @Test
+    void phaseAndSourcePrioritySurviveSuccessfulReads() {
+        var runtime = new DataframeImportRuntimeState();
+        var transientSource = new ImportSourceId("transient");
+        var readiness = new DataframeImportSourceReadinessCoordinator(id -> id.equals(transientSource)
+                ? ImportSourceReadiness.capabilityFailed(id, ImportSourceReadinessPhase.NAMESPACE, true)
+                : ImportSourceReadiness.namespaceIncompatible(id));
+        var indicator = new DataframeImportHealthIndicator(() -> new ImportDeliveryStatus(
+                Map.of(ImportDeliveryState.CLAIMING, 1L), Optional.of(new ImportDeliverySequence(3)),
+                Optional.of(ImportDeliveryState.CLAIMING), Optional.of(Duration.ZERO), 0,
+                Optional.empty(), Optional.of("IMPORT.CLAIM_FAILED"), runtime.recoveryComplete()),
+                runtime, executorSnapshot(0, false), readiness);
+
+        assertThat(indicator.health().getStatus().getCode()).isEqualTo("DEGRADED");
+        runtime.recovering(Instant.EPOCH);
+        assertThat(indicator.health().getDetails()).containsEntry("recoveryComplete", false);
+        runtime.running(Instant.EPOCH);
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.UP);
+        assertThat(indicator.health().getDetails()).containsEntry("recoveryComplete", true)
+                .containsEntry("code", "IMPORT.CLAIM_FAILED");
+        runtime.degraded("IMPORT.PROCESSING_FAILED");
+        assertThat(indicator.health().getStatus().getCode()).isEqualTo("DEGRADED");
+        assertThat(indicator.health().getDetails()).containsEntry("code", "IMPORT.PROCESSING_FAILED");
+        runtime.stopped(Instant.EPOCH);
+        assertThat(indicator.health().getStatus().getCode()).isEqualTo("DEGRADED");
+        runtime.failed(Instant.EPOCH, "IMPORT.CONSISTENCY_FAILED");
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        readiness.ready(transientSource);
+        assertThat(indicator.health().getStatus().getCode()).isEqualTo("DEGRADED");
+        readiness.ready(new ImportSourceId("incompatible"));
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        assertThat(indicator.health().getDetails()).containsEntry("code", "IMPORT.SOURCE_CAPABILITY_FAILED")
+                .containsEntry("incompatibleSources", 1L).containsEntry("transientSources", 1L);
     }
 
     private KeyedSerialExecutor executorSnapshot(int queued, boolean running) {

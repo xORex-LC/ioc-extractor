@@ -495,7 +495,7 @@ curl --noproxy '*' --silent --show-error --max-time 5 \
 | OOM, termination or restart limit | Check journal/kernel/cgroup evidence and JVM/unit limits together; reduce concurrency/input budgets or size the host. `reset-failed` alone does not fix the cause. |
 | Schema/identity/lifecycle incompatibility | Stop before further writes; follow the selected release's migration or coordinated restore procedure. Never hand-edit version metadata or point an older binary at newer DBs. |
 | Local storage gate passed, SMB failed | Verify server/port/credentials/ACLs and effective encryption separately. A local promotion is not remote qualification. See [remote storage](remote-storage-sync.md). |
-| Import health/status fails on a pending head | Known `OPS-10` can fail nullable-deadline status reads; it is not proof of failed canonical commit. Follow [managed import](dataframe-import.md); do not patch ledger SQL. |
+| `IMPORT.STATUS_UNAVAILABLE` | Check database access and [import monitoring](dataframe-import.md#observe-progress) before inferring a delivery outcome. |
 | Local deployment reports incomplete recovery | Keep intake paused. Use the reported attempt directory and follow [manual application rollback](#manual-application-rollback). |
 
 Review the [fetch ledger cutover](remote-storage-sync.md#cut-over-the-legacy-fetch-ledger)

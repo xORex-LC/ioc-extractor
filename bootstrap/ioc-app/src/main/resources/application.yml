@@ -59,6 +59,7 @@ management:
         order: down,out-of-service,degraded,unknown,up
         http-mapping:
           degraded: 200
+          out-of-service: 503
       # Full component details (including local paths/counts) are returned, and the
       # `ioc health` table relies on them. This is safe ONLY because the server binds
       # loopback (server.address above). REVISIT for ING-8: once the web surface is
