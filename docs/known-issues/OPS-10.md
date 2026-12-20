@@ -5,30 +5,57 @@ type: bug
 area: import
 owner: JDBC status/bootstrap health
 github:
-  publication: exclude
+  publication: auto
   management: managed
 ---
-# Import status fails on a NULL retry deadline
+# Import status and health fail when the head delivery has no retry deadline
 
 [Русская версия](ru/OPS-10.md) · [Catalog](../KNOWN-ISSUES.md#ops-10)
 
 ## Problem
 
-The import status command can fail when no retry deadline is set.
+With managed dataframe import enabled, the first nonterminal delivery may
+have no scheduled retry. Both `ioc import status` and the Actuator import
+health indicator fail when they read that delivery.
 
 ## Impact
 
-The status and health views may fail. This does not establish that the canonical transaction failed.
+The CLI exits with code 1 without a queue summary. Both
+`/actuator/health/dataframeImport` and `/actuator/health` return HTTP 500
+even while the ping component reports UP. This loss of visibility leaves
+the processing outcome and the canonical commit unconfirmed.
 
 ## Reproduction
 
-Inspect import status after replay into SNAPSHOT_PINNED with a NULL retry deadline.
+On a synthetic SQLite service ledger, observe a stable queue whose first
+nonterminal delivery is newly reserved (`DETECTED`) or pinned after replay
+(`SNAPSHOT_PINNED`), with no retry scheduled. Query the CLI and both local
+health endpoints before the next processing step. Compare with an empty
+queue and a head with a scheduled retry. Leave stored timestamps intact.
 
 ## Completion criteria
 
-Verify the CLI and health read an empty queue and nonterminal work with and without a retry deadline.
+Verify SD-CSV-04.3 case B-03 with a fixed clock and the same stable SQLite
+state for the CLI and Actuator in each case.
+
+- Cover an empty queue, terminal deliveries alone and every valid delivery state.
+  Exclude terminal deliveries from counts and head selection. Match the sum
+  of CLI counts and the indicator total to the nonterminal count. Compare
+  head details with the first nonterminal delivery in sequence order.
+- Where valid, omit the delay for an absent deadline, report zero seconds
+  for a deadline at or before the observation time and report the remaining
+  whole seconds for a future deadline.
+- Simulate a read error. Both channels must explicitly distinguish unavailable
+  status from an empty queue, processing success and processing failure.
+- In every case verify that querying status leaves deliveries unchanged and
+  starts no replay or reprocessing.
 
 ## History
+
+**2026-12-20.** Local checks reproduced the failure on both a new reservation
+and a pinned replay. A scheduled head remained readable with a later delivery
+that had no deadline. The observed ledger entries stayed unchanged during
+the queries. OPS-10 remains open.
 
 **Release disposition, 2026-11-17:** the maintainer deferred remediation beyond
 0.3.0. The defect remains open; its impact and completion criteria below apply.
