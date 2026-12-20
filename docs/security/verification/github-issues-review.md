@@ -85,3 +85,20 @@ Production activation **NOT VERIFIED**. Independent SI-3 review, the remaining
 C-01 scenarios and the owner decision are pending.
 The existing design failure for RISK-BUILD-21 remains open. No exception,
 risk acceptance, merge or release authorization is implied.
+
+## 20 December 2026 · Creation only
+
+The owner selected the primary repository for the initial creation and
+authorized a separate creation switch. The earlier pilot covers the previous
+publisher. SI-3 still applies to the issue write permission. For SD-BUILD-02.1
+the new publisher accepts only a reviewed creation with no number or prior
+state. Existing issues are read-only. The client rejects other write methods,
+targets and fields. The token itself still has broader issue write authority.
+Protect the workflow and publisher code accordingly.
+
+For SD-BUILD-02.2 retain the current preview, owner review, first push attempt
+and a fresh identity check. Offline contracts exercise the create-only boundary,
+duplicate prevention, stale plans and lost responses. C-01 still needs live
+evidence and independent review. Verify a single new issue and no changes to
+existing ones. Do not infer permission to edit or close from this result.
+See the [operating procedure](../../../tools/ci/github/README.md#workflows-and-recovery).

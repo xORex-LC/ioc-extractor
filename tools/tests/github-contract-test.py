@@ -65,11 +65,6 @@ class Inventory:
             raise RemoteError("response lost")
         return copy.deepcopy(self.items[number])
 
-    def update(self, number, patch):
-        self.items[number].update(patch)
-        self.writes.append(("PATCH", number))
-        return copy.deepcopy(self.items[number])
-
 
 class Registry(unittest.TestCase):
     def setUp(self):
@@ -259,21 +254,15 @@ class Publication(unittest.TestCase):
             main.preview([linked], reports, {}, check=True, reconcile=True)
 
     @patch("publication.time.sleep")
-    def test_delayed_create_and_update_visibility_only_repeats_reads(self, sleep):
+    def test_delayed_create_visibility_only_repeats_reads(self, sleep):
         inventory = self.port.issues
         def delayed_create():
             return {} if self.port.issues.call_count <= 3 else inventory()
         self.port.issues = Mock(side_effect=delayed_create)
-        bound = self.start()
+        self.start()
         self.assertEqual(self.port.issues.call_count, 4)
         self.assertEqual(sleep.call_count, 2)
-        old = inventory()
-        bound.sections["Impact"] = "Updated after creation"
-        plan = pub.decide(bound, old).proposal
-        self.port.issues = Mock(side_effect=lambda: old if self.port.issues.call_count <= 2 else inventory())
-        self.assertEqual(pub.apply_one(bound, plan, self.port).action, "APPLIED")
-        self.assertEqual(self.port.issues.call_count, 3)
-        self.assertEqual(self.port.writes, [("POST", 1), ("PATCH", 1)])
+        self.assertEqual(self.port.writes, [("POST", 1)])
 
     @patch("publication.time.sleep")
     def test_receipt_identity_mismatch_stops_without_retry(self, sleep):
@@ -298,15 +287,17 @@ class Publication(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.first.public_text()
 
-    def test_exclusion_reason_and_manual_intervention(self):
+    def test_archived_issue_remains_read_only_and_closure_reason_is_checked(self):
         self.start()
-        card = example(number=1, state="out-of-scope")
-        plan = pub.decide(card, self.port.items).proposal
-        self.assertEqual(pub.apply_one(card, plan, self.port).action, "APPLIED")
-        self.assertEqual(self.port.items[1]["state_reason"], "not_planned")
-        self.port.items[1]["state_reason"] = "completed"
-        self.assertEqual(pub.apply_one(card, plan, self.port).action, "CONFLICT")
-        self.assertEqual(len(self.port.writes), 2)
+        for state, reason in (("closed", "completed"), ("out-of-scope", "not_planned")):
+            card = example(number=1, state=state)
+            title, summary = card.public_text()
+            issue = dict(self.port.items[1], state="closed", state_reason=reason,
+                         body=pub.managed_block(card.key, title, summary, "closed"))
+            self.assertEqual(pub.decide(card, {1: issue}).action, "SKIP")
+            issue["state_reason"] = None
+            self.assertEqual(pub.decide(card, {1: issue}).action, "CONFLICT")
+        self.assertEqual(self.port.writes, [("POST", 1)])
 
     def test_lost_create_response_and_replay(self):
         self.port.timeout = True
@@ -315,25 +306,62 @@ class Publication(unittest.TestCase):
         self.assertEqual(pub.apply_one(bound, self.plan, self.port).action, "SKIP")
         self.assertEqual(self.port.writes, [("POST", 1)])
 
-    def test_update_preserves_manual_work_close_and_no_reopen(self):
+    def test_existing_issues_never_receive_edits_closures_or_second_creates(self):
         bound = self.start()
-        issue = self.port.items[1]
-        issue["body"] += "\nHuman section"
+        self.port.items[1]["body"] += "\nHuman section"
+        before = self.port.issues()
         for state in ("partial", "qualification", "deferred"):
-            self.assertEqual(pub.decide(example(number=1, state=state), self.port.items).action, "SKIP")
+            self.assertEqual(pub.decide(example(number=1, state=state), before).action, "SKIP")
         bound.sections["Impact"] = "New"
-        decision = pub.decide(bound, self.port.items)
-        self.assertEqual(decision.action, "UPDATE")
-        self.assertEqual(pub.apply_one(bound, decision.proposal, self.port).action, "APPLIED")
-        closed = example(number=1, state="closed")
-        plan = pub.decide(closed, self.port.items)
-        self.assertEqual(plan.action, "CLOSE")
-        pub.apply_one(closed, plan.proposal, self.port)
-        self.assertEqual(issue["state_reason"], "completed")
-        self.assertTrue(issue["body"].endswith("\nHuman section"))
-        self.assertEqual((issue["labels"], issue["assignees"], issue["comments"]), (["manual"], [9], 4))
-        self.assertEqual(pub.apply_one(bound, decision.proposal, self.port).action, "CONFLICT")
-        self.assertEqual(len(self.port.writes), 3)
+        for card in (bound, example(number=1, state="closed"), example(number=1, state="out-of-scope")):
+            result = pub.apply_one(card, self.plan, self.port)
+            self.assertEqual(result.action, "REVIEW")
+            self.assertIsNone(result.proposal)
+            with self.assertRaises(ValueError), redirect_stdout(io.StringIO()):
+                main.preview([card], before, {}, check=True, reconcile=True)
+        self.assertEqual(self.port.items, before)
+        self.assertEqual(self.port.writes, [("POST", 1)])
+
+    def test_changed_issue_cannot_be_proposed_or_approved_as_an_edit(self):
+        bound = self.start()
+        bound.sections["Impact"] = "New description"
+        old = dict(self.plan, action="UPDATE", number=1)
+        with patch.object(main, "catalogs", return_value=[bound]), patch.object(main, "Reader", return_value=self.port), \
+                patch.object(sys, "argv", ["main.py", "propose", "--id", bound.key]), \
+                patch.dict(os.environ, GITHUB_ACTIONS=""), self.assertRaisesRegex(ValueError, "REVIEW"):
+            main.main()
+        plans = {bound.key: old}
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            main.preview([bound], self.port.items, plans, check=True, changed=plans)
+        self.assertEqual(self.port.writes, [("POST", 1)])
+
+    def test_non_creation_plan_stops_batch_before_first_post(self):
+        other = example(key="OPS-42")
+        create = pub.decide(other, {}).proposal
+        for change in ({"action": "UPDATE"}, {"action": "CLOSE"}, {"number": 1},
+                       {"expected": "old"}, {"action": "DELETE"}, {"repository": "other/repo"},
+                       {"desired": {**create["desired"], "state": "closed"}}):
+            plans = {self.first.key: self.plan, other.key: {**create, **change}}
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                list(pub.apply_batch([self.first, other], plans, self.port))
+            self.assertFalse(self.port.writes)
+
+    @patch("remote.subprocess.run")
+    def test_transport_only_posts_an_issue_with_title_and_body(self, run):
+        run.return_value.stdout = b'{"number": 1}'
+        writer = publisher.Writer("a"*40)
+        data = self.plan["desired"]
+        writer.create(data)
+        args = run.call_args.args[0]
+        self.assertEqual(args[args.index("--method")+1], "POST")
+        self.assertIn(f"repos/{REPO}/issues", args)
+        self.assertEqual(json.loads(run.call_args.kwargs["input"]), data)
+        for endpoint, method, payload in (("issues/1", "PATCH", data), ("issues/1", "DELETE", None),
+                                          ("issues/1/comments", "POST", data),
+                                          ("issues", "POST", dict(data, labels=["unexpected"]))):
+            with self.assertRaises(ValueError):
+                writer._api(endpoint, method, payload)
+        run.assert_called_once()
 
     def test_user_issue_never_mutated_even_with_forged_marker(self):
         bound = self.start()
@@ -355,10 +383,9 @@ class Publication(unittest.TestCase):
     def test_stale_review_and_parallel_independent_work(self):
         bound = self.start()
         bound.sections["Impact"] = "New impact"
-        patch_plan = pub.decide(bound, self.port.items).proposal
         self.port.items[1]["body"] += "\nUser note after preview"
         other = example(key="OPS-42")
-        operations = {bound.key: patch_plan, other.key: pub.decide(other, {}).proposal}
+        operations = {bound.key: self.plan, other.key: pub.decide(other, {}).proposal}
         results = list(pub.apply_batch([bound, other], operations, self.port))
         self.assertEqual([r.action for r in results], ["REVIEW", "APPLIED"])
         self.assertEqual(self.port.writes, [("POST", 1), ("POST", 2)])
@@ -467,10 +494,15 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("workflow_run", document["on"])
             for job_id, job in document["jobs"].items():
                 rights = job.get("permissions", {})
+                if job_id in ("verify-issue-review", "known-issues-sync"):
+                    self.assertNotIn("ISSUE_SYNC_REPOSITORY", job["if"])
+                    self.assertIn("vars.ISSUE_CREATE_REPOSITORY == github.repository", job["if"])
+                    self.assertEqual(job["steps"][-1]["env"]["ISSUE_CREATE_REPOSITORY"],
+                                     "${{ vars.ISSUE_CREATE_REPOSITORY }}")
                 if job_id == "known-issues-sync":
                     self.assertEqual(rights, {"contents": "read", "issues": "write"})
                     self.assertEqual(set(job["needs"]), {"verify-issue-review", "known-issues-reconcile"})
-                    for term in ("push", "ref_protected", "ISSUE_SYNC_REPOSITORY", "run_attempt"):
+                    for term in ("push", "ref_protected", "ISSUE_CREATE_REPOSITORY", "run_attempt"):
                         self.assertIn(term, job["if"])
                 else:
                     self.assertNotIn("write", rights.values())
@@ -585,7 +617,7 @@ class Workflows(unittest.TestCase):
             save()
             with patch.object(publisher, "ROOT", root):
                 self.assertEqual(publisher.changed_plans("HEAD^1", "HEAD"), {})
-                (plans / "OPS-3.json").write_text(pub.canonical({"id": "OPS-3"}))
+                (plans / "OPS-3.json").write_text(pub.canonical(pub.decide(example("OPS-3"), {}).proposal))
                 save()
                 self.assertEqual(set(publisher.changed_plans("HEAD^1", "HEAD")), {"OPS-3"})
 
@@ -596,11 +628,15 @@ class Workflows(unittest.TestCase):
                                          "ref":"refs/heads/main", "forced":False}))
             env = dict(GITHUB_ACTIONS="true", GITHUB_EVENT_PATH=str(event), GITHUB_SHA="b"*40,
                        GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", GITHUB_REF_PROTECTED="true",
-                       GITHUB_REPOSITORY=REPO, ISSUE_SYNC_REPOSITORY=REPO, GITHUB_RUN_ATTEMPT="1")
+                       GITHUB_REPOSITORY=REPO, ISSUE_CREATE_REPOSITORY=REPO, GITHUB_RUN_ATTEMPT="1")
             with patch.dict(os.environ, env):
                 self.assertEqual(publisher.push(), ("a"*40, "b"*40))
+            with patch.dict(os.environ, {**env, "ISSUE_SYNC_REPOSITORY": REPO}, clear=True):
+                del os.environ["ISSUE_CREATE_REPOSITORY"]
+                with self.assertRaises(ValueError):
+                    publisher.push()
             for key, value in (("GITHUB_REF_PROTECTED","false"), ("GITHUB_RUN_ATTEMPT","2"),
-                               ("GITHUB_EVENT_NAME","workflow_dispatch"), ("ISSUE_SYNC_REPOSITORY","")):
+                               ("GITHUB_EVENT_NAME","workflow_dispatch"), ("ISSUE_CREATE_REPOSITORY","")):
                 with patch.dict(os.environ, {**env,key:value}), self.assertRaises(ValueError):
                     publisher.push()
 
