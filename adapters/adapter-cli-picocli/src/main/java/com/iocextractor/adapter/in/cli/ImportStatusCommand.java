@@ -1,6 +1,9 @@
 package com.iocextractor.adapter.in.cli;
 
+import com.iocextractor.application.dataframeimport.ImportStatusUnavailableException;
 import com.iocextractor.application.dataframeimport.model.ImportDeliveryState;
+import com.iocextractor.application.dataframeimport.model.ImportDeliveryStatus;
+import com.iocextractor.diagnostics.codes.ImportDiagnosticCodes;
 import com.iocextractor.application.port.in.dataframeimport.QueryDataframeImportStatusUseCase;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +14,10 @@ import picocli.CommandLine.Spec;
 
 import java.util.concurrent.Callable;
 
-/** Safe aggregate ledger status without source object or IOC detail. */
+/**
+ * Prints aggregate ledger status in whole seconds. A missing deadline omits the delay.
+ * A failed read returns exit code 1 with one safe diagnostic on stderr and no summary.
+ */
 @Component
 @Command(name = "status", mixinStandardHelpOptions = true,
         description = "Show aggregate managed dataframe import status.")
@@ -34,10 +40,18 @@ public final class ImportStatusCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        if (statusUseCases == null || statusUseCases.getIfAvailable() == null) {
+        var useCase = statusUseCases == null ? null : statusUseCases.getIfAvailable();
+        if (useCase == null) {
             throw new IllegalStateException("Managed dataframe import status is not enabled");
         }
-        var status = statusUseCases.getObject().status();
+        ImportDeliveryStatus status;
+        try {
+            status = useCase.status();
+        } catch (ImportStatusUnavailableException unavailable) {
+            var code = ImportDiagnosticCodes.STATUS_UNAVAILABLE;
+            spec.commandLine().getErr().printf("%s %s%n", code.id(), code.defaultMessageTemplate());
+            return 1;
+        }
         spec.commandLine().getOut().printf("Recovery complete: %s%n", status.recoveryComplete());
         for (ImportDeliveryState state : ImportDeliveryState.values()) {
             long count = status.stateCounts().getOrDefault(state, 0L);

@@ -166,9 +166,8 @@ For an existing installation, prepare an upgrade as one coordinated transition:
 6. Submit a new representative document and verify both
    `dataframe/IOC_aggregate_generated.csv` and an `ioc-aggregate` export slice.
 
-Known `OPS-10` can break import status/health on a pending delivery's nullable
-deadline. A failed status query is not proof that intake is drained or canonical
-commit failed; preserve the recovery point and follow the import runbook.
+If [import status](dataframe-import.md#observe-progress) is unavailable,
+preserve the recovery point. Queue drain and commit outcome remain unknown.
 
 Startup fails closed when ordered-field policy is enabled while legacy
 nonterminal work has no durable registration. Stop intake, restore the matching

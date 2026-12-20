@@ -41,7 +41,7 @@ The [ioc](../../../packaging/templates/ioc#L14) wrapper requires root and runs t
 | One `SNAPSHOT_PINNED` replay with no retry deadline | Exit 1, no successful status | HTTP 500 |
 | Both terminal after restart | Exit 0, no pending deliveries | HTTP 200, zero pending |
 
-Both failures reached [JdbcImportStatusReader](../../../adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportStatusReader.java#L61) on the same head. **FIND-CSV-41 remains open.** Read the nullable deadline without losing absence. Retain the distinct error path for a failed query. Delivery, registration, mask and commit rows stayed equal across the paired reads. The test marker stayed out of status output and the component response. A separate `CLAIMING` retry with a deadline returned exit 0 and a pending count of one. The CLI recovery flag belongs to that process. Concurrent transitions and target permissions remain open.
+Both failures reached [JdbcImportStatusReader](https://github.com/xORex-LC/ioc-extractor/blob/440b1d516bcf5f0f1ff0ff3a2fedae80208fb22c/adapters/adapter-store-jdbc/src/main/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportStatusReader.java#L61) on the same head. **FIND-CSV-41 remains open.** Read the nullable deadline without losing absence. Retain the distinct error path for a failed query. Delivery, registration, mask and commit rows stayed equal across the paired reads. The test marker stayed out of status output and the component response. A separate `CLAIMING` retry with a deadline returned exit 0 and a pending count of one. The CLI recovery flag belongs to that process. Concurrent transitions and target permissions remain open.
 
 <a id="replay"></a>
 ### B-02 · Registration and confirmation
@@ -67,3 +67,91 @@ With `renew-unchanged` disabled, we waited until a 15-second lifecycle had expir
 2026-12-13 · The project owner [agreed to .3](../requirements/SD-CSV-04.md#history) (MUST · High). Clauses .1 and .2 remain open.
 
 Design Gate · **FAIL · SD-CSV-04.3 and FIND-CSV-42**. Resolve the replay boundary with S2.7–.8. FIND-CSV-41 and OPS-10 remain open for SSDLC remediation and joint CLI and Actuator verification under [B-03](../requirements/SD-CSV-04.md#acceptance). The owner has not accepted [RISK-CSV-43](../RISK-REGISTER.md#csv-04). No exception, merge or release approval.
+
+<a id="ops-10-design"></a>
+## 1–6. Proposed status repair · 2026-12-20
+
+**1–3 · SI-2 · [OPS-10](../../known-issues/OPS-10.md) · [#45](https://github.com/xORex-LC/ioc-extractor/issues/45).**
+The status path matches on `e39dee3a` and `d8f5b29e`. A local SQLite
+reservation and a pinned replay both reproduced exit 1 and HTTP 500 when
+the first pending delivery had no retry deadline. This affects the
+[operator signal](../SECURITY-OBJECTIVES.md#csv-04) for local and SMB
+deliveries. An unavailable signal cannot establish a processing or commit
+outcome. The proposal keeps storage, authority, replay and recovery unchanged.
+
+**4–5 · [SD-CSV-04.3](../requirements/SD-CSV-04.md#requirements) · MUST · High.**
+The proposed controls apply to the existing read path only.
+
+| Owner | Proposed behavior | Required check |
+| --- | --- | --- |
+| JDBC | Check the SQLite storage class in the existing head query. Accept NULL or INTEGER. Pair `getLong` immediately with `wasNull`. Only NULL means absent. | Distinguish missing head, missing deadline, epoch zero and malformed values. Keep FIFO order and exclude terminal rows from both queries. |
+| Import application and CLI | Propagate a distinct status-read failure. Exit 1 with `IMPORT.STATUS_UNAVAILABLE` on stderr and no partial summary or exception text. Preserve successful output. | Fail each query and the row conversion separately. Restore access and repeat the read without replay. |
+| Bootstrap and operations | Return `OUT_OF_SERVICE` for an unavailable import status. Expose the same code when details are visible. Omit unavailable counts and head fields. Explicitly map this status to HTTP 503 in both supplied profiles. | Check the component, aggregate and health CLI with visible and hidden details. The mapping also affects other contributors returning this status. Check overrides and a concurrent higher-priority `DOWN`. |
+
+The current driver rejects typed `Long` for NULL. Numeric conversion alone
+can turn malformed text into zero. An isolated Spring Boot 4.0.8 probe with
+a fixed health contributor returned HTTP 200 for `OUT_OF_SERVICE` under the
+current mapping and 503 with the proposed entry. A hidden component may
+return 404. A separate `DOWN` can determine the aggregate, so verify the
+body and the component independently.
+
+**6 · Design approved for implementation · 2026-12-20.** The project owner
+approved the SI-2 proposal above for OPS-10 on the reviewed `e39dee3a`
+status path, also present on `d8f5b29e`. The decision covers the two
+separate queries, the CLI and component failure responses and HTTP 503
+for every `OUT_OF_SERVICE` in both supplied configurations. Keep the
+existing `DOWN` priority. This decision grants no risk exception, merge
+or release approval.
+
+**Planned verification.** Run
+[B-03](../requirements/SD-CSV-04.md#acceptance) against a fixed clock and an
+unchanged migrated ledger. Compare all legal states, retry boundaries and
+mixed queues with independent row counts and head values. Check both
+consumers, the packaged application, safe diagnostics, no writes and no
+reprocessing. Concurrent commits can separate the two observations. A
+shared snapshot would require a separate decision. At the design decision, implementation and
+acceptance were pending. The earlier finding, restrictions and unrelated
+replay decisions remain in force.
+
+<a id="ops-10-verification"></a>
+## 7–9 · OPS-10 · 2026-12-20 · Local verification
+
+**7 · Implementation.** In the working tree based on `d8f5b29e` the reader
+checks SQLite storage, calls `getLong` and immediately checks `wasNull`.
+The two queries remain independent. Both consumers distinguish no deadline,
+zero delay and a failed read. The latter produces `IMPORT.STATUS_UNAVAILABLE`.
+Driver messages and unknown stored codes stay out of the summary. Migrations,
+dependencies, processing order and replay authority are unchanged.
+
+**8 · SD-CSV-04.3, B-03 · PASS within the tested scope.** Temurin 21.0.11,
+Xerial 3.54.1.0, Boot 4.0.8, temporary SQLite files, service schema 19.
+With time fixed at `2026-12-20T09:00:00Z` the original JDBC regression failed
+only for an absent deadline. Four controls with deadlines passed.
+
+- [JDBC tests](../../../adapters/adapter-store-jdbc/src/test/java/com/iocextractor/adapter/out/store/jdbc/JdbcImportStatusReaderIT.java) distinguish absence, epoch, integer limits,
+  loss of precision, invalid storage, unknown codes and failure on either borrow.
+- [Paired tests](../../../bootstrap/ioc-app/src/test/java/com/iocextractor/bootstrap/DataframeImportStatusIT.java) check both consumers across ten states,
+  attempts and deadlines. Of 180 combinations, 179 are valid. DETECTED has
+  no incoming transition to clear a deadline while retaining attempts.
+- An independent comparison covered 218 observations including mixed queues,
+  14 failures and restored access. Delivery, transition and registration rows
+  matched after every read. JDBC instrumentation recorded only SELECTs.
+  The canonical database was isolated from this reader. A separate packaged
+  run compared six tables across both temporary databases, including commit
+  receipts and artifact rows. A real replay observed at SNAPSHOT_PINNED
+  completed after restart. Reading status initiated no replay.
+- A targeted read failure yielded CLI exit 1 without a summary and
+  OUT_OF_SERVICE with HTTP 503 for both component and aggregate on loopback.
+  The same queue was readable after recovery. A concurrent DOWN retained
+  aggregate DOWN and HTTP 200. See [monitoring](../../../docs/guides/dataframe-import.md#observe-progress).
+  A separate technical reviewer derived expectations from the input rows
+  before comparing outputs and found no differences in scope.
+
+**9 · Recommendation.** FIND-CSV-41 is fixed in the local candidate.
+The import owner keeps the finding and [OPS-10](../../../docs/known-issues/OPS-10.md) open pending
+integration verification and maintainer disposition. Merge requires diff
+review, checks on the proposed revision and the owner's decision. Repeat
+affected B-03 cases for code or profile changes. Startup or migration failure,
+shared database outage, installed roles and C-01 remain unverified.
+Concurrent commits can separate the observations. FIND-CSV-42, FIND-SMB-05,
+FIND-OPS-42 and the overall block remain. No exception or release decision.

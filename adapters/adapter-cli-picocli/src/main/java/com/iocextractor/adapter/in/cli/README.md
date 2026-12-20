@@ -71,9 +71,9 @@ application use cases. Import preview's file locator is implemented by
 the caller keeps ownership of the file. A lazy provider postpones capability
 resolution; it does not create or enable a missing capability.
 
-The downstream status reader has the open [OPS-10](../../../../../../../../../../docs/KNOWN-ISSUES.md#ops-10) NULL-retry-deadline
-issue. A failed `import status` or import-health query does not establish failure
-of the canonical commit. Construction-only tests do not qualify this path.
+`ImportStatusCommand` prints an aggregate only after a successful read.
+`IMPORT.STATUS_UNAVAILABLE` goes to stderr with exit 1. Delivery outcome
+and the running daemon’s recovery state require separate evidence.
 
 ### Exit and output boundaries
 

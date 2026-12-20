@@ -262,37 +262,43 @@ the fixture's environment variables, never Maven properties retained in reports.
 
 ## Observe progress
 
-Known limitation [OPS-10](../KNOWN-ISSUES.md): the current SQLite status reader
-can fail when the nonterminal head has no retry deadline. The import health
-indicator uses the same reader, so it is also affected. Preserve the command
-error and retained reports/logs; do not infer failed canonical commit or edit a
-deadline/ledger row to hide the defect. These commands remain the intended
-observation interface, but an error under this condition is not a successful
-status result.
-
 ```bash
 sudo /srv/ioc-extractor/bin/ioc import status
 sudo /srv/ioc-extractor/bin/ioc health --component dataframeImport
 sudo journalctl -u ioc-extractor --since -15m
 ```
 
-The installed wrapper requires `sudo` and runs as the service identity with its
-EnvironmentFile. These commands are local CLI processes; health queries the
-running daemon's actuator, while import status reads the local service ledger.
+The installed wrapper runs with the service identity and its environment.
+`import status` reads the local ledger. Exit 0 means the query succeeded.
+`Recovery complete` describes this CLI process, so it may be false while the
+running daemon reports true. Check `dataframeImport` on the daemon for recovery.
 
-Status shows aggregate state counts and the durable head sequence, state, age,
-retry count/delay and safe diagnostic code. It intentionally omits IOC values,
-source paths, filenames and digests. A retrying head holds FIFO order; later
-deliveries do not overtake it. Status command exit `0` means the query completed,
-not that the queue is empty or healthy. Its `Recovery complete` flag belongs to
-the oneshot context and can be false while the daemon is healthy; use the
-running daemon's `dataframeImport` health component for readiness.
+Only pending deliveries count. The lowest pending sequence stays first, even
+while waiting for a retry. Age and delay are whole seconds. No head means no
+head fields. No retry deadline means no delay field. A displayed `0s` includes
+a due deadline or less than a second left. A positive attempt count can remain
+after the deadline clears. Either a retry or a transient source problem can
+produce `DEGRADED`. Incompatible sources or failed recovery can produce `DOWN`.
 
-`CLAIMING` means ownership acquisition; `STAGING` is preparation;
-`PROMOTING` is around the canonical transaction; `FINALIZING` is convergence
-of projection/report/source disposition after commit. A transient source or
-retrying head can be `DEGRADED`; incompatible capability or failed recovery is
-`DOWN`. Do not delete a head record to unblock later work.
+If the query fails, `import status` returns 1 and prints `IMPORT.STATUS_UNAVAILABLE`
+on stderr without a summary. The daemon component reports `OUT_OF_SERVICE`
+with that code when details are visible. Preserve logs and receipts, check
+service database access and retry observation after recovery. A read failure
+does not establish the outcome of a commit. Never edit a deadline, delete the
+head or run replay to restore visibility. Earlier binaries affected by
+[OPS-10](../known-issues/OPS-10.md) can fail on a missing deadline alone.
+
+After an upgrade, verify the effective
+`management.endpoint.health.status.http-mapping.out-of-service` setting.
+Both supplied configurations map every `OUT_OF_SERVICE` to HTTP 503.
+Check the JSON status at `/actuator/health/dataframeImport` and
+`/actuator/health` over loopback. An unrelated `DOWN` takes priority and can
+give aggregate HTTP 200 with body `DOWN`. Overrides and groups can change the
+response. Hidden components can return 404. Keep visibility restricted.
+
+`CLAIMING` covers ownership acquisition, `STAGING` covers preparation,
+`PROMOTING` spans the canonical transaction and `FINALIZING` completes
+projection, reporting and disposition. Leave the head in place during recovery.
 
 The packaged low-latency preset uses import listing/stability/retry timings of
 `2s/2s/2s`, export coalescing/backstop/max-cap of `1s/10s/30s`, ordinary ingest

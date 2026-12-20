@@ -359,12 +359,23 @@ admission complete.
   per-row acceptance is advisory. Full CLI startup can still initialize or
   migrate configured storage and prepare workspace directories. A validation
   command is not a filesystem-level dry run.
-- `ioc import status` reports aggregate backlog and safe head retry facts; it
-  cannot skip, reorder or force-complete a delivery. It reads the local service
-  DB. Its recovery-complete flag belongs to the querying process; use daemon
-  actuator health for the running process's recovery state. The current nullable
-  retry-deadline reader defect [OPS-10](../KNOWN-ISSUES.md) can fail this query
-  and the import health reader on a nonterminal head; it is not commit evidence.
+- `ioc import status` and daemon `dataframeImport` health share a read-only
+  service-ledger query. Counts omit terminal rows. The lowest nonterminal
+  sequence remains the head even when deferred. The separate queries can
+  see different commits. Recovery belongs to the reporting process.
+  A status read never advances a delivery or starts replay.
+- A retry deadline is a signed integer in UTC epoch milliseconds or SQL
+  `NULL`. The reader checks SQLite storage before `getLong` and immediately
+  calls `wasNull`. It samples the clock once after both reads. A missing
+  deadline omits the delay. A present deadline yields a nonnegative duration,
+  including zero when due. Consumers display whole seconds. Attempts survive
+  a transition that clears the deadline and can still signal `DEGRADED`.
+- A failed read or invalid representation raises `ImportStatusUnavailableException`.
+  The CLI and indicator expose only `IMPORT.STATUS_UNAVAILABLE` for that failure.
+  The reader accepts up to 64 bytes of text from the import diagnostic catalog,
+  excluding the query failure code, plus the legacy `IMPORT.RETRY`. Check new
+  writers and existing custom codes before an upgrade. Unknown codes fail the read.
+  [Monitoring](../guides/dataframe-import.md#observe-progress) covers HTTP and recovery.
 - `ioc import replay` creates a new occurrence with a causal link to retained
   terminal evidence. It uses the active source/catalog, not the old contract's
   behavior, and its successful CLI return confirms admission rather than final

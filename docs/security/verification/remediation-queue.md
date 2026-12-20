@@ -16,7 +16,7 @@
 
 P0 is a hold on the specified action. P1 covers high-priority work, P2 planned qualification and P3 maintenance. These labels preserve the [original priorities](baseline-findings.md#prioritized-remediation-roadmap). A prerequisite can move ahead of its batch. Keep live ACL exercises off shared targets, preview on disposable copies and restricted data out of unapproved feeds immediately. Revisit G02 and E4 with the first delivery integration. The approach follows [NIST SSDF 1.1 RV.2](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf) for prioritizing risk responses.
 
-**Suggested first repair** · [OPS-10](csv-04-review.md#status) is counted once under FIND-CSV-41. It affects both status consumers. Test an empty queue, a missing retry deadline, a real deadline and a failed read against the same ledger. Keep FIND-SMB-05 for independent alerting and FIND-OPS-42 for activation. A green status test alone closes neither.
+**First repair** · [OPS-10](csv-04-review.md#ops-10-verification) counts once under FIND-CSV-41. Both consumers passed local B-03. Keep the finding open until integration and maintainer disposition. Independent alerting under FIND-SMB-05 and activation under FIND-OPS-42 require separate checks.
 
 Each row names the lead. Follow the finding to its evidence and the scenario to its acceptance cases. Preserve the [card owners](../requirements/README.md) and review any library API impact separately. Application admission, durable identity and recipient policy stay with the service.
 
@@ -25,7 +25,7 @@ Each row names the lead. Follow the finding to its evidence and the scenario to 
 
 | Lead | Records and evidence | Cases | Dependency and required result |
 |---|---|---|---|
-| Import and JDBC | [FIND-CSV-41](csv-04-review.md) | [C4](../requirements/SD-CSV-04.md#acceptance) | Restore status first. Preserve an absent deadline. C4 B-03 must agree across the ledger, CLI and Actuator, including read errors. Then qualify the S2 alert and O4 recovery. |
+| Import and JDBC | [FIND-CSV-41](csv-04-review.md) | [C4](../requirements/SD-CSV-04.md#acceptance) | Confirm B-03 on the integrated revision, then qualify the S2 alert and O4 recovery. |
 | Packaging and operations | [FIND-OPS-71](ops-07-review.md) · [FIND-STATE-31](state-03-review.md) · [FIND-STATE-33](state-03-review.md) | [O7](../requirements/SD-OPS-07.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) | Exclude automatic purge. P3 must restore both stores, WAL and retained work independently. O7 B-02 must refuse each uncertain precondition. C-01 requires a verified external restore before any deletion. |
 | Installer and operations | [FIND-OPS-72](ops-07-review.md#installer-recovery) | [O7](../requirements/SD-OPS-07.md#acceptance) | Keep a disputed set stopped. Preserve the unit backup. After the restore checks and O2/O4, fail link, unit copy and reload separately. O7 B-01 must start only a verified pair with matching configuration, data and aggregate readiness. |
 | Document intake and storage | [OPS-12](smb-fetch-review.md) · [FIND-SMB-11](smb-fetch-review.md) · [FIND-SMB-01](smb-fetch-review.md) · [FIND-SMB-02](smb-fetch-review.md) | [S1](../requirements/SD-SMB-01.md#acceptance) | Resolve publication ownership before relying on updating sources. S1 B-05, B-08–12 and C-01–04 must show no overwrite, no admission on refusal, changed bytes detected despite equal metadata, cleanup and later progress. |

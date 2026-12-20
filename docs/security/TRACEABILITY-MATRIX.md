@@ -132,7 +132,7 @@ covers target cancellation and FIND-SMB-02 covers rejection and recovery. See th
 | --- | --- | --- | --- | --- |
 | ASSET-CSV-41 → OBJ-CSV-41 | THR-CSV-41 → RISK-CSV-41 | [SD-CSV-04.1](requirements/SD-CSV-04.md#requirements) | [B-01, C-01](requirements/SD-CSV-04.md#acceptance) | [Pending](verification/csv-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [B-01](verification/csv-04-review.md#status) |
 | ASSET-CSV-42 → OBJ-CSV-42 | THR-CSV-42 → RISK-CSV-42 | [SD-CSV-04.2](requirements/SD-CSV-04.md#requirements) | [B-02, C-01](requirements/SD-CSV-04.md#acceptance) | [Pending](verification/csv-04-review.md#evidence) · [G08](verification/ops-05-review.md#g08) · [FIND-CSV-42](verification/csv-04-review.md#replay) · [Expiry](verification/csv-04-review.md#expiry) · [FIND-SMB-04](verification/smb-import-queue-review.md#finding-04) |
-| ASSET-CSV-43 → OBJ-CSV-43 | THR-CSV-43 → RISK-CSV-43 | [SD-CSV-04.3](requirements/SD-CSV-04.md#requirements) | [B-03, C-01](requirements/SD-CSV-04.md#acceptance) | [FIND-CSV-41](verification/csv-04-review.md#evidence) · [G08](verification/csv-04-review.md#g08) · [B-03](verification/csv-04-review.md#status) |
+| ASSET-CSV-43 → OBJ-CSV-43 | THR-CSV-43 → RISK-CSV-43 | [SD-CSV-04.3](requirements/SD-CSV-04.md#requirements) | [B-03, C-01](requirements/SD-CSV-04.md#acceptance) | [FIND-CSV-41](verification/csv-04-review.md#evidence) · [G08](verification/csv-04-review.md#g08) · [B-03](verification/csv-04-review.md#status) · [local verification](verification/csv-04-review.md#ops-10-verification) |
 
 <a id="state-01"></a>
 ## [SD-STATE-01](requirements/SD-STATE-01.md) · Canonical writes
