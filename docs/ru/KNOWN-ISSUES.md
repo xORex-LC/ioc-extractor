@@ -55,7 +55,7 @@ platform-etl, исполнение настроенных source/sink charset и
 
 | ID | Задача | GitHub |
 |---|---|---|
-| <a id="7-экспорт--упаковка--ops-exp--ops"></a><a id="ops-10"></a><a id="дефекты-sync-статуса-и-развёртывания"></a><a id="ops-10--import-status-падает-на-null-retry-deadline"></a>[OPS-10](../known-issues/ru/OPS-10.md) | Import status падает на NULL retry deadline | — |
+| <a id="7-экспорт--упаковка--ops-exp--ops"></a><a id="ops-10"></a><a id="дефекты-sync-статуса-и-развёртывания"></a><a id="ops-10--import-status-падает-на-null-retry-deadline"></a>[OPS-10](../known-issues/ru/OPS-10.md) | Просмотр статуса и проверка работоспособности импорта завершаются ошибкой, если первой поставке не назначен повтор | — |
 | <a id="ops-12"></a><a id="ops-12--fetch-landing-может-заменить-конкурентный-вход"></a>[OPS-12](../known-issues/ru/OPS-12.md) | Fetch landing может заменить конкурентный вход | — |
 | <a id="8-source-parsing--dependency-surface-src"></a><a id="src-3"></a><a id="ресурсы-безопасность-и-квалификация-цели"></a><a id="src-3--совпадения-с-advisories-требуют-security-disposition"></a>[SRC-3](../known-issues/ru/SRC-3.md) | Совпадения с advisories требуют security disposition | — |
 | <a id="tool-9"></a><a id="tool-9--активация-независимых-версий-в-maven-и-ci"></a>[TOOL-9](../known-issues/ru/TOOL-9.md) | Активация независимых версий в Maven и CI | — |
