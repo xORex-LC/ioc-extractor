@@ -2,6 +2,23 @@
 
 [English](../../verification/csv-04-review.md) · [SD-CSV-04](../requirements/SD-CSV-04.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#csv-04)
 
+<a id="ops-10-integration"></a>
+## OPS-10 · Проверка после слияния · 20.12.2026
+
+Владелец проверил и принял исправление. [PR №46](https://github.com/xORex-LC/ioc-extractor/pull/46) вошёл в
+`main` в ревизии [`f26846ffd3`](https://github.com/xORex-LC/ioc-extractor/commit/f26846ffd3fac116cf7891510f154365dd2c7188). Состав файлов совпал с тем, который прошёл
+[локальную проверку](#ops-10-verification) и [CI](https://github.com/xORex-LC/ioc-extractor/actions/runs/50624246351). На SQLite прошли 22
+проверки JDBC и 183 парных сценария команды и Actuator. Проверка B-03
+подтвердила чтение очереди без срока, различимый отказ и восстановление
+без изменения поставок.
+
+**Замечание FIND-CSV-41 закрыто для SD-CSV-04.3 в объёме B-03.** Для C-01 остаётся
+проверить роли на целевом узле. Независимое оповещение, восстановление
+и правила повтора требуют отдельных решений. FIND-CSV-42, FIND-SMB-05
+и FIND-OPS-42 открыты. Общий запрет на выпуск сохраняется.
+
+## Исходная оценка
+
 1 · Ретроспективное ревью действующих мер · SI-2 · 2026-12-14 · 440b1d51 · CLI, импорт и эксплуатация
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#csv-04) · [THREAT-REGISTER](../THREAT-REGISTER.md#csv-04) · [RISK-REGISTER](../RISK-REGISTER.md#csv-04)

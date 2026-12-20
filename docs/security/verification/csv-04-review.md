@@ -2,6 +2,23 @@
 
 [Русская версия](../ru/verification/csv-04-review.md) · [SD-CSV-04](../requirements/SD-CSV-04.md) · [TRACEABILITY-MATRIX](../TRACEABILITY-MATRIX.md#csv-04)
 
+<a id="ops-10-integration"></a>
+## OPS-10 · Integration verification · 2026-12-20
+
+The maintainer reviewed and accepted the fix. [PR #46](https://github.com/xORex-LC/ioc-extractor/pull/46) entered `main`
+at [`f26846ffd3`](https://github.com/xORex-LC/ioc-extractor/commit/f26846ffd3fac116cf7891510f154365dd2c7188). The merged tree matches the tree that passed
+[local verification](#ops-10-verification) and [CI](https://github.com/xORex-LC/ioc-extractor/actions/runs/50624246351). SQLite checks passed
+in 22 JDBC cases and 183 paired CLI and Actuator scenarios. B-03 confirmed
+queue visibility without a deadline, an explicit read failure and recovery
+without changing deliveries.
+
+**FIND-CSV-41 is closed for SD-CSV-04.3 case B-03.** Host role checks
+remain open under C-01. Independent alert delivery, recovery and replay
+policy need separate decisions. FIND-CSV-42, FIND-SMB-05 and FIND-OPS-42
+remain open. The overall release hold remains in effect.
+
+## Original assessment
+
 1 · Retrospective review of existing controls · SI-2 · 2026-12-14 · 440b1d51 · CLI, import and operations
 
 2–3 · [THREAT-MODEL](../THREAT-MODEL.md#csv-04) · [THREAT-REGISTER](../THREAT-REGISTER.md#csv-04) · [RISK-REGISTER](../RISK-REGISTER.md#csv-04)

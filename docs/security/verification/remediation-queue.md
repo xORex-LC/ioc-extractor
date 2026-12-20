@@ -7,7 +7,7 @@
 ## Reconciliation
 
 - All 38 designs remain open for further approval. 27 FAIL and 11 NOT VERIFIED. Only SD-SMB-01 revision 3 has whole-card agreement. Preserve the individual decisions on other cards. The five additions are threat scenarios within existing designs. Both languages now cover 110 clauses, 176 cases, 95 assets, 95 objectives and 106 threat/risk pairs.
-- Of 78 inventory records, FIND-BASE-01 and FIND-BASE-02 record documentation corrections. The queue contains 74 product FIND IDs, the separate issue OPS-12 and FIND-BASE-03. Open severities total 23 High, 51 Medium and 2 Low. The count includes evidence gaps. It cannot be used as a vulnerability count.
+- Of 78 inventory records, FIND-BASE-01 and FIND-BASE-02 record documentation corrections. On 2026-12-14 the queue contained 74 product FIND IDs, the separate issue OPS-12 and FIND-BASE-03. Open severities totaled 23 High, 51 Medium and 2 Low. The count includes evidence gaps. It cannot be used as a vulnerability count.
 - Three [risk estimates](../RISK-REGISTER.md) need special attention. RISK-DOC-04 and RISK-STATE-21 remain provisionally Critical. Start [G01](state-02-review.md#g01) recovery checks alongside the first repairs. RISK-OUT-41 is Critical under automatic blocking from a single source. Keep that use on hold. No finding received Critical severity.
 - [D4](doc-04-review.md#scope-check), [O4](ops-04-review.md#callers), [O6](ops-06-review.md#advisories) and [BLD2](build-02-review.md#policy-change) propose a third clause. [E4](out-04-review.md#fields) extends the field authorization case under .1. Approval remains open. The [O4 activation](ops-04-review.md#activation) and [O7 recovery](ops-07-review.md#restart) checks support the existing findings. Only O4 moved from NOT VERIFIED to FAIL in the working matrix.
 - [BLD3](build-03-review.md#reports) recorded two failed scans and a subsequent skipped job. A local scan with older data cannot clear those results. [O6](ops-06-review.md#advisories) requires a separate JVM decision. On December 14 ruleset 27737840 and main protection required strict `build`, `packaging-contracts` and `doc-links` with zero mandatory approving reviews. This does not establish independent approval of policy changes.
@@ -16,16 +16,15 @@
 
 P0 is a hold on the specified action. P1 covers high-priority work, P2 planned qualification and P3 maintenance. These labels preserve the [original priorities](baseline-findings.md#prioritized-remediation-roadmap). A prerequisite can move ahead of its batch. Keep live ACL exercises off shared targets, preview on disposable copies and restricted data out of unapproved feeds immediately. Revisit G02 and E4 with the first delivery integration. The approach follows [NIST SSDF 1.1 RV.2](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf) for prioritizing risk responses.
 
-**First repair** · [OPS-10](csv-04-review.md#ops-10-verification) counts once under FIND-CSV-41. Both consumers passed local B-03. Keep the finding open until integration and maintainer disposition. Independent alerting under FIND-SMB-05 and activation under FIND-OPS-42 require separate checks.
+**2026-12-20** · [OPS-10](csv-04-review.md#ops-10-integration) resolved one High P0 finding, FIND-CSV-41. The queue now contains 75 open records (22 High, 51 Medium and 2 Low). Independent alerting under FIND-SMB-05 and activation under FIND-OPS-42 require separate checks.
 
 Each row names the lead. Follow the finding to its evidence and the scenario to its acceptance cases. Preserve the [card owners](../requirements/README.md) and review any library API impact separately. Application admission, durable identity and recipient policy stay with the service.
 
 <a id="p0"></a>
-## P0 · Conditional holds · 21
+## P0 · Conditional holds · 20
 
 | Lead | Records and evidence | Cases | Dependency and required result |
 |---|---|---|---|
-| Import and JDBC | [FIND-CSV-41](csv-04-review.md) | [C4](../requirements/SD-CSV-04.md#acceptance) | Confirm B-03 on the integrated revision, then qualify the S2 alert and O4 recovery. |
 | Packaging and operations | [FIND-OPS-71](ops-07-review.md) · [FIND-STATE-31](state-03-review.md) · [FIND-STATE-33](state-03-review.md) | [O7](../requirements/SD-OPS-07.md#acceptance) · [P3](../requirements/SD-STATE-03.md#acceptance) | Exclude automatic purge. P3 must restore both stores, WAL and retained work independently. O7 B-02 must refuse each uncertain precondition. C-01 requires a verified external restore before any deletion. |
 | Installer and operations | [FIND-OPS-72](ops-07-review.md#installer-recovery) | [O7](../requirements/SD-OPS-07.md#acceptance) | Keep a disputed set stopped. Preserve the unit backup. After the restore checks and O2/O4, fail link, unit copy and reload separately. O7 B-01 must start only a verified pair with matching configuration, data and aggregate readiness. |
 | Document intake and storage | [OPS-12](smb-fetch-review.md) · [FIND-SMB-11](smb-fetch-review.md) · [FIND-SMB-01](smb-fetch-review.md) · [FIND-SMB-02](smb-fetch-review.md) | [S1](../requirements/SD-SMB-01.md#acceptance) | Resolve publication ownership before relying on updating sources. S1 B-05, B-08–12 and C-01–04 must show no overwrite, no admission on refusal, changed bytes detected despite equal metadata, cleanup and later progress. |

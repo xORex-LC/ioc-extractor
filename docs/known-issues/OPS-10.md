@@ -1,12 +1,13 @@
 ---
 id: OPS-10
-status: open
+status: closed
 type: bug
 area: import
 owner: JDBC status/bootstrap health
 github:
   publication: auto
   management: managed
+  number: 45
 ---
 # Import status and health fail when the head delivery has no retry deadline
 
@@ -50,15 +51,31 @@ state for the CLI and Actuator in each case.
 - In every case verify that querying status leaves deliveries unchanged and
   starts no replay or reprocessing.
 
+## Verification evidence
+
+**Closed on 2026-12-20** · [Issue #45](https://github.com/xORex-LC/ioc-extractor/issues/45) · [PR #46](https://github.com/xORex-LC/ioc-extractor/pull/46) · [`f26846ffd3`](https://github.com/xORex-LC/ioc-extractor/commit/f26846ffd3fac116cf7891510f154365dd2c7188) · [CI](https://github.com/xORex-LC/ioc-extractor/actions/runs/50624246351) · [main](https://github.com/xORex-LC/ioc-extractor/actions/runs/50625271744)
+
+The SQLite reader distinguishes a missing retry deadline from a due retry.
+Both the CLI and Actuator passed [B-03](../security/verification/csv-04-review.md#ops-10-integration)
+with empty, terminal-only and pending queues. The checks covered all legal
+states, missing and scheduled retries, read failure and recovery. No status
+query changed a delivery or started a replay.
+
+On read failure the CLI exits with 1 and `IMPORT.STATUS_UNAVAILABLE`.
+With the supplied settings the import component returns HTTP 503. The
+aggregate can still report a higher-priority `DOWN`. This result covers
+the integrated source. Check the installed version and monitoring settings
+before relying on it in production.
+
 ## History
 
 **2026-12-20.** Local checks reproduced the failure on both a new reservation
 and a pinned replay. A scheduled head remained readable with a later delivery
 that had no deadline. The observed ledger entries stayed unchanged during
-the queries. OPS-10 remains open.
+the queries. The defect was open at this point.
 
 **Release disposition, 2026-11-17:** the maintainer deferred remediation beyond
-0.3.0. The defect remains open; its impact and completion criteria below apply.
+0.3.0. The following notes describe the affected version.
 
 **Open · owner: JDBC status/bootstrap health.** `JdbcImportStatusReader` reads SQL
 NULL with `getObject("next_attempt_at_ms", Long.class)`, which the selected SQLite

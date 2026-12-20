@@ -52,7 +52,6 @@ features or resource budgets are complete. Dated qualification remains dated.
 
 | ID | Issue | GitHub |
 |---|---|---|
-| <a id="7-экспорт--упаковка--ops-exp--ops"></a><a id="ops-10"></a><a id="sync-status-and-deployment-defects"></a><a id="ops-10--import-status-fails-on-a-null-retry-deadline"></a>[OPS-10](known-issues/OPS-10.md) | Import status and health fail when the head delivery has no retry deadline | — |
 | <a id="ops-12"></a><a id="ops-12--fetch-landing-can-overwrite-a-concurrent-input"></a>[OPS-12](known-issues/OPS-12.md) | Fetch landing can overwrite a concurrent input | — |
 | <a id="8-source-parsing--dependency-surface-src"></a><a id="src-3"></a><a id="resource-security-and-target-qualification"></a><a id="src-3--runtime-advisory-matches-need-security-disposition"></a>[SRC-3](known-issues/SRC-3.md) | Runtime advisory matches need security disposition | — |
 | <a id="tool-9"></a><a id="tool-9--activate-independent-library-versions-in-maven-and-ci"></a>[TOOL-9](known-issues/TOOL-9.md) | Activate independent library versions in Maven and CI | — |
@@ -156,6 +155,7 @@ features or resource budgets are complete. Dated qualification remains dated.
 | <a id="obs-d1"></a>[OBS-D1](known-issues/OBS-D1.md) | Diagnostics integration | — |
 | <a id="obs-d3"></a>[OBS-D3](known-issues/OBS-D3.md) | Structured event fields | — |
 | <a id="ops-1"></a>[OPS-1](known-issues/OPS-1.md) | Multi-file verification | — |
+| <a id="7-экспорт--упаковка--ops-exp--ops"></a><a id="ops-10"></a><a id="sync-status-and-deployment-defects"></a><a id="ops-10--import-status-fails-on-a-null-retry-deadline"></a>[OPS-10](known-issues/OPS-10.md) | Import status and health fail when the head delivery has no retry deadline | [#45](https://github.com/xORex-LC/ioc-extractor/issues/45) |
 | <a id="ops-11"></a>[OPS-11](known-issues/OPS-11.md) | Source identity in discovery | — |
 | <a id="ops-13"></a>[OPS-13](known-issues/OPS-13.md) | Deployment staging | — |
 | <a id="ops-14"></a>[OPS-14](known-issues/OPS-14.md) | Configuration field origins | — |

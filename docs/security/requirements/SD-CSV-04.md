@@ -61,9 +61,9 @@ Absent evidence can leave a reserved retry. Inspect ledger before repeating afte
 
 [Decision](../verification/csv-04-review.md#decision) · [Verification rules](../verification/service-review.md#gates)
 
-For releases affecting managed import, a violation of .3 or missing evidence of compliance blocks release subject to the project’s exception rules. Keep OPS-10 open through SSDLC remediation until the fix passes the B-03 integration regression on SQLite.
+For releases affecting managed import, a violation of .3 or missing evidence of compliance blocks release subject to the project’s exception rules. The OPS-10 fix passed the B-03 integration regression on SQLite.
 
-[Local repair verification](../verification/csv-04-review.md#ops-10-verification) does not qualify deployment or authorize release.
+[Integration verification](../verification/csv-04-review.md#ops-10-integration) does not qualify deployment or authorize release.
 
 <a id="history"></a>
 ## 8. History
