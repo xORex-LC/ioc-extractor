@@ -29,6 +29,10 @@ class Reader:
         self.deadline = time.monotonic() + budget
 
     def _api(self, endpoint, method="GET", data=None, projection=None):
+        if method != "GET" or data is not None:
+            if not (method == "POST" and endpoint == "issues" and isinstance(data, dict)
+                    and set(data) == {"title", "body"} and all(isinstance(v, str) for v in data.values())):
+                raise ValueError("Only issue creation with title and body is allowed")
         args = ["gh", "api", "--hostname", "github.com", "--method", method,
                 f"repos/{REPO}/{endpoint}"]
         if projection:

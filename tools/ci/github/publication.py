@@ -7,7 +7,6 @@ import time
 from registry import AUTO, MARKER, REPO, ID, TERMINAL, require
 from remote import RemoteError
 
-ACTIONS = {"CREATE", "UPDATE", "CLOSE"}
 BOT_ID = 41898282
 END = "<!-- /ioc-extractor -->"
 
@@ -31,11 +30,6 @@ class Decision:
     def summary(self):
         target = f" #{self.number}" if self.number else ""
         return f"{self.action} {self.key}{target} — {self.reason}"
-
-
-def version(issue):
-    """Fingerprint the entire text, including human additions, without copying it to logs."""
-    return digest({k: issue.get(k) for k in ("id", "number", "state", "state_reason", "title", "body")})
 
 
 def managed_block(key, title, body, state):
@@ -79,8 +73,6 @@ def decide(card, issues):
 
     title, summary = card.public_text()
     block = managed_block(key, title, summary, state)
-    action = "CREATE"
-    expected = None
     reason = "completed" if card.state == "closed" else "not_planned"
     if issue:
         author = issue.get("user") or {}
@@ -99,21 +91,30 @@ def decide(card, issues):
             if closing and issue.get("state_reason") != reason:
                 return result("CONFLICT", "Closure reason changed.")
             if not policy.get("number"):
-                return result("REVIEW", "Record the verified number before future updates.")
+                return result("REVIEW", "Record the verified number in the card.")
             return result("SKIP", "Already applied.")
         if not policy.get("number"):
-            return result("CONFLICT", "Confirm the issue number before editing.")
+            return result("CONFLICT", "Check the unbound issue with the maintainer.")
         if issue["state"] != "open":
             return result("CONFLICT", "Reopening or altering closed work requires review.")
-        expected = version(issue)
-        action = "CLOSE" if closing else "UPDATE"
+        return result("REVIEW", "Existing issue differs. Automatic edits and closure are disabled.")
 
     desired = {"title": title, "body": block}
-    if action == "CLOSE":
-        desired.update(state="closed", state_reason=reason)
-    plan = {"repository": REPO, "id": key, "action": action, "number": number,
-            "expected": expected, "desired": desired, "sha256": digest(desired)}
-    return result(action, "Review the proposed operation.", plan)
+    plan = {"repository": REPO, "id": key, "action": "CREATE", "number": None,
+            "expected": None, "desired": desired, "sha256": digest(desired)}
+    return result("CREATE", "Review the proposed creation.", plan)
+
+
+def require_creations(plans):
+    """Reject the entire batch before any write if a plan targets existing work."""
+    for key, plan in plans.items():
+        require(isinstance(plan, dict) and plan.get("action") == "CREATE"
+                and plan.get("repository") == REPO and plan.get("id") == key
+                and "number" in plan and plan["number"] is None
+                and "expected" in plan and plan["expected"] is None
+                and isinstance(plan.get("desired"), dict) and set(plan["desired"]) == {"title", "body"}
+                and plan.get("sha256") == digest(plan["desired"]),
+                "Only new, unnumbered issue creation is authorized")
 
 
 def parse_plan(raw):
@@ -139,7 +140,7 @@ def reviewed(root):
 
 
 def compare(decision, plan):
-    if decision.action in ACTIONS and plan != decision.proposal:
+    if decision.action == "CREATE" and plan != decision.proposal:
         return Decision(decision.key, "REVIEW", "Plan absent or stale.", decision.number)
     return decision
 
@@ -148,16 +149,11 @@ def apply_one(card, plan, remote):
     """Re-read before each change. Never execute a payload supplied by a PR."""
     issues = remote.issues()
     decision = compare(decide(card, issues), plan)
-    if decision.action not in ACTIONS:
+    if decision.action != "CREATE":
         return decision
-    patch = dict(decision.proposal["desired"])
-    number = decision.number
-    if number:
-        # Keep everything after the owned region. Never send labels, comments or assignees.
-        patch["body"] += issues[number]["body"].partition(END)[2]
     remote.verify_head()
     try:
-        receipt = remote.update(number, patch) if number else remote.create(patch)
+        receipt = remote.create(decision.proposal["desired"])
     except RemoteError:
         # A lost response does not imply failure. Reconcile by reading only.
         receipt = None
@@ -166,13 +162,12 @@ def apply_one(card, plan, remote):
 
 def confirm_write(card, remote, previous, decision, receipt):
     """Allow a lagging list response, never another mutation. Stop on contradictory evidence."""
-    bound = decision.number
-    target = bound
+    target = None
     if receipt is not None:
         target = receipt.get("number") if isinstance(receipt, dict) else None
-        if (type(target) is not int or target < 1 or (bound and target != bound)
-                or (not bound and target in previous) or type(receipt.get("id")) is not int):
-            return Decision(card.key, "CONFLICT", "Unexpected write identity.", bound)
+        if (type(target) is not int or target < 1 or target in previous
+                or type(receipt.get("id")) is not int):
+            return Decision(card.key, "CONFLICT", "Unexpected write identity.")
     for delay in (0, 1, 3, 6):
         if delay:
             time.sleep(delay)
@@ -183,10 +178,9 @@ def confirm_write(card, remote, previous, decision, receipt):
         if result.proposal == decision.proposal:
             # The inventory still shows the exact pre-write version or lacks the new issue.
             continue
-        if (result.action == "SKIP" or (result.action == "REVIEW" and not bound and result.number)):
+        if result.action == "REVIEW" and result.number:
             observed = fresh[result.number]
-            if ((target and result.number != target) or (not bound and result.number in previous)
-                    or (bound and observed["id"] != previous[bound]["id"])
+            if ((target and result.number != target) or result.number in previous
                     or (receipt is not None and observed["id"] != receipt["id"])):
                 return Decision(card.key, "CONFLICT", "Unexpected observed identity.", target)
             return Decision(card.key, "APPLIED", result.reason, result.number)
@@ -195,7 +189,8 @@ def confirm_write(card, remote, previous, decision, receipt):
 
 
 def apply_batch(records, plans, remote):
-    """A malformed global input fails before entry. Isolate individual remote conflicts."""
+    """Reject invalid operations before the first POST. Isolate remote conflicts."""
+    require_creations(plans)
     by_key = {card.key: card for card in records}
     for key, plan in sorted(plans.items()):
         if key not in by_key:
