@@ -5,7 +5,7 @@ type: bug
 area: import
 owner: JDBC status/bootstrap health
 github:
-  publication: exclude
+  publication: auto
   management: managed
 ---
 # Import status and health fail when the head delivery has no retry deadline
