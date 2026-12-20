@@ -77,6 +77,19 @@ class ConfigurationDocumentationContractTest {
     }
 
     @Test
+    void shippedHealthMappingsKeepAnUnreadableStatusDistinctFromDegradation() throws IOException {
+        var loader = new YamlPropertySourceLoader();
+        var template = new FileSystemResource(reactorRoot().resolve("packaging/templates/application.yml"));
+        for (var file : List.of(new ClassPathResource("application.yml"), template)) {
+            var source = loader.load("health", file).getFirst();
+            String prefix = "management.endpoint.health.status.";
+            assertThat(source.getProperty(prefix + "order")).isEqualTo("down,out-of-service,degraded,unknown,up");
+            assertThat(source.getProperty(prefix + "http-mapping.out-of-service")).isEqualTo(503);
+            assertThat(source.getProperty(prefix + "http-mapping.degraded")).isEqualTo(200);
+        }
+    }
+
+    @Test
     void productionTemplateBindsAndPassesConfigurationPreflights() throws Exception {
         IocProperties properties = bindProductionTemplate();
         assertThat(properties.processing().documentPlan()).isEqualTo("original-document");

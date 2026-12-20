@@ -6,7 +6,10 @@ import com.iocextractor.application.port.out.dataframeimport.ImportStatusReader;
 
 import java.util.Objects;
 
-/** Read-only application facade for bounded import status. */
+/**
+ * Delegates once per observation. Read failures propagate to the caller without retry,
+ * cached state or a synthetic empty queue.
+ */
 public final class DataframeImportStatusService implements QueryDataframeImportStatusUseCase {
 
     private final ImportStatusReader reader;

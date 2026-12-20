@@ -27,7 +27,7 @@ Preserve existing case and historical anchors. Check decisions against the
 | `github.publication: auto` | Propose bugs, documentation corrections and compatibility defects for review. |
 | `github.publication: include` | Explicit proposal for other classified work, including technical-debt, enhancement, dependencies and refactoring. |
 | `github.management: linked` | Supply a positive integer `github.number` for a user report. Compare only. |
-| `github.management: managed` | Automation owns its own designated summary and status. Bind the verified issue number after creation. |
+| `github.management: managed` | The publisher can create the initial issue. Bind the verified number in a follow-up PR. Existing issues are read-only for automation. |
 
 Never put confidential information in a card. A security disclosure needs
 separate owner approval and the URL of a public advisory in `github.disclosure`. An approved plan for the

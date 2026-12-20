@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from controls import file_hints, templates
-from publication import ACTIONS, apply_batch, canonical, compare, decide, reviewed
+from publication import apply_batch, canonical, compare, decide, reviewed
 from registry import ROOT, catalogs, cards, labels, require
 from remote import Reader, RemoteError
 
@@ -96,7 +96,7 @@ def main():
         selected = next((c for c in records if c.key == args.id), None)
         require(selected, "Select a valid card ID")
         decision = decide(selected, issues)
-        require(decision.action in ACTIONS, decision.summary())
+        require(decision.action == "CREATE", decision.summary())
         folder = ROOT / ".github/issue-plans"
         require(not folder.is_symlink(), "Invalid plan path")
         folder.mkdir(exist_ok=True)

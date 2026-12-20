@@ -6,16 +6,20 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Safe aggregate read model for status and health surfaces.
+ * Read-only status for operators. Counts, head and the process-local recovery flag
+ * are separate observations. The head is the lowest nonterminal sequence even when
+ * deferred. Durations retain millisecond precision, with negative values clamped
+ * to zero. Consumers display whole seconds, including zero for subsecond delays.
  *
  * @param stateCounts nonterminal counts by state
  * @param headSequence current head sequence when a delivery is pending
  * @param headState current head state
  * @param headAge age of the pending head
  * @param headRetryCount failed technical attempts of the head
- * @param headRetryDelay remaining durable backoff, when deferred
+ * @param headRetryDelay absent without a head or deadline, zero for a due or past
+ *                       deadline, otherwise the remaining time until retry
  * @param headCode latest bounded safe head code
- * @param recoveryComplete whether startup reconciliation completed
+ * @param recoveryComplete whether startup reconciliation completed in the reporting process
  */
 public record ImportDeliveryStatus(
         Map<ImportDeliveryState, Long> stateCounts,

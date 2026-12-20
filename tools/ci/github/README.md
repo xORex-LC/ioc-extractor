@@ -73,7 +73,8 @@ issue bodies transiently to verify ownership and detect changes.
    `.dev/github-venv/bin/python -B tools/ci/github/main.py propose --id OPS-10`.
    This writes or replaces only the local file `.github/issue-plans/OPS-10.json`.
    Review the full diff including the desired body, title, action, repository,
-   target number and prior-state fingerprint. Keep an individual plan per ID.
+   target number and prior-state fingerprint. Both must be null for creation.
+   Keep an individual plan per ID.
 3. Include the plan and card changes in a PR targeting main. The PR job
    recomputes proposed operations from the merge tree and live inventory.
    Only changed plans can request a write. Unrelated drift remains visible.
@@ -88,9 +89,9 @@ issue bodies transiently to verify ownership and detect changes.
 4. After a successful create, check the bot, marker, number and full result.
    Bind the verified number to the card and regenerate both indexes in a
    follow-up PR. Until then, the matching issue is reported for review.
-   A changed summary or closure needs its own fresh plan. Closure requires
-   supporting evidence in the card. Only the managed region, title and
-   disposition can change. Preserve the suffix and the discussion.
+   The publisher can only create issues. A different summary or a proposed
+   closure goes to the maintainer for review. No plan can edit an existing
+   issue. Keep closure evidence in the card and preserve human contributions.
 
 ## Workflows and recovery
 
@@ -103,9 +104,11 @@ resolved graph and the existing notice and dependency checks.
 [Reconciliation](../../../.github/workflows/known-issues-sync.yml) is read-only
 on schedule and manual dispatch. The first attempt of a protected main push
 with a changed plan can reach a separate authorization job and then a publisher
-only when the repository variable `ISSUE_SYNC_REPOSITORY` matches the exact
-repository. Authorization checks one merged PR, matching base and head,
-the latest matching run attempt, successful validation and preview jobs,
+only when the repository variable `ISSUE_CREATE_REPOSITORY` matches the exact
+repository. Leave the legacy `ISSUE_SYNC_REPOSITORY` unset, including during
+rollback. It cannot activate this workflow. Authorization checks one merged
+PR, matching base and head, the latest matching run attempt, successful
+validation and preview jobs,
 the plan blob and the latest submitted owner review. Organization-owned
 repositories need their own reviewer policy before enabling publication.
 GitHub can clear the run’s PR list after merge. The successful preview step
@@ -118,19 +121,24 @@ repeats the write. A contradictory identity or persistent uncertainty stops
 the operation for manual reconciliation. A conflicting
 issue stops only its own operation. A failed batch may have applied other IDs.
 
-Keep the variable absent until qualification. Use a separate owner-approved
-test repository with protected main and synthetic data. In the isolated pilot checkout set
-`ISSUE_TEST_REPOSITORY=owner/repository` for generation, checking, preview
-and proposals so the catalog links and plans point to the same inventory.
-In Actions the event repository selects the inventory. Project
-security contacts remain canonical. Never point a pilot plan at production.
+The repository owner enables creation by setting `ISSUE_CREATE_REPOSITORY`
+to the exact target, such as `xORex-LC/ioc-extractor`. This setting alone
+never approves a plan. [GitHub issue permissions](https://docs.github.com/en/rest/issues/issues)
+cover both creation and editing. The checked-in publisher restricts the job
+to a POST of a title and body to the issue collection. A changed plan with
+an existing target or a different action stops the batch before publication.
+Review changes to this code and workflow independently of the plan.
+The owner decides whether to enable creation after reviewing the evidence
+and outstanding risks. No switch authorizes disclosure of a private finding.
 
-Exercise create, bind, edit, closure, manual conflict, duplicate markers,
-unavailable API, simultaneous pushes, stale head, cancellation, replay and
-disabled writes. Include a separate human issue and verify it is unchanged.
-Inspect actual permissions, job summaries and before/after state. Record
-revision, run and attempt, test issue IDs, findings and cleanup. Production
-requires a separate owner decision and review of any unresolved risks.
+Qualify creation on the owner-approved target. Test rejected edits and
+closures, conflicting markers, stale heads, cancellation and lost responses
+with the offline contracts or an isolated fixture. For a live creation,
+inspect the first push attempt, job permissions and inventory before and
+after. Verify a single new marker and unchanged existing issues. Record the
+run, revision, target, identity and follow-up binding. Local comparisons can
+use `ISSUE_TEST_REPOSITORY` for a separate test inventory. Actions always use
+the event repository. Never transfer a plan between inventories.
 
 To stop new writes, unset the variable and cancel pending and active writer
 runs. Check the inventory after cancellation. A write may already have reached
@@ -138,6 +146,4 @@ GitHub. Never retry a create blindly. Inspect the bot identity and marker,
 resolve any ambiguous result and refresh the plan in a new PR. If an unapplied
 plan would be byte-identical, retire that plan in a separate reviewed change
 before proposing it again. Removing a plan never closes an issue. A missing
-marker or ambiguous ownership requires human resolution. Concurrent edits
-between the final read and write remain a risk. Check history and restore
-any lost human text before resuming.
+marker or ambiguous ownership requires human resolution.

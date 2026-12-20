@@ -301,8 +301,9 @@ and fallback failure logging when qualifying disclosure.
 Health reads do not perform work or prove every source/transaction succeeded.
 Clock/convergence or bounded retry can be DEGRADED; unsafe clock, failed recovery,
 blocked dispatch or durable failed delivery can require DOWN under their owners'
-policies. `dataframeImport` reading can fail for a pending head with a null retry
-deadline (`OPS-10`); an observation failure is not a rollback signal. See known issues.
+policies. `dataframeImport` reports `OUT_OF_SERVICE` when its
+[ledger observation](dataframe-import.md#operator-surfaces) fails.
+A missing retry deadline by itself is valid.
 
 SMB metrics are `ioc.smb.connections.active`, `ioc.smb.sessions.active`,
 `ioc.smb.tree.connections.active`, `ioc.smb.session.opens`,

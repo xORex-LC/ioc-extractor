@@ -7,7 +7,7 @@ import subprocess
 
 from remote import REPO, Reader, RemoteError
 from registry import ROOT, ID, require
-from publication import digest, reviewed
+from publication import digest, require_creations, reviewed
 
 
 def push():
@@ -21,7 +21,7 @@ def push():
             and os.environ.get("GITHUB_REF_PROTECTED") == "true"
             and os.environ.get("GITHUB_SHA") == after and not event["forced"]
             and all(re.fullmatch("[a-f0-9]{40}", s) and int(s, 16) for s in (before, after))
-            and os.environ.get("ISSUE_SYNC_REPOSITORY") == REPO
+            and os.environ.get("ISSUE_CREATE_REPOSITORY") == REPO
             and os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "Unapproved or replayed push")
     return before, after
 
@@ -31,7 +31,9 @@ def changed_plans(before, after):
         ["git", "diff", "--no-renames", "--diff-filter=AM", "--name-only", "-z",
          before, after, "--", ".github/issue-plans/"], cwd=ROOT).decode().split("\0")
     plans = reviewed(ROOT)
-    return {k: v for k, v in plans.items() if f".github/issue-plans/{k}.json" in paths}
+    changed = {k: v for k, v in plans.items() if f".github/issue-plans/{k}.json" in paths}
+    require_creations(changed)
+    return changed
 
 
 def approval(before, head, plans):
@@ -103,7 +105,3 @@ class Writer(Reader):
 
     def create(self, data):
         return self._api("issues", "POST", data)
-
-    def update(self, number, patch):
-        require(type(number) is int and number > 0, "Invalid issue ID")
-        return self._api(f"issues/{number}", "PATCH", patch)

@@ -42,6 +42,7 @@ management:
         order: down,out-of-service,degraded,unknown,up
         http-mapping:
           degraded: 200
+          out-of-service: 503
       show-details: always
 
 ioc:

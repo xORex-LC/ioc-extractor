@@ -1,6 +1,8 @@
 package com.iocextractor.bootstrap;
 
+import com.iocextractor.application.dataframeimport.ImportStatusUnavailableException;
 import com.iocextractor.application.dataframeimport.model.ImportDeliveryStatus;
+import com.iocextractor.diagnostics.codes.ImportDiagnosticCodes;
 import com.iocextractor.application.port.in.dataframeimport.QueryDataframeImportStatusUseCase;
 import com.iocextractor.application.dataframeimport.DataframeImportSourceReadinessCoordinator;
 import com.iocextractor.application.dataframeimport.model.ImportSourceReadinessStatus;
@@ -10,7 +12,11 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 
 import java.util.Objects;
 
-/** Value-free actuator view backed by indexed aggregate ledger queries. */
+/**
+ * Reports observed import health, including whole seconds of delay only for a scheduled
+ * retry. An unreadable ledger yields OUT_OF_SERVICE with a single safe code, subject
+ * to Actuator detail visibility. Each call observes the current state independently.
+ */
 final class DataframeImportHealthIndicator implements HealthIndicator {
 
     private final QueryDataframeImportStatusUseCase statusUseCase;
@@ -40,8 +46,13 @@ final class DataframeImportHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
+        ImportDeliveryStatus status;
+        try {
+            status = statusUseCase.status();
+        } catch (ImportStatusUnavailableException unavailable) {
+            return Health.outOfService().withDetail("code", ImportDiagnosticCodes.STATUS_UNAVAILABLE.id()).build();
+        }
         DataframeImportRuntimeState.Snapshot runtime = runtimeState.snapshot();
-        ImportDeliveryStatus status = statusUseCase.status();
         var laneSnapshot = lanes.snapshot();
         int queued = laneSnapshot.keys().stream().mapToInt(value -> value.queuedDepth()).sum();
         long running = laneSnapshot.keys().stream().filter(value -> value.running()).count();

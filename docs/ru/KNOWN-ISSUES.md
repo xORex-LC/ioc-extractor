@@ -55,7 +55,6 @@ platform-etl, исполнение настроенных source/sink charset и
 
 | ID | Задача | GitHub |
 |---|---|---|
-| <a id="7-экспорт--упаковка--ops-exp--ops"></a><a id="ops-10"></a><a id="дефекты-sync-статуса-и-развёртывания"></a><a id="ops-10--import-status-падает-на-null-retry-deadline"></a>[OPS-10](../known-issues/ru/OPS-10.md) | Import status падает на NULL retry deadline | — |
 | <a id="ops-12"></a><a id="ops-12--fetch-landing-может-заменить-конкурентный-вход"></a>[OPS-12](../known-issues/ru/OPS-12.md) | Fetch landing может заменить конкурентный вход | — |
 | <a id="8-source-parsing--dependency-surface-src"></a><a id="src-3"></a><a id="ресурсы-безопасность-и-квалификация-цели"></a><a id="src-3--совпадения-с-advisories-требуют-security-disposition"></a>[SRC-3](../known-issues/ru/SRC-3.md) | Совпадения с advisories требуют security disposition | — |
 | <a id="tool-9"></a><a id="tool-9--активация-независимых-версий-в-maven-и-ci"></a>[TOOL-9](../known-issues/ru/TOOL-9.md) | Активация независимых версий в Maven и CI | — |
@@ -159,6 +158,7 @@ platform-etl, исполнение настроенных source/sink charset и
 | <a id="obs-d1"></a>[OBS-D1](../known-issues/ru/OBS-D1.md) | Интеграция диагностики | — |
 | <a id="obs-d3"></a>[OBS-D3](../known-issues/ru/OBS-D3.md) | Структурированные поля событий | — |
 | <a id="ops-1"></a>[OPS-1](../known-issues/ru/OPS-1.md) | Проверка нескольких файлов | — |
+| <a id="7-экспорт--упаковка--ops-exp--ops"></a><a id="ops-10"></a><a id="дефекты-sync-статуса-и-развёртывания"></a><a id="ops-10--import-status-падает-на-null-retry-deadline"></a>[OPS-10](../known-issues/ru/OPS-10.md) | Просмотр статуса и проверка работоспособности импорта завершаются ошибкой, если первой поставке не назначен повтор | [#45](https://github.com/xORex-LC/ioc-extractor/issues/45) |
 | <a id="ops-11"></a>[OPS-11](../known-issues/ru/OPS-11.md) | Учёт источника при обнаружении | — |
 | <a id="ops-13"></a>[OPS-13](../known-issues/ru/OPS-13.md) | Подготовка установки | — |
 | <a id="ops-14"></a>[OPS-14](../known-issues/ru/OPS-14.md) | Происхождение полей конфигурации | — |

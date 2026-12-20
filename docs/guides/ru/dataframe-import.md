@@ -255,36 +255,46 @@ Property-gated skip не является квалификацией серве�
 
 ## Наблюдение за выполнением
 
-Известное ограничение [OPS-10](../../KNOWN-ISSUES.md): текущий SQLite status
-reader может упасть, если у nonterminal head нет retry deadline. Import health
-indicator использует тот же reader и также затронут. Сохраните ошибку и retained
-reports/logs; не делайте вывод о неудачном canonical commit и не меняйте
-deadline/ledger row ради сокрытия дефекта. Команды остаются целевым интерфейсом
-наблюдения, но ошибка при этом условии не является успешным status result.
-
 ```bash
 sudo /srv/ioc-extractor/bin/ioc import status
 sudo /srv/ioc-extractor/bin/ioc health --component dataframeImport
 sudo journalctl -u ioc-extractor --since -15m
 ```
 
-Установленный wrapper требует `sudo` и работает как service identity с её
-EnvironmentFile. Это локальные CLI processes; health обращается к actuator
-работающего daemon, import status читает локальный service ledger.
+Установленная обёртка выполняет команды от имени службы с её окружением.
+`import status` читает местный журнал. Код выхода 0 означает успешное чтение.
+Флаг `Recovery complete` принадлежит процессу команды и может быть ложным,
+когда демон уже восстановился. Для проверки демона смотрите `dataframeImport`.
 
-Status показывает агрегаты состояний и сохранённые head sequence/state/age,
-retry count/delay и безопасный diagnostic code. IOC values, source paths,
-filenames и digests намеренно не выводятся. Повторяемая голова удерживает FIFO;
-следующие доставки не обгоняют её. Exit `0` означает успешный query, а не
-пустую или здоровую очередь. Флаг `Recovery complete` принадлежит oneshot
-context и может быть false при здоровом daemon; readiness проверяйте через его
-`dataframeImport` health component.
+В счётчики входят только незавершённые поставки. Поставка с наименьшим
+номером остаётся первой даже при отсрочке. Возраст и задержка указаны в
+целых секундах. В пустой очереди нет полей первой поставки. Без срока нет
+поля задержки. Значение `0s` возможно при наступившем сроке и при остатке
+меньше секунды. После сброса срока число попыток может остаться положительным.
+Повтор или временная недоступность источника могут дать `DEGRADED`,
+несовместимость источника или сбой восстановления — `DOWN`.
 
-`CLAIMING` — получение владения; `STAGING` — подготовка; `PROMOTING` — граница
-канонической транзакции; `FINALIZING` — сходимость projection/report/source
-disposition после commit. Временная недоступность source или retrying head может
-дать `DEGRADED`; incompatible capability или failed recovery — `DOWN`.
-Не удаляйте head record для разблокирования очереди.
+При отказе чтения `import status` возвращает 1 и выводит в stderr
+`IMPORT.STATUS_UNAVAILABLE` без сводки. Компонент демона сообщает
+`OUT_OF_SERVICE` и этот же код при открытых подробностях. Сохраните журналы
+и квитанции, проверьте доступ к служебной БД и повторите наблюдение после
+восстановления. По ошибке чтения нельзя установить исход фиксации. Не правьте
+сроки, не удаляйте первую поставку и не запускайте повтор ради индикации.
+На прежних сборках с [OPS-10](../../known-issues/ru/OPS-10.md) для отказа
+могло хватить отсутствия срока.
+
+После обновления проверьте фактическое значение
+`management.endpoint.health.status.http-mapping.out-of-service`. В обеих
+поставляемых конфигурациях любой `OUT_OF_SERVICE` даёт HTTP 503. Проверяйте
+статус в JSON по локальным адресам `/actuator/health/dataframeImport` и
+`/actuator/health`. При одновременном `DOWN` другого компонента общий ответ
+может иметь HTTP 200 со статусом `DOWN` из-за его приоритета. Переопределения
+и группы могут изменить ответ. Скрытый компонент может вернуть 404.
+Сохраните ограничения доступа.
+
+При `CLAIMING` служба принимает владение, при `STAGING` готовит данные,
+при `PROMOTING` выполняет каноническую транзакцию, при `FINALIZING`
+завершает проекцию, формирует отчёт и завершает работу с источником.
 
 Packaged low-latency preset использует import listing/stability/retry
 `2s/2s/2s`, export coalescing/backstop/max-cap `1s/10s/30s`, ordinary ingest

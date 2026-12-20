@@ -165,9 +165,9 @@ validity deadline. См. [canonical lifecycle](canonical-record-lifecycle.md).
 6. Подайте representative document и проверьте
    `dataframe/IOC_aggregate_generated.csv` и slice профиля `ioc-aggregate`.
 
-Известный `OPS-10` может ломать import status/health на nullable deadline pending
-delivery. Сбой запроса не доказывает ни пустую очередь, ни failed canonical
-commit; сохраните recovery point и следуйте import runbook.
+Если [статус импорта](dataframe-import.md#наблюдение-за-выполнением)
+недоступен, сохраните точку восстановления. Состояние очереди и результат
+фиксации остаются неизвестными.
 
 Startup fail-closed, если ordered-field policy включена, а legacy nonterminal
 work не имеет durable registration. Остановите intake, восстановите matching

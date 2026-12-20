@@ -47,6 +47,7 @@ Generated from `DiagnosticCatalogs`.
 | `IMPORT.RETENTION_FAILED` | IMPORT | ERROR | OPERATION | `import.retention-failed` | Managed import terminal retention failed and will be retried |
 | `IMPORT.RETENTION_CONTRADICTION` | IMPORT | FATAL | OPERATION | `import.retention-contradiction` | Managed import terminal source evidence is contradictory; cleanup remains closed |
 | `IMPORT.CHANGE_SIGNAL_FAILED` | IMPORT | WARN | OPERATION | `import.change-signal-failed` | Managed import change notification is unavailable; polling remains active |
+| `IMPORT.STATUS_UNAVAILABLE` | IMPORT | ERROR | OPERATION | `import.status-unavailable` | Managed import status is unavailable |
 | `STORAGE.MIGRATION_APPLIED` | STORAGE | INFO | OPERATION | `storage.migration-applied` | Storage {dbRole} applied schema migration {migrationVersion}; schema is now {schemaVersion} |
 | `STORAGE.MIGRATION_ROLLBACK` | STORAGE | FATAL | OPERATION | `storage.migration-rollback` | Storage {dbRole} rolled back schema migration {migrationVersion}: {reason} |
 | `STORAGE.MIGRATION_DOWNGRADE` | STORAGE | FATAL | OPERATION | `storage.migration-downgrade` | Storage {dbRole} schema version {fromVersion} is newer than supported version {toVersion} |

@@ -3,6 +3,7 @@ package com.iocextractor.adapter.in.cli;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import picocli.CommandLine;
 
 import java.io.ByteArrayOutputStream;
@@ -80,6 +81,18 @@ class HealthCommandTest {
 
         assertThat(code).isEqualTo(1);
         assertThat(out.toString()).contains("ingestionLedger");
+    }
+
+    @Test
+    @Timeout(10)
+    void reportsUnavailableImportFromServiceUnavailableResponse() throws Exception {
+        String url = start(503, """
+                {"status":"OUT_OF_SERVICE","components":{"dataframeImport":
+                 {"status":"OUT_OF_SERVICE","details":{"code":"IMPORT.STATUS_UNAVAILABLE"}}}}
+                """);
+        StringBuilder out = new StringBuilder();
+        assertThat(run(new String[]{"--url", url}, out)).isEqualTo(1);
+        assertThat(out.toString()).contains("OUT_OF_SERVICE", "dataframeImport", "IMPORT.STATUS_UNAVAILABLE");
     }
 
     @Test
