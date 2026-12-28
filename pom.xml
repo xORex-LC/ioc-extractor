@@ -34,7 +34,7 @@
         <tika.version>3.3.2</tika.version>
         <junrar.version>7.6.1</junrar.version>
         <jsoup.version>1.23.2</jsoup.version>
-        <bouncycastle.version>1.85</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <pdfbox.version>3.0.8</pdfbox.version>
         <dependency-check.version>12.2.2</dependency-check.version>
         <jacoco.version>0.8.15</jacoco.version>
