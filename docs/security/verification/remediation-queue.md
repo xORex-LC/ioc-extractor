@@ -74,3 +74,13 @@ Each row names the lead. Follow the finding to its evidence and the scenario to 
 ## Closure
 
 The lead records the applicable clause and profile, reproducer or evidence gap, revision, expected failure and recovery, executed cases and remaining limits. A code repair needs a regression test. A target claim needs a dated target result. Preserve inconclusive or skipped checks as open. Run the existing gates for the changed scope. Reopen on changes to authority, code, settings, runtime, recipient or evidence. The responsible human decides acceptance and any exception under the [convention](../../conventions/security-engineering-convention.md#gates).
+
+## Local lookup
+
+Use the [public export](../../../tools/security-debt/README.md) to look up IDs,
+priorities and related designs at a specific commit. This queue owns the active
+membership and priority of its rows. A linked issue card owns its own status.
+Keep the original assessment and dated verification history when the queue
+changes. A match identifies a review candidate. Check the actual operation,
+profile, affected consumers and individual clauses before acting. An empty
+public result cannot establish that all obligations have been reviewed.
