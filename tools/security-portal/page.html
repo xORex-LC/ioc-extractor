@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="@@CSP@@">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Реестр безопасности · IOC Extractor</title>
+  <style>@@CSS@@</style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#" aria-label="IOC Extractor. К списку">
+        <svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true">
+          <path d="M13 1L25 6V13Q25 21 13 27Q1 21 1 13V6Z" fill="#68e4c2"/>
+          <path d="M7 13L11 17L19 9" fill="none" stroke="#152741" stroke-width="3"/>
+        </svg>
+        IOC Extractor
+      </a>
+      <span id="audience"></span>
+      <details class="snapshot">
+        <summary id="snapshot"></summary>
+        <dl id="versions"></dl>
+      </details>
+    </div>
+  </header>
+  <div hidden>@@ANCHORS@@</div>
+  <main class="wrap">
+    <noscript>Для просмотра реестра включите JavaScript.</noscript>
+    <section id="catalog" hidden aria-labelledby="title">
+      <div class="bar">
+        <h1 id="title" tabindex="-1">Реестр безопасности</h1>
+        <button id="skip" class="plain" type="button">К результатам ↓</button>
+      </div>
+      <div class="filters box" role="search" aria-label="Поиск и отбор записей">
+        <div class="query">
+          <label for="search">Поиск по записям и свидетельствам</label>
+          <div class="searchbar">
+            <input id="search" type="search" autocomplete="off" spellcheck="false"
+                   placeholder="ID, прежний ID или текст" aria-controls="results">
+            <button type="button" id="reset">Сбросить</button>
+          </div>
+        </div>
+        <div class="scope">
+          <label>Модуль<select id="module"><option value="">Все модули</option></select></label>
+          <button type="button" class="plain" id="toggle" aria-controls="extra" aria-expanded="true">Фильтры</button>
+        </div>
+        <div id="extra">
+          <label>Раздел<select id="kind"><option value="">Все разделы</option></select></label>
+          <label>Статус<select id="status"><option value="">Все статусы</option></select></label>
+          <label>Область<select id="area"><option value="">Все области</option></select></label>
+          <label>Библиотека<select id="library"><option value="">Все библиотеки</option></select></label>
+          <label>Операция<select id="operation"><option value="">Все операции</option></select></label>
+          <label>Приоритет<select id="priority"><option value="">Все приоритеты</option></select></label>
+          <label>Подтверждение<select id="confirmation"><option value="">Любое</option></select></label>
+          <label>Применимость<select id="applicability"><option value="">Любая</option></select></label>
+        </div>
+      </div>
+      <nav id="shortcuts" aria-label="Быстрый выбор раздела"></nav>
+      <div class="bar tally">
+        <h2 tabindex="-1" id="count" role="status" aria-atomic="true"></h2>
+        <span>Статус записи и наличие свидетельства показаны отдельно</span>
+      </div>
+      <div class="box" id="results"></div>
+      <button id="more" hidden type="button">Показать ещё</button>
+    </section>
+    <section id="detail" hidden aria-labelledby="heading">
+      <nav class="crumbs" aria-label="Путь к записи">
+        <a id="back" href="#">← К списку</a>
+        <span id="trail"></span>
+      </nav>
+      <h1 id="heading" tabindex="-1"></h1>
+      <article id="record">
+        <div class="bar identity">
+          <a id="permalink"></a>
+          <span id="aliases"></span>
+        </div>
+        <div class="record-layout">
+          <div class="box overview">
+            <dl id="summary"></dl>
+            <nav class="actions" aria-label="Материалы записи">
+              <a id="open">Свидетельство</a>
+              <a id="source">Первоисточник</a>
+              <a id="supplement" hidden>Досье</a>
+              <a id="translation">Перевод</a>
+            </nav>
+          </div>
+          <section id="evidence" hidden class="box panel">
+            <h2>Свидетельство</h2>
+            <dl id="proof-meta"></dl>
+            <div id="proof" class="reading"></div>
+            <div id="dossier-proof" hidden>
+              <h3>Основание досье</h3>
+              <dl id="dossier-meta"></dl>
+              <p id="observation"></p>
+            </div>
+          </section>
+          <section id="document" hidden class="box panel">
+            <h2 id="document-title"></h2>
+            <p id="path"></p>
+            <pre id="raw" tabindex="0" aria-labelledby="document-title"></pre>
+          </section>
+          <div id="description" class="box panel">
+            <h2>Запись</h2>
+            <div id="body" class="reading" tabindex="0"></div>
+          </div>
+          <section id="trace" class="box panel" aria-label="Трассировка">
+            <h2>Связи</h2>
+            <div class="directions">
+              <div><h3>Из этой записи →</h3><div id="links"></div></div>
+              <div><h3>К этой записи ←</h3><div id="incoming"></div></div>
+            </div>
+          </section>
+          <section class="box panel">
+            <h2>Область и источник</h2>
+            <dl id="facts"></dl>
+          </section>
+          <section id="published" hidden class="box panel">
+            <h2>История открытой карточки</h2>
+            <p id="published-history"></p>
+          </section>
+          <section id="events" hidden class="box panel">
+            <h2 id="history-title">История</h2>
+            <ol id="history"></ol>
+          </section>
+        </div>
+      </article>
+    </section>
+  </main>
+  <script type="application/json" id="data">@@DATA@@</script>
+  <script>@@JS@@</script>
+</body>
+</html>

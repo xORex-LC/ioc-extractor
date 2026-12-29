@@ -3,6 +3,8 @@
 Start with the [engineering convention](../conventions/security-engineering-convention.md)
 ([RU](../conventions/ru/security-engineering-convention.md)). The
 [security policy](../SECURITY-ENGINEERING.md) owns control states and release obligations.
+Use the [offline portal](../../tools/security-portal/README.md) to search by ID,
+inspect the source revision and follow links in both directions.
 
 | Record | Purpose | Russian |
 |---|---|---|

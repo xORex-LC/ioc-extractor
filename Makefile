@@ -402,3 +402,15 @@ docs-references-check: ## Check local Markdown and HTML destinations in the Git 
 
 workspace-test: ## Exercise workspace controls in disposable repositories
 	@python3 -B -m unittest discover -s tools/workspace -p 'test_*.py'
+
+##@ Security Engineering portal
+.PHONY: security-portal-public security-portal-private security-portal-check
+security-portal-public: ## Build offline HTML from public Git blobs at PROJECT into a new OUTPUT
+	@$(GITHUB_PYTHON) -B tools/security-portal/portal.py public --project "$${PROJECT:?Set PROJECT}" --output "$${OUTPUT:?Set OUTPUT}"
+
+security-portal-private: ## Build owner-only HTML with an additional trusted REGISTRY at REVISION
+	@$(GITHUB_PYTHON) -B tools/security-portal/portal.py private --project "$${PROJECT:?Set PROJECT}" --output "$${OUTPUT:?Set OUTPUT}" \
+		--registry "$${REGISTRY:?Set REGISTRY}" --revision "$${REVISION:?Set REVISION}"
+
+security-portal-check: ## Check the offline portal, public snapshot and synthetic isolation
+	@$(GITHUB_PYTHON) -B -m unittest discover -s tools/security-portal -p 'test_*.py'
