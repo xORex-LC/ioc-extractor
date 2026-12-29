@@ -171,7 +171,7 @@ function excerpt(container, text) {
 function evidence(row) {
   function provenance(item) {
     const fields = [["Источник", item.source + (item.anchor ? "#" + item.anchor : "")],
-      ["Дата записи", item.date], ["Профиль", item.profile]];
+      [item.dateFromHistory ? "Дата по истории" : "Дата записи", item.date], ["Профиль", item.profile]];
     if (item.eventDate && item.eventDate !== item.date) fields.push(["Последнее событие", item.eventDate]);
     if (item.baseline) fields.push(["Базовая версия в тексте", item.baseline]);
     return [...fields, ["Ревизия проверки", item.evidenceAt], ["Ревизия проекта", snapshot.project]];
@@ -254,6 +254,7 @@ function record(row, view) {
   if (row.latest) {
     summary.push(["Последние свидетельства", linksFor(row.latest.map(lookup), "Нет", "evidence")],
       ["Область результата", row.resultScope], ["Дата результата", row.resultDate],
+      ["Ревизия результата", row.resultVersion],
       ["Актуальность результата", tag(row.resultConfirmation, "confirmation")]);
     if (row.kind === "Case") {
       const subjects = unique(row.latest.map(lookup).map(item => item.checkedRequirement).filter(Boolean));
@@ -294,11 +295,11 @@ function record(row, view) {
   if (row.dossier?.proposedPriority) facts.push(["Предложение досье", row.dossier.proposedPriority]);
   if (row.implementationNote) facts.push(["Карта реализации", row.implementationNote]);
   if (row.expires) facts.push(["Срок свидетельства", row.expires]);
-  facts.push(["Дата записи", row.date], ["Профиль", display(row.profile)],
+  facts.push([primary.dateFromHistory ? "Дата по истории" : "Дата записи", row.date], ["Профиль", display(row.profile)],
     ["Источник", row.source + (row.anchor ? "#" + row.anchor : "")],
     ["Ревизия источника", row.source.startsWith("registry/") ? snapshot.revision : snapshot.project]);
   if (primary.eventDate && primary.eventDate !== row.date) facts.push(["Последнее событие источника", primary.eventDate]);
-  if (row.supplement) facts.push(["Досье", row.supplement], ["Дата досье", row.dossier.date],
+  if (row.supplement) facts.push(["Досье", row.supplement], ["Последнее событие досье", row.dossier.eventDate],
     ["Ревизия досье", snapshot.revision]);
   showFields(byId("facts"), facts);
   excerpt(byId("body"), row.dossier

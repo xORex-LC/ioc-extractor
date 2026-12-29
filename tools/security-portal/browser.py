@@ -127,6 +127,7 @@ def dashboard(v):
     verify(get("#navigation").is_visible() == v.narrow)
     get("#menu").click()
     dated_records(v)
+    closure_in_timeline(v)
     # Follow the same links used by the reader and compare complete distinct sets.
     verify(v.evaluate("""() => [...document.querySelectorAll('a[data-metric]')].every(link => {
       const expected = metrics.get(link.dataset.metric).items;
@@ -175,6 +176,21 @@ def dated_records(v):
             expect(labels).to_have_text(titles)
         else:
             expect(labels).to_have_count(0)
+    v.page.go_back()
+    expect(v.get("#content .primary")).to_be_visible()
+
+
+def closure_in_timeline(v):
+    """A dated closure in the published history is reachable from the full list."""
+    v.get("a").filter(has_text="Все даты").click()
+    v.get("#search").fill("TOOL-8")
+    expect(v.at("TOOL-8").locator("xpath=ancestor::tr").locator(".col-date")).to_contain_text("2026-12-02")
+    v.at("TOOL-8").click()
+    expect(v.get("#facts")).to_contain_text("Дата по истории")
+    expect(v.get("#published-history")).to_contain_text("`closed` 2026-12-02")
+    expect(v.get("#summary")).not_to_contain_text("Дата результата")
+    v.get("#back").click()
+    expect(v.get("#search")).to_have_value("TOOL-8")
     v.page.go_back()
     expect(v.get("#content .primary")).to_be_visible()
 
@@ -392,6 +408,9 @@ def sources_and_history(v):
     expect(get("#facts")).to_contain_text("Проект")
     get("#open").click()
     expect(get("#proof")).to_contain_text("Нет подтверждения")
+    v.record("SD-SMB-01.1")
+    expect(get("#facts")).to_contain_text("Базовая версия в тексте")
+    expect(get("#summary")).not_to_contain_text("Ревизия результата")
     v.visit("k04-2")
     expect(get("#permalink")).to_have_text("К04.2")
     v.visit("FIND-CSV-41")
@@ -403,6 +422,9 @@ def sources_and_history(v):
     v.relation("SD-CSV-04.3")
     expect(get("#summary")).to_contain_text("Пройдена")
     expect(get("#summary")).to_contain_text("Другая ревизия")
+    expect(get("#facts")).to_contain_text("440b1d51")
+    expect(get("#summary")).to_contain_text("Ревизия результата")
+    expect(get("#summary")).to_contain_text("f26846ffd3fac116cf7891510f154365dd2c7188")
     v.record("OPS-10")
     v.relation("SD-CSV-04.B-03")
     v.relation("RESULT-SD-CSV-04.status")
@@ -452,6 +474,9 @@ def reports(v):
     v.visit("analytics/matrix")
     expect(get('#analysis-gap option[value="clause"]')).to_have_count(0)
     matrix = get("#content tbody tr")
+    get("#analysis-gap").select_option("riskClause")
+    for risk in ("RISK-SMB-05", "RISK-SMB-06"):
+        expect(matrix.filter(has_text=risk).first).to_contain_text("Нет ссылки")
     get("#analysis-gap").select_option("assetModule")
     expect(matrix.filter(has_text="ASSET-OUT-41").first).to_contain_text("Нет пути к модулю")
     get("#analysis-gap").select_option("")
@@ -479,6 +504,16 @@ def reports(v):
     page.keyboard.press("Escape")
     expect(get("#analysis-gap")).to_have_value("applicability")
     get('a[href="#analytics/gaps"]').last.click()
+    get("#analysis-gap").select_option("riskClause")
+    expect(get(".analytics-table")).to_contain_text("Нет прямой ссылки на пункт")
+    verify(v.evaluate("""() => {
+      const expected = group('Risk').filter(risk => !risk.accepted && ![...risk.links, ...risk.incoming]
+        .some(edge => ['matrix', 'requirement'].includes(edge.kind) && lookup(edge.target).kind === 'Requirement'));
+      const actual = [...byId('content').querySelectorAll('tbody tr')].map(tr => tr.cells[0].textContent);
+      return ['RISK-SMB-05','RISK-SMB-06'].every(key => actual.includes(key)) &&
+        new Set(actual).size === actual.length && actual.length === expected.length &&
+        expected.every(risk => actual.includes(risk.id));
+    }"""))
     get("#analysis-gap").select_option("assetModule")
     expect(get(".analytics-table")).to_contain_text("ASSET-OUT-41")
     verify(v.evaluate("""() => {
@@ -494,9 +529,11 @@ def reports(v):
     get("#checks-result").select_option("PASS")
     expect(get(".analytics-table")).to_contain_text("Пройдена")
     expect(get(".analytics-table")).to_contain_text("Только упомянуты")
-    expect(get(".analytics-table")).to_contain_text("f26846ffd3")
+    expect(get(".analytics-table")).to_contain_text("Свидетельство · f26846ffd3")
     get("#checks-result").select_option("FAIL")
     expect(get(".analytics-table")).to_contain_text("Не пройдена")
+    expect(get(".analytics-table")).to_contain_text("База · 440b1d51")
+    expect(get(".analytics-table")).not_to_contain_text("Свидетельство · 440b1d51")
     v.capture("checks")
     get("#checks-result").select_option("UNKNOWN")
     get("#checks-mode").select_option("plan")
@@ -532,9 +569,12 @@ def compare_supplements(v):
         verify(v.evaluate("""([row, expected]) => {
           evidence(row);
           const dateOf = id => byId(id).querySelectorAll('dd')[1].textContent;
+          const labelOf = id => byId(id).querySelectorAll('dt')[1].textContent;
           const latest = recentActivity(row);
           return dateOf("proof-meta") === (row.date || "Нет данных") &&
             dateOf("dossier-meta") === (row.dossier.date || "Нет данных") &&
+            (!row.date || labelOf("proof-meta") === "Дата по истории") &&
+            (!row.dossier.date || labelOf("dossier-meta") === "Дата по истории") &&
             latest.sources.map(entry => entry.title).join() === expected.join();
         }""", [row, expected]))
     for text in ("", "Public evidence"):
@@ -545,6 +585,16 @@ def compare_supplements(v):
             return change.fields.includes("definition") && !change.fields.includes("hasEvidence");
           });
         }""", [owner_comparison(added, text) for added in (False, True)]))
+    verify(v.evaluate("""packets => {
+      const [old, revised, changed, owner] = packets.map(validatePacket);
+      const fields = other => computeChanges(old, other).changes[0].fields;
+      const subject = old.index.get('DEMO-77');
+      return !subject.date && subject.eventDate === '2026-12-10' && subject.ownerEventDate === '2026-12-19' &&
+        fields(revised).join() === 'date' && fields(changed).join() === 'eventDate' &&
+        fields(owner).join() === 'ownerEventDate';
+    }""", [owner_comparison(True, project_history=events(main), history=events(extra), record_date=record)
+           for main, extra, record in ((earlier, later, None), (earlier, later, earlier),
+                                      (later, later, None), (earlier, earlier, None))]))
     verify(v.evaluate("""packets => {
       const [original, revised, changed, removed] = packets.map(validatePacket);
       const fields = other => computeChanges(original, other).changes[0].fields;
@@ -558,19 +608,92 @@ def compare_supplements(v):
            owner_comparison(False, proposal="P1")]))
 
 
+def comparison_dates(v):
+    """A record edit and an observation edit must not impersonate one another."""
+    verify(v.evaluate("""() => {
+      const data = JSON.parse(byId('comparison').textContent);
+      const id = 'SD-CSV-04.3';
+      const clause = present.index.get(id);
+      const unknown = present.index.get('SD-STATE-05.1');
+      if (clause.date !== '2026-12-14' || clause.resultDate !== '2026-12-20' ||
+          unknown.date !== '2026-12-14' || unknown.resultDate || unknown.confirmed) return false;
+      data[7].find(row => row[0] === id)[20] = '2026-12-15';
+      const changed = validatePacket(data);
+      for (const [left, right] of [[present, changed], [changed, present]]) {
+        const {changes} = computeChanges(left, right);
+        if (changes.length !== 1 || changes[0].fields.join() !== 'date' || changes[0].regression) return false;
+        const box = document.createElement('div');
+        diffTable(changes, left, right, box, 1);
+        const row = box.querySelector('tbody tr');
+        if (row.cells[2].textContent !== 'Дата записи' || row.cells[3].textContent !== left.index.get(id).date ||
+            row.cells[4].textContent !== right.index.get(id).date) return false;
+        const fields = row.querySelector('details dl').textContent;
+        if (!fields.includes('Дата записи2026-12-15') || !fields.includes('Дата результата2026-12-20')) return false;
+      }
+      return true;
+    }"""))
+
+
+def comparison_origins(v):
+    """A changed baseline cannot supply a missing result or replace an explicit one."""
+    verify(v.evaluate("""() => {
+      const data = JSON.parse(byId('comparison').textContent);
+      const draft = present.index.get('SD-SMB-01.1');
+      const checked = present.index.get('SD-CSV-04.3');
+      const event = present.index.get('TOOL-8');
+      if (!draft.baseline || draft.resultVersion || draft.evidenceAt || draft.latest.length ||
+          checked.baseline !== '440b1d51' || checked.resultVersion !== 'f26846ffd3fac116cf7891510f154365dd2c7188' ||
+          present.index.get('SD-OUT-03.2').resultVersion || event.eventDate !== '2026-12-02' ||
+          event.date || event.resultDate) return false;
+      for (const row of present.index.values()) {
+        const proof = row.latest.length === 1 && present.index.get(row.latest[0]);
+        if (row.resultVersion !== (proof ? proof.evidenceAt : '')) return false;
+      }
+      for (const [id, field, value] of [[draft.id, 19, draft.baseline], [draft.id, 38, 'bad'],
+        [checked.id, 19, ''], [checked.id, 19, checked.baseline], [checked.id, 19, draft.baseline],
+        [checked.id, 13, checked.resultVersion], [checked.latest[0], 19, checked.resultVersion],
+        ['SD-CSV-04.B-03', 38, checked.baseline]]) {
+        const invalid = structuredClone(data);
+        invalid[7].find(row => row[0] === id)[field] = value;
+        try { validatePacket(invalid); return false; } catch {}
+      }
+      for (const subject of [draft, checked]) {
+        const changed = structuredClone(data);
+        changed[7].find(row => row[0] === subject.id)[38] = 'abcd1234';
+        const edited = validatePacket(changed);
+        for (const [left, right] of [[present, edited], [edited, present]]) {
+          const {changes} = computeChanges(left, right);
+          if (changes.length !== 1 || changes[0].fields.join() !== 'baseline' || changes[0].regression) return false;
+          const box = document.createElement('div');
+          diffTable(changes, left, right, box, 1);
+          const row = box.querySelector('tbody tr');
+          if (row.cells[2].textContent !== 'Базовая версия в тексте' ||
+              row.cells[3].textContent !== left.index.get(subject.id).baseline ||
+              row.cells[4].textContent !== right.index.get(subject.id).baseline) return false;
+          const details = row.querySelector('details dl').textContent;
+          if (!details.includes('Базовая версия в текстеabcd1234') ||
+              details.includes('Ревизия результата') !== Boolean(subject.resultVersion)) return false;
+        }
+      }
+      return true;
+    }"""))
+
+
 def compare_pages(v):
     v.visit("analytics/compare")
     picker = v.get("#compare-file")
     result = v.get("#differences")
     picker.set_input_files(v.file)
     expect(result).to_contain_text("Все изменения · 0")
+    comparison_dates(v)
+    comparison_origins(v)
     if v.private:
         compare_supplements(v)
     verify(v.evaluate("""() => {
       const source = JSON.parse(byId('comparison').textContent);
       const key = 'SD-CSV-04.B-03';
       for (const [field, value] of [[11,'FAIL'],[14,'other'],[19,'1'.repeat(40)],
-        [20,'2026-12-01'],[29,'current'],[31,[]],[32,'other']]) {
+        [20,'2026-02-29'],[29,'current'],[31,[]],[32,'other'],[37,'2026-12-01']]) {
         const data = structuredClone(source);
         data[7].find(row => row[0] === key)[field] = value;
         try { validatePacket(data); return false; } catch {}
@@ -761,7 +884,8 @@ def exercise_examples(browser, folder):
       return reasons('REQ-EX').size === 0 && !lookup('REQ-EX').confirmed &&
         !reasons('REQ-IDLE').has('plan') && reasons('REQ-IDLE').has('proof') &&
         reasons('REQ-MISSING').has('plan') && !reasons('REQ-NA').size &&
-        reasons('RISK-MISSING').has('treatment') && !reasons('RISK-ACCEPTED').size &&
+        reasons('RISK-MISSING').has('treatment') && reasons('RISK-MISSING').has('riskClause') &&
+        !reasons('RISK-ACCEPTED').size &&
         reasons('FIND-DEMO').has('unresolved') && reasons('THR-NEW').has('risk') &&
         reasons('ASSET-EMPTY').has('threat') && reasons('RESULT-EXPIRY').has('stale') &&
         outcome(lookup('REQ-NEW')) === 'FAIL' && lookup('REQ-NEW').resultConfirmation === 'current';
@@ -802,7 +926,7 @@ def exercise_examples(browser, folder):
       earlier[7][1][16] = [];
       for (const row of earlier[7].slice(0, 2)) {
         row[11] = 'UNKNOWN'; row[17] = false; row[31] = [];
-        for (const key of [19,20,29,32]) row[key] = '';
+        for (const key of [19,29,32,37]) row[key] = '';
       }
       if (!computeChanges(validatePacket(earlier), same).sameDenominator) return false;
       function regressions(data) {
@@ -810,7 +934,10 @@ def exercise_examples(browser, folder):
       }
       if (regressions(smaller) !== 1) return false;
       const newer = structuredClone(smaller);
-      for (const item of newer[7].slice(0, 3)) item[20] = '2026-04-03';
+      newer[7][0][37] = newer[7][1][37] = newer[7][2][20] = '2026-04-03';
+      if (regressions(newer)) return false;
+      newer[7][0][20] = newer[7][1][20] = '2026-04-01';
+      newer[7][0][37] = newer[7][1][37] = newer[7][2][20] = '';
       if (regressions(newer)) return false;
       for (const [index, field, value] of [[0,18,'c'.repeat(64)],[1,18,'d'.repeat(64)],[1,9,'excluded']]) {
         const other = structuredClone(smaller);
@@ -847,7 +974,7 @@ def exercise_examples(browser, folder):
     mixed = json.loads(raw_base)
     next(entry for entry in mixed[7] if entry[0] == "FIND-DEMO")[34] = "P3"
     rejects(block(json.dumps(mixed).encode()))
-    for index, value in [(35, "2026-02-29"), (36, "2026-02-28")]:
+    for index, value in [(20, "0000-02-01"), (35, "2026-02-29"), (36, "2026-02-28")]:
         dated = json.loads(raw_base)
         next(entry for entry in dated[7] if entry[0] == "FIND-DEMO")[index] = value
         rejects(block(json.dumps(dated).encode()))
@@ -866,7 +993,19 @@ def exercise_examples(browser, folder):
     for raw in (b"{}", block(b'{"id":"a","\\u0069d":"b"}'), block(b"[" * 8 + b"]" * 8),
                 block(b"[]") * 2, block(b"\xff"), block(b"[" + b"0," * 400000 + b"0]")):
         rejects(raw)
-    for position, value in [(0, "foreign"), (1, 2), (2, "private"), (3, "aa"),
+    legacy = deepcopy(packet)
+    for entry in legacy[7]:
+        entry.pop()
+    rejects(block(json.dumps(legacy).encode()))
+    legacy[1] = 2
+    rejects(block(json.dumps(legacy).encode()))
+    expect(v.get("#content p[role=status]")).to_contain_text("пересобрать")
+    for entry in legacy[7]:
+        entry.pop()
+    legacy[1] = 1
+    rejects(block(json.dumps(legacy).encode()))
+    expect(v.get("#content p[role=status]")).to_contain_text("пересобрать")
+    for position, value in [(0, "foreign"), (1, 1), (1, 2), (1, 4), (2, "private"), (3, "aa"),
                             (4, "0" * 40), (5, "2026-02-31"), (6, 1)]:
         altered = deepcopy(packet)
         altered[position] = value
@@ -875,6 +1014,7 @@ def exercise_examples(browser, folder):
         (0, 2, ["rEq-NeW"]), (0, 2, ["REQ-IDLE"]), (0, 16, [["planned case", "BROKEN", "project"]]),
         (0, 17, True), (0, 3, "a" * 769), (0, 15, "docs/../other.md"), (0, 16, []),
         (0, 21, "recorded"), (0, 22, "a" * 40), (0, 23, "P1"), (0, 34, "P3"),
+        (0, 37, "2026-04-01"), (1, 37, ""), (2, 37, "2026-04-02"),
         (0, 1, "Finding"), (1, 0, "REQ-NEW"), (1, 2, ["REQ-OLD"]), (1, 11, "PASS"),
     ]:
         altered = deepcopy(packet)
@@ -891,8 +1031,11 @@ def exercise_examples(browser, folder):
     tied[6] += 1
     rejects(block(json.dumps(tied).encode()))
     for row in (clause, case):
-        row[11], row[29], row[32] = "UNKNOWN", "", ""
+        row[11], row[29], row[32], row[37] = "UNKNOWN", "", "", ""
         row[31].append(additional[0])
+    rejects(block(json.dumps(tied).encode()))
+    for row in (clause, case):
+        row[19] = ""
     picker.set_input_files(file_contents(block(json.dumps(tied).encode())))
     expect(v.get('#differences button[value="regression"] strong')).to_have_text("0")
     # A single old identity cannot be inherited by two new records.

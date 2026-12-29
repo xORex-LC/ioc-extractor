@@ -616,7 +616,7 @@ function columnValue(row, key) {
       return data.total ? data.count / data.total : null;
     }
     case "proof": return display(row.resultConfirmation ?? "unknown", "confirmation");
-    case "version": return vsVersion(row);
+    case "version": return row.evidenceAt || row.baseline || "";
     case "controls": return row.treatmentNote;
     case "checkDate": return row.resultDate;
     case "method": return direct(row, "Case", ["check method"])[0]?.id;
@@ -718,16 +718,22 @@ function cellContent(row, key) {
     case "status": return tag(values(row, key)[0] ?? "not-applicable", key);
     case "applicability": case "priority": case "implementation": case "severity": case "projection":
       return tag(row[key], key);
-    case "version": return versionText(vsVersion(row));
+    case "version": return evidenceVersions(row);
     default: return columnValue(row, key) || element("span", "Нет данных", "muted");
   }
 }
 
-function versionText(value) {
-  if (!value) return element("span", "Не указана", "muted");
-  const component = element("code", value.slice(0, 10));
-  component.title = value;
-  return component;
+function evidenceVersions(row) {
+  const box = element("div", "", "column-list");
+  for (const [label, value] of [["Свидетельство", row.evidenceAt], ["База", row.baseline]]) {
+    if (!value) continue;
+    const component = element("code", value.slice(0, 10));
+    component.title = value;
+    const field = element("span", label + " · ");
+    field.append(component);
+    box.append(field);
+  }
+  return box.childElementCount ? box : element("span", "Не указана", "muted");
 }
 
 function updateTable(replace = true, amount = pageSize) {

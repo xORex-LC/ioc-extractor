@@ -1,7 +1,7 @@
 """Build one offline portal from pinned Git snapshots and successful wire v1 exports."""
 import argparse
 import base64
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -175,22 +175,69 @@ def public_snapshot(project):
     return rows + issues, docs, raw
 
 
+def issue_sections(text):
+    """Match the exporter's level-two headings and preserve Markdown indentation."""
+    parts = re.split(r"^## (.+)$", text, flags=re.M)
+    sections = {}
+    for heading, body in zip(parts[1::2], parts[2::2]):
+        require(heading == heading.strip() and heading not in sections)
+        sections[heading] = re.sub(r"\A(?:[ \t]*\n)+", "", body).rstrip()
+    return sections
+
+
+# A bare year or a date mentioned later in a paragraph is not a date marker.
+DATE_TOKEN = r"(?:[0-9]{8}|[0-9]+[./-][0-9][0-9./-]*)"
+
+
+def closure_event(history):
+    """A date-like opening marker must be the whole history. Prose stays text."""
+    if not re.match(rf"`closed`[ \t]+{DATE_TOKEN}[ \t]*$", history, re.M):
+        return None
+    marker = re.fullmatch(r"`closed` ([0-9]{4}-[0-9]{2}-[0-9]{2})", history)
+    require(marker)
+    return date.fromisoformat(marker[1]).isoformat()
+
+
+def closure_date(verification, label, pattern):
+    """Read only a leading OPS-10 date heading, excluding code blocks and prose."""
+    marker = re.compile(rf"^ {{0,3}}\*\*{re.escape(label)}[ \t]+({DATE_TOKEN})\*\*", re.M)
+    first = marker.match(verification)
+    if not first:
+        return None
+    require(not marker.search(verification, first.end()))
+    stamp = re.fullmatch(pattern, first[1])
+    require(stamp)
+    return date(int(stamp["year"]), int(stamp["month"]), int(stamp["day"])).isoformat()
+
+
 def issue_details(issue, docs, rows):
     """Preserve published history and explicit case references, without inferring a verdict."""
     source = docs[issue["source"]]
     area = re.search(r"^area: ([\w-]+)$", source.split("---", 2)[1], re.M)
     require(area)
     issue["area"] = area[1]
-    verification = source.partition("\n## Verification evidence\n")[2].split("\n## ", 1)[0].strip()
-    history = source.partition("\n## History\n")[2].strip()
-    closed = re.match(r"\*\*Closed on (\d{4}-\d{2}-\d{2})\*\*", verification)
+    sections = issue_sections(source)
+    translation = issue_sections(docs[issue["translation"]])
+    verification = sections.get("Verification evidence", "")
+    history = sections.get("History", "")
+    event = closure_event(history)
+    require(event == closure_event(translation.get("История", "")))
+    closed = closure_date(verification, "Closed on", r"(?P<year>[0-9]{4})-(?P<month>[0-9]{2})-(?P<day>[0-9]{2})")
+    translated = closure_date(translation.get("Результат и подтверждения", ""), "Закрыто",
+                              r"(?P<day>[0-9]{2})\.(?P<month>[0-9]{2})\.(?P<year>[0-9]{4})")
+    dates = {day for day in (closed, translated, event) if day}
+    if dates:
+        require(issue["status"] == "closed" and len(dates) == 1)
+    # The English card owns the record. A translation can contradict a date but cannot supply it.
     if closed:
-        issue["date"] = closed[1]
+        issue["date"] = closed
+    if event:
+        issue["eventDate"] = event
     if verification:
         issue["evidence"] = verification
     if history:
         issue["publishedHistory"] = history
-    criteria = source.partition("\n## Completion criteria\n")[2].split("\n## ", 1)[0]
+    criteria = sections.get("Completion criteria", "")
     # Look up the case in the review's own operation, never globally by e.g. B-03.
     for case, name, anchor in re.findall(
             r"\[([ABC]-\d+)\]\(\.\./security/verification/([\w-]+\.md)#([\w-]+)\)", verification):
@@ -264,7 +311,8 @@ def merge_findings(rows, more):
         # Preserve wire v1 lookup fields and explicitly identify which source owns them.
         owner["evidenceSource"] = item["source"]
         owner["publicBasis"] = {key: owner[key] for key in
-                                ("source", "profile", "date", "evidenceAt", "evidence", "proposedPriority", "history")
+                                ("source", "profile", "date", "eventDate", "evidenceAt", "evidence",
+                                 "proposedPriority", "history")
                                 if key in owner}
         owner.pop("evidence", None)
         owner["dossier"]["links"] = item["links"]
@@ -297,8 +345,10 @@ def confirmation(row, project):
 def history_date(record, events):
     """Keep the supplied record date and use the latest ISO event date as a fallback."""
     if events:
-        record["eventDate"] = max(event["date"] for event in events)
-        record.setdefault("date", record["eventDate"])
+        record["eventDate"] = max(record.get("eventDate", ""), max(event["date"] for event in events))
+    if record.get("eventDate") and "date" not in record:
+        record["date"] = record["eventDate"]
+        record["dateFromHistory"] = True
 
 
 def connect(rows, docs, project):

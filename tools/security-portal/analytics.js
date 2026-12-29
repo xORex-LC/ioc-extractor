@@ -179,7 +179,7 @@ function traceLines() {
     }
   }
   function expand(threat, risk) {
-    const clauses = risk ? direct(risk, "Requirement", ["requirement", "matrix"]) : [];
+    const clauses = risk ? riskClauses(risk) : [];
     for (const clause of optional(clauses)) add(threat, risk, clause);
   }
   for (const threat of group("Threat")) {
@@ -329,7 +329,7 @@ function checksTable(items, mode) {
     }
     const {cases, clauses, rules} = checkedSubjects(item);
     const date = element("div", item.date || "Нет даты", "column-list");
-    date.append(versionText(vsVersion(item)));
+    date.append(evidenceVersions(item));
     const evidence = element("div", "", "column-list");
     evidence.append(recordLink(item, item.title, "", "evidence"));
     if (cases.length) evidence.append(linksFor(cases));

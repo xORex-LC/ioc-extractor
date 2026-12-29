@@ -57,7 +57,7 @@ def _attribute(row, items):
     if len(current) == 1:
         item, = current
         row.update(outcome=item["outcome"], resultDate=item.get("date", ""),
-                   resultVersion=item.get("evidenceAt", item.get("baseline", "")),
+                   resultVersion=item.get("evidenceAt", ""),
                    resultScope=item["scope"], resultConfirmation=item["confirmation"])
     else:
         row["outcome"] = "UNKNOWN"
@@ -190,14 +190,43 @@ def _comparison_limits(entries):
     _require(edges <= 45000 and tokens <= 350000)
 
 
+def _validate_revisions(row, basis, index):
+    """Only the evidence for the unique latest observation supplies a result revision."""
+    if "baseline" in row:
+        _require(row["kind"] in {"Requirement", "Operation", "Evidence"} and
+                 isinstance(row["baseline"], str) and re.fullmatch(r"[a-f0-9]{8,40}", row["baseline"]))
+    if "evidenceAt" in basis:
+        _require(row["kind"] in {"Evidence", "Finding"} and
+                 isinstance(basis["evidenceAt"], str) and re.fullmatch(r"[a-f0-9]{40}", basis["evidenceAt"]))
+    subjects = {"Case": "checkedCase", "Requirement": "checkedRequirement", "Rule": "checkedRule"}
+    latest = row.get("latest", [])
+    version = ""
+    if latest:
+        _require(row["kind"] in subjects)
+        for key in latest:
+            proof = index.get(key)
+            _require(proof and proof["kind"] == "Evidence" and
+                     proof.get(subjects[row["kind"]]) == row["id"])
+        if len(latest) == 1:
+            version = index[latest[0]].get("evidenceAt", "")
+    _require(row.get("resultVersion", "") == version)
+
+
 def comparison(data):
     """Versioned, object-free transport. No markup, raw reports or source documents."""
     if "project" not in data:  # Standalone render fixtures have no comparable revision.
         return []
     entries = []
+    index = {row["id"]: row for row in data["rows"]}
     for row in data["rows"]:
         dossier = row.get("dossier", {})
         basis = row.get("publicBasis", row)
+        _validate_revisions(row, basis, index)
+        # A history fallback is useful for browsing but supplies no explicit record date.
+        recorded = "" if basis.get("dateFromHistory") else basis.get("date", "")
+        for value in (recorded, row.get("resultDate"), basis.get("eventDate"), dossier.get("eventDate")):
+            if value:
+                _day(value)
         edges = [[edge["kind"], edge["target"], source_label(row, edge)] for edge in row["links"]]
         entries.append([
             row["id"], row["kind"], row.get("aliases", []), row["title"], row["status"],
@@ -205,16 +234,17 @@ def comparison(data):
             row.get("projection", ""), row.get("applicability", ""), row.get("implementation", ""),
             row.get("outcome", "UNKNOWN"), row["confirmation"], basis.get("evidenceAt", ""),
             row.get("scope", ""), row["source"], edges,
-            row.get("confirmed", False), _fingerprint(row), row.get("resultVersion", row.get("baseline", "")),
-            row.get("resultDate", row.get("date", "")), dossier.get("confirmation", ""),
+            row.get("confirmed", False), _fingerprint(row), row.get("resultVersion", ""),
+            recorded, dossier.get("confirmation", ""),
             dossier.get("evidenceAt", ""), basis.get("proposedPriority", ""),
             row.get("requiredChecks", []), row.get("checkedCase", ""), row.get("checkedRequirement", ""),
             row.get("expires", ""), bool(basis.get("evidence", "").strip()),
             row.get("resultConfirmation", ""), row.get("provisional", False),
             row.get("latest", []), row.get("resultScope", ""), row.get("checkedRule", ""),
             dossier.get("proposedPriority", ""), basis.get("eventDate", ""), dossier.get("eventDate", ""),
+            row.get("resultDate", ""), row.get("baseline", ""),
         ])
     _comparison_limits(entries)
     family = "ioc.portal.example" if data.get("example") else "ioc.portal.compare"
-    return [family, 1, data["audience"], data["project"], data["revision"],
+    return [family, 3, data["audience"], data["project"], data["revision"],
             data["date"], data["count"], entries]

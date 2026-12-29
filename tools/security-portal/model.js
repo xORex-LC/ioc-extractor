@@ -180,11 +180,14 @@ function matrixAssets(threat, risk) {
   if (!risk) return direct(threat, "Asset", ["matrix"]);
   return threat.riskAssets[risk.id].map(lookup);
 }
+function riskClauses(risk) {
+  return direct(risk, "Requirement", ["requirement", "matrix"]);
+}
 for (const threat of group("Threat")) {
   for (const risk of direct(threat, "Risk", ["matrix"])) {
     for (const asset of matrixAssets(threat, risk)) {
       bridge(asset, risk, "Через " + threat.id);
-      for (const clause of direct(risk, "Requirement", ["requirement", "matrix"])) {
+      for (const clause of riskClauses(risk)) {
         bridge(asset, clause, "Через " + threat.id + " → " + risk.id);
         bridge(threat, clause, "Через " + risk.id);
         const modules = direct(clause, "Module", ["implementation map"]);
@@ -203,7 +206,7 @@ for (const threat of group("Threat")) {
 for (const finding of group("Finding")) {
   for (const risk of direct(finding, "Risk", ["matrix reference"])) {
     for (const asset of related(risk, "Asset")) bridge(finding, asset, "Через матрицу · " + risk.id);
-    for (const clause of direct(risk, "Requirement", ["matrix", "requirement"])) {
+    for (const clause of riskClauses(risk)) {
       bridge(finding, clause, "Контекст риска " + risk.id);
     }
   }
@@ -229,9 +232,6 @@ function resultWithBasis(row) {
   const group = element("div", "", "column-list");
   group.append(verdict, tag(state, "confirmation"));
   return group;
-}
-function vsVersion(row) {
-  return row.evidenceAt || row.baseline || row.resultVersion || "";
 }
 function plans(row) {
   return direct(row, "Case", ["planned case"]);
@@ -268,6 +268,7 @@ function observations(row) {
 const gapNames = new Map(Object.entries({
   threat: "Активы без угроз", assetModule: "Активы без пути к модулю",
   risk: "Угрозы без оценки риска", treatment: "Риски без требуемых мер",
+  riskClause: "Риски без связи с требованием",
   implementation: "Нет сведений о полной реализации", proof: "Недостаточно подтверждения",
   plan: "Нет способа проверки", execution: "Нет результата проверки правила",
   stale: "Другая ревизия или истёкший срок", clause: "Находки без требования",
@@ -286,6 +287,9 @@ function inspect(row) {
   if (row.kind === "Threat" && !related(row, "Risk").length) add("risk", "Угроза без связанного риска.");
   if (row.kind === "Risk" && row.treatmentRequired && !row.accepted && !row.treatment) {
     add("treatment", "Назначение мер обязательно, сведения о них отсутствуют.");
+  }
+  if (row.kind === "Risk" && !row.accepted && !riskClauses(row).length) {
+    add("riskClause", "Нет прямой ссылки на пункт требования. Сверьте условия и меры в источнике.");
   }
   if (row.kind === "Requirement") {
     if (row.applicability === "unknown") add("applicability", "Нет решения о применимости пункта.");

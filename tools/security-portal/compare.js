@@ -7,7 +7,8 @@ const packetFields = [
   "implementation", "outcome", "confirmation", "evidenceAt", "scope", "source", "edges", "confirmed",
   "definition", "resultVersion", "date", "ownerConfirmation", "ownerVersion", "proposedPriority",
   "requiredChecks", "checkedCase", "checkedRequirement", "expires", "hasEvidence", "resultConfirmation", "provisional",
-  "latest", "resultScope", "checkedRule", "ownerProposedPriority", "eventDate", "ownerEventDate"
+  "latest", "resultScope", "checkedRule", "ownerProposedPriority", "eventDate", "ownerEventDate", "resultDate",
+  "baseline"
 ];
 const statuses = new Map(Object.entries({
   Asset: ["Objective"], Objective: ["Objective"], Threat: ["Scenario"], Module: ["Module map"],
@@ -19,7 +20,7 @@ const statuses = new Map(Object.entries({
 }));
 const levels = ["", "High", "Medium", "Low", "Critical"];
 function dateField(value) {
-  return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) &&
+  return typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith("0000") &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 function stringField(value, max) {
@@ -68,6 +69,7 @@ function validateEntry(row, project) {
     Array.isArray(row.aliases) && row.aliases.length <= 48 &&
     Array.isArray(row.edges) && row.edges.length <= 1024);
   demand(/^[a-f0-9]{64}$/.test(row.definition) && (!row.date || dateField(row.date)));
+  demand(!row.resultDate || dateField(row.resultDate));
   demand(levels.includes(row.severity) && levels.includes(row.rating) && levels.includes(row.projection));
   demand((row.kind === "Risk" || !(row.rating || row.projection)) && (!row.severity || row.kind === "Finding"));
   demand(row.kind === "Requirement" ? levels.includes(row.priority) : /^(?:P[0-3])?$/.test(row.priority));
@@ -76,8 +78,10 @@ function validateEntry(row, project) {
   }
   demand(["PASS", "FAIL", "ERROR", "UNKNOWN", "NOT_RUN"].includes(row.outcome));
   demand(confirmations.has(row.confirmation) && (!row.ownerConfirmation || confirmations.has(row.ownerConfirmation)));
-  demand((!row.evidenceAt || sha(row.evidenceAt)) && (!row.ownerVersion || sha(row.ownerVersion)) &&
-    (!row.resultVersion || /^[0-9a-f]{8,40}$/.test(row.resultVersion)));
+  demand(!row.baseline || (["Operation", "Requirement", "Evidence"].includes(row.kind) &&
+    /^[0-9a-f]{8,40}$/.test(row.baseline)));
+  demand(!row.evidenceAt || (["Evidence", "Finding"].includes(row.kind) && sha(row.evidenceAt)));
+  demand((!row.ownerVersion || sha(row.ownerVersion)) && (!row.resultVersion || sha(row.resultVersion)));
   for (const [label, revision] of [[row.confirmation, row.evidenceAt], [row.ownerConfirmation, row.ownerVersion]]) {
     if (label === "current") demand(revision === project);
     if (label === "stale") demand(revision && revision !== project);
@@ -85,6 +89,8 @@ function validateEntry(row, project) {
   demand(/^(?:docs|registry\/records)\/[-\w./А-Яа-яЁё]+\.md$/.test(row.source) &&
     row.source.split("/").every(part => part && part !== "." && part !== ".."));
   demand(restricted || row.source.startsWith("docs/"));
+  // Registry v1 supplies event history only, never a separate record date.
+  if (row.source.startsWith("registry/")) demand(!row.date);
   for (const date of [row.eventDate, row.ownerEventDate]) {
     demand(!date || (row.kind === "Finding" && dateField(date)));
   }
@@ -105,7 +111,7 @@ function validateEntry(row, project) {
   } else demand(!subject);
   demand(Array.isArray(row.latest) && row.latest.length <= 1024 && row.latest.every(id => stringField(id, 120)));
   if (!["Case", "Rule", "Requirement"].includes(row.kind)) {
-    demand(!row.latest.length && !row.resultConfirmation && !row.resultScope);
+    demand(!row.latest.length && !row.resultConfirmation && !row.resultScope && !row.resultDate && !row.resultVersion);
     if (row.kind !== "Evidence") demand(row.outcome === "UNKNOWN");
   }
   if (row.kind === "Requirement") {
@@ -162,12 +168,13 @@ function checkCoverage(index, project, date) {
     const names = new Set(latest.map(item => item.id));
     demand(row.latest.length === names.size && row.latest.every(key => names.delete(key)));
     if (latest.length !== 1) {
-      demand(row.outcome === "UNKNOWN" && !row.resultScope && !row.resultConfirmation);
+      demand(row.outcome === "UNKNOWN" && !row.resultScope && !row.resultConfirmation &&
+        !row.resultDate && !row.resultVersion);
       continue;
     }
     const proof = latest[0];
-    demand(proof.scope && row.outcome === proof.outcome && row.date === proof.date &&
-      row.resultVersion === (proof.evidenceAt || proof.resultVersion) && row.resultScope === proof.scope &&
+    demand(proof.scope && row.outcome === proof.outcome && row.resultDate === proof.date &&
+      row.resultVersion === proof.evidenceAt && row.resultScope === proof.scope &&
       row.resultConfirmation === proof.confirmation);
   }
   for (const row of index.values()) {
@@ -194,7 +201,7 @@ function validatePacket(data) {
   demand(Array.isArray(data) && data.length === 8);
   const [family, version, audience, project, revision, date, count, entries] = data;
   const expected = snapshot.example ? "ioc.portal.example" : "ioc.portal.compare";
-  demand(family === expected && version === 1 && audience === snapshot.audience &&
+  demand(family === expected && version === 3 && audience === snapshot.audience &&
     sha(project) && sha(revision) && (restricted || project === revision) && dateField(date) &&
     Array.isArray(entries) && count === entries.length && count > 0 && count <= 8000);
   const names = new Map(), index = new Map();
@@ -247,9 +254,10 @@ function pairRows(first, second) {
 const diffLabels = new Map([...columnLabels, ...Object.entries({
   aliases: "Прежние ID", scope: "Область проверки", confirmed: "Подтверждено", edges: "Связи",
   evidenceAt: "Версия свидетельства", definition: "Определение и область · SHA-256",
-  resultVersion: "Версия проверки", ownerConfirmation: "Подтверждение досье",
+  resultVersion: "Ревизия результата", baseline: "Базовая версия в тексте", ownerConfirmation: "Подтверждение досье",
   ownerVersion: "Версия досье", proposedPriority: "Приоритет · предложение источника",
   ownerProposedPriority: "Приоритет · предложение досье", item: "Запись",
+  date: "Дата записи", resultDate: "Дата результата",
   eventDate: "Последнее событие источника", ownerEventDate: "Последнее событие досье",
   requiredChecks: "Обязательные случаи", checkedCase: "Проверенный случай", checkedRequirement: "Проверенный пункт",
   expires: "Срок действия", hasEvidence: "Есть свидетельство", resultConfirmation: "Основание результата",
@@ -356,7 +364,12 @@ function projectionLink(row, source) {
   const button = element("summary", row.id);
   const fields = element("dl");
   showFields(fields, [["Название", row.title], ["Статус", display(row.status)],
-    ["Итог", display(row.outcome)], ["Область", row.scope], ["Дата", row.date], ["Источник", row.source],
+    ["Итог", display(row.outcome)], ["Область", row.scope], ["Дата записи", row.date],
+    ...(row.baseline ? [["Базовая версия в тексте", row.baseline]] : []),
+    ...(row.evidenceAt ? [["Версия свидетельства", row.evidenceAt]] : []),
+    ...(row.latest.length ? [["Дата результата", row.resultDate], ["Ревизия результата", row.resultVersion],
+      ["Область результата", row.resultScope]] : []),
+    ["Источник", row.source],
     ...(row.eventDate ? [["Последнее событие источника", row.eventDate]] : []),
     ...(row.ownerEventDate ? [["Последнее событие досье", row.ownerEventDate]] : []),
     ["Связи", diffValue(row, "edges")]]);
@@ -517,7 +530,7 @@ function comparisonResults(output) {
 
 function renderComparison(parent) {
   const help = element("section", "", "box panel");
-  help.append(element("p", "Выберите локальный HTML такой же аудитории с форматом сравнения 1, до 32 МиБ. " +
+  help.append(element("p", "Выберите локальный HTML такой же аудитории с форматом сравнения 3, до 32 МиБ. " +
     "Для прежней версии пересоберите снимок с поддержкой сравнения. Браузер читает только данные и никуда их не отправляет."),
     element("p", "Данные второго файла не подтверждены. Сверьте происхождение и ревизии. Он доступен в памяти до очистки или перезагрузки.", "note"));
   const file = element("input");
@@ -548,7 +561,8 @@ function renderComparison(parent) {
       comparisonResults(output);
     }, () => {
       output.replaceChildren();
-      status.textContent = "Сравнение недоступно. Проверьте размер, аудиторию, формат, идентификаторы и связи.";
+      status.textContent = "Сравнение недоступно. Проверьте размер, аудиторию, формат, идентификаторы и связи. " +
+        "Страницу с прежним форматом нужно пересобрать.";
     });
   };
   controls.append(file, action("Очистить сравнение", reset));

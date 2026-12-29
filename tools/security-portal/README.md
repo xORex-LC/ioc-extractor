@@ -58,6 +58,12 @@ from the selected snapshot.
   A shared case cannot pull in a different clause's modules or verdicts.
   The gaps view and matrix flag assets with no path to a module through
   either the clause or its operation. This describes the available mapping.
+  The risk filter identifies risks without a direct requirement or matrix
+  link to a clause. A missing link alone says nothing about whether
+  treatment is mandatory or complete. The filter excludes a risk with a
+  structured acceptance decision. Only the teaching example supplies that
+  flag today. The current risk register reader preserves the treatment text
+  and leaves acceptance for the owner to verify.
   Use the result freshness filter for a case with historical evidence.
   The gaps view explains the missing information per record. The results
   page separates scoped observations from plans and design reviews. Read
@@ -154,7 +160,7 @@ Compare the displayed revisions with the trusted inputs independently.
 The page cannot authenticate another file, its dates or its claimed origin.
 
 [Comparison](compare.js) reads one bounded UTF-8 data block in memory.
-The file is limited to 32 MiB and the block to 8 MiB. Version 1 accepts
+The file is limited to 32 MiB and the block to 8 MiB. Version 3 accepts
 arrays and scalar values, up to 8,000 records, 45,000 directed edges and
 350,000 array delimiters (opening brackets and commas). Each record allows
 up to 48 aliases, 1,024 outgoing edges, 512 required checks and 1,024 latest
@@ -165,8 +171,13 @@ The reader checks identities, aliases, edge endpoints and the internal
 consistency of declared positive coverage. Cross-type, split or merged
 identities require human reconciliation. A failed selection clears the
 previous comparison. It cannot change the active registry, saved lists or
-statuses. Older pages without a comparison block must be regenerated from
-compatible source revisions.
+statuses. Regenerate older pages, including comparison versions 1 and 2, from
+compatible source revisions. The registry export remains at version 1.
+
+The document baseline, evidence revision and revision of the latest result
+are separate fields. Only a unique latest observation with an explicit
+evidence revision can supply a result revision. A short commit in the
+source remains a baseline, even if it matches the beginning of a full SHA.
 
 Differences describe the projected fields and links. The definition
 fingerprint covers the record body, profile and scope. In the owner edition
@@ -220,8 +231,22 @@ date in its own history when needed. Event order in the file is preserved.
 The full dated list uses the same order as the preview. The main title
 identifies the record. For merged records the date cell names the sources
 and titles of the latest activity.
-The comparison reports the two latest event dates separately. Consult the
-source for the event text. Event dates cannot refresh a verification result.
+The comparison separates the explicit record date, the result date and
+the latest event date for each source. Registry version 1 supplies only
+event dates for the owner history. The card labels dates derived from that
+history. Consult the source for the event text. An undated observation
+keeps its date empty even when the clause has a date. Neither record nor
+event dates can refresh a verification result.
+
+An issue history consisting of a standalone `` `closed` YYYY-MM-DD `` marker
+contributes a dated event when both language versions and the status agree.
+The portal cross-checks date headings on the first nonblank line of each
+verification section following the [bilingual example](../../docs/known-issues/OPS-10.md).
+Only the English heading supplies a record date. The date forms are
+`YYYY-MM-DD` after “Closed on” and `DD.MM.YYYY` after “Закрыто”. A conflicting
+date, repeated heading or invalid calendar date in these markers stops
+generation. A year alone, indented code, fenced examples and dates in
+prose supply no dates. Free-form history remains available in the card.
 
 Use a separate, access-controlled browser profile without sync for each
 audience. A file URL or a storage key is no access boundary. Generated

@@ -125,6 +125,23 @@ class AssuranceTests(unittest.TestCase):
         projected, = assurance.comparison(sample)[7]
         self.assertEqual((projected[20], projected[35], projected[36]), ("2026-12-14", "2026-12-19", DAY))
 
+    def test_comparison_does_not_invent_a_record_date_from_project_or_owner_history(self):
+        project = [dict(date="2026-12-19", event="observe", actor="Author", reason="Follow-up")]
+        owner = [dict(date=DAY, event="observe", actor="Owner", reason="Scope")]
+        for added in (True, False):
+            with self.subTest(added=added):
+                projected, = owner_comparison(added, project_history=project, history=owner)[7]
+                self.assertEqual((projected[20], projected[35], projected[36]),
+                                 ("", "2026-12-19", DAY if added else ""))
+                explicit, = owner_comparison(added, project_history=project, history=owner, record_date="2026-12-19")[7]
+                self.assertEqual([i for i, pair in enumerate(zip(projected, explicit)) if pair[0] != pair[1]], [20])
+
+    def test_comparison_rejects_an_invalid_explicit_date_even_with_valid_history(self):
+        project = [dict(date=DAY, event="observe", actor="Author", reason="Follow-up")]
+        for value in ("2026-02-29", "0000-02-01", "20261229"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                owner_comparison(True, project_history=project, record_date=value)
+
     def test_scoped_success_requires_each_of_the_independent_conditions(self):
         for change, expected in [
             ({}, True), ({"applicability": "unknown"}, False), ({"applicability": "excluded"}, False),
@@ -322,13 +339,152 @@ class ProjectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 catalog.rows(docs)
 
+    def test_published_closure_marker_contributes_an_event_but_not_a_verification_date(self):
+        card = self.by_id["TOOL-8"]
+        event = "2026-12-02"
+        self.assertEqual((card["status"], card.get("eventDate"), card.get("dateFromHistory")),
+                         ("closed", event, True))
+        self.assertNotIn("resultDate", card)
+        self.assertNotIn("evidenceAt", card)
+        self.assertNotIn("eventDate", self.by_id["OPS-10"])
+        projected = next(item for item in assurance.comparison(self.data)[7] if item[0] == card["id"])
+        self.assertEqual((projected[20], projected[35], projected[36], projected[37]), ("", event, "", ""))
+
+    def closure_card(self, left, right, status="closed", header="", translated=""):
+        card = self.by_id["TOOL-8"]
+        item = {key: card[key] for key in ("id", "source", "translation")}
+        item["status"] = status
+        docs = {item["source"]: "---\narea: tools\n---\n## Verification evidence\n" + header +
+                "\n## History\n" + left,
+                item["translation"]: "# Перевод\n## Результат и подтверждения\n" + translated +
+                "\n## История\n" + right}
+        portal.issue_details(item, docs, [])
+        return item
+
+    def test_history_marker_requires_agreement_and_a_valid_calendar_date(self):
+        read = self.closure_card
+        marker = "`closed` 2026-12-02"
+
+        for other in ("", "Unstructured text", "`closed` 2026-12-03", marker + "\n" + marker):
+            for left, right in ((marker, other), (other, marker)):
+                with self.subTest(left=left, right=right), self.assertRaises(ValueError):
+                    read(left, right)
+        for invalid in ("`closed` 2026-02-29", "`closed` 20261202", "`closed` 02.12.2026", marker + "\n" + marker):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                read(invalid, invalid)
+        with self.assertRaises(ValueError):
+            read(marker, marker, "open")
+        with self.assertRaises(ValueError):
+            read(marker, marker, header="**Closed on 2026-12-03**")
+        free = "Some text mentions " + marker
+        self.assertNotIn("eventDate", read(free, free))
+        self.assertNotIn("eventDate", read("`closed` for 0.3.0", "`closed` для 0.3.0"))
+        self.assertNotIn("eventDate", read("`closed` 2026 release", "`closed` 2026 года"))
+        self.assertNotIn("eventDate", read(marker + " after review", marker + " после проверки"))
+        self.assertEqual(read(marker, marker, header="**Closed on 2026-12-02**")["date"], "2026-12-02")
+
+    def test_explicit_closure_dates_in_both_languages_must_agree_with_history(self):
+        marker = "`closed` 2026-12-02"
+        en = "**Closed on 2026-12-02**"
+        ru = "**Закрыто 02.12.2026**"
+        other = "**Закрыто 03.12.2026**"
+        for header, translated in (("", ru), (en, ru), (en, ""), ("", "")):
+            card = self.closure_card(marker, marker, header=header, translated=translated)
+            self.assertEqual(card["eventDate"], "2026-12-02")
+            self.assertEqual(card.get("date"), "2026-12-02" if header else None)
+        translated_only = self.closure_card("Notes", "Записи", translated=ru)
+        self.assertNotIn("date", translated_only)
+        self.assertNotIn("eventDate", translated_only)
+        for header, translated in (
+                ("", other), (en, other), (en, "**Закрыто 29.02.2026**"), (en, "**Закрыто 20261202**"),
+                (en, ru + "\n" + other), (en + "\n" + en, ru), (en, ru + "\n  " + ru),
+                (en + "\n## Verification evidence\n" + en, ru),
+                (en, ru + "\n## Результат и подтверждения\n" + ru)):
+            with self.subTest(header=header, translated=translated), self.assertRaises(ValueError):
+                self.closure_card(marker, marker, header=header, translated=translated)
+        with self.assertRaises(ValueError):
+            self.closure_card("Notes", "Записи", header=en, translated=other)
+
+    def test_examples_and_prose_do_not_supply_closure_dates(self):
+        day = "2026-12-02"
+        marker = "`closed` " + day
+        en = "**Closed on " + day + "**"
+        ru = "**Закрыто 02.12.2026**"
+        for example in ("~~~markdown\n{}\n~~~", "```\n{}\n```", "    {}", "> {}", "Text\n\n{}"):
+            with self.subTest(example=example):
+                note = example.format(marker)
+                row = self.closure_card(note, note, header=example.format(en), translated=example.format(ru))
+                self.assertNotIn("date", row)
+                self.assertNotIn("eventDate", row)
+                self.assertIn(marker, row["publishedHistory"])
+        year = self.closure_card("Notes", "Записи", header="**Closed on 2026**", translated="**Закрыто 2026**")
+        self.assertNotIn("date", year)
+        self.assertNotIn("eventDate", year)
+
+    def test_repeated_headers_with_padding_are_rejected_in_either_language(self):
+        marker = "`closed` 2026-12-02"
+        for en, ru in (("Header\n## Verification evidence \nText", "Записи"),
+                       ("Header", "Записи\n## Результат и подтверждения \nТекст")):
+            with self.subTest(header=en, translation=ru), self.assertRaises(ValueError):
+                self.closure_card(marker, marker, header=en, translated=ru)
+
+    def test_owner_history_preserves_the_published_closure_event_separately(self):
+        source = self.by_id["TOOL-8"]
+        row = {k: deepcopy(source[k]) for k in ("id", "kind", "status", "source", "translation", "title", "body",
+                                               "operations", "modules", "libraries", "triggers", "aliases", "links")}
+        docs = dict(self.data["documents"])
+        portal.issue_details(row, docs, [])
+        extra, = supplement([private("TOOL-8", publicId="TOOL-8", status="closed", history=[
+            dict(date=DAY, event="checked", actor="Owner", reason="New scope")])], [row])
+        docs[extra["source"]] = "Owner"
+        portal.merge_findings([row], [extra])
+        portal.connect([row], docs, PROJECT)
+        self.assertEqual(row["publicBasis"]["eventDate"], "2026-12-02")
+        self.assertEqual(row["dossier"]["eventDate"], DAY)
+        projected, = assurance.comparison(dict(rows=[row], count=1, audience="private", date=DAY,
+                                                project=PROJECT, revision="a" * 40))[7]
+        self.assertEqual((projected[20], projected[35], projected[36]), ("", "2026-12-02", DAY))
+
+    def test_document_baseline_never_becomes_a_subject_result_revision(self):
+        entries = {item[0]: item for item in assurance.comparison(self.data)[7]}
+        draft = entries["SD-SMB-01.1"]
+        self.assertEqual(draft[19], "")
+        self.assertEqual(draft[38], self.by_id[draft[0]]["baseline"])
+        checked = entries["SD-CSV-04.3"]
+        self.assertEqual(checked[38], "440b1d51")
+        self.assertEqual(checked[19], entries["RESULT-SD-CSV-04.ops-10-integration"][13])
+        self.assertEqual(entries["SD-OUT-03.2"][19], "")
+        self.assertEqual(entries["RESULT-SD-OUT-03.binding"][38], "440b1d51")
+        for identifier, change in (
+                ("SD-SMB-01.1", {"resultVersion": PROJECT}), ("SD-SMB-01.1", {"baseline": "xyz"}),
+                ("SD-CSV-04.3", {"resultVersion": "440b1d51"}), ("SD-CSV-04.3", {"resultVersion": PROJECT}),
+                ("SD-CSV-04.3", {"evidenceAt": PROJECT}), ("SD-CSV-04.B-03", {"baseline": PROJECT}),
+                ("RESULT-SD-CSV-04.ops-10-integration", {"resultVersion": PROJECT})):
+            with self.subTest(identifier=identifier, change=change), self.assertRaises(ValueError):
+                changed = deepcopy(self.data)
+                next(row for row in changed["rows"] if row["id"] == identifier).update(change)
+                assurance.comparison(changed)
+
+    def test_comparison_preserves_clause_date_and_separate_dated_or_undated_result(self):
+        entries = {item[0]: item for item in assurance.comparison(self.data)[7]}
+        for key, observed in (("SD-CSV-04.3", "2026-12-20"), ("SD-STATE-05.1", "")):
+            with self.subTest(key=key):
+                self.assertEqual(entries[key][20], "2026-12-14")
+                self.assertEqual(entries[key][37], observed)
+                self.assertEqual(entries[entries[key][31][0]][20], observed)
+        changed = deepcopy(self.data)
+        clause = next(row for row in changed["rows"] if row["id"] == "SD-CSV-04.3")
+        clause["date"] = "2026-12-15"
+        revised = next(item for item in assurance.comparison(changed)[7] if item[0] == clause["id"])
+        self.assertEqual([i for i, pair in enumerate(zip(entries[clause["id"]], revised)) if pair[0] != pair[1]], [20])
+
     def test_comparison_has_one_bounded_inert_projection_and_only_resolved_edges(self):
         page = portal.render(self.data)
         projection, = re.findall(rb'<script type="application/json" id="comparison">(.*?)</script>', page, re.S)
         self.assertNotIn(b"<", projection)
         family, version, audience, project, revision, day, count, entries = json.loads(
             projection, object_pairs_hook=lambda _: self.fail("Objects in the comparison packet"))
-        self.assertEqual((family, version, audience), ("ioc.portal.compare", 1, "public"))
+        self.assertEqual((family, version, audience), ("ioc.portal.compare", 3, "public"))
         self.assertEqual(project, revision)
         self.assertEqual(date.fromisoformat(day).isoformat(), self.data["date"])
         self.assertEqual(count, len(entries))
@@ -337,6 +493,13 @@ class ProjectionTests(unittest.TestCase):
             item = self.by_id[fields[0]]
             self.assertEqual(fields[1:5], [item["kind"], item.get("aliases", []), item["title"], item["status"]])
             self.assertEqual(fields[16], [[link["kind"], link["target"], "project"] for link in item["links"]])
+            self.assertEqual(fields[37], item.get("resultDate", ""))
+            self.assertEqual(fields[38], item.get("baseline", ""))
+            self.assertEqual(fields[19], item.get("resultVersion", ""))
+            if fields[19]:
+                self.assertEqual(len(item["latest"]), 1)
+                self.assertEqual(fields[19], self.by_id[item["latest"][0]]["evidenceAt"])
+            self.assertEqual(fields[20], "" if item.get("dateFromHistory") else item.get("date", ""))
 
     def test_overlap_preserves_both_origins(self):
         row = dict(id="F", links=[dict(kind="operation", target="A")], source="docs/example",
