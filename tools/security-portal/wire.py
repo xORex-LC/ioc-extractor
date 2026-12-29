@@ -136,6 +136,10 @@ def _project(record, audience, known, local):
         body.append(f"{key} ({clause['state']})")
         if key in known and known[key]["kind"] == "Requirement":
             links.append({"kind": "requirement", "target": key})
+        else:
+            # A wire reference outside this edition remains a diagnostic. It
+            # must not turn into a live edge or disappear inside prose.
+            item.setdefault("unresolved", []).append(key)
     item["body"] = "\n\n".join(body)
     return item
 

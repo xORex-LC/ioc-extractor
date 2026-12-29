@@ -6,6 +6,7 @@ confirms execution. Unsupported table shapes require an explicit review.
 """
 
 from collections import Counter
+import calendar
 from datetime import date
 import posixpath
 import re
@@ -24,6 +25,7 @@ THREATS = SEC + "THREAT-REGISTER.md"
 RISKS = SEC + "RISK-REGISTER.md"
 OBJECTIVES = SEC + "SECURITY-OBJECTIVES.md"
 MATRIX = SEC + "TRACEABILITY-MATRIX.md"
+INVENTORY = REVIEWS + "baseline-findings.md"
 INDEXES = {SEC + name + "README.md" for name in ("", "requirements/", "verification/", "secure-coding/")}
 OP = r"SD-[A-Z]+-[0-9]{2}"
 CASE = r"[ABC]-[0-9]{2}"
@@ -56,7 +58,7 @@ def _section(text, anchor):
 
 
 def _pair(path):
-    if path in INDEXES:
+    if path in INDEXES or path == INVENTORY:
         return None
     for base in (SEC, "docs/conventions/", "docs/guides/", "docs/"):
         if path.startswith(base):
@@ -78,6 +80,10 @@ def _check_pair(documents, path):
         _require(Counter(re.findall(pattern, documents[path], re.M)) ==
                  Counter(re.findall(pattern, documents[translated], re.M)),
                  "Language pair has different record IDs")
+    if path == MATRIX:
+        def paths(text):
+            return Counter(tuple(cells[:2]) for cells in _table(text, "ASSET-"))
+        _require(paths(documents[path]) == paths(documents[translated]), "Different matrix paths")
 
 
 def _check_sections(documents):
@@ -196,13 +202,29 @@ def _registers(graph):
         body = " · ".join(cells)
         key, = re.findall(r"THR-[A-Z]+-\d\d", body)
         scenario = cells[2] if len(cells) == 4 else cells[1].split(" · ")[-1]
-        graph.add(key, "Threat", scenario, THREATS, body, "Scenario", area=key.split("-")[1])
+        category = re.search(r"THR-[A-Z]+-\d\d (?:\(([STRIDE/]+)\)|· ([STRIDE/]+) ·)", body)
+        _require(category, "Missing threat category")
+        graph.add(key, "Threat", scenario, THREATS, body, "Scenario", area=key.split("-")[1],
+                  stride=category[1] or category[2])
     for cells in _table(docs[RISKS], "RISK-"):
         key, _, owner = cells[0].partition(" · ")
         estimate = cells[2] if cells[1].startswith("THR-") else cells[1]
         title = estimate if cells[1].startswith("THR-") else estimate + " · " + cells[2]
         item = graph.add(key, "Risk", _excerpt(title), RISKS, " · ".join(cells),
                          "Risk assessment", area=key.split("-")[1])
+        # A proposed design is a scenario. Its rating is not the current exposure.
+        level = r"(?:Low|Medium|High|Critical)"
+        scale = rf"{level} × {level} = ({level})\b"
+        current = re.match(scale, estimate)
+        if current:
+            item["rating"] = current[1]
+            item["provisional"] = estimate[current.end():].startswith(" (provisional)")
+        else:
+            _require("Proposed" in estimate, "Unrecognized risk assessment")
+        projection = re.search(rf"(?:{scale}|Projected residual ({level})\b)", cells[-1])
+        if projection:
+            item["projection"] = projection[1] or projection[2]
+        item["treatmentNote"] = _excerpt(" · ".join(cells[3 if cells[1].startswith("THR-") else 2:]))
         if owner:
             item["owner"] = owner
 
@@ -226,7 +248,7 @@ def _matrix_rows(text):
             yield cells, targets
 
 
-def link_findings(documents, findings):
+def link_findings(documents, findings, records):
     """Attach explicit matrix mentions only. An issue may concern several distinct risks."""
     index = {row["id"]: row for row in findings}
     for cells, _ in _matrix_rows(documents[MATRIX]):
@@ -234,7 +256,64 @@ def link_findings(documents, findings):
                                 _excerpt(" ".join(cells[3:])))
         for key in sorted(index.keys() & set(references)):
             for target in cells[1].split(" → "):
-                index[key]["links"].append(dict(kind="matrix reference", target=target))
+                edge = dict(kind="matrix reference", target=target)
+                if edge not in index[key]["links"]:
+                    index[key]["links"].append(edge)
+    # Keep historical severity separate from the queue's current priority and status.
+    reviews = {r["source"]: r for r in records if r["kind"] == "Evidence" and
+               r["status"] not in ("Case review", "Integration verification")}
+    inventory = documents[INVENTORY]
+    stamp = re.search(r"^(\d{4}-\d\d-\d\d) · `([a-f\d]{8,40})`",
+                      inventory, re.M)
+    _require(stamp, "Missing assessment date")
+    date_fields = dict(inventory=INVENTORY, assessmentDate=date.fromisoformat(stamp[1]).isoformat(),
+                       assessmentBaseline=stamp[2])
+    seen = set()
+    for ref, severity, _, _ in _table(inventory, r"\["):
+        match = re.fullmatch(r"\[([\w-]+)\]\(([\w-]+-review\.md)(?:#([\w-]+))?\)", ref)
+        _require(match and match[1] not in seen and severity in {"Critical", "High", "Medium", "Low"},
+                 "Invalid finding assessment")
+        key, name, anchor = match.groups()
+        seen.add(key)
+        target = reviews[REVIEWS + name]
+        if anchor:
+            _section(documents[target["source"]], anchor)
+        if key in index:
+            index[key].update(severity=severity, **date_fields)
+            index[key]["links"].append(dict(kind="assessment", target=target["id"]))
+    for key, assessment, _ in _table(inventory, r"FIND-BASE-"):
+        severity, state = assessment.split(" · ", 1)
+        _require(key not in seen and severity in {"Critical", "High", "Medium", "Low"},
+                 "Invalid documentation assessment")
+        seen.add(key)
+        if key in index:
+            _require(state == "Open", "Documentation assessment conflicts with queue")
+            index[key].update(severity=severity, **date_fields)
+    queue = documents[REVIEWS + "remediation-queue.md"]
+    for issue, name, anchor, retired in re.findall(
+            r"\[([\w-]+)\]\(([\w-]+-review\.md)#([\w-]+)\) resolved one \w+ P[0-3] finding, (FIND-[\w-]+)\.",
+            queue):
+        proof, = [r for r in records if r["source"] == REVIEWS + name and r.get("anchor") == anchor]
+        _require(retired in seen and retired not in index and issue in index and index[issue]["status"] == "closed"
+                 and retired + " is closed for " in proof["body"] and
+                 dict(kind="verification result", target=proof["id"]) in index[issue]["links"],
+                 "Inconsistent closure reference")
+        # A related repair is not a rename or a second canonical record.
+        index[issue].setdefault("resolvedFindings", []).append(retired)
+    # Only the scoped paragraph can attest to the mention. A review of the
+    # same operation is insufficient to associate every case with a finding.
+    for row in records:
+        if row["status"] in ("Case review", "Integration verification"):
+            scoped = re.findall(rf"^\*\*(FIND-[A-Z]+-\d+) · \w+ · RISK-[A-Z]+-\d+ · ({CLAUSE})"
+                                r"(?: · (?:FAIL|PASS))?\*\*", row["body"], re.M)
+            for key, clause in scoped:
+                if key in index:
+                    index[key]["links"].append(dict(kind="review clause", target=clause))
+                    index[key]["links"].append(dict(kind="review observation", target=row["id"]))
+            mentions = re.findall(r"(?<![\w-])[A-Z]+(?:-[A-Z]+)*-\d+(?![\w-])", row["body"])
+            for key in sorted(index.keys() & set(mentions)):
+                if not any(edge["target"] == row["id"] for edge in index[key]["links"]):
+                    row["links"].append(dict(kind="mentions", target=key))
 
 
 def _matrix(graph):
@@ -242,9 +321,16 @@ def _matrix(graph):
     for cells, targets in _matrix_rows(graph.documents[MATRIX]):
         assets, objectives = cells[0].split(" → ")
         threat, risk = cells[1].split(" → ")
-        _require(threat not in used and risk not in used, "Duplicate matrix row")
+        _require(graph.nodes.get(threat, {}).get("kind") == "Threat" and
+                 graph.nodes.get(risk, {}).get("kind") == "Risk", "Invalid matrix subjects")
+        # A threat may contribute to several risks, with different sets of
+        # affected assets. Retain the row boundary to avoid a Cartesian product.
+        paths = graph.nodes[threat].setdefault("riskAssets", {})
+        members = _expand(assets)
+        _require(risk not in paths and len(members) == len(set(members)), "Duplicate matrix row or asset")
+        paths[risk] = sorted(members)
         used.update((threat, risk))
-        for asset, goal in zip(_expand(assets), _expand(objectives), strict=True):
+        for asset, goal in zip(members, _expand(objectives), strict=True):
             _require((asset, "objective", goal) in graph.edges, "Conflicting objective")
             graph.link(asset, "matrix", threat)
             graph.link(goal, "matrix", threat)
@@ -322,6 +408,7 @@ def _requirements(graph, operation, path, context):
         _require(priority in ("Critical", "High", "Medium", "Low"), "Unknown requirement priority")
         item = graph.add(key, "Requirement", _excerpt(obligation), path, " · ".join(cells),
                          anchor="requirements", priority=priority, owner=owner,
+                         implementationNote=_excerpt(trace[key]),
                          cardStatus=context["meta"]["status"], decision=context["decision"],
                          **context["meta"])
         graph.link(operation, "clause", key)
@@ -442,7 +529,9 @@ def _review_context(text):
         return dict(date=date.fromisoformat(header[1]).isoformat(), baseline=header[2])
     header = re.search(r"^(\d{1,2} [A-Z][a-z]+ \d{4}), baseline ([0-9a-f]{8,40})\.", start, re.M)
     if header:
-        return dict(date=header[1], baseline=header[2])
+        day, month, year = header[1].split()
+        return dict(date=date(int(year), list(calendar.month_name).index(month), int(day)).isoformat(),
+                    baseline=header[2])
     return {}
 
 
@@ -484,6 +573,19 @@ def _case_results(graph, path, op, review):
             fields["date"] = date.fromisoformat(entry[1]).isoformat()
             if entry[2]:
                 fields["baseline"] = entry[2]
+        verdict = re.search(rf"^\*\*(FIND-[A-Z]+-\d+) · \w+ · RISK-[A-Z]+-\d+ · "
+                            rf"({CLAUSE}) · (FAIL|PASS)\*\*", passage, re.M)
+        if verdict:
+            _require(verdict[2].startswith(op + "."), "Unrelated verification clause")
+            fields.update(outcome=verdict[3], checkedRequirement=verdict[2], scope=verdict[1])
+            # A verdict about one finding in a grouped paragraph is not a
+            # verdict about each named case.
+            if len(cases) == 1:
+                fields["checkedCase"] = f"{op}.{cases[0]}"
+            observed = re.search(r"^(\d{4}-\d\d-\d\d) · `([a-f\d]{8,40})`",
+                                 passage, re.M)
+            if observed:
+                fields.update(date=date.fromisoformat(observed[1]).isoformat(), baseline=observed[2])
         result = f"RESULT-{op}.{anchor}"
         graph.add(result, "Evidence", f"{op} {expression} · {title}", path, passage, "Case review",
                   evidence=passage, anchor=anchor, operations=[op], area=op.split("-")[1], **fields)
@@ -491,6 +593,33 @@ def _case_results(graph, path, op, review):
             graph.link(f"{op}.{case}", "review section", review)
             graph.link(f"{op}.{case}", "observation", result)
         graph.link(result, "full review", review)
+        if verdict:
+            graph.link(result, "checked clause", verdict[2])
+
+
+def _integration_result(graph, path, op, review):
+    """Keep the later, explicitly attested SQLite run separate from the design gate."""
+    anchor = "ops-10-integration"
+    text = _section(graph.documents[path], anchor).split("\n## Original assessment", 1)[0].strip()
+    translated = _section(graph.documents[_pair(path)], anchor)
+    stamp = re.fullmatch(r"## OPS-10 · Integration verification · (\d{4}-\d{2}-\d{2})", text.splitlines()[0])
+    commit = re.search(r"/commit/([0-9a-f]{40})\)", text)
+    closed = re.search(r"\*\*FIND-CSV-41 is closed for (SD-CSV-04\.3) case (B-03)\.\*\*", text)
+    _require(stamp and commit and closed and "SQLite checks passed" in text and
+             commit[1] in translated and closed[1] in translated and closed[2] in translated and
+             "passed the B-03 integration regression on SQLite" in graph.documents[DESIGN + op + ".md"],
+             "Inconsistent integration result")
+    key = f"RESULT-{op}.{anchor}"
+    case = op + "." + closed[2]
+    _require((closed[1], "planned case", case) in graph.edges, "Missing verification plan")
+    graph.add(key, "Evidence", f"{op} {closed[2]} · SQLite · CLI and Actuator", path,
+              text, "Integration verification", anchor=anchor, operations=[op], area="CSV",
+              date=date.fromisoformat(stamp[1]).isoformat(), evidenceAt=commit[1],
+              outcome="PASS", checkedCase=case, checkedRequirement=closed[1],
+              scope="SQLite · CLI and Actuator", evidence=text)
+    graph.link(case, "observation", key)
+    graph.link(key, "checked clause", closed[1])
+    graph.link(key, "full review", review)
 
 
 def _reviews(graph):
@@ -525,6 +654,8 @@ def _reviews(graph):
             # Only a heading scoped by the review title identifies a local case.
             if text.startswith(f"# {op} · "):
                 _case_results(graph, path, op, key)
+                if op == "SD-CSV-04":
+                    _integration_result(graph, path, op, key)
         else:
             graph.link("VERIFICATION", "review", key)
         for label, design in re.findall(
@@ -610,7 +741,7 @@ def translation_terms(row, text):
         return _excerpt(text[:700])
     if kind == "Operation":
         return text.splitlines()[0] + "\n" + _section(text, row["anchor"])
-    if kind in {"Boundary", "Decision"} or row["status"] == "Case review":
+    if kind in {"Boundary", "Decision"} or row["status"] in ("Case review", "Integration verification"):
         return _section(text, row["anchor"])
     if kind == "Evidence" or row["source"].startswith("docs/known-issues/"):
         return text
@@ -648,7 +779,7 @@ def rows(documents: dict[str, str]) -> list[dict]:
     graph = _Graph(documents)
     _check_sections(documents)
     for path in sorted(documents):
-        if "/ru/" not in path and path not in INDEXES:
+        if "/ru/" not in path and _pair(path):
             _check_pair(documents, path)
     _overview(graph)
     _modules(graph)

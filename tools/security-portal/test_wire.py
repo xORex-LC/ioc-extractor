@@ -40,6 +40,11 @@ def supplement(records, public):
 
 
 class WireTest(unittest.TestCase):
+    def test_owner_unicode_alias(self):
+        record = private(aliases=["ÉTAPE"])
+        row, = supplement([record], [])
+        self.assertEqual(row["aliases"], ["ÉTAPE"])
+
     def test_exact_operation_and_clause_links_keep_decision_separate(self):
         catalog = [{"id": "DEMO-OP", "kind": "Operation"},
                    {"id": "DEMO-OP.1", "kind": "Requirement"}]
@@ -51,6 +56,7 @@ class WireTest(unittest.TestCase):
         self.assertEqual((row["status"], row["priority"], row["proposedPriority"]), ("open", "P2", "P1"))
         self.assertEqual(row["links"], [{"kind": "operation", "target": "DEMO-OP"},
                                         {"kind": "requirement", "target": "DEMO-OP.1"}])
+        self.assertEqual(row["unresolved"], ["MISSING.1"])
         for value in ("Repeat read", "Hold writes", "DEMO-OP.1 (draft)", "MISSING.1 (draft)"):
             self.assertIn(value, row["body"])
         self.assertNotIn("evidenceAt", row)

@@ -152,6 +152,7 @@ docs/security/secure-coding/rules/delivery.md
 docs/security/secure-coding/rules/input.md
 docs/security/secure-coding/rules/state.md
 docs/security/verification/README.md
+docs/security/verification/baseline-findings.md
 docs/security/verification/build-01-review.md
 docs/security/verification/build-02-review.md
 docs/security/verification/build-03-review.md

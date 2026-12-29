@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 
+import assurance
 import catalog
 import wire
 
@@ -169,7 +170,7 @@ def public_snapshot(project):
     for issue in issues:
         if issue["source"] != QUEUE:
             issue_details(issue, docs, rows)
-    catalog.link_findings(docs, issues)
+    catalog.link_findings(docs, issues, rows)
     check_head(PROJECT, project)
     return rows + issues, docs, raw
 
@@ -189,15 +190,26 @@ def issue_details(issue, docs, rows):
         issue["evidence"] = verification
     if history:
         issue["publishedHistory"] = history
+    criteria = source.partition("\n## Completion criteria\n")[2].split("\n## ", 1)[0]
     # Look up the case in the review's own operation, never globally by e.g. B-03.
     for case, name, anchor in re.findall(
             r"\[([ABC]-\d+)\]\(\.\./security/verification/([\w-]+\.md)#([\w-]+)\)", verification):
         path = "docs/security/verification/" + name
-        require(docs[path].count(f'id="{anchor}"') == 1)
         reviews = [row for row in rows if row["source"] == path and row["id"].startswith("REVIEW-")]
         require(len(reviews) == 1)
         op = reviews[0]["id"].removeprefix("REVIEW-")
+        proof, = [r for r in rows if r["source"] == path and r.get("anchor") == anchor and
+                  r["kind"] == "Evidence" and r["id"].startswith("RESULT-")]
+        target, = [r for r in rows if r["id"] == op + "." + case]
+        require(dict(kind="observation", target=proof["id"]) in target["links"])
+        if "checkedCase" in proof:
+            require(proof["checkedCase"] == target["id"])
+        if "checkedRequirement" in proof:
+            clause = proof["checkedRequirement"]
+            require(re.search(rf"(?<![\w.-]){re.escape(clause)} case {re.escape(case)}\b", criteria))
+            issue["links"].append(dict(kind="completion criterion", target=clause))
         issue["links"].append(dict(kind="verification", target=op + "." + case))
+        issue["links"].append(dict(kind="verification result", target=proof["id"]))
 
 
 def check_registry(root, revision):
@@ -246,20 +258,26 @@ def merge_findings(rows, more):
             continue
         owner["supplement"] = item["source"]
         owner["dossier"] = {key: item[key] for key in
-                            ("source", "profile", "owner", "title", "body", "observation", "evidenceAt")
+                            ("source", "profile", "owner", "title", "body", "observation", "evidenceAt",
+                             "proposedPriority")
                             if key in item}
         # Preserve wire v1 lookup fields and explicitly identify which source owns them.
         owner["evidenceSource"] = item["source"]
         owner["publicBasis"] = {key: owner[key] for key in
-                                ("source", "profile", "date", "evidenceAt", "evidence")
+                                ("source", "profile", "date", "evidenceAt", "evidence", "proposedPriority", "history")
                                 if key in owner}
         owner.pop("evidence", None)
-        owner.pop("evidenceAt", None)
+        owner["dossier"]["links"] = item["links"]
+        owner["publicBasis"]["links"] = owner["links"].copy()
+        if item.get("unresolved"):
+            owner["dossier"]["unresolved"] = item["unresolved"]
         for field in ("aliases", "operations", "modules", "libraries", "triggers", "links"):
             owner[field].extend(value for value in item[field] if value not in owner[field])
         for field in ("proposedPriority", "history", "evidenceAt"):
             if field in item:
                 owner[field] = item[field]
+            else:
+                owner.pop(field, None)
 
 
 def confirmation(row, project):
@@ -276,9 +294,17 @@ def confirmation(row, project):
     return "current" if row["evidenceAt"] == project else "stale"
 
 
+def history_date(record, events):
+    """Keep the supplied record date and use the latest ISO event date as a fallback."""
+    if events:
+        record["eventDate"] = max(event["date"] for event in events)
+        record.setdefault("date", record["eventDate"])
+
+
 def connect(rows, docs, project):
     """Validate identities, source membership and forward edges before deriving inverses."""
     names = set()
+    retired = set()
     index = {}
     for row in rows:
         for field in ("id", "kind", "status", "title", "source", "body"):
@@ -287,6 +313,9 @@ def connect(rows, docs, project):
             require(name and name.isprintable() and not re.search(r"[\s#?%]", name)
                     and name.casefold() not in names)
             names.add(name.casefold())
+        for name in row.get("resolvedFindings", []):
+            require(name.casefold() not in retired)
+            retired.add(name.casefold())
         require(row["source"] in docs)
         if "supplement" in row:
             require(row["supplement"] in docs)
@@ -298,16 +327,20 @@ def connect(rows, docs, project):
         if "anchor" in row:
             require(docs[row["source"]].count('id="' + row["anchor"] + '"') == 1)
         if "supplement" in row:
-            row["confirmation"] = confirmation(dict(row["publicBasis"], status=row["status"]), project)
+            primary = row["publicBasis"]
+            row["confirmation"] = confirmation(dict(primary, status=row["status"]), project)
             row["dossier"]["confirmation"] = confirmation(dict(row["dossier"], status=row["status"]), project)
+            history_date(primary, primary.get("history"))
+            if "date" in primary:
+                row["date"] = primary["date"]
         else:
             row["confirmation"] = confirmation(row, project)
-        if row.get("history"):
-            row.get("dossier", row).setdefault("date", row["history"][-1]["date"])
+        history_date(row.get("dossier", row), row.get("history"))
         if row["status"] == "out-of-scope":
             row.setdefault("applicability", "Out of scope")
         row["incoming"] = []
         index[row["id"]] = row
+    require(not retired.intersection(names))
     for row in rows:
         seen = set()
         for edge in row.get("links", []):
@@ -324,7 +357,9 @@ def payload(project, registry=None, revision=None):
         add_registry(rows, docs, raw, project, registry, revision)
     connect(rows, docs, project)
     timestamp = int(git(PROJECT, "show", "-s", "--format=%ct", project).strip())
-    return dict(project=project, date=datetime.fromtimestamp(timestamp, timezone.utc).date().isoformat(),
+    day = datetime.fromtimestamp(timestamp, timezone.utc).date().isoformat()
+    assurance.annotate(rows, project, day)
+    return dict(project=project, date=day,
                 audience="private" if registry is not None else "public",
                 revision=revision or project, rows=rows, documents=docs, count=len(rows))
 
@@ -349,13 +384,22 @@ class Anchors(HTMLParser):
 
 def render(data):
     """Build one self-contained page with hash-pinned code and inert source text."""
-    template, css, js = [(HERE / name).read_text(encoding="utf-8")
-                         for name in ("page.html", "portal.css", "portal.js")]
+    template, css = [(HERE / name).read_text(encoding="utf-8") for name in ("page.html", "portal.css")]
+    js = "\n".join((HERE / name).read_text(encoding="utf-8")
+                   for name in ("model.js", "views.js", "analytics.js", "compare.js", "portal.js"))
     require(data["count"] == len(data["rows"]) and css.strip() and js.strip())
     ids = [name for row in data["rows"] for name in [row["id"], *row.get("aliases", [])]]
-    content = json.dumps(data, ensure_ascii=False, sort_keys=True,
+    # Bind positional URLs to this exact ordered set without writing registry
+    # identifiers or its revision into browser history.
+    address_scope = ["portal-1", data.get("audience"), data.get("project"), data.get("revision"),
+                     [row["id"] for row in data["rows"]]]
+    edition = hashlib.sha256(json.dumps(address_scope).encode()).hexdigest()
+    content = json.dumps(dict(data, edition=edition), ensure_ascii=False, sort_keys=True,
                          separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
-    parts = dict(CSS=css, JS=js, DATA=content,
+    comparison = json.dumps(assurance.comparison(data), ensure_ascii=False,
+                            separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+    require(len(comparison.encode()) <= 8 * MAX_FILE)
+    parts = dict(CSS=css, JS=js, DATA=content, COMPARISON=comparison,
                  CSP=f"default-src 'none'; base-uri 'none'; form-action 'none'; "
                      f"script-src 'sha256-{digest(js)}'; style-src 'sha256-{digest(css)}'",
                  ANCHORS="".join(f'<span id="{html.escape(name)}"></span>' for name in ids))
@@ -366,7 +410,9 @@ def render(data):
     anchors.feed(page)
     anchors.close()
     require(set(ids) <= anchors.ids)
-    return page.encode()
+    result = page.encode()
+    require(len(result) <= 32 * MAX_FILE)
+    return result
 
 
 def deliver(destination, page):
