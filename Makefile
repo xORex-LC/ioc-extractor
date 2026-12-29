@@ -383,3 +383,22 @@ known-issues-check: ## Check the generated catalogs against the cards
 
 known-issues-preview: ## Compare registry proposals with GitHub without writing
 	@$(GITHUB_TOOL) preview
+
+.PHONY: workspace-report workspace-audit workspace-clean-preview workspace-clean docs-references-check workspace-test
+workspace-report: ## Count checkout storage by group without following symlinks
+	@python3 -B tools/workspace/workspace.py report
+
+workspace-audit: ## Check the registration for TASK
+	@python3 -B tools/workspace/workspace.py audit
+
+workspace-clean-preview: ## Print the exact disposable file plan for TASK
+	@python3 -B tools/workspace/workspace.py preview
+
+workspace-clean: ## Apply the approved plan for TASK with APPROVED_SHA256 and EXCLUSIVE_TASK
+	@python3 -B tools/workspace/workspace.py clean
+
+docs-references-check: ## Check local Markdown and HTML destinations in the Git index
+	@python3 -B tools/workspace/references.py
+
+workspace-test: ## Exercise workspace controls in disposable repositories
+	@python3 -B -m unittest discover -s tools/workspace -p 'test_*.py'

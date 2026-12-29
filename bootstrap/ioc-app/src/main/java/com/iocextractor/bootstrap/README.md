@@ -53,7 +53,7 @@ package boundaries. The [module README](../../../../../../README.md) owns the as
 
 | Files | Responsibility |
 |---|---|
-| [CanonicalIntakeStartupCoordinator](CanonicalIntakeStartupCoordinator.java), [OrderedDocumentStartupRecovery](OrderedDocumentStartupRecovery.java) | Recover before intake; drain pre-hash document admission before ordinary source recovery. |
+| [CanonicalIntakeStartupCoordinator](CanonicalIntakeStartupCoordinator.java) | Recover runs, pending document admissions and incomplete sources in that order before lifecycle preparation, optional import recovery and intake. |
 | [LifecycleDeadlineScheduler](LifecycleDeadlineScheduler.java), [LifecycleProjectionScheduler](LifecycleProjectionScheduler.java), [LifecycleHistoryRetentionScheduler](LifecycleHistoryRetentionScheduler.java) | Separate admission-gated expiry, generation convergence and history/receipt retention workers. |
 | [ObservationRegistrationRetentionScheduler](ObservationRegistrationRetentionScheduler.java), [LifecycleControlEventListener](LifecycleControlEventListener.java) | Retain observation handshakes/ranks and translate lossy lifecycle hints into worker nudges. |
 | [LifecycleRuntimeObserver](LifecycleRuntimeObserver.java), [LifecycleHealthIndicator](LifecycleHealthIndicator.java) | Aggregate lifecycle diagnostics/logs and read-only durable readiness/convergence view. |
