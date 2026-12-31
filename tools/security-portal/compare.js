@@ -8,14 +8,17 @@ const packetFields = [
   "definition", "resultVersion", "date", "ownerConfirmation", "ownerVersion", "proposedPriority",
   "requiredChecks", "checkedCase", "checkedRequirement", "expires", "hasEvidence", "resultConfirmation", "provisional",
   "latest", "resultScope", "checkedRule", "ownerProposedPriority", "eventDate", "ownerEventDate", "resultDate",
-  "baseline"
+  "baseline", "profile", "resolvedFindings", "ratingBasis", "scenario", "alternative", "projectionBasis", "retained",
+  "decisionDate", "decisionBaseline", "observedPairs", "implementationMap"
 ];
 const statuses = new Map(Object.entries({
   Asset: ["Objective"], Objective: ["Objective"], Threat: ["Scenario"], Module: ["Module map"],
   Boundary: ["STRIDE"], Risk: ["Risk assessment"], Rule: ["Edition 1 · in force"], Overview: ["Reference"],
   Case: ["Check method", "Planned check"], Operation: ["Accepted", "Draft"], Decision: ["Agreed"],
   Requirement: ["Accepted", "Draft", "Agreed", "Partially agreed", "G01 agreed"],
-  Evidence: ["Review", "Case review", "Integration verification", "Design Gate · FAIL", "Design Gate · NOT VERIFIED"],
+  Evidence: ["Review", "Case analysis", "Case review", "Local verification", "Integration verification", "Conditional design · FAIL",
+    ...["Design Gate", "Joint design", "Activation"].flatMap(kind =>
+      ["PASS", "PASS WITH EXCEPTIONS", "FAIL", "NOT VERIFIED"].map(value => kind + " · " + value))],
   Finding: ["open", "qualification", "partial", "deferred", "closed", "out-of-scope"]
 }));
 const levels = ["", "High", "Medium", "Low", "Critical"];
@@ -59,25 +62,49 @@ function parsePacket(text) {
   return validatePacket(safePacket(text.slice(from, to)));
 }
 
+function validateRatings(row) {
+  demand(levels.includes(row.severity) && (!row.severity || row.kind === "Finding"));
+  const assessments = [row.rating, row.scenario, row.alternative, row.projection, row.retained];
+  demand(assessments.every(value => levels.includes(value)));
+  if (row.kind !== "Risk" || !row.ratingBasis) {
+    demand(!assessments.some(Boolean) && !row.ratingBasis && !row.projectionBasis && !row.provisional);
+    return;
+  }
+  const future = row.ratingBasis === "future-scenario";
+  demand(["initial-rating", "provisional-rating", "proposed-rating", "future-scenario"].includes(row.ratingBasis));
+  demand(Boolean(row.scenario) === future && Boolean(row.rating) !== future && (!future || !row.alternative));
+  demand(row.provisional === ["provisional-rating", "proposed-rating"].includes(row.ratingBasis));
+  demand(row.projection ? ["forecast", "unaccepted"].includes(row.projectionBasis) : !row.projectionBasis);
+}
+
 function validateEntry(row, project) {
   for (const key of packetFields) {
-    if (!["aliases", "edges", "requiredChecks", "latest", "confirmed", "hasEvidence", "provisional"].includes(key)) {
+    if (!["aliases", "resolvedFindings", "edges", "observedPairs", "requiredChecks", "latest",
+          "confirmed", "hasEvidence", "provisional"].includes(key)) {
       demand(stringField(row[key], 768));
     }
   }
   demand(statuses.get(row.kind)?.includes(row.status) && row.title.trim() &&
     Array.isArray(row.aliases) && row.aliases.length <= 48 &&
-    Array.isArray(row.edges) && row.edges.length <= 1024);
+    Array.isArray(row.resolvedFindings) && row.resolvedFindings.length <= 48 &&
+    (!row.resolvedFindings.length || (row.kind === "Finding" && row.status === "closed")) &&
+    Array.isArray(row.edges) && row.edges.length <= 1024 &&
+    Array.isArray(row.observedPairs) && row.observedPairs.length <= 1024);
   demand(/^[a-f0-9]{64}$/.test(row.definition) && (!row.date || dateField(row.date)));
+  if (row.implementationMap) demand(row.kind === "Requirement" && /^[a-f0-9]{64}$/.test(row.implementationMap));
   demand(!row.resultDate || dateField(row.resultDate));
-  demand(levels.includes(row.severity) && levels.includes(row.rating) && levels.includes(row.projection));
-  demand((row.kind === "Risk" || !(row.rating || row.projection)) && (!row.severity || row.kind === "Finding"));
+  if (row.decisionDate || row.decisionBaseline) {
+    demand(row.kind === "Evidence" && /^(Design Gate|Joint design) · /.test(row.status) &&
+      dateField(row.decisionDate) && (!row.decisionBaseline || /^[a-f0-9]{8,40}$/.test(row.decisionBaseline)));
+  }
+  validateRatings(row);
   demand(row.kind === "Requirement" ? levels.includes(row.priority) : /^(?:P[0-3])?$/.test(row.priority));
   for (const proposal of [row.proposedPriority, row.ownerProposedPriority]) {
     demand(proposal === "" || (row.kind === "Finding" && /^P[0-3]$/.test(proposal)));
   }
   demand(["PASS", "FAIL", "ERROR", "UNKNOWN", "NOT_RUN"].includes(row.outcome));
   demand(confirmations.has(row.confirmation) && (!row.ownerConfirmation || confirmations.has(row.ownerConfirmation)));
+  demand(!row.profile || (["Operation", "Requirement", "Case"].includes(row.kind) && row.profile.trim()));
   demand(!row.baseline || (["Operation", "Requirement", "Evidence"].includes(row.kind) &&
     /^[0-9a-f]{8,40}$/.test(row.baseline)));
   demand(!row.evidenceAt || (["Evidence", "Finding"].includes(row.kind) && sha(row.evidenceAt)));
@@ -106,7 +133,7 @@ function validateEntry(row, project) {
   const subject = row.checkedCase || row.checkedRequirement || row.checkedRule;
   if (row.kind === "Evidence") {
     if (subject || row.outcome !== "UNKNOWN") {
-      demand(subject && row.scope.trim() && ["Case review", "Integration verification"].includes(row.status));
+      demand(subject && row.scope.trim() && resultSubject(row));
     }
   } else demand(!subject);
   demand(Array.isArray(row.latest) && row.latest.length <= 1024 && row.latest.every(id => stringField(id, 120)));
@@ -125,6 +152,49 @@ function validateEntry(row, project) {
 
 // Reconcile the projected coverage bit with the evidence in this exact
 // packet. This checks internal consistency, not the file's authenticity.
+function linkObservations(index, links) {
+  // UNKNOWN is the absence of an explicit verdict in the exchange. Only a
+  // scoped observation edge can distinguish it from a missing run here.
+  const checks = new Map();
+  for (const row of index.values()) {
+    for (const [type, to] of row.edges) {
+      if (type !== "observation") continue;
+      const item = index.get(to);
+      demand(row.status === "Planned check" && item.kind === "Evidence" && resultSubject(item));
+      if (!checks.has(to)) checks.set(to, new Set());
+      checks.get(to).add(row.id);
+      if (item.outcome !== "NOT_RUN") row.hasObservation = true;
+    }
+  }
+  for (const item of index.values()) {
+    const sources = checks.get(item.id) ?? new Set();
+    const subjects = new Set();
+    for (const [type, to] of item.edges) {
+      if (type !== "observed clause") continue;
+      demand(item.kind === "Evidence" && resultSubject(item) && index.get(to).kind === "Requirement");
+      subjects.add(to);
+    }
+    if (item.checkedCase && item.checkedRequirement) subjects.add(item.checkedRequirement);
+    const pairs = new Map(), seen = new Set();
+    for (const pair of item.observedPairs) {
+      demand(Array.isArray(pair) && pair.length === 2);
+      const [check, clause] = pair;
+      demand(sources.has(check) && (clause === "" ||
+        (subjects.has(clause) && links.get(clause).has("planned case:" + check))));
+      if (check === item.checkedCase) demand(clause === item.checkedRequirement);
+      if (!pairs.has(check)) pairs.set(check, new Set());
+      const members = pairs.get(check);
+      demand(!members.has(clause) && (!members.size || (clause && !members.has(""))));
+      members.add(clause);
+      if (clause) {
+        seen.add(clause);
+        if (item.outcome !== "NOT_RUN") index.get(clause).hasObservation = true;
+      }
+    }
+    demand(pairs.size === sources.size && seen.size === subjects.size);
+  }
+}
+
 function checkCoverage(index, project, date) {
   const links = new Map(), attempts = new Map(), runs = new Map();
   function record(key, item) {
@@ -134,6 +204,7 @@ function checkCoverage(index, project, date) {
   for (const item of index.values()) {
     links.set(item.id, new Set(item.edges.map(([type, target]) => type + ":" + target)));
   }
+  linkObservations(index, links);
   for (const item of index.values()) {
     if (item.expires) demand((item.expires < date) === (item.confirmation === "expired"));
     else demand(item.confirmation !== "expired");
@@ -198,24 +269,30 @@ function checkCoverage(index, project, date) {
 }
 
 function validatePacket(data) {
-  demand(Array.isArray(data) && data.length === 8);
+  demand(Array.isArray(data) && data.length === 9 && data[8] === alphabet.version);
   const [family, version, audience, project, revision, date, count, entries] = data;
   const expected = snapshot.example ? "ioc.portal.example" : "ioc.portal.compare";
-  demand(family === expected && version === 3 && audience === snapshot.audience &&
+  demand(family === expected && version === 4 && audience === snapshot.audience &&
     sha(project) && sha(revision) && (restricted || project === revision) && dateField(date) &&
     Array.isArray(entries) && count === entries.length && count > 0 && count <= 8000);
-  const names = new Map(), index = new Map();
+  const names = new Map(), retired = new Set(), index = new Map();
   let total = 0;
   for (const entry of entries) {
     demand(Array.isArray(entry) && entry.length === packetFields.length);
     const row = Object.fromEntries(packetFields.map((key, i) => [key, entry[i]]));
     validateEntry(row, project);
-    total += row.edges.length;
+    total += row.edges.length + row.observedPairs.length;
     demand(total <= 45000);
     for (const id of [row.id, ...row.aliases]) {
-      demand(stringField(id, 120) && /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(id) &&
-        !names.has(id.toLowerCase()));
-      names.set(id.toLowerCase(), row);
+      const key = idKey(id);
+      demand(key && !names.has(key) && !retired.has(key));
+      names.set(key, row);
+    }
+    // A closure reference reserves its address. It is not a rename.
+    for (const id of row.resolvedFindings) {
+      const key = idKey(id);
+      demand(key && !names.has(key) && !retired.has(key));
+      retired.add(key);
     }
     index.set(row.id, row);
   }
@@ -239,7 +316,7 @@ function validatePacket(data) {
 function pairRows(first, second) {
   const paired = new Map(), used = new Set();
   for (const row of first.index.values()) {
-    const targets = unique([row.id, ...row.aliases].map(id => second.names.get(id.toLowerCase())).filter(Boolean));
+    const targets = unique([row.id, ...row.aliases].map(id => second.names.get(idKey(id))).filter(Boolean));
     demand(targets.length <= 1);
     if (targets.length) {
       const match = targets[0];
@@ -252,12 +329,14 @@ function pairRows(first, second) {
 }
 
 const diffLabels = new Map([...columnLabels, ...Object.entries({
-  aliases: "Прежние ID", scope: "Область проверки", confirmed: "Подтверждено", edges: "Связи",
+  aliases: "Прежние ID", resolvedFindings: "Связанные закрытые находки", scope: "Область проверки", confirmed: "Подтверждено", edges: "Связи",
   evidenceAt: "Версия свидетельства", definition: "Определение и область · SHA-256",
-  resultVersion: "Ревизия результата", baseline: "Базовая версия в тексте", ownerConfirmation: "Подтверждение досье",
+  profile: "Условия профиля", resultVersion: "Ревизия результата", baseline: "Базовая версия в тексте", ownerConfirmation: "Подтверждение досье",
   ownerVersion: "Версия досье", proposedPriority: "Приоритет · предложение источника",
   ownerProposedPriority: "Приоритет · предложение досье", item: "Запись",
   date: "Дата записи", resultDate: "Дата результата",
+  decisionDate: "Дата решения", decisionBaseline: "Версия решения", observedPairs: "Наблюдения по случаям и пунктам",
+  implementationMap: "Строка требования и карта реализации · SHA-256",
   eventDate: "Последнее событие источника", ownerEventDate: "Последнее событие досье",
   requiredChecks: "Обязательные случаи", checkedCase: "Проверенный случай", checkedRequirement: "Проверенный пункт",
   expires: "Срок действия", hasEvidence: "Есть свидетельство", resultConfirmation: "Основание результата",
@@ -270,35 +349,57 @@ function mappedEdges(row, translate) {
     return relation + " → " + translate(to) + " · " + origin;
   }).sort();
 }
-function sameDefinition(first, second) {
-  return second && first.definition === second.definition && first.scope === second.scope &&
-    first.applicability === second.applicability && first.status === second.status;
+function mappedObservations(row, translate) {
+  return row.observedPairs.map(([check, clause]) => translate(check) + " → " +
+    (clause ? translate(clause) : "Без привязки к пункту")).sort();
 }
-function regressions(old, next, base, target, paired) {
-  const results = [];
-  if (old.kind !== "Case" || !sameDefinition(old, next) ||
-      ["excluded", "Out of scope"].includes(old.applicability)) return results;
-  function datedRun(proof, packet) {
-    return proof?.date && proof.date <= packet.date && proof.hasEvidence && proof.confirmation === "current";
+function definitionDifference(first, second) {
+  if (!second) return "нет соответствующей записи";
+  if (first.profile !== second.profile) return "изменился профиль";
+  if (first.scope !== second.scope) return "изменилась область";
+  if (first.applicability !== second.applicability) return "изменилась применимость";
+  if (first.status !== second.status) return "изменился статус";
+  if (first.definition !== second.definition) return "изменилось определение или граница операции";
+  return "";
+}
+
+function subjectDifference(left, right, base, target, paired) {
+  if (left.scope !== right.scope) return "изменилась область результата";
+  for (const key of ["checkedRequirement", "checkedRule"]) {
+    if (!left[key] && !right[key]) continue;
+    const first = base.index.get(left[key]);
+    const second = target.index.get(right[key]);
+    if (!first || !second || paired.get(first) !== second) return "изменился предмет проверки";
+    if (["excluded", "Out of scope"].includes(first.applicability)) return "предмет вне области проверки";
+    const reason = definitionDifference(first, second);
+    if (reason) return reason + " · " + second.id;
   }
+  return "";
+}
+
+function datedRun(proof, packet) {
+  return proof.date && proof.date <= packet.date && proof.hasEvidence && proof.confirmation === "current" &&
+    proof.evidenceAt === packet.project && (!proof.expires || proof.expires >= packet.date);
+}
+
+function compareRuns(old, next, base, target, paired) {
+  const worse = [], incompatible = [];
   // A later run of a shared case on another clause cannot overwrite this pair.
   for (const [subject, series] of base.runs.get(old.id) ?? []) {
     const name = subject ? paired.get(base.index.get(subject))?.id : "";
     const other = target.runs.get(next.id)?.get(name);
     if (series.length !== 1 || other?.length !== 1) continue;
     const [left] = series, [right] = other;
-    if (left.outcome !== "PASS" || right.outcome !== "FAIL" || left.scope !== right.scope ||
-        !datedRun(left, base) || !datedRun(right, target)) continue;
-    const comparable = ["checkedRequirement", "checkedRule"].every(key => {
-      if (!left[key] || !right[key]) return left[key] === right[key];
-      const first = base.index.get(left[key]);
-      const second = target.index.get(right[key]);
-      return paired.get(first) === second && sameDefinition(first, second) &&
-        !["excluded", "Out of scope"].includes(first.applicability);
-    });
-    if (comparable) results.push({left, right});
+    if (left.outcome === right.outcome ||
+        ![left, right].every(item => ["PASS", "FAIL"].includes(item.outcome))) continue;
+    const reason = definitionDifference(old, next) ||
+      (["excluded", "Out of scope"].includes(old.applicability) && "случай вне области проверки") ||
+      subjectDifference(left, right, base, target, paired) ||
+      ((!datedRun(left, base) || !datedRun(right, target)) && "нет двух актуальных датированных свидетельств");
+    if (reason) incompatible.push({left, right, reason});
+    else if (left.outcome === "PASS") worse.push({left, right});
   }
-  return results;
+  return {worse, incompatible};
 }
 function computeChanges(base, target) {
   const {paired, used} = pairRows(base, target);
@@ -313,10 +414,13 @@ function computeChanges(base, target) {
       continue;
     }
     const fields = packetFields.filter(key => {
+      if (key === "outcome") return outcome(before) !== outcome(after);
       if (key === "edges") return JSON.stringify(mappedEdges(before, translate)) !==
         JSON.stringify(mappedEdges(after, key => key));
-      if (["aliases", "requiredChecks", "latest"].includes(key)) {
-        const values = key === "aliases" ? before[key] : before[key].map(translate);
+      if (key === "observedPairs") return JSON.stringify(mappedObservations(before, translate)) !==
+        JSON.stringify(mappedObservations(after, key => key));
+      if (["aliases", "resolvedFindings", "requiredChecks", "latest"].includes(key)) {
+        const values = ["aliases", "resolvedFindings"].includes(key) ? before[key] : before[key].map(translate);
         return JSON.stringify([...values].sort()) !== JSON.stringify([...after[key]].sort());
       }
       return before[key] !== after[key];
@@ -324,20 +428,21 @@ function computeChanges(base, target) {
     const sameChecks = !fields.includes("requiredChecks") && before.requiredChecks.every(key => {
       const check = base.index.get(key);
       const next = paired.get(check);
-      if (!sameDefinition(check, next)) return false;
+      if (definitionDifference(check, next)) return false;
       const oldRun = base.runs.get(key)?.get(before.id);
       const newRun = target.runs.get(next.id)?.get(after.id);
       if (!oldRun || !newRun) return true;
-      return oldRun.length === 1 && newRun.length === 1 && oldRun[0].scope === newRun[0].scope;
+      return oldRun.length === 1 && newRun.length === 1 &&
+        !subjectDifference(oldRun[0], newRun[0], base, target, paired);
     });
     if (applies(before) !== applies(after) || (applies(before) &&
-      (!sameDefinition(before, after) || !sameChecks))) {
+      (definitionDifference(before, after) || !sameChecks))) {
       sameDenominator = false;
     }
-    const worse = regressions(before, after, base, target, paired);
-    if (!fields.length && !worse.length) continue;
+    const {worse, incompatible} = compareRuns(before, after, base, target, paired);
+    if (!fields.length && !worse.length && !incompatible.length) continue;
     const closed = before.kind === "Finding" && before.status !== "closed" && after.status === "closed";
-    changes.push({before, after, fields, regression: worse.length > 0, worse, closed, category: "changed"});
+    changes.push({before, after, fields, regression: worse.length > 0, worse, incompatible, closed, category: "changed"});
   }
   for (const after of target.index.values()) {
     if (!used.has(after)) {
@@ -351,7 +456,9 @@ function computeChanges(base, target) {
 function diffValue(row, field) {
   if (!row) return "Отсутствует";
   if (field === "item") return row.id + " · " + row.title;
+  if (field === "outcome") return display(outcome(row));
   if (field === "edges") return mappedEdges(row, key => key).join("\n") || "0";
+  if (field === "observedPairs") return mappedObservations(row, key => key).join("\n") || "Нет наблюдений";
   if (Array.isArray(row[field])) return row[field].join(", ") || "Нет";
   if (typeof row[field] === "boolean") return row[field] ? "Да" : "Нет";
   return display(row[field], field === "ownerConfirmation" ? "confirmation" : field);
@@ -364,8 +471,17 @@ function projectionLink(row, source) {
   const button = element("summary", row.id);
   const fields = element("dl");
   showFields(fields, [["Название", row.title], ["Статус", display(row.status)],
-    ["Итог", display(row.outcome)], ["Область", row.scope], ["Дата записи", row.date],
+    ...(resultSubject(row) ? [["Итог", diffValue(row, "outcome")]] : []),
+    ...(row.checkedRequirement ? [["Проверенный пункт", row.checkedRequirement]] : []),
+    ...(row.checkedCase ? [["Проверенный случай", row.checkedCase]] : []),
+    ...(row.observedPairs.length ? [["Наблюдения по случаям и пунктам", diffValue(row, "observedPairs")]] : []),
+    ["Область", row.scope], ["Дата записи", row.date],
     ...(row.baseline ? [["Базовая версия в тексте", row.baseline]] : []),
+    ...(row.decisionDate ? [["Дата решения", row.decisionDate]] : []),
+    ...(row.decisionBaseline ? [["Версия решения", row.decisionBaseline]] : []),
+    ...(row.profile ? [["Условия профиля", row.profile]] : []),
+    ...["rating", "ratingBasis", "alternative", "scenario", "projection", "projectionBasis", "retained"]
+      .filter(field => row[field]).map(field => [fieldLabels.get(field), display(row[field])]),
     ...(row.evidenceAt ? [["Версия свидетельства", row.evidenceAt]] : []),
     ...(row.latest.length ? [["Дата результата", row.resultDate], ["Ревизия результата", row.resultVersion],
       ["Область результата", row.resultScope]] : []),
@@ -384,7 +500,7 @@ function diffTable(items, base, target, container, amount) {
   function page(size) {
     for (const change of items.slice(offset, offset + size)) {
       const {before, after, fields} = change;
-      for (const {left, right} of change.worse ?? []) {
+      for (const {left, right, reason} of [...(change.worse ?? []), ...(change.incompatible ?? [])]) {
         function outcomeCell(proof, packet) {
           const box = element("div", "", "column-list");
           box.append(tag(proof.outcome), projectionLink(proof, packet), element("small", proof.scope));
@@ -392,7 +508,8 @@ function diffTable(items, base, target, container, amount) {
           return box;
         }
         add(projectionLink(before, base), projectionLink(after, target),
-          element("strong", "Регрессия", "badge danger"), outcomeCell(left, base), outcomeCell(right, target));
+          reason ? element("strong", "Несопоставимы · " + reason, "badge attention") :
+            element("strong", "Регрессия", "badge danger"), outcomeCell(left, base), outcomeCell(right, target));
       }
       for (const key of fields) {
         if (change.regression && key === "outcome" && before.outcome === "PASS" && after.outcome === "FAIL") continue;
@@ -441,6 +558,7 @@ const comparisonFilters = new Map([
   ["finding", ["Новых находок", d => d.category === "added" && d.after.kind === "Finding"]],
   ["closed", ["Закрыто находок", d => d.closed]],
   ["regression", ["Регрессии", d => d.regression]],
+  ["incompatible", ["Несопоставимые итоги", d => d.incompatible?.length]],
   ["renamed", ["Переименованы", d => d.category === "changed" && d.before.id !== d.after.id]],
   ["removed", ["Удалены", d => d.category === "removed"]]
 ]);
@@ -530,7 +648,7 @@ function comparisonResults(output) {
 
 function renderComparison(parent) {
   const help = element("section", "", "box panel");
-  help.append(element("p", "Выберите локальный HTML такой же аудитории с форматом сравнения 3, до 32 МиБ. " +
+  help.append(element("p", "Выберите локальный HTML такой же аудитории с форматом сравнения 4, до 32 МиБ. " +
     "Для прежней версии пересоберите снимок с поддержкой сравнения. Браузер читает только данные и никуда их не отправляет."),
     element("p", "Данные второго файла не подтверждены. Сверьте происхождение и ревизии. Он доступен в памяти до очистки или перезагрузки.", "note"));
   const file = element("input");

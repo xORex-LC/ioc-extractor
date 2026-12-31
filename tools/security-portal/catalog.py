@@ -8,10 +8,17 @@ confirms execution. Unsupported table shapes require an explicit review.
 from collections import Counter
 import calendar
 from datetime import date
+import hashlib
 import posixpath
 import re
 import textwrap
 from urllib.parse import unquote
+
+import identifiers
+import plan_scope
+import ratings
+import review_notes
+import review_sections
 
 
 SEC = "docs/security/"
@@ -51,10 +58,12 @@ def _excerpt(text):
     return re.sub(r"\[([^\]\n]+)\]\([^)\n]+\)", r"\1", text).replace("`", "").strip()
 
 
+def _check_anchor(text, anchor):
+    _require(text.count(f'<a id="{anchor}"></a>') == 1, "Missing or ambiguous source anchor")
+
+
 def _section(text, anchor):
-    mark = f'<a id="{anchor}"></a>'
-    _require(text.count(mark) == 1, "Missing or ambiguous source anchor")
-    return text.split(mark)[1].split('<a id="')[0].strip()
+    return review_sections.section(text, anchor)
 
 
 def _pair(path):
@@ -93,6 +102,11 @@ def _check_sections(documents):
         ids = ANCHOR.findall(text)
         anchors[path] = set(ids)
         _require(len(ids) == len(anchors[path]), "Duplicate source anchor")
+        if title := plan_scope.GUIDE_HEADINGS.get(path):
+            review_sections.unanchored(text, title)
+            slug = title[3:].lower().replace(" ", "-")
+            _require(slug not in anchors[path], "Duplicate recovery guide heading")
+            anchors[path].add(slug)
     for path, text in documents.items():
         for dest, fragment in re.findall(r"\]\(([^\s#():]*)#([^()\s]+)\)", text):
             target = posixpath.join(posixpath.dirname(path), unquote(dest)) if dest else path
@@ -118,9 +132,9 @@ class _Graph:
         if translation := _pair(source):
             record["translation"] = translation
         if anchor := fields.get("anchor"):
-            _section(self.documents[source], anchor)
+            _check_anchor(self.documents[source], anchor)
             if translation:
-                _section(self.documents[translation], anchor)
+                _check_anchor(self.documents[translation], anchor)
         self.nodes[key] = record
         return record
 
@@ -206,27 +220,19 @@ def _registers(graph):
         _require(category, "Missing threat category")
         graph.add(key, "Threat", scenario, THREATS, body, "Scenario", area=key.split("-")[1],
                   stride=category[1] or category[2])
+    convention = "docs/conventions/security-engineering-convention.md"
+    assessments = ratings.assessments(docs[RISKS], docs[_pair(RISKS)],
+                                      docs[convention], docs[_pair(convention)])
     for cells in _table(docs[RISKS], "RISK-"):
         key, _, owner = cells[0].partition(" · ")
         estimate = cells[2] if cells[1].startswith("THR-") else cells[1]
         title = estimate if cells[1].startswith("THR-") else estimate + " · " + cells[2]
         item = graph.add(key, "Risk", _excerpt(title), RISKS, " · ".join(cells),
-                         "Risk assessment", area=key.split("-")[1])
-        # A proposed design is a scenario. Its rating is not the current exposure.
-        level = r"(?:Low|Medium|High|Critical)"
-        scale = rf"{level} × {level} = ({level})\b"
-        current = re.match(scale, estimate)
-        if current:
-            item["rating"] = current[1]
-            item["provisional"] = estimate[current.end():].startswith(" (provisional)")
-        else:
-            _require("Proposed" in estimate, "Unrecognized risk assessment")
-        projection = re.search(rf"(?:{scale}|Projected residual ({level})\b)", cells[-1])
-        if projection:
-            item["projection"] = projection[1] or projection[2]
+                         "Risk assessment", area=key.split("-")[1], **assessments.pop(key))
         item["treatmentNote"] = _excerpt(" · ".join(cells[3 if cells[1].startswith("THR-") else 2:]))
         if owner:
             item["owner"] = owner
+    _require(not assessments, "Missing risk assessment")
 
 
 def _expand(cell):
@@ -260,8 +266,7 @@ def link_findings(documents, findings, records):
                 if edge not in index[key]["links"]:
                     index[key]["links"].append(edge)
     # Keep historical severity separate from the queue's current priority and status.
-    reviews = {r["source"]: r for r in records if r["kind"] == "Evidence" and
-               r["status"] not in ("Case review", "Integration verification")}
+    reviews = {r["source"]: r for r in records if r["kind"] == "Evidence" and not r["id"].startswith("RESULT-")}
     inventory = documents[INVENTORY]
     stamp = re.search(r"^(\d{4}-\d\d-\d\d) · `([a-f\d]{8,40})`",
                       inventory, re.M)
@@ -277,7 +282,7 @@ def link_findings(documents, findings, records):
         seen.add(key)
         target = reviews[REVIEWS + name]
         if anchor:
-            _section(documents[target["source"]], anchor)
+            _check_anchor(documents[target["source"]], anchor)
         if key in index:
             index[key].update(severity=severity, **date_fields)
             index[key]["links"].append(dict(kind="assessment", target=target["id"]))
@@ -300,18 +305,41 @@ def link_findings(documents, findings, records):
                  "Inconsistent closure reference")
         # A related repair is not a rename or a second canonical record.
         index[issue].setdefault("resolvedFindings", []).append(retired)
+    names = {name.casefold(): key for key, finding in index.items()
+             for name in (key, *finding.get("aliases", []), *finding.get("resolvedFindings", []))}
     # Only the scoped paragraph can attest to the mention. A review of the
     # same operation is insufficient to associate every case with a finding.
     for row in records:
-        if row["status"] in ("Case review", "Integration verification"):
-            scoped = re.findall(rf"^\*\*(FIND-[A-Z]+-\d+) · \w+ · RISK-[A-Z]+-\d+ · ({CLAUSE})"
-                                r"(?: · (?:FAIL|PASS))?\*\*", row["body"], re.M)
-            for key, clause in scoped:
-                if key in index:
-                    index[key]["links"].append(dict(kind="review clause", target=clause))
-                    index[key]["links"].append(dict(kind="review observation", target=row["id"]))
-            mentions = re.findall(r"(?<![\w-])[A-Z]+(?:-[A-Z]+)*-\d+(?![\w-])", row["body"])
-            for key in sorted(index.keys() & set(mentions)):
+        if row["kind"] == "Evidence" and row["id"].startswith("RESULT-"):
+            paired = translation_terms(row, documents[row["translation"]])
+            mentions = identifiers.references("\n".join((row["title"], row["body"], paired)), names)
+            if verdict := row.get("verdictText"):
+                verdict["findingReferences"] = sorted(identifiers.references(
+                    verdict["en"] + "\n" + verdict["ru"], names))
+            observations = {}
+            for note in row.get("caseNotes", {}).values():
+                # The excerpt may reference a specific finding via the label,
+                # the card's Markdown destination or a historical identifier.
+                terms = [row["title"], note["en"], note["ru"], note.get("assessmentEn", ""),
+                         note.get("assessmentRu", "")]
+                references = identifiers.references("\n".join(terms), names)
+                if references:
+                    note["findingReferences"] = sorted(references)
+                    mentions.update(references)
+                for key in note.get("deviations", ()):
+                    _require(key in index, "Unknown observed finding")
+                    clauses = [note["deviationClause"]] if "deviationClause" in note else note["clauses"]
+                    observations.setdefault(key, set()).update(clauses)
+            for subject in review_sections.findings(row["body"]):
+                if subject.key in index:
+                    observations.setdefault(subject.key, set()).add(subject.clause)
+            for key, clauses in sorted(observations.items()):
+                for clause in sorted(clauses):
+                    edge = dict(kind="review clause", target=clause)
+                    if edge not in index[key]["links"]:
+                        index[key]["links"].append(edge)
+                index[key]["links"].append(dict(kind="review observation", target=row["id"]))
+            for key in sorted(mentions):
                 if not any(edge["target"] == row["id"] for edge in index[key]["links"]):
                     row["links"].append(dict(kind="mentions", target=key))
 
@@ -408,7 +436,7 @@ def _requirements(graph, operation, path, context):
         _require(priority in ("Critical", "High", "Medium", "Low"), "Unknown requirement priority")
         item = graph.add(key, "Requirement", _excerpt(obligation), path, " · ".join(cells),
                          anchor="requirements", priority=priority, owner=owner,
-                         implementationNote=_excerpt(trace[key]),
+                         conditionText=obligation, implementationNote=_excerpt(trace[key]),
                          cardStatus=context["meta"]["status"], decision=context["decision"],
                          **context["meta"])
         graph.link(operation, "clause", key)
@@ -418,15 +446,22 @@ def _requirements(graph, operation, path, context):
     _require(trace and not grouped and trace.keys() <= graph.nodes.keys(), "Unmatched clause mapping")
 
     covered = set()
+    translated = _section(graph.documents[_pair(path)], "acceptance")
+    translated_plan = {name: ("All" if expr == "Все" else expr, " · ".join(parts))
+                       for name, expr, *parts in _table(translated, r"[ABC]-")}
     for name, expr, *cells in _table(_section(card, "acceptance"), r"[ABC]-"):
+        other, translated_action = translated_plan.pop(name, (None, None))
+        _require(other == expr, "Different translated case plan")
         _require(re.fullmatch(CASE, name) and cells, "Invalid case ID")
         case = f"{operation}.{name}"
+        plan_scope.check_references(case, " · ".join(cells), translated_action)
         graph.add(case, "Case", _excerpt(cells[0]), path, " · ".join(cells), "Planned check",
-                  anchor="acceptance", operations=[operation], area=context["meta"]["area"])
+                  anchor="acceptance", operations=[operation], area=context["meta"]["area"],
+                  **{k: context["meta"][k] for k in ("profile", "profileSource") if k in context["meta"]})
         for clause in trace if expr == "All" else _clauses(operation, expr):
             graph.link(clause, "planned case", case)
             covered.add(clause)
-    _require(covered == trace.keys(), "Missing or unknown case clause")
+    _require(not translated_plan and covered == trace.keys(), "Missing or unknown case clause")
 
 
 def _decisions(graph, operation, path, decision):
@@ -477,6 +512,127 @@ def _decisions(graph, operation, path, decision):
     _require(resolved == recorded, "Index conflicts with recorded clause decisions")
 
 
+def _design_basis(card, design, translated=False):
+    """Remove only the revision slot in the two documented Basis forms.
+
+    Keep Markdown targets as part of the conditions, even when their labels
+    are identical. A hash in a policy, URL or other prose is not a baseline.
+    """
+    sha = r"(?:[a-f0-9]{40}|[a-f0-9]{8})"
+    tail = re.search(rf" · (`?)({sha})\1$", design)
+    rows = list(_table(card, r"(?:Основа|Основание) \|" if translated else r"Basis \|"))
+    slots = re.findall(rf" · `?{sha}`?(?= · |$)", design)
+    _require(len(slots) == int(bool(tail)), "Ambiguous design revision")
+    if not rows:
+        _require(tail, "Missing design revision")
+        return {"baseline": tail[2]}
+    _require(len(rows) == 1 and len(rows[0]) == 2 and not tail, "Ambiguous design revision")
+    value = rows[0][1]
+    leading = re.fullmatch(rf"`({sha})` · (.+)", value)
+    if leading:
+        version, profile = leading.groups()
+        _require(not re.match(rf"`{sha}` · ", profile), "Repeated design revision")
+    else:
+        prefix, link = ("Действующая", "на") if translated else ("Existing", "at")
+        inline = re.fullmatch(rf"({prefix} \[[^\]]+\]\([^)]+\)) {link} `({sha})`, (.+)", value)
+        _require(inline, "Unknown Basis form")
+        version, profile = inline[2], inline[1] + ", " + inline[3]
+        _require(not re.search(rf"(?: at | на )`{sha}`, ", inline[3]), "Repeated design revision")
+    _require(_excerpt(profile), "Missing conditions in Basis")
+    return dict(baseline=version, profile=_excerpt(profile), profileSource=profile)
+
+
+def _profile_targets(path, profile):
+    """Compare links in the two layouts independently of their visible labels."""
+    for target in re.findall(r"\]\(([^)]+)\)", profile):
+        name = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+        if name.startswith("docs/dev/ru/"):
+            name = "docs/dev/" + name.removeprefix("docs/dev/ru/")
+        yield name
+
+
+def check_design_translations(documents, rows):
+    """Check editorial agreement before delivery, separately from projecting the primary source."""
+    for item in rows:
+        if item["kind"] != "Operation":
+            continue
+        path = item["translation"]
+        translated = documents[path]
+        design, = _table(translated, r"Проект \|")
+        other = _design_basis(translated, design[1], translated=True)
+        _require(item["baseline"] == other["baseline"], "Conflicting design revisions")
+        expected = list(_profile_targets(item["source"], item.get("profileSource", "")))
+        actual = list(_profile_targets(path, other.get("profileSource", "")))
+        _require(expected == actual, "Conflicting profile links")
+
+
+def _plan_conditions(graph, operation, card, boundary):
+    """Include shared instructions without coupling unrelated table rows.
+
+    The operation sets the common profile. Numbered subsections narrow the
+    subject, and a setup specific to one case family does not affect the rest.
+    """
+    clauses = {to for origin, kind, to in graph.edges if origin == operation and kind == "clause"}
+    plans = {}
+    for key, kind, target in graph.edges:
+        if kind == "planned case" and key in clauses:
+            plans.setdefault(target, set()).add(key)
+    common = [boundary, _section(card, "scope")]
+    mixed = []
+    specific = {key: [] for key in clauses | plans.keys()}
+    for anchor in ("requirements", "acceptance", "failure"):
+        text = _section(card, anchor)
+        main, *sections = re.split(r"(?m)(?=^### )", text)
+        for paragraph in main.partition("\n")[2].strip().split("\n\n"):
+            if paragraph.startswith("|") and anchor != "failure":
+                # Individual obligation and case rows have their own definitions.
+                continue
+            if (operation in {"SD-SMB-01", "SD-SMB-03"} and anchor == "failure" and paragraph.startswith("|") or
+                    operation == "SD-SMB-01" and anchor == "requirements" and paragraph.startswith("B is the lesser")):
+                mixed.append(paragraph)
+                continue
+            if family := re.match(r"For ([ABC]) ", paragraph):
+                targets = [case for case in plans if case.startswith(operation + "." + family[1] + "-")]
+                _require(targets, "Unknown acceptance case family")
+                for case in targets:
+                    specific[case].append(paragraph)
+            elif action := re.match(r"Proposed shutdown policy for ([ABC]-\d\d)\.", paragraph):
+                case = operation + "." + action[1]
+                _require(case in plans, "Unknown shutdown scenario")
+                specific[case].append(paragraph)
+            elif not ANCHOR.fullmatch(paragraph):
+                common.append(plan_scope.common_condition(operation, anchor, paragraph))
+        for block in sections:
+            title, _, body = block.partition("\n")
+            if (operation, anchor, title) in {
+                    ("SD-SMB-02", "failure", "### Recovery by phase"),
+                    ("SD-SMB-03", "requirements", "### Sizing proposal")}:
+                mixed.append(block)
+                continue
+            subject = re.search(r"(?: under | for " + re.escape(operation) + r")(\.\d+)$", title)
+            if not subject:
+                common.append(block)
+                continue
+            key = operation + subject[1]
+            _require(key in clauses, "Unknown subject of a shared condition")
+            specific[key].append(body)
+            for case, targets in plans.items():
+                if targets == {key}:
+                    specific[case].append(body)
+
+    def digest(parts):
+        return hashlib.sha256("\n".join(" ".join(part.split()) for part in parts if part.strip()).encode()).hexdigest()
+
+    # A comparison checks both the case and its subject. Including a mixed
+    # procedure in either definition would reintroduce unrelated branches.
+    # Keep it on the operation. plan_scope assigns the individual conditions.
+    expected = {"SD-SMB-01": 2, "SD-SMB-02": 1, "SD-SMB-03": 2}
+    _require(len(mixed) == expected.get(operation, 0), "Unexpected shared procedure")
+    graph.nodes[operation]["operationScope"] = digest(common + mixed)
+    for key, terms in specific.items():
+        graph.nodes[key]["operationScope"] = digest(common + terms)
+
+
 def _operations(graph):
     index = graph.documents[DESIGN + "README.md"]
     paths = set()
@@ -495,22 +651,20 @@ def _operations(graph):
         _require(state == decision.split()[0] and
                  (state, ru_design[1].split()[0]) in {("Draft", "Черновик"), ("Accepted", "Accepted")},
                  "Conflicting design states")
-        dated = re.search(r"\d{4}-\d{2}-\d{2}", design[1])
-        _require(dated and dated[0] in decision, "Conflicting design dates")
-        meta = dict(date=date.fromisoformat(dated[0]).isoformat(), status=state,
+        dated, = re.findall(r"\d{4}-\d{2}-\d{2}", design[1])
+        _require(dated in decision and re.findall(r"\d{4}-\d\d-\d\d|\d\d\.\d\d\.\d{4}", ru_design[1])
+                 in ([dated], [".".join(reversed(dated.split("-")))]), "Conflicting design dates")
+        meta = dict(date=date.fromisoformat(dated).isoformat(), status=state,
                     operations=[op], area=op.split("-")[1])
-        basis = list(_table(card, r"Basis \|"))
-        if basis:
-            meta["profile"] = _excerpt(basis[0][1])
-        revision = re.search(r"\b([0-9a-f]{40}|[0-9a-f]{8})\b", meta.get("profile", design[1]))
-        if revision:
-            meta["baseline"] = revision[1]
-        body = decision + "\n" + boundary + "\n\n" + _section(card, "scope")
+        meta.update(_design_basis(card, design[1]))
+        scope = _section(card, "scope")
+        body = decision + "\n" + boundary + "\n\n" + scope
         record = graph.add(op, "Operation", title, path, body, anchor="scope", owner=owner, **meta)
         _module_links(graph, record, _section(card, "trace"), "implementation map")
         for trust in re.findall(r"\bB\d+\b", boundary):
             graph.link(trust, "scope", op)
         _requirements(graph, op, path, dict(meta=meta, owner=owner, decision=decision))
+        _plan_conditions(graph, op, card, boundary)
         _decisions(graph, op, path, decision)
     _require(paths and paths == {p for p in graph.documents if p.startswith(DESIGN + "SD-")},
              "Incomplete design index")
@@ -552,74 +706,198 @@ def _case_group(expression):
     return cases
 
 
-def _case_results(graph, path, op, review):
-    """A single case can have multiple dated paragraphs with different scopes."""
-    text = graph.documents[path]
-    headings = re.findall(rf'^<a id="([\w-]+)"></a>\n### ({CASE}[^·\n]*) · (.+)$', text, re.M)
-    _require(len(headings) == len(re.findall(rf"^### {CASE}", text, re.M)), "Unanchored case review")
+def _link_observation(graph, review, item, case):
+    """Match the specific excerpt to the plan, never the entire plan to the excerpt."""
+    planned = {source for source, kind, target in graph.edges if kind == "planned case" and target == case}
+    note = item.get("caseNotes", {}).get(case)
+    if note and "clauses" in note:
+        clauses = note["clauses"]
+    elif item.get("checkedCase") == case:
+        clauses = [item["checkedRequirement"]]
+    else:
+        _require(len(planned) == 1, "Review the subjects of the shared case")
+        clauses = list(planned)
+        if note:
+            note["clauses"] = clauses
+    _require(planned and len(clauses) == len(set(clauses)) and set(clauses) <= planned,
+             "Observation outside the acceptance plan")
+    for clause in clauses:
+        graph.link(item["id"], "observed clause", clause)
+    graph.link(case, "review section", review)
+    graph.link(case, "observation", item["id"])
+
+
+def _context(graph, case, context):
+    planned = {source for source, kind, target in graph.edges if kind == "planned case" and target == case}
+    if "clauses" not in context:
+        _require(len(planned) == 1, "Review the subjects of the shared analysis")
+        context["clauses"] = list(planned)
+    _require(planned and set(context["clauses"]) <= planned, "Reading material outside the case plan")
+    graph.nodes[case].setdefault("caseMaterial", []).append(context)
+    graph.link(case, "review context", context["review"])
+
+
+def _other_observations(graph, path, review, text, translation):
+    for case, context in review_notes.materials(review, text, translation):
+        _context(graph, case, context)
+    for anchor, passage, notes, fields in review_notes.episodes(review, text, translation):
+        key = review.removeprefix("REVIEW-")
+        operations = sorted({case.split(".")[0] for case in notes})
+        areas = {op.split("-")[1] for op in operations}
+        subject = key if key.startswith("SD-") else " · ".join(operations)
+        title = subject + " · " + _excerpt(passage.splitlines()[0].lstrip("# "))
+        item = graph.add(f"RESULT-{key}.{anchor}", "Evidence", title, path, passage, "Case review",
+                         caseNotes=notes, operations=operations,
+                         area=areas.pop() if len(areas) == 1 else "", evidence=passage, **fields)
+        for case in notes:
+            _link_observation(graph, review, item, case)
+        graph.link(item["id"], "full review", review)
+
+
+def _case_results(graph, path, op, review, text, translation):
+    """Match actual observations to the acceptance plan, separately from verdicts."""
+    pattern = rf'^<a id="([\w-]+)"></a>\n### ({CASE}[^·\n]*) · (.+)$'
+    headings = re.findall(pattern, text, re.M)
+    for version in (text, translation):
+        _require(len(headings) == len(re.findall(rf"^### {CASE}", version, re.M)), "Unpaired case review")
     for anchor, expression, title in headings:
-        passage = _section(text, anchor)
-        translated = _section(graph.documents[_pair(path)], anchor)
+        passage = review_sections.section(text, anchor, 3)
+        translated = review_sections.section(translation, anchor, 3)
         cases = _case_group(expression)
         other = translated.splitlines()[0].partition(" · ")[0].removeprefix("### ")
         _require(cases == _case_group(other), "Translated case mismatch")
-        fields = {}
-        dated = re.search(r" · (\d{4}-\d{2}-\d{2})$", title)
-        if dated:
-            fields["date"] = date.fromisoformat(dated[1]).isoformat()
-        entry = re.match(r"(\d{4}-\d{2}-\d{2}) · (?:`([0-9a-f]{8,40})` · )?",
-                         passage.partition("\n")[2].strip())
-        if entry:
-            fields["date"] = date.fromisoformat(entry[1]).isoformat()
-            if entry[2]:
-                fields["baseline"] = entry[2]
-        verdict = re.search(rf"^\*\*(FIND-[A-Z]+-\d+) · \w+ · RISK-[A-Z]+-\d+ · "
-                            rf"({CLAUSE}) · (FAIL|PASS)\*\*", passage, re.M)
-        if verdict:
-            _require(verdict[2].startswith(op + "."), "Unrelated verification clause")
-            fields.update(outcome=verdict[3], checkedRequirement=verdict[2], scope=verdict[1])
-            # A verdict about one finding in a grouped paragraph is not a
-            # verdict about each named case.
-            if len(cases) == 1:
-                fields["checkedCase"] = f"{op}.{cases[0]}"
-            observed = re.search(r"^(\d{4}-\d\d-\d\d) · `([a-f\d]{8,40})`",
-                                 passage, re.M)
-            if observed:
-                fields.update(date=date.fromisoformat(observed[1]).isoformat(), baseline=observed[2])
+        fields, subjects = review_sections.case_fields(passage, translated)
+        for subject in subjects:
+            _require(subject.clause.startswith(op + ".") and
+                     (subject.risk, "requirement", subject.clause) in graph.edges and
+                     any((subject.clause, "planned case", f"{op}.{case}") in graph.edges for case in cases),
+                     "Finding outside the reviewed risk or plan")
+        materials = review_sections.analysis(op, anchor, cases, passage, translated)
+        _require(not (materials and fields.get("outcome")), "Reassess the analysed case before adding a verdict")
+        notes = {} if materials else review_sections.grouped_notes(op, anchor, cases, passage, translated)
+        additional = review_notes.shared(op, anchor, passage, translated)
+        review_notes.recovery_assessment(op, anchor, additional, text, translation)
+        _require(not (additional and materials) and not notes.keys() & additional.keys(),
+                 "Conflicting observation subjects")
+        notes.update(additional)
+        clause = fields.get("checkedRequirement")
+        if clause and len(cases) == 1:
+            fields["checkedCase"] = f"{op}.{cases[0]}"
+        if notes:
+            _require(all(f"{op}.{case}" in notes or f"{op}.{case}" == fields.get("checkedCase") for case in cases),
+                     "Shared observation lacks its original case")
+            fields["caseNotes"] = notes
+            if clause:
+                fields["verdictText"] = review_notes.verdict_text(op, anchor, clause, passage, translated)
         result = f"RESULT-{op}.{anchor}"
-        graph.add(result, "Evidence", f"{op} {expression} · {title}", path, passage, "Case review",
-                  evidence=passage, anchor=anchor, operations=[op], area=op.split("-")[1], **fields)
-        for case in cases:
-            graph.link(f"{op}.{case}", "review section", review)
-            graph.link(f"{op}.{case}", "observation", result)
+        status = "Case analysis" if materials else "Case review"
+        subjects = {f"{op}.{case}" for case in cases} | notes.keys()
+        operations = sorted({case.split(".")[0] for case in subjects})
+        item = graph.add(result, "Evidence", f"{op} {expression} · {title}", path, passage, status,
+                         evidence=passage, anchor=anchor, operations=operations, area=op.split("-")[1], **fields)
+        for key in sorted(subjects):
+            if materials:
+                _context(graph, key, dict(materials[key], review=result, anchor=anchor))
+                graph.link(key, "review section", review)
+            else:
+                _link_observation(graph, review, item, key)
         graph.link(result, "full review", review)
-        if verdict:
-            graph.link(result, "checked clause", verdict[2])
+        if clause:
+            graph.link(result, "checked clause", clause)
 
 
-def _integration_result(graph, path, op, review):
-    """Keep the later, explicitly attested SQLite run separate from the design gate."""
+def _local_result(graph, path, op, review, source, translation, clause, case, integration_day):
+    """A working tree has a base revision, not an attested result revision."""
+    anchor = "ops-10-verification"
+    text = review_sections.section(source, anchor, 2)
+    translated = review_sections.section(translation, anchor, 2)
+    heading = re.fullmatch(r"## 7–9 · OPS-10 · (\d{4}-\d{2}-\d{2}) · Local verification", text.splitlines()[0])
+    _require(heading, "Missing local verification date")
+    day = date.fromisoformat(heading[1])
+    bases = re.findall(r"In the working tree based on `([a-f0-9]{8,40})`", text)
+    subject = f"**8 · {clause}, {case.split('.')[-1]} · "
+    _require(day <= integration_day and translated.splitlines()[0] ==
+             "## 7–9 · OPS-10 · " + day.strftime("%d.%m.%Y") + " · Локальная проверка"
+             and len(bases) == 1 and bases == re.findall(r"В рабочем дереве на `([a-f0-9]{8,40})`", translated)
+             and all(part.count("**8 · ") == 1 and subject + result in part
+                     for part, result in ((text, "PASS within the tested scope.**"),
+                                          (translated, "PASS в проверенной области.**")))
+             and "temporary SQLite files" in text and "временные файлы SQLite" in translated,
+             "Inconsistent local verification")
+    key = f"RESULT-{op}.{anchor}"
+    additional = review_notes.shared(op, anchor, text, translated)
+    _require(case not in additional, "A partial observation cannot replace the verified subject")
+    operations = sorted({op, *(s.split(".")[0] for s in additional)})
+    item = graph.add(key, "Evidence", f"{op} {case.split('.')[-1]} · SQLite · CLI and Actuator", path,
+                     text, "Local verification", anchor=anchor, operations=operations, area="CSV",
+                     date=day.isoformat(), baseline=bases[0], outcome="PASS", checkedCase=case,
+                     checkedRequirement=clause, scope="SQLite · CLI and Actuator", evidence=text,
+                     caseNotes=additional, verdictText=review_notes.verdict_text(op, anchor, clause, text, translated))
+    for check in additional:
+        _link_observation(graph, review, item, check)
+    graph.link(case, "observation", key)
+    graph.link(key, "checked clause", clause)
+    graph.link(key, "full review", review)
+    return key
+
+
+def _integration_result(graph, path, op, review, source, translation):
+    """Keep both SQLite runs separate from each other and the design gate."""
     anchor = "ops-10-integration"
-    text = _section(graph.documents[path], anchor).split("\n## Original assessment", 1)[0].strip()
-    translated = _section(graph.documents[_pair(path)], anchor)
+    text = review_sections.section(source, anchor, 2)
+    translated = review_sections.section(translation, anchor, 2)
     stamp = re.fullmatch(r"## OPS-10 · Integration verification · (\d{4}-\d{2}-\d{2})", text.splitlines()[0])
-    commit = re.search(r"/commit/([0-9a-f]{40})\)", text)
+    _require(stamp, "Missing integration date")
+    day = date.fromisoformat(stamp[1])
+    commits = r"/commit/([0-9a-f]{40})\)"
+    versions = re.findall(commits, text)
     closed = re.search(r"\*\*FIND-CSV-41 is closed for (SD-CSV-04\.3) case (B-03)\.\*\*", text)
-    _require(stamp and commit and closed and "SQLite checks passed" in text and
-             commit[1] in translated and closed[1] in translated and closed[2] in translated and
-             "passed the B-03 integration regression on SQLite" in graph.documents[DESIGN + op + ".md"],
+    requirement = DESIGN + op + ".md"
+    _require(translated.splitlines()[0] == "## OPS-10 · Проверка после слияния · " + day.strftime("%d.%m.%Y")
+             and len(versions) == 1 and versions == re.findall(commits, translated)
+             and closed and "SQLite checks passed" in text and "На SQLite прошли" in translated
+             and "The merged tree matches the tree that passed [local verification](#ops-10-verification)"
+             in " ".join(text.split())
+             and "Состав файлов совпал с тем, который прошёл [локальную проверку](#ops-10-verification)"
+             in " ".join(translated.split())
+             and f"**Замечание FIND-CSV-41 закрыто для {closed[1]} в объёме {closed[2]}.**" in translated
+             and "passed the B-03 integration regression on SQLite" in graph.documents[requirement]
+             and "Для OPS-10 проверка B-03 на SQLite пройдена." in graph.documents[_pair(requirement)],
              "Inconsistent integration result")
     key = f"RESULT-{op}.{anchor}"
     case = op + "." + closed[2]
     _require((closed[1], "planned case", case) in graph.edges, "Missing verification plan")
+    local = _local_result(graph, path, op, review, source, translation, closed[1], case, day)
     graph.add(key, "Evidence", f"{op} {closed[2]} · SQLite · CLI and Actuator", path,
               text, "Integration verification", anchor=anchor, operations=[op], area="CSV",
-              date=date.fromisoformat(stamp[1]).isoformat(), evidenceAt=commit[1],
+              date=day.isoformat(), evidenceAt=versions[0],
               outcome="PASS", checkedCase=case, checkedRequirement=closed[1],
               scope="SQLite · CLI and Actuator", evidence=text)
     graph.link(case, "observation", key)
     graph.link(key, "checked clause", closed[1])
+    graph.link(key, "integrates", local)
     graph.link(key, "full review", review)
+
+
+def _resolve_context(graph, case, material):
+    """Resolve the quoted section separately from the review and the experiment it cites."""
+    review = graph.nodes[material["review"]]
+    anchor = material["anchor"]
+    if review.get("anchor") != anchor:
+        key = "RESULT-" + review["id"].removeprefix("REVIEW-") + "." + anchor
+        section = graph.nodes.get(key, {})
+        _require(section.get("anchor") == anchor and section.get("source") == review["source"]
+                 and section.get("translation") == review["translation"], "Missing cited review section")
+        material["sourceRecord"] = key
+    origin = material.get("referenceCase", case)
+    if origin != case:
+        _require(material.get("reference") and plan_scope.calls(case, origin)
+                 and material["mode"] == "dependency", "Unknown reference to another case")
+    if target := material.get("reference"):
+        first = graph.nodes.get(target, {}).get("caseNotes", {}).get(origin)
+        _require(first and "reference" not in first and (origin, "observation", target) in graph.edges
+                 and (origin != case or first["clauses"] == material["clauses"]),
+                 "Missing primary observation for a summary")
 
 
 def _reviews(graph):
@@ -636,28 +914,43 @@ def _reviews(graph):
         op = basis.split()[0]
         specific = re.fullmatch(OP, op)
         key = "REVIEW-" + op if specific and text.startswith(f"# {op} · ") else name[:-3].upper()
-        if specific and op.startswith("SD-SMB-"):
+        if name in {"smb-fetch-review.md", "smb-import-queue-review.md", "smb-import-copy-review.md"}:
+            _require(specific and op.startswith("SD-SMB-"), "Missing SMB operation")
             key = "REVIEW-" + op
         indexed[path] = key
         fields = _review_context(text)
         status = "Review"
-        if specific:
-            reviewed.add(op)
-            graph.link(op, "review", key)
-            fields.update(area=op.split("-")[1], operations=[op], anchor="decision")
-            decision = _section(text, "decision")
-            # Report only an explicit design recommendation in its own scope.
-            gate = re.search(r"^Design Gate · \*\*(FAIL|NOT VERIFIED)\b", decision, re.M)
-            if gate:
-                status = "Design Gate · " + gate[1]
+        source = review_sections.prose(text)
+        translation = review_sections.prose(graph.documents[_pair(path)])
+        if specific or name == "smb-pilot-review.md":
+            decision = review_sections.section(source, "decision", 2)
+            other = review_sections.section(translation, "decision", 2)
+            fields["anchor"] = "decision"
+            if specific:
+                primary = key == "REVIEW-" + op
+                if primary:
+                    _require(op not in reviewed, "Duplicate operation review")
+                    reviewed.add(op)
+                graph.link(op, "review", key)
+                fields.update(area=op.split("-")[1], operations=[op])
+                scope = "operation" if primary else "activation"
+            else:
+                _require(basis == "SD-SMB-01–03", "Unexpected joint review scope")
+                scope = "joint"
+                fields.update(area="SMB", operations=["SD-SMB-01", "SD-SMB-02", "SD-SMB-03"])
+                for subject in fields["operations"]:
+                    graph.link(subject, "review", key)
+                graph.link("VERIFICATION", "review", key)
+            status, decision_fields = review_sections.decision(decision, other, scope)
+            fields.update(decision_fields)
             basis += "\n\n" + decision
-            # Only a heading scoped by the review title identifies a local case.
-            if text.startswith(f"# {op} · "):
-                _case_results(graph, path, op, key)
+            if specific and text.startswith(f"# {op} · "):
+                _case_results(graph, path, op, key, source, translation)
                 if op == "SD-CSV-04":
-                    _integration_result(graph, path, op, key)
+                    _integration_result(graph, path, op, key, source, translation)
         else:
             graph.link("VERIFICATION", "review", key)
+        _other_observations(graph, path, key, source, translation)
         for label, design in re.findall(
                 rf"\[([^\]\n]+)\]\(\.\./requirements/({OP})\.md#acceptance\)", text):
             for case in re.findall(rf"\b{CASE}\b", label):
@@ -668,9 +961,20 @@ def _reviews(graph):
              "Missing operation review")
     _require(indexed.keys() == {p for p in graph.documents if p.startswith(REVIEWS) and p.endswith("-review.md")},
              "Missing review index entry")
+    review_notes.check_index(graph.nodes)
     # Some shared plans explicitly link a joint review across several operations.
     for row in graph.nodes.values():
+        for case, note in row.get("caseNotes", {}).items():
+            if target := note.get("reference"):
+                original = graph.nodes[target]
+                fragment = original.get("caseNotes", {}).get(case)
+                _require(fragment and "reference" not in fragment and fragment["clauses"] == note["clauses"] and
+                         all(row.get(field) in (None, original.get(field)) for field in ("date", "baseline")),
+                         "Inconsistent summary of another observation")
+                graph.link(row["id"], "summary of", target)
         if row["status"] == "Planned check":
+            for material in row.get("caseMaterial", []):
+                _resolve_context(graph, row["id"], material)
             for name in re.findall(r"\(\.\./verification/([\w-]+-review\.md)#[\w-]+\)", row["body"]):
                 graph.link(row["id"], "plan reference", indexed[REVIEWS + name])
 
@@ -741,7 +1045,11 @@ def translation_terms(row, text):
         return _excerpt(text[:700])
     if kind == "Operation":
         return text.splitlines()[0] + "\n" + _section(text, row["anchor"])
-    if kind in {"Boundary", "Decision"} or row["status"] in ("Case review", "Integration verification"):
+    if row["status"] in {"Case review", "Case analysis"}:
+        if "translationHeading" in row:
+            return review_sections.unanchored(review_sections.prose(text), row["translationHeading"])
+        return review_notes.fragment(review_sections.prose(text), row["anchor"])
+    if kind in {"Boundary", "Decision"} or row["status"] in {"Local verification", "Integration verification"}:
         return _section(text, row["anchor"])
     if kind == "Evidence" or row["source"].startswith("docs/known-issues/"):
         return text
@@ -785,6 +1093,7 @@ def rows(documents: dict[str, str]) -> list[dict]:
     _modules(graph)
     _registers(graph)
     _operations(graph)
+    plan_scope.include_scenarios(graph)
     _matrix(graph)
     _reviews(graph)
     _rules(graph)

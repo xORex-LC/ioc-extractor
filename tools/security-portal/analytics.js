@@ -44,7 +44,8 @@ function coveragePanel() {
       "отметка реализации, полный перечень обязательных случаев и их последние однозначные успешные проверки в той же области. " +
       "Нужны датированные свидетельства на ревизии проекта с действующим сроком. Ручная проверка учитывается на тех же условиях."),
     element("p", "Черновики, условное согласование и исключение сами по себе не подтверждают реализацию. " +
-      "Одна запись учитывается один раз. Наличие наблюдения показывает связь с материалами проверки при любом результате."),
+      "Одна запись учитывается один раз. Показатель наблюдений включает явные результаты и частичные опыты из " +
+      "сопоставленных фрагментов протоколов. Разбор кода, условия на хосте и описание плана не подтверждают запуск."),
     element("p", "Оценки риска относятся к исходным условиям, в том числе предварительным. Критичность есть у " +
       group("Finding").filter(item => item.severity).length + " из " + group("Finding").length +
       " находок. Нет общей отметки принятия риска. Нулевая выборка означает отсутствие подходящих записей в снимке."));
@@ -149,13 +150,14 @@ function selectControl(id, title, items, all = "Все") {
   return {label, field};
 }
 
-function linksFor(items, missing, view = "") {
+function linksFor(items, missing, view = "", reveal = null) {
   const uniqueItems = unique(items);
   if (!uniqueItems.length) return element("span", missing, "muted");
   const box = element("div", "", "column-list");
   for (const item of uniqueItems.slice(0, 2)) box.append(recordLink(item, item.id, "", view));
   if (uniqueItems.length > 2) {
     const extra = element("details");
+    extra.open = uniqueItems.indexOf(reveal) >= 2;
     extra.append(element("summary", "Ещё " + (uniqueItems.length - 2)));
     for (const item of uniqueItems.slice(2)) extra.append(recordLink(item, item.id, "", view));
     box.append(extra);
@@ -194,6 +196,11 @@ function matrixRow(add, line) {
   const clauseCell = element("div", "", "column-list");
   if (clause) {
     clauseCell.append(recordLink(clause));
+    for (const proof of evidence) {
+      if (proof.checkedRequirement === clause.id && !proof.checkedCase) {
+        clauseCell.append(element("small", "Итог по пункту"), resultWithBasis(proof));
+      }
+    }
     if (risk && !direct(risk, "Requirement", ["requirement"]).includes(clause)) {
       clauseCell.append(element("small", "Только матрица"));
     }
@@ -202,12 +209,28 @@ function matrixRow(add, line) {
   if (!check) checkCell.append(clause?.method === "manual" ? "Вручную" : "Нет плана");
   else {
     checkCell.append(recordLink(check));
-    const latest = latestObservations(evidence.filter(item =>
-      item.checkedCase === check.id && item.checkedRequirement === clause.id));
-    const scoped = latest.length === 1 ? latest[0] : null;
-    checkCell.append(tag(scoped ? outcome(scoped) : "UNKNOWN"));
+    const {value, scoped} = caseResult(check, clause, evidence);
+    const partial = evidence.some(item => item.caseNotes?.[check.id]);
+    checkCell.append(tag(value));
+    if (partial) checkCell.append(element("small", "Частичное наблюдение"));
+    const seen = new Set();
+    for (const item of evidence) {
+      const part = item.caseNotes?.[check.id];
+      for (const finding of partialFindings(part, clause)) {
+        if (seen.has(finding)) continue;
+        const label = element("small");
+        label.append(recordLink(finding, "Отклонение · " + finding.id));
+        checkCell.append(label);
+        seen.add(finding);
+      }
+    }
+    for (const context of check.caseMaterial ?? []) {
+      if (context.clauses.includes(clause.id)) checkCell.append(element("small", display(context.mode)));
+    }
+    if (!evidence.length && direct(check, "Evidence", ["observation"]).length) {
+      checkCell.append(element("small", "Есть сведения о случае без привязки к этому пункту"));
+    }
     if (scoped) checkCell.append(element("small", scoped.scope), badge(scoped));
-    if (latest.length > 1) checkCell.append(element("small", "Последний итог неоднозначен"));
   }
   const threatCell = element("div", "", "column-list");
   if (threat) {
@@ -245,7 +268,7 @@ function analyticsPanel(parent, matrix) {
     draw();
   }, "plain"));
   const help = element("p", matrix
-    ? "Одна строка на путь к конкретному случаю. Итог относится к этому случаю. Ссылка правила указывает его основание."
+    ? "Одна строка на путь к случаю. Наблюдение относится только к указанному пункту. Полный протокол доступен из карточки. Ссылка правила указывает его основание."
     : "Отсутствие связи в этих источниках не доказывает отсутствие контроля. Планы и ссылки на обзоры не считаются запусками.",
     "note");
   if (matrix) help.append(" Модуль берётся из карты текущего пункта. В фильтре только пробелы этих цепочек. ",
@@ -306,46 +329,75 @@ function renderAnalytics(section) {
   else analyticsPanel(parent, section === "matrix");
 }
 
-function checkedSubjects(item) {
-  const cases = direct(item, "Case", ["observation"]);
-  const clauses = item.checkedRequirement ? [lookup(item.checkedRequirement)] :
-    unique(cases.flatMap(test => direct(test, "Requirement", ["planned case"])));
-  const rules = item.checkedRule ? [lookup(item.checkedRule)] :
-    unique(clauses.flatMap(clause => direct(clause, "Rule", ["basis"])));
-  return {cases, clauses, rules};
+function plannedEntries(item) {
+  const entries = [];
+  const clauses = direct(item, "Requirement", ["planned case"]);
+  const all = direct(item, "Evidence", ["observation"]);
+  const unassigned = all.filter(proof => !observedSubjects(proof, item).length);
+  for (const clause of optional(clauses)) {
+    const evidence = clause ? caseObservations(item, clause) : all;
+    const rules = clause ? direct(clause, "Rule", ["basis"]) : direct(item, "Rule");
+    entries.push({item, clauses: clause ? [clause] : [], rules, evidence, ...caseResult(item, clause, evidence)});
+  }
+  if (clauses.length && unassigned.length) {
+    entries.push({item, clauses: [], rules: [], evidence: unassigned, ...caseResult(item, null, unassigned)});
+  }
+  return entries;
 }
-function checksTable(items, mode) {
+
+function matchesPlan({item, clauses, rules, evidence}, needle) {
+  const linked = [...clauses, ...rules, ...evidence].map(row => row.id);
+  return [item.id, item.title, item.body, item.searchText, ...linked].some(word => word && normalize(word).includes(needle));
+}
+
+function checksTable(items, mode, exact) {
   const planned = mode === "plan";
+  const matchedLinks = (rows, missing = "", view = "") => linksFor(rows, missing, view, exact);
   const {box, add} = simpleTable(planned
     ? ["Случай", "Способ или план", "Требование", "Правило", "Итог", "Наблюдения"]
     : ["Дата и версия", "Свидетельство", "Требование", "Правило", "Итог", "Находки"], "Результаты проверок");
-  for (const item of items) {
+  for (const {item, cases, clauses, rules, partial, value, evidence: history, scoped, findings: groups} of items) {
     if (planned) {
-      const rules = direct(item, "Rule");
-      add(recordLink(item), item.title, linksFor(direct(item, "Requirement"), "Нет ссылки"),
-        linksFor(rules, item.method === "manual" ? "Вручную" : "Нет ссылки"),
-        resultWithBasis(item), linksFor(direct(item, "Evidence", ["observation"]), "Нет", "evidence"));
+      add(recordLink(item), item.title, matchedLinks(clauses, history.length ? "Без привязки к пункту" : "Нет ссылки"),
+        matchedLinks(rules, item.method === "manual" ? "Вручную" : "Нет ссылки"),
+        scoped ? resultWithBasis(scoped) : tag(value), matchedLinks(history, "Нет", "evidence"));
       continue;
     }
-    const {cases, clauses, rules} = checkedSubjects(item);
     const date = element("div", item.date || "Нет даты", "column-list");
+    if (item.decisionDate) date.append(element("small", "Решение от " + item.decisionDate));
     date.append(evidenceVersions(item));
     const evidence = element("div", "", "column-list");
-    evidence.append(recordLink(item, item.title, "", "evidence"));
-    if (cases.length) evidence.append(linksFor(cases));
+    evidence.append(recordLink(item, item.caseNotes ? item.id : item.title, "", "evidence"));
+    if (["Local verification", "Integration verification"].includes(item.status)) {
+      evidence.append(element("small", display(item.status)));
+    }
+    if (cases.length) evidence.append(matchedLinks(cases));
     const result = element("div", "", "column-list");
-    result.append(mode === "reviews" ? tag(item.status) : tag(outcome(item)));
-    if (item.scope) result.append(element("small", item.scope));
+    result.append(mode === "reviews" ? tag(item.status) : tag(value));
+    if (partial) {
+      result.append(element("small", "Частичное наблюдение"));
+      if (!clauses.length) result.append(element("small", "Без привязки к пункту"));
+      const note = item.caseNotes[cases[0].id];
+      if (note.reference) evidence.append(element("small", "Тот же опыт"),
+        recordLink(lookup(note.reference), note.reference, "", "evidence"));
+      if (note.deviations) result.append(element("small", "Отклонения · " + note.deviations.length +
+        (note.deviationClause ? " · только " + note.deviationClause : "")));
+    }
+    else if (item.scope) result.append(element("small", (item.caseNotes && !item.checkedCase ?
+      "Только пункт · " : "") + item.scope));
     result.append(badge(item));
-    const linked = direct(item, "Finding", ["verification result", "review observation"]);
+    const refs = groups.primary;
     const findings = element("div", "", "column-list");
-    if (linked.length) findings.append(linksFor(linked));
+    if (partial) {
+      if (refs.length) findings.append(element("small", clauses.length ? "По пункту" : "По случаю"), matchedLinks(refs));
+      else findings.append(element("span", "Нет прямой ссылки", "muted"));
+    } else if (refs.length) findings.append(matchedLinks(refs));
     for (const [relation, label] of [["mentions", "Только упомянуты"], ["assessment", "Исходная оценка"]]) {
-      const refs = direct(item, "Finding", [relation]);
-      if (refs.length) findings.append(element("small", label), linksFor(refs));
+      const refs = groups[relation];
+      if (refs.length) findings.append(element("small", label), matchedLinks(refs));
     }
     if (!findings.childElementCount) findings.append(element("span", "Нет ссылки", "muted"));
-    add(date, evidence, linksFor(clauses, "Нет пункта"), linksFor(rules, "Нет ссылки"), result, findings);
+    add(date, evidence, matchedLinks(clauses, "Нет пункта"), matchedLinks(rules, "Нет ссылки"), result, findings);
   }
   return box;
 }
@@ -358,7 +410,7 @@ function renderChecks() {
   const mode = selectControl("checks-mode", "Уровень", [
     ["observations", "Наблюдения и запуски"], ["plan", "Все случаи и методы"], ["reviews", "Обзоры и решения по проекту"]
   ], null);
-  const result = selectControl("checks-result", "Итог", ["PASS", "FAIL", "ERROR", "NOT_RUN", "UNKNOWN", "OBSERVED"]
+  const result = selectControl("checks-result", "Итог", ["PASS", "FAIL", "ERROR", "NOT_RUN", "UNKNOWN", "OBSERVED", "AMBIGUOUS"]
     .map(key => [key, display(key)]), "Все итоги");
   const query = element("input");
   query.type = "search";
@@ -371,20 +423,23 @@ function renderChecks() {
     const plan = mode.field.value === "plan";
     const reviews = mode.field.value === "reviews";
     result.label.hidden = reviews;
-    const source = plan ? group("Case") : group("Evidence").filter(row =>
-      Boolean(row.outcome || row.status === "Case review") !== reviews);
+    const source = plan ? group("Case").flatMap(plannedEntries) :
+      group("Evidence").filter(row => Boolean(row.outcome || row.status === "Case review") !== reviews)
+        .flatMap(checkEntries);
     const needle = normalize(query.value.trim());
-    const filtered = source.filter(row => {
-      if (!reviews && result.field.value && outcome(row) !== result.field.value) return false;
-      if (!needle) return true;
-      const related = plan ? [] : Object.values(checkedSubjects(row)).flat();
-      return searchIndex.get(row).includes(needle) ||
-        [...related.map(r => r.id), ...edgesOf(row).map(edge => edge.target)].some(id => normalize(id).includes(needle));
+    const exact = resolveRecord(query.value.trim());
+    const filtered = source.filter(entry => {
+      if (!reviews && result.field.value && entry.value !== result.field.value) return false;
+      if (plan) return matchesPlan(entry, needle);
+      return passageMatch(entry, needle ? [needle] : [], exact);
     });
-    filtered.sort((a, b) => collator.compare(b.date ?? "", a.date ?? ""));
-    const title = element("h2", "Найдено " + filtered.length + " из " + source.length);
+    const phase = item => item.status === "Integration verification" ? 1 : 0;
+    filtered.sort((a, b) => collator.compare(b.item.date ?? "", a.item.date ?? "") || phase(b.item) - phase(a.item));
+    const title = element("h2", "Найдено " + filtered.length + " из " + source.length +
+      (reviews ? "" : (plan ? " строк · случаев " : " строк · свидетельств ") +
+        unique(filtered.map(entry => entry.item)).length));
     title.setAttribute("role", "status");
-    body.replaceChildren(title, filtered.length ? checksTable(filtered, mode.field.value) :
+    body.replaceChildren(title, filtered.length ? checksTable(filtered, mode.field.value, exact) :
       element("p", "Нет записей с такими условиями.", "empty"));
     rememberControls();
   }
@@ -395,7 +450,7 @@ function renderChecks() {
     draw();
   }, "plain"));
   parent.replaceChildren(bar, element("p", "История в пределах снимка. Указаны связанные пункты и правила. " +
-    "Итог относится к области наблюдения. Отсутствие сведений о запуске и явно невыполненная проверка различаются.", "note"), filters, body);
+    "В общем протоколе у каждого случая своя строка. Вердикт по пункту показан отдельно. Разбор тестов, условия хоста и упражнения на бумаге открываются из карточки случая.", "note"), filters, body);
   restoreControls(filters);
   draw();
 }

@@ -135,6 +135,24 @@ def dashboard(v):
       const items = sortedRows(candidates(selection), selection);
       return items.length === new Set(expected).size && items.every(row => expected.includes(row));
     })"""))
+    from test_review_sections import DECISIONS
+    from test_review_notes import OBSERVED
+    for name, ids in (("design", {"REVIEW-SD-" + k for k in DECISIONS["Design Gate · FAIL"].split()}),
+                      ("observed", OBSERVED),
+                      ("failed", {"RESULT-SD-" + k for k in ("OPS-02.profile", "OPS-05.outputs", "OUT-03.binding",
+                                                          "STATE-05.replay")})):
+        tile = get(f'[data-metric="{name}"]')
+        expect(tile.locator("strong")).to_have_text(str(len(ids)))
+        tile.click()
+        entries = get("#results .entry")
+        while get("#more").is_visible():
+            previous = entries.count()
+            get("#more").click()
+            verify(entries.count() > previous)
+        expect(entries).to_have_count(len(ids))
+        verify(set(entries.all_text_contents()) == ids)
+        page.go_back()
+        expect(tile).to_be_visible()
     get('[data-metric="critical"]').click()
     expect(get("#count")).to_contain_text("Найдено 3 из 3")
     expect(get("#results .entry")).to_have_count(3)
@@ -443,6 +461,25 @@ def sources_and_history(v):
     v.record("SD-OPS-05.B-02")
     v.relation("RESULT-SD-OPS-05.outputs")
     v.relation("SD-OPS-05.B-03")
+    v.record("SD-SMB-02.B-05")
+    replay = "RESULT-SD-STATE-05.replay"
+    expect(v.at(replay, "#connections")).to_contain_text("Наблюдение без вердикта")
+    v.relation(replay)
+    expect(get("#summary")).to_contain_text("SD-STATE-05.B-03")
+    v.relation("SD-STATE-05.B-03")
+    expect(v.at(replay, "#connections")).to_contain_text("Не пройдена")
+    v.relation(replay)
+    v.relation("SD-SMB-02.B-05")
+    expect(get("#summary")).not_to_contain_text("Не пройдена")
+    v.record("SD-LIB-04.B-02")
+    observation = get("#summary details").filter(has_text="RESULT-SD-LIB-04.residual")
+    observation.locator("summary").click()
+    expect(observation).to_contain_text("Повтор отклонён")
+    expect(observation).not_to_contain_text("HOLDOVER")
+    v.record("RESULT-SERVICE-REVIEW.local-execution")
+    for tab, heading in (("source", "## Local execution"), ("translation", "## Локальные проверки")):
+        get("#" + tab).click()
+        expect(get("#raw mark")).to_have_text(heading)
     for key in ("FIND-DOC-43", "FIND-BASE-03"):
         v.record(key)
         get("#inventory").click()
@@ -469,8 +506,386 @@ def sources_and_history(v):
     expect(get("#record")).to_be_hidden()
 
 
+def scoped_search(v):
+    """A primary verdict remains searchable when a second case reuses part of the evidence."""
+    get = v.get
+    v.visit("checks")
+    entries = get(".analytics-table tbody tr")
+    for key, outcome, en, ru in (
+            ("OUT-03.binding", "FAIL", "Dry run and reconciliation", "Пробный запуск и сверка"),
+            ("STATE-05.replay", "FAIL", "One millisecond later", "На двух изолированных копиях"),
+            ("OPS-02.profile", "FAIL", "Sibling with an unknown IOC key", "Без соседнего файла"),
+            ("OPS-05.outputs", "FAIL", "printed the marker", "напечатал метку"),
+            ("CSV-04.ops-10-verification", "PASS", "temporary SQLite files", "временные файлы SQLite")):
+        get("#checks-result").select_option(outcome)
+        for phrase in (en, ru):
+            get("#checks-query").fill(phrase)
+            expect(entries.filter(has_text="RESULT-SD-" + key)).to_have_count(1)
+    for query, source, outcome in (
+            ("Пробный запуск и сверка", "OUT-03.binding", "OBSERVED"),
+            ("Dry run and reconciliation", "OUT-03.binding", "OBSERVED"),
+            ("temporary SQLite files", "CSV-04.ops-10-verification", "OBSERVED"),
+            ("TRACE", "OPS-05.outputs", "FAIL"),
+            ("CR/LF", "OPS-05.outputs", "FAIL")):
+        get("#checks-result").select_option(outcome)
+        get("#checks-query").fill(query)
+        expect(entries.filter(has_text="RESULT-SD-" + source)).to_have_count(0)
+    # Both CSV passages mention an unresolved neighbouring issue. Only
+    # the integration record supplies the direct verification of OPS-10.
+    get("#checks-result").select_option("PASS")
+    for term in ("FIND-OPS-42", "OPS-10", "FIND-CSV-41"):
+        get("#checks-query").fill(term)
+        expect(entries).to_have_count(2)
+        for label in ("Локальная проверка", "После интеграции"):
+            cell = entries.filter(has_text=label).locator("td").last
+            matched = "OPS-10" if term == "FIND-CSV-41" else term
+            expect(cell.get_by_role("link", name=matched, exact=True)).to_be_visible()
+            for summary in cell.locator("details:not([open]) > summary").all():
+                summary.click()
+            for name in ("FIND-OPS-42", "OPS-10"):
+                link = cell.get_by_role("link", name=name, exact=True)
+                expect(link).to_be_visible()
+                direct = name == "OPS-10" and label == "После интеграции"
+                verify(link.evaluate("a => a.closest('td').innerText.indexOf(a.textContent) < "
+                                     "a.closest('td').innerText.indexOf('Только упомянуты')") == direct)
+    get("#checks-result").select_option("OBSERVED")
+    # OPS-1 is a different, valid finding. A non-ID fragment still matches text.
+    get("#checks-query").fill("OPS-1")
+    expect(entries.filter(has_text="RESULT-SERVICE-REVIEW.probe")).to_have_count(0)
+    for term in ("C4 and O4", "OPS-10", "FIND-CSV-41"):
+        get("#checks-query").fill(term)
+        probe = entries.filter(has_text="RESULT-SERVICE-REVIEW.probe")
+        expect(probe).to_have_count(1)
+        expect(probe.locator("td").last).to_contain_text("Только упомянуты")
+        expect(probe.locator("td").last.get_by_role("link", name="OPS-10", exact=True)).to_be_visible()
+    # Check source names absent from the title, including one in a Markdown
+    # destination. The linked observations have no verification verdict.
+    for term in ("FIND-CSV-41", "find-csv-41", "OPS-10"):
+        get("#checks-query").fill(term)
+        related = entries.filter(has_text="RESULT-SD-CSV-04.status")
+        expect(related).to_have_count(1)
+        expect(related).to_contain_text("SD-CSV-04.B-03")
+        expect(related).not_to_contain_text("SD-CSV-04.B-01")
+        expect(related.locator("td").last).to_contain_text("Только упомянуты")
+        expect(related.locator("td").last.get_by_role("link", name="OPS-10", exact=True)).to_be_visible()
+    get("#checks-query").fill("OUT-2")
+    linked = entries.filter(has_text="RESULT-SD-CSV-02.g03")
+    expect(linked).to_have_count(2)
+    for case in ("SD-CSV-02.C-01", "SD-OUT-01.B-02"):
+        expect(linked.filter(has_text=case)).to_contain_text("Только упомянуты")
+    for name, subjects in (("FIND-OPS-51", {"B-01", "B-02"}), ("FIND-OPS-53", {"B-03"})):
+        get("#checks-query").fill(name)
+        outputs = entries.filter(has_text="RESULT-SD-OPS-05.outputs")
+        expect(outputs).to_have_count(len(subjects))
+        for case in subjects:
+            excerpt = outputs.filter(has_text="SD-OPS-05." + case)
+            expect(excerpt.locator("td").last).to_contain_text("Только упомянуты")
+            expect(excerpt.locator("td").last.get_by_role("link", name=name, exact=True)).to_be_visible()
+            expect(excerpt.locator("td").nth(4)).not_to_contain_text("Отклонения")
+    get("#checks-result").select_option("FAIL")
+    for name, key in (("FIND-OPS-51", "OPS-05.outputs"), ("FIND-OPS-53", "OPS-05.outputs"),
+                      ("FIND-CSV-42", "STATE-05.replay"), ("FIND-SMB-12", "STATE-05.replay")):
+        get("#checks-query").fill(name)
+        expect(entries.filter(has_text="RESULT-SD-" + key)).to_have_count(0)
+    get("#checks-query").fill("FIND-OPS-54")
+    expect(entries.filter(has_text="RESULT-SD-OPS-05.outputs")).to_contain_text("SD-OPS-05.1")
+    get("#checks-query").fill("")
+    get("#checks-result").select_option("")
+    # Read each case, clause, rule and finding back from the rendered table.
+    # Check the matching rows and visibility, not just the number of hits.
+    verify(v.evaluate("""() => {
+      const read = () => [...byId("content").querySelectorAll("tbody tr")].map(tr => {
+        const links = pos => [...tr.cells[pos].querySelectorAll("a[data-record]")].map(a => a.title.split(" · ")[0]);
+        const cases = [...tr.cells[1].querySelectorAll(".column-list .column-list a[data-record]")]
+          .map(link => link.textContent);
+        return {key: JSON.stringify([links(1), links(2), links(3), tr.cells[4].textContent]),
+          refs: [...cases, ...links(2), ...links(3), ...links(5)]};
+      });
+      const all = read(), field = byId("checks-query");
+      for (const id of new Set(all.flatMap(row => row.refs))) {
+        field.value = id;
+        field.dispatchEvent(new Event('input'));
+        const expected = all.filter(row => row.refs.includes(id));
+        if (JSON.stringify(read()) !== JSON.stringify(expected)) return false;
+        if ([...byId("content").querySelectorAll("tbody tr")].some(row =>
+          ![...row.querySelectorAll("a[data-record]")].some(a =>
+            a.textContent === id && a.getClientRects().length > 0))) return false;
+      }
+      return all.some(row => row.refs.length);
+    }"""))
+    v.visit("registry")
+    v.tab("Case")
+    for query, own, other in (("FIND-OPS-43", "B-03", "B-02"), ("FIND-OPS-42", "B-02", "B-03")):
+        get("#search").fill(query)
+        expect(v.at("SD-OPS-04." + own)).to_be_visible()
+        expect(v.at("SD-OPS-04." + other)).to_have_count(0)
+
+
+def context_links(v):
+    get = v.get
+    verify(v.evaluate("""() => group("Case").every(check => (check.caseMaterial ?? []).every(part => {
+      const source = lookup(part.sourceRecord ?? part.review);
+      return ["source", "translation"].every(view => {
+        readDocument(source, view);
+        return byId("raw").querySelector("mark")?.textContent === 'id="' + part.anchor + '"';
+      });
+    }))"""))
+    for case in ("SD-BUILD-04.B-03", "SD-BUILD-04.C-01"):
+        v.record(case)
+        material = get("#summary details").filter(has_text="Разбор на бумаге")
+        material.locator("summary").click()
+        expect(material).to_contain_text("не испытывали")
+        material.get_by_text("Открыть протокол", exact=True).click()
+        expect(get("#raw mark")).to_have_text('id="g09"')
+        v.page.reload()
+        expect(get("#raw mark")).to_have_text('id="g09"')
+    v.record("SD-SMB-03.B-04")
+    dependency = get("#summary details").filter(has_text="Спор о владении")
+    dependency.locator("summary").click()
+    expect(dependency.get_by_text("SD-SMB-02.B-03", exact=True)).to_be_visible()
+    dependency.get_by_text("RESULT-SD-SMB-02.residual", exact=True).click()
+    expect(get("#proof")).to_contain_text("FIND-SMB-13")
+    for case in ("SD-CSV-02.B-01", "SD-CSV-02.B-02"):
+        v.record(case)
+        detail = get("#summary details").filter(has_text="RESULT-SD-CSV-02.local")
+        detail.locator("summary").click()
+        expect(detail).to_contain_text("REJECTED")
+        expect(detail).to_contain_text("[…]")
+        expect(detail).not_to_contain_text("Семь отказов")
+        detail.get_by_text("RESULT-SD-CSV-02.local", exact=True).click()
+        combined = get("#summary details").filter(has_text="Общие итоги серии")
+        expect(combined).to_have_count(1)
+        combined.locator("summary").click()
+        for phrase in ("В пяти примерах", "Семь отказов", "Четыре отдельные поставки"):
+            expect(combined).to_contain_text(phrase)
+
+
+def follow_all(v, origin, kind):
+    get = v.get
+    v.record(origin)
+    group = get(f'#connections .relation-group[data-kind="{kind}"]')
+    if not group.evaluate("details => details.open"):
+        group.locator("summary").click()
+    group.locator(".see-all").click()
+    expect(get("#results tbody")).to_be_visible()
+
+
+def finding_links(v):
+    """A finding can be the subject of verification, a deviation or just a reference."""
+    get = v.get
+
+    def row(key):
+        return get("#results tbody tr").filter(has=get(".col-id").get_by_text(key, exact=True))
+
+    output = "RESULT-SD-OPS-05.outputs"
+    for finding, cases in (("FIND-OPS-53", ("B-03",)), ("FIND-OPS-51", ("B-01", "B-02"))):
+        follow_all(v, finding, "Evidence")
+        entry = row(output)
+        expect(entry).not_to_contain_text("Не пройдена")
+        expect(entry).to_contain_text("Только упоминание")
+        expect(entry).to_contain_text("Наблюдение без вердикта")
+        for case in ("B-01", "B-02", "B-03"):
+            if case in cases:
+                expect(entry).to_contain_text("SD-OPS-05." + case)
+            else:
+                expect(entry).not_to_contain_text("SD-OPS-05." + case)
+        v.choose("outcome", "FAIL")
+        expect(entry).to_have_count(0)
+        v.choose("outcome", "FAIL", False)
+        v.choose("outcome", "OBSERVED")
+        expect(entry).to_have_count(1)
+        # B-01 did print the marker. Only B-03 discusses protected intent.
+        get("#search").fill("protected intent" if "B-01" in cases else "printed the marker")
+        expect(entry).to_have_count(0)
+        for phrase in (("printed the marker", "TRACE") if "B-01" in cases else ("CR/LF", "protected intent")):
+            get("#search").fill(phrase)
+            expect(entry).to_have_count(1)
+    follow_all(v, "FIND-OPS-54", "Evidence")
+    v.choose("outcome", "FAIL")
+    expect(row(output)).to_contain_text("Не пройдена")
+    expect(row(output)).to_contain_text("SD-OPS-05.1")
+    expect(row(output)).not_to_contain_text("Только упоминание")
+    for path in ("related", "registry", "checks"):
+        if path == "registry":
+            v.visit("registry")
+            v.tab("Evidence")
+            get("#columns summary").click()
+            get('#columns input[value="outcome"]').check()
+            v.page.keyboard.press("Escape")
+            v.choose("outcome", "FAIL")
+        if path == "checks":
+            v.visit("checks")
+            get("#checks-result").select_option("FAIL")
+        search = get("#checks-query" if path == "checks" else "#search")
+        target = get(".analytics-table tbody tr").filter(has_text=output) if path == "checks" else row(output)
+        search.fill("printed the marker")
+        expect(target).to_have_count(1)
+        expect(target).to_contain_text("Не пройдена")
+        partial = ("AUTH_FAILED", "CONFIG.YAML_INVALID", "Метки пароля не было")
+        for phrase in partial:
+            search.fill(phrase)
+            expect(target).to_have_count(0)
+        if path == "checks":
+            get("#checks-result").select_option("OBSERVED")
+        else:
+            v.choose("outcome", "FAIL", False)
+            v.choose("outcome", "OBSERVED")
+        for phrase in partial:
+            search.fill(phrase)
+            expect(target).to_have_count(1)
+            expect(target).to_contain_text("Наблюдение без вердикта")
+            expect(target).not_to_contain_text("Не пройдена")
+    follow_all(v, "FIND-OPS-42", "Evidence")
+    v.choose("outcome", "PASS")
+    for suffix in ("verification", "integration"):
+        local = row("RESULT-SD-CSV-04.ops-10-" + suffix)
+        expect(local).to_contain_text("Только упоминание")
+        expect(local).to_contain_text("SD-CSV-04.3")
+        expect(local).to_contain_text("SD-CSV-04.B-03")
+    proof = "RESULT-SD-CSV-04.ops-10-integration"
+    follow_all(v, "OPS-10", "Evidence")
+    expect(row(proof)).to_contain_text("Проверка находки")
+    expect(row(proof)).to_contain_text("Пройдена")
+    def proof_link(key):
+        return get(f'.analytics-table tbody td:nth-child(2) a[title^="{key} · "]')
+
+    # The same case ID is displayed in a multi-passage local record and a
+    # single integration record. Neither run is a verification of OPS-1.
+    for path in ("OPS-10", "FIND-OPS-42", "registry", "checks"):
+        if path == "checks":
+            v.visit("checks")
+            get("#checks-result").select_option("PASS")
+        else:
+            if path == "registry":
+                v.visit("registry")
+                v.tab("Evidence")
+            elif path != "OPS-10":
+                follow_all(v, path, "Evidence")
+            v.choose("outcome", "PASS")
+        search = get("#checks-query" if path == "checks" else "#search")
+        for phrase, found in (("SD-CSV-04.B-03", True), ("SD-CSV-04.3", True), ("FIND-CSV-41", True),
+                              ("OPS-1", False), ("SD-CSV-04.C-01", False), ("SD-CSV-04.B-01", False),
+                              ("OPS-10", True), ("FIND-OPS-42", True)):
+            search.fill(phrase)
+            for record in (proof, "RESULT-SD-CSV-04.ops-10-verification"):
+                match = proof_link(record) if path == "checks" else row(record)
+                expect(match, f"{path} / {phrase} / {record}").to_have_count(int(found))
+        for text in ("Host role checks", "роли на целевом узле"):
+            search.fill(text)
+            target = proof_link(proof) if path == "checks" else row(proof)
+            expect(target).to_have_count(1)
+    follow_all(v, proof, "Finding")
+    expect(row("OPS-10")).to_contain_text("Проверка находки")
+    for finding in ("FIND-OPS-42", "FIND-SMB-05", "FIND-CSV-42"):
+        expect(row(finding)).to_contain_text("Только упоминание")
+        expect(row(finding)).not_to_contain_text("Пройдена")
+    follow_all(v, "FIND-CSV-42", "Evidence")
+    entry = row("RESULT-SD-STATE-05.replay")
+    expect(entry).to_contain_text("Только упоминание")
+    v.choose("outcome", "FAIL")
+    expect(entry).to_have_count(0)
+
+    # Reviews have no outcome. The raw report can contain an OPS-10 heading
+    # without any reference to OPS-1. Compare exact links with filters off.
+    review = "REVIEW-SD-CSV-04"
+    for path in ("registry", "reviews"):
+        if path == "registry":
+            v.visit("registry")
+            v.tab("Evidence")
+            query, target = get("#search"), row(review)
+        else:
+            v.visit("checks")
+            get("#checks-mode").select_option("reviews")
+            query, target = get("#checks-query"), proof_link(review)
+        query.fill("FIND-CSV-42")
+        expect(target).to_have_count(1)
+        query.fill("OPS-1")
+        expect(target).to_have_count(0)
+        query.fill("Integration verification")
+        expect(target).to_have_count(1)
+
+
+def document_findings(v):
+    """Match whole evidence links without converting a mention to an observation."""
+    get = v.get
+
+    # Build the expected set from the document graph independently of the
+    # rendered table. A mention outside a tested passage belongs only here.
+    records = {row["id"]: row for row in v.evaluate(
+        """() => JSON.parse(document.getElementById("data").textContent).rows
+            .map(({id, kind, links, incoming}) => ({id,kind,links,incoming}))""")}
+
+    def linked(key, kind):
+        source = records[key]
+        return {edge["target"] for edge in source["links"] + source["incoming"]
+                if records[edge["target"]]["kind"] == kind}
+
+    v.visit("registry")
+    v.tab("Evidence")
+    for key, row in records.items():
+        if row["kind"] != "Finding" or not (expected := linked(key, "Evidence")):
+            continue
+        verify(all(key in linked(proof, "Finding") for proof in expected))
+        get("#search").fill(key)
+        while get("#more").is_visible():
+            get("#more").click()
+        hits = get("#results .entry").all_text_contents()
+        if len(hits) != len(expected) or set(hits) != expected:
+            raise ValueError("Check whole-document links in the evidence registry")
+    evidence = linked("OPS-10", "Evidence")
+    outside = ("RESULT-SD-CSV-04.expiry", "RESULT-SD-STATE-01.g07")
+    verify(set(outside) <= evidence)
+    for proof in outside:
+        verify("OPS-10" in linked(proof, "Finding"))
+    for origin in (None, "OPS-10"):
+        if origin:
+            follow_all(v, origin, "Evidence")
+        for key in ("OPS-10", "FIND-CSV-41"):
+            get("#search").fill(key)
+            expect(get("#results .entry")).to_have_count(len(evidence))
+            verify(set(get("#results .entry").all_text_contents()) == evidence)
+            for proof in outside:
+                line = get("#results tbody tr").filter(has=get(".col-id").get_by_text(proof, exact=True))
+                expect(line).to_contain_text("Вне проверяемого фрагмента")
+                expect(line).not_to_contain_text("Пройдена")
+        for result in ("OBSERVED", "FAIL", "PASS"):
+            v.choose("outcome", result)
+            for proof in outside:
+                expect(v.at(proof)).to_have_count(0)
+            v.choose("outcome", result, False)
+    for proof in outside:
+        if len(linked(proof, "Finding")) == 1:
+            v.record(proof)
+            v.relation("OPS-10")
+            expect(get("#permalink")).to_have_text("OPS-10")
+            continue
+        follow_all(v, proof, "Finding")
+        for key in ("OPS-10", "FIND-CSV-41"):
+            get("#search").fill(key)
+            expect(v.at("OPS-10")).to_be_visible()
+        get("#search").fill("OPS-1")
+        expect(v.at("OPS-10")).to_have_count(0)
+
+
 def reports(v):
     page, get = v.page, v.get
+    # The grouped reverse route must keep the same scope as the source
+    # card, including search, proof links and the result filter.
+    v.record("SD-CSV-04.C-01")
+    group = get('#connections .relation-group[data-kind="Requirement"]')
+    if not group.evaluate("details => details.open"):
+        group.locator("summary").click()
+    group.locator(".see-all").click()
+    target = get("#results tbody tr").filter(has_text="SD-CSV-04.3")
+    expect(target).to_contain_text("Нет данных о запуске")
+    expect(target.locator(".col-proof a")).to_have_count(0)
+    get("#search").fill("Другая ревизия")
+    expect(target).to_have_count(0)
+    get("#search").fill("")
+    v.choose("outcome", "PASS")
+    expect(target).to_have_count(0)
+    v.choose("outcome", "PASS", False)
+    expect(target).to_have_count(1)
     v.visit("analytics/matrix")
     expect(get('#analysis-gap option[value="clause"]')).to_have_count(0)
     matrix = get("#content tbody tr")
@@ -487,15 +902,148 @@ def reports(v):
     expect(confirmed).to_contain_text("Другая ревизия")
     expect(unverified).to_contain_text("Нет данных о запуске")
     expect(unverified).not_to_contain_text("Пройдена")
+    for row, key, label in ((unverified, "C-01", "Нет данных о запуске"), (confirmed, "B-03", "Пройдена")):
+        row.get_by_role("link", name="SD-CSV-04." + key, exact=True).click()
+        link = v.at("SD-CSV-04.3", "#connections")
+        expect(link).to_contain_text(label)
+        if key == "C-01":
+            expect(link).not_to_contain_text("Пройдена")
+        else:
+            expect(link).to_contain_text("Другая ревизия")
+        page.keyboard.press("Escape")
+        expect(get("#detail")).to_be_hidden()
+    replay = matrix.filter(has_text="SD-CSV-04.B-02").filter(has_text="SD-CSV-04.2").first
+    expect(replay).to_contain_text("Наблюдение без вердикта")
+    expect(replay).not_to_contain_text("Не пройдена")
+    for key in ("FIND-SMB-04", "FIND-CSV-42"):
+        link = replay.get_by_role("link", name="Отклонение · " + key, exact=True)
+        expect(link).to_have_count(1)
+        link.click()
+        expect(get("#permalink")).to_have_text(key)
+        page.keyboard.press("Escape")
+        expect(link).to_be_focused()
     get("#analysis-module").select_option(label="adapter-store-jdbc")
     common = matrix.filter(has_text="SD-CSV-04.C-01")
     expect(common.filter(has_text="SD-CSV-04.1")).to_have_count(0)
     expect(common.filter(has_text="SD-CSV-04.3").first).to_be_visible()
-    verify(v.evaluate("""() => {
-      const observed = metrics.get('observed').items;
-      return observed.includes(lookup('SD-OPS-05.1')) &&
-        !observed.includes(lookup('SD-OPS-05.2')) && !observed.includes(lookup('SD-OPS-05.3'));
-    }"""))
+    get("#analysis-module").select_option(label="ioc-app")
+    expect(matrix.filter(has_text="SD-OPS-05.B-02").first).to_contain_text("RESULT-SD-OPS-05.outputs")
+    expect(matrix.filter(has_text="SD-OPS-05.B-03")).to_have_count(0)
+    from test_review_notes import OBSERVED
+    verify(v.evaluate("""observed => group("Module").every(mod => {
+      const expected = mod.links.filter(edge => edge.kind === "implementation map" &&
+        lookup(edge.target).kind === "Requirement").map(edge => edge.target);
+      const subset = expected.filter(id => observed.includes(id));
+      return coverage(mod).total === expected.length && coverage(mod).count === subset.length &&
+        subset.every(id => observations(lookup(id)).length);
+    })""", sorted(OBSERVED)))
+    verify(v.evaluate("coverage(lookup('MODULE-ioc-app'))") == {"total": 32, "count": 26})
+    get("#analysis-module").select_option("")
+    for number in (1, 2, 3):
+        case = f"SD-OPS-05.B-0{number}"
+        clause = f"SD-OPS-05.{number}"
+        line = matrix.filter(has_text=case).filter(has_text=clause).first
+        expect(line).to_contain_text("RESULT-SD-OPS-05.outputs")
+        expect(line).to_contain_text("Частичное наблюдение")
+        requirement, check = line.locator("td").nth(2), line.locator("td").nth(4)
+        if number == 1:
+            expect(requirement).to_contain_text("Итог по пункту")
+            expect(requirement).to_contain_text("Не пройдена")
+        else:
+            expect(requirement).not_to_contain_text("Не пройдена")
+        expect(requirement).not_to_contain_text("Пройдена")
+        expect(check).not_to_contain_text("Не пройдена")
+        expect(check).not_to_contain_text("Пройдена")
+        expect(matrix.filter(has_text="SD-OPS-05.C-01").filter(has_text=clause).first).to_contain_text("Нет наблюдения")
+        line.locator("a").filter(has_text=clause).first.click()
+        expect(get("#summary")).to_contain_text("Не пройдена" if number == 1 else "Наблюдение без вердикта")
+        note = get("#summary details").filter(has_text=case).filter(has_text="RESULT-SD-OPS-05.outputs")
+        note.locator("summary").click()
+        verify(note.evaluate("el => el.clientWidth >= 0.95 * el.closest('dl').clientWidth"))
+        expect(note).to_contain_text(("напечатал метку", "TRACE", "CR/LF")[number - 1])
+        if number == 3:
+            expect(note).to_contain_text("Оценка в том же протоколе")
+            expect(note).to_contain_text("FIND-OPS-53")
+            expect(note).to_contain_text("независимых оповещений")
+        page.keyboard.press("Escape")
+        expect(get("#detail")).to_be_hidden()
+    for case, clause, source in (
+            ("SD-OPS-02.B-02", "SD-OPS-02.2", "RESULT-SD-OPS-04.aggregate"),
+            ("SD-STATE-06.B-01", "SD-STATE-06.1", "RESULT-SD-LIB-01.restart"),
+            ("SD-CSV-03.B-02", "SD-CSV-03.2", "RESULT-SD-STATE-02.residual"),
+            ("SD-DOC-01.B-01", "SD-DOC-01.4", "RESULT-SD-DOC-05.preview"),
+            ("SD-OUT-01.B-02", "SD-OUT-01.2", "RESULT-SD-CSV-02.g03"),
+            ("SD-STATE-04.B-01", "SD-STATE-04.1", "RESULT-SD-STATE-04.residual"),
+            ("SD-STATE-04.B-02", "SD-STATE-04.2", "RESULT-SD-STATE-04.residual"),
+            ("SD-STATE-04.B-02", "SD-STATE-04.2", "RESULT-SD-DOC-05.preview"),
+            ("SD-SMB-02.B-01", "SD-SMB-02.1", "RESULT-SD-CSV-01.queue"),
+            ("SD-SMB-02.B-04", "SD-SMB-02.1", "RESULT-SD-SMB-03.residual"),
+            ("SD-SMB-02.B-04", "SD-SMB-02.5", "RESULT-SD-STATE-02.g01"),
+            ("SD-CSV-04.B-01", "SD-CSV-04.1", "RESULT-SD-CSV-04.ops-10-verification"),
+            ("SD-OPS-04.B-02", "SD-OPS-04.2", "RESULT-SD-CSV-04.ops-10-verification"),
+            ("SD-DOC-01.B-03", "SD-DOC-01.5", "RESULT-SD-STATE-02.g01"),
+            ("SD-DOC-01.B-03", "SD-DOC-01.5", "RESULT-SD-DOC-01.residual"),
+            ("SD-SMB-01.B-06", "SD-SMB-01.3", "RESULT-SMB-PILOT-REVIEW.g06"),
+            ("SD-SMB-01.B-06", "SD-SMB-01.6", "RESULT-SMB-PILOT-REVIEW.g06"),
+            ("SD-SMB-03.B-05", "SD-SMB-03.5", "RESULT-SMB-PILOT-REVIEW.g06"),
+            ("SD-SMB-03.B-05", "SD-SMB-03.7", "RESULT-SMB-PILOT-REVIEW.g06"),
+            ("SD-SMB-03.B-04", "SD-SMB-03.7", "RESULT-SD-SMB-03.residual"),
+            ("SD-OPS-01.B-02", "SD-OPS-01.2", "RESULT-SERVICE-REVIEW.ops-01"),
+            ("SD-SMB-02.B-03", "SD-SMB-02.2", "Отклонение · FIND-SMB-13"),
+            ("SD-OPS-05.B-03", "SD-OPS-05.3", "RESULT-SD-OPS-05.g08")):
+        expect(matrix.filter(has_text=case).filter(has_text=clause).first).to_contain_text(source)
+    for case, clause, label in (
+            ("SD-SMB-01.A-08", "SD-SMB-01.2", "Разбор тестов"),
+            ("SD-SMB-02.A-03", "SD-SMB-02.3", "Срок и статус без проверки классификации"),
+            ("SD-SMB-02.A-03", "SD-SMB-02.6", "Срок и статус без проверки классификации"),
+            ("SD-SMB-02.B-05", "SD-SMB-02.6", "Срок и статус без проверки классификации"),
+            ("SD-OPS-04.B-03", "SD-OPS-04.3", "Анализ исходников"),
+            ("SD-DOC-04.B-03", "SD-DOC-04.3", "Анализ исходников"),
+            ("SD-OUT-02.B-02", "SD-OUT-02.2", "Контроль без повторного ввода истёкшей строки"),
+            ("SD-OPS-06.C-01", "SD-OPS-06.2", "Условия на хосте"),
+            ("SD-BUILD-04.B-03", "SD-BUILD-04.3", "Разбор на бумаге")):
+        line = matrix.filter(has_text=case).filter(has_text=clause).first
+        expect(line).to_contain_text(label)
+        expect(line).to_contain_text("Нет наблюдения")
+        expect(line).not_to_contain_text("Частичное наблюдение")
+    expect(matrix.filter(has_text="SD-SMB-02.B-03").filter(has_text="SD-SMB-02.1").first).not_to_contain_text(
+        "Отклонение · FIND-SMB-13")
+    for case in ("SD-CSV-04.B-01", "SD-OPS-04.B-02"):
+        partial = matrix.filter(has_text=case).first
+        expect(partial).to_contain_text("Наблюдение без вердикта")
+        expect(partial).not_to_contain_text("Пройдена")
+        expect(partial).not_to_contain_text("RESULT-SD-CSV-04.ops-10-integration")
+    v.at("SD-SMB-02.B-07", "#content tbody").click()
+    summary = get("#summary details").filter(has_text="Пересказ другого протокола")
+    summary.locator("summary").click()
+    summary.get_by_role("link", name="RESULT-SD-CSV-04.replay").click()
+    expect(get("#permalink")).to_have_text("RESULT-SD-CSV-04.replay")
+    page.keyboard.press("Escape")
+    v.at("SD-SMB-01.A-08", "#content tbody").click()
+    context = get("#summary details").filter(has_text="Разбор тестов")
+    context.locator("summary").click()
+    expect(context).to_contain_text("проверки длительности")
+    expect(get("#summary")).to_contain_text("Нет данных о запуске")
+    page.keyboard.press("Escape")
+    for case, clause in (("SD-SMB-01.B-06", "SD-SMB-01.7"), ("SD-SMB-03.B-05", "SD-SMB-03.4"),
+                         ("SD-SMB-02.B-03", "SD-SMB-02.3"),
+                         ("SD-DOC-01.B-01", "SD-DOC-01.1"), ("SD-OPS-03.B-02", "SD-OPS-03.2"),
+                         ("SD-BUILD-02.C-01", "SD-BUILD-02.3"), ("SD-OUT-02.B-02", "SD-OUT-02.2")):
+        expect(matrix.filter(has_text=case).filter(has_text=clause).first).to_contain_text("Нет наблюдения")
+    v.at("SD-STATE-04.2", "#content tbody").click()
+    expect(get("#summary")).to_contain_text("Наблюдение без вердикта")
+    expect(get("#summary")).not_to_contain_text("SD-STATE-04.B-01")
+    preview = get("#summary details").filter(has_text="RESULT-SD-DOC-05.preview")
+    preview.locator("summary").click()
+    expect(preview).to_contain_text("Строки перешли в историю")
+    expect(preview).not_to_contain_text("FIND-DOC-53")
+    cutoff = get("#summary details").filter(has_text="RESULT-SD-STATE-04.residual")
+    cutoff.locator("summary").click()
+    expect(cutoff).to_contain_text("исходная граница")
+    v.at("REVIEW-SD-STATE-04", "#summary").click()
+    expect(get("#permalink")).to_have_text("REVIEW-SD-STATE-04")
+    expect(get("#raw")).to_contain_text("исходная граница")
+    page.keyboard.press("Escape")
     get("#analysis-module").select_option(label="adapter-transport-smb")
     get("#analysis-gap").select_option("applicability")
     verify(get("#content tbody tr").count() > 0)
@@ -530,11 +1078,116 @@ def reports(v):
     expect(get(".analytics-table")).to_contain_text("Пройдена")
     expect(get(".analytics-table")).to_contain_text("Только упомянуты")
     expect(get(".analytics-table")).to_contain_text("Свидетельство · f26846ffd3")
+    runs = get(".analytics-table tbody tr").filter(has_text="SD-CSV-04.B-03")
+    expect(runs).to_have_count(2)
+    expect(runs.first).to_contain_text("После интеграции")
+    expect(runs.first).to_contain_text("Свидетельство · f26846ffd3")
+    expect(runs.last).to_contain_text("Локальная проверка")
+    expect(runs.last).to_contain_text("База · d8f5b29e")
+    expect(runs.last).not_to_contain_text("Свидетельство ·")
+    get("#checks-mode").select_option("reviews")
+    reviews = get(".analytics-table tbody tr")
+    expect(reviews.filter(has_text="Решение · 440b1d51").filter(has_text="База · 398bdba1")).to_have_count(1)
+    expect(reviews.filter(has_text="Разбор без исполнения случая")).to_have_count(6)
+    get("#checks-mode").select_option("observations")
     get("#checks-result").select_option("FAIL")
     expect(get(".analytics-table")).to_contain_text("Не пройдена")
     expect(get(".analytics-table")).to_contain_text("База · 440b1d51")
     expect(get(".analytics-table")).not_to_contain_text("Свидетельство · 440b1d51")
     v.capture("checks")
+    protocol = get(".analytics-table tbody tr").filter(has_text="RESULT-SD-OPS-05.outputs")
+    expect(protocol).to_have_count(1)
+    expect(protocol).to_contain_text("SD-OPS-05.1")
+    expect(protocol).not_to_contain_text("SD-OPS-05.B-")
+    for number in (2, 3):
+        get("#checks-query").fill(f"SD-OPS-05.{number}")
+        expect(protocol).to_have_count(0)
+        get("#checks-result").select_option("OBSERVED")
+        expect(protocol).to_have_count(1)
+        expect(protocol).to_contain_text(f"SD-OPS-05.B-0{number}")
+        expect(protocol).to_contain_text("Частичное наблюдение")
+        expect(protocol).not_to_contain_text("FIND-OPS-54")
+        get("#checks-result").select_option("FAIL")
+    get("#checks-result").select_option("OBSERVED")
+    get("#checks-query").fill("SD-STATE-04.B-02")
+    line = get(".analytics-table tbody tr")
+    expect(line).to_have_count(2)
+    for result in ("DOC-05.preview", "STATE-04.residual"):
+        entry = line.filter(has_text="RESULT-SD-" + result)
+        expect(entry).to_contain_text("SD-STATE-04.2")
+        expect(entry).not_to_contain_text("SD-STATE-04.1")
+    for query, source, expected, excluded in (
+            ("Поставок и квитанций импорта нет", "CSV-02.g03", "CSV-02.C-01", "CSV-02.B-03"),
+            ("identical bytes", "CSV-02.g03", "CSV-02.C-01", "OUT-01.B-02"),
+            ("fill-missing", "CSV-03.residual", "CSV-03.B-01", "CSV-03.B-02"),
+            ("Тесты компилятора", "CSV-03.residual", "CSV-03.B-01", "CSV-03.B-02"),
+            ("Trusted Time 0.3.0", "BUILD-05.residual", "BUILD-05.C-01", "BUILD-05.B-01"),
+            ("без повторной загрузки", "BUILD-05.g09", "BUILD-05.B-02", "BUILD-05.B-01"),
+            ("foreign or changed inputs", "BUILD-05.g09", "BUILD-05.B-01", "BUILD-05.B-02"),
+            ("2, 0, 0 и 1", "CSV-03.residual", "CSV-03.B-01", "CSV-03.B-02"),
+            ("Recovery of one delivery", "CSV-03.residual", "CSV-03.B-02", "CSV-03.B-01"),
+            ("голову очереди", "DOC-03.disposition", "DOC-03.B-03", "DOC-01.B-02"),
+            ("one omitted digest", "BUILD-03.refresh", "BUILD-03.B-01", "BUILD-03.B-02"),
+            ("Синтетический ключ", "BUILD-03.refresh", "BUILD-03.B-02", "BUILD-03.B-01"),
+            ("in-memory transport", "LIB-01.restart", "STATE-06.B-01", "STATE-06.B-02"),
+            ("шесть таблиц", "CSV-04.ops-10-verification", "CSV-04.B-01", "OPS-04.B-02"),
+            ("aggregate DOWN", "CSV-04.ops-10-verification", "OPS-04.B-02", "CSV-04.B-01"),
+            ("completed five artifacts", "DOC-01.residual", "DOC-01.B-03", "DOC-05.B-03"),
+            ("duplicate headers", "CSV-02.local", "CSV-02.B-01", "CSV-02.B-02"),
+            ("short input", "CSV-02.preview", "CSV-02.B-02", "CSV-02.B-01"),
+            ("added write permissions", "BUILD-02.residual", "BUILD-02.B-01", "BUILD-02.B-02"),
+            ("all seven annotated", "BUILD-05.g09", "BUILD-05.C-01", "BUILD-05.B-02")):
+        get("#checks-query").fill(query)
+        selected = line.filter(has_text="RESULT-SD-" + source)
+        expect(selected.filter(has_text="SD-" + expected)).to_have_count(1)
+        expect(selected.filter(has_text="SD-" + excluded)).to_have_count(0)
+    get("#checks-query").fill("SD-CSV-04.B-02")
+    replay = line.filter(has_text="RESULT-SD-CSV-04.replay")
+    expect(replay).to_have_count(1)
+    expect(replay).to_contain_text("Наблюдение без вердикта")
+    for finding in ("FIND-SMB-04", "FIND-CSV-42"):
+        expect(replay.get_by_role("link", name=finding, exact=True)).to_be_visible()
+    get("#checks-query").fill("SD-BUILD-05.B-02")
+    summary = line.filter(has_text="RESULT-SD-BUILD-05.residual")
+    expect(summary).to_contain_text("Тот же опыт")
+    expect(summary.get_by_role("link", name="RESULT-SD-BUILD-05.g09")).to_be_visible()
+    expect(summary).not_to_contain_text("SD-BUILD-05.B-01")
+    get("#checks-query").fill("SD-DOC-01.B-03")
+    expect(line).to_have_count(3)
+    for result in ("DOC-01.residual", "STATE-01.local"):
+        expect(line.filter(has_text="RESULT-SD-" + result)).to_contain_text("2026-12-14")
+    expect(line.last).to_contain_text("RESULT-SD-STATE-02.g01")
+    expect(line.last).to_contain_text("2026-12-13")
+    get("#checks-query").fill("SD-BUILD-02.C-01")
+    expect(line).to_have_count(2)
+    for item in ("g09", "residual"):
+        expect(line.filter(has_text="RESULT-SD-BUILD-02." + item)).to_contain_text("Без привязки к пункту")
+    get("#checks-query").fill("SD-SMB-02.B-05")
+    expect(line.filter(has_text="RESULT-SD-STATE-05.replay")).to_contain_text("SD-SMB-02.7")
+    get("#checks-result").select_option("FAIL")
+    expect(line).to_have_count(0)
+    get("#checks-query").fill("SD-STATE-05.B-03")
+    expect(line).to_have_count(1)
+    expect(line).to_contain_text("Не пройдена")
+    expect(line).not_to_contain_text("SD-SMB-02")
+    get("#checks-result").select_option("OBSERVED")
+    for case, finding in (("OPS-04.B-02", "FIND-OPS-42"), ("DOC-05.B-03", "FIND-DOC-53"),
+                          ("DOC-03.B-03", "FIND-DOC-33"), ("DOC-02.B-02", "FIND-DOC-22")):
+        get("#checks-query").fill("SD-" + case)
+        expect(line.get_by_text(finding, exact=True).first).to_be_visible()
+    # Search in the reverse direction, including the clause-only finding.
+    for finding, observed, unrelated in [
+            ("FIND-OPS-54", "OPS-05.B-01", ("OPS-05.B-02", "OPS-05.B-03")),
+            ("FIND-DOC-33", "DOC-03.B-03", ("DOC-01.B-02",)),
+            ("FIND-OPS-71", "OPS-07.B-02", ("OPS-07.B-01", "OPS-07.C-01")),
+            ("FIND-OPS-72", "OPS-07.B-01", ("OPS-07.B-02", "OPS-07.C-01")),
+            ("FIND-DOC-53", "DOC-05.B-03", ("DOC-01.B-01", "STATE-04.B-02"))]:
+        get("#checks-query").fill(finding)
+        matched = line.filter(has_text="SD-" + observed)
+        expect(matched.get_by_role("link", name=finding, exact=True)).to_be_visible()
+        for other in unrelated:
+            expect(line.filter(has_text="SD-" + other)).to_have_count(0)
+    get("#checks-query").fill("")
     get("#checks-result").select_option("UNKNOWN")
     get("#checks-mode").select_option("plan")
     expect(get(".analytics-table")).to_contain_text("Нет данных о запуске")
@@ -542,9 +1195,9 @@ def reports(v):
     successful = get(".analytics-table tbody tr").filter(has_text="SD-CSV-04.B-03")
     expect(successful).to_contain_text("Пройдена")
     expect(successful).to_contain_text("Другая ревизия")
-    get("#checks-result").select_option("UNKNOWN")
+    get("#checks-result").select_option("OBSERVED")
     get("#theme").click()
-    get("#checks-query").fill("SD-DOC-04.B-03")
+    get("#checks-query").fill("SD-OPS-05.B-02")
     v.capture("dark")
     get("#theme").click()
 
@@ -679,6 +1332,345 @@ def comparison_origins(v):
     }"""))
 
 
+def compare_plan_pairs(v, docs):
+    """Keep both ends of a primary plan link. Add only a dated teaching run."""
+    import assurance
+    import portal
+    from test_plan_scope import paired_samples
+
+    def packet(pair, target):
+        project = ("2" if target else "1") * 40
+        date = "2026-12-30" if target else "2026-12-29"
+        subject, case = pair
+        proof = dict(id="RESULT-SAMPLE", title="Учебный результат", kind="Evidence",
+                     status="Case review", source="docs/example.md", body="Synthetic run",
+                     checkedCase=case["id"], checkedRequirement=subject["id"], scope="Synthetic scope",
+                     links=[dict(kind="checked clause", target=subject["id"])],
+                     date=date, evidenceAt=project, evidence="Synthetic run", outcome="FAIL" if target else "PASS")
+        rows = [dict(subject, links=[dict(kind="planned case", target=case["id"])],
+                     applicability="applicable", requiredChecks=[case["id"]]),
+                dict(case, links=[dict(kind="observation", target=proof["id"])]), proof]
+        for row in rows:
+            row["confirmation"] = portal.confirmation(row, project)
+        assurance.annotate(rows, project, date)
+        return assurance.comparison(dict(rows=rows, count=len(rows), date=date, project=project, revision=project,
+                                         audience="private" if v.private else "public"))
+
+    for phrase, before, after, comparable in paired_samples(docs):
+        if not v.evaluate("""([a, b, same, id]) => {
+          const base = validatePacket(a), target = validatePacket(b);
+          for (const [left, right, forward] of [[base, target, true], [target, base, false]]) {
+            const result = computeChanges(left, right);
+            const check = result.changes.find(x => x.before?.id === id);
+            if (result.sameDenominator !== same || check?.regression !== (same && forward) ||
+                check.worse.length !== Number(same && forward) || check.incompatible.length !== Number(!same) ||
+                (!same && !check.incompatible[0].reason.includes("определение"))) return false;
+          }
+          return true;
+        }""", [packet(before, False), packet(after, True), comparable, before[1]["id"]]):
+            raise ValueError(f"Check comparison of {before[0]['id']} / {before[1]['id']} for {phrase}")
+
+
+def compare_basis(v):
+    """Parse real Markdown conditions, then supply paired synthetic run evidence."""
+    import assurance
+    import portal
+    from test_browser import example
+    from test_catalog import basis_samples, plan_samples, scope_samples
+    from test_plan_scope import commentary_samples, referenced_samples, trace_samples
+
+    project = v.evaluate("snapshot.project")
+    docs = portal.snapshot(portal.PROJECT, project, portal.public_sources())
+    compare_plan_pairs(v, docs)
+
+    def packet(target, *definitions):
+        data = example(target)
+        data["example"] = False
+        data["audience"] = "private" if v.private else "public"
+        if target:
+            # Keep the applicable set constant while exercising the rename.
+            data["rows"] = [row for row in data["rows"] if row["id"] not in
+                            {"THR-NEW", "REQ-EXTRA", "CASE-NEW", "RESULT-NEW"}]
+            data["count"] = len(data["rows"])
+        for definition in definitions:
+            subject = next(row for row in data["rows"] if row["kind"] == definition["kind"])
+            subject.update({k: definition[k] for k in ("baseline", "profile", "profileSource", "operationScope",
+                                                       "implementationNote", "body", "conditionText")
+                            if k in definition})
+        return assurance.comparison(data)
+
+    def scenario_pairs():
+        for changed, control in referenced_samples(docs):
+            yield changed, False
+            yield control, True
+        for before, after, targets in commentary_samples(docs):
+            for case in targets:
+                yield (before[case], after[case]), True
+
+    for (before, after), comparable in scenario_pairs():
+        verify(v.evaluate("""([a, b, same]) => {
+          const base = validatePacket(a), target = validatePacket(b);
+          for (const [left, right, forward] of [[base, target, true], [target, base, false]]) {
+            const result = computeChanges(left, right);
+            const check = result.changes.find(x => x.before?.id === 'CASE-READ');
+            if (result.sameDenominator !== same || check?.regression !== (same && forward) ||
+                check.fields.includes("definition") === same ||
+                (same ? check.incompatible.length :
+                  !check.incompatible.some(x => x.reason.includes("определение")))) return false;
+          }
+          return true;
+        }""", [packet(False, before), packet(True, after), comparable]))
+    before_access, after_access = scope_samples(docs)
+    for before, after in trace_samples(docs):
+        verify(v.evaluate("""([a, b]) => {
+          const base = validatePacket(a), target = validatePacket(b);
+          const result = computeChanges(base, target);
+          const fields = result.changes.find(x => x.before?.id === 'REQ-OLD').fields;
+          return result.sameDenominator && fields.includes("implementationMap") && !fields.includes("definition") &&
+            result.changes.filter(x => x.regression).map(x => x.before.id).join() === "CASE-READ" &&
+            !computeChanges(target, base).changes.some(x => x.regression);
+        }""", [packet(False, before), packet(True, after)]))
+    for before, after in plan_samples(docs):
+        verify(v.evaluate("""([a, b]) => {
+          const base = validatePacket(a), target = validatePacket(b);
+          const {changes, sameDenominator} = computeChanges(base, target);
+          const check = changes.find(x => x.before?.id === 'CASE-READ');
+          const clause = changes.find(x => x.before?.id === 'REQ-OLD');
+          return !sameDenominator && !changes.some(x => x.regression) &&
+            check?.fields.includes("definition") && clause?.fields.includes("definition") &&
+            check.incompatible.some(x => x.reason.includes("определение"));
+        }""", [packet(False, *before), packet(True, *after)]))
+    for key in ("SD-CSV-04.1", "SD-CSV-04.B-01"):
+        verify(v.evaluate("""([a, b]) => {
+          const base = validatePacket(a), target = validatePacket(b);
+          const {changes, sameDenominator} = computeChanges(base, target);
+          const check = changes.find(x => x.before?.id === 'CASE-READ');
+          return !sameDenominator && !changes.some(x => x.regression) &&
+            check?.incompatible?.some(x => x.reason.includes("граница операции"));
+        }""", [packet(False, before_access[key]), packet(True, after_access[key])]))
+
+    for _, (before, revised, moved, first, second) in basis_samples(docs):
+        for left, right, comparable in [(before, revised, True), (before, moved, False), (first, second, False)]:
+            verify(v.evaluate("""([a, b, comparable]) => {
+              const base = validatePacket(a), target = validatePacket(b);
+              const result = computeChanges(base, target);
+              const reverse = computeChanges(target, base);
+              if (result.sameDenominator !== comparable || reverse.sameDenominator !== comparable ||
+                  reverse.changes.some(change => change.regression)) return false;
+              const selected = result.changes.filter(x => x.regression);
+              if (selected.length !== Number(comparable)) return false;
+              const check = result.changes.find(x => x.before?.id === 'CASE-READ');
+              const clause = result.changes.find(x => x.before?.id === 'REQ-OLD');
+              if (!check || clause?.after?.id !== 'REQ-NEW') return false;
+              const box = document.createElement('div');
+              diffTable([check, clause], base, target, box, 2);
+              const visible = box.textContent;
+              if (comparable) return selected[0] === check && check.worse.length === 1 &&
+                visible.includes('Регрессия') && visible.includes('Базовая версия в тексте') &&
+                !visible.includes('Несопоставимы') && !clause.fields.includes('definition');
+              return visible.includes('Несопоставимы · изменился профиль') && visible.includes('Условия профиля') &&
+                !visible.includes('Регрессия') && reverse.changes.some(x => x.incompatible?.length);
+            }""", [packet(False, left), packet(True, right), comparable]))
+
+
+def compare_identifiers(v):
+    """The same accepted, rejected and colliding strings as the producer tests."""
+    import assurance
+    from test_identifiers import COLLISIONS, INVALID, VALID, snapshot
+
+    data = snapshot()
+    data["audience"] = "private" if v.private else "public"
+    verify(v.evaluate("""([raw, valid, invalid, collisions]) => {
+      const positive = structuredClone(raw);
+      positive[7][0][2] = valid;
+      const accepted = validatePacket(positive);
+      if (!valid.every(name => accepted.names.get(idKey(name)).id === 'DEMO-77')) return false;
+      function rejected(data) {
+        try { validatePacket(data); return false; } catch { return true; }
+      }
+      for (const field of [0, 2, 40]) {
+        for (const [first, second] of [...invalid.map(id => [id, null]), ...collisions]) {
+          const packet = structuredClone(raw);
+          packet[7][0][4] = "closed";
+          packet[7][0][field] = field ? [first] : first;
+          if (second) packet[7][1][2] = [second];
+          if (!rejected(packet)) return false;
+        }
+      }
+      for (const [a, b] of collisions) {
+        const first = structuredClone(raw), last = structuredClone(raw);
+        first[7][0][0] = a;
+        last[7][0][2] = [b];
+        const change = computeChanges(validatePacket(first), validatePacket(last)).changes;
+        if (change.length !== 1 || change[0].category !== "changed") return false;
+        last[7][0][4] = "closed";
+        last[7][0][2] = [];
+        last[7][0][40] = [b];
+        const retired = computeChanges(validatePacket(first), validatePacket(last)).changes;
+        if (retired.length !== 2 || retired.some(row => row.category === "changed")) return false;
+      }
+      const wrong = structuredClone(raw);
+      wrong[8] = "0.0.0";
+      return rejected(wrong);
+    }""", [assurance.comparison(data), VALID, INVALID, COLLISIONS]))
+
+
+def risk_assessments(v):
+    v.visit("registry")
+    v.tab("Risk")
+    for field, value, ids in (
+            ("rating", "Critical", ["DOC-04", "OUT-41", "STATE-21"]),
+            ("scenario", "High", ["SMB-10", "SMB-20"]),
+            ("alternative", "High", ["SMB-03", "SMB-07"]),
+            ("ratingBasis", "proposed-rating", ["DOC-01", "DOC-02", "DOC-03", "DOC-04"]),
+            ("retained", "Medium", ["SMB-04", "SMB-05", "SMB-16"]),
+            ("retained", "High", ["SMB-07", "SMB-09", "SMB-11", "SMB-19", "LIB-41",
+                                  "BUILD-11", "BUILD-21", "BUILD-41", "BUILD-51"]),
+            ("projectionBasis", "unaccepted", ["SMB-09", "SMB-11"])):
+        v.choose(field, value)
+        expect(v.get("#results .entry")).to_have_count(len(ids))
+        verify(set(v.get("#results .entry").all_text_contents()) == {"RISK-" + key for key in ids})
+        if field == "projectionBasis":
+            expect(v.get(".col-projection").last).to_contain_text("Остаточный риск не принят")
+            v.capture("risks")
+        v.reset()
+    v.choose("projection", "Medium")
+    for key in ("RISK-DOC-03", "RISK-SMB-06"):
+        expect(v.at(key)).to_be_visible()
+    v.record("RISK-SMB-07")
+    expect(v.get("#summary")).to_contain_text("Предварительная оценка")
+    expect(v.get("#summary")).to_contain_text("Сохранённый уровень")
+    verify(v.evaluate("""() => {
+      const raw = JSON.parse(byId("comparison").textContent);
+      const original = validatePacket(raw);
+      const risk = original.index.get("RISK-SMB-09");
+      if (risk.projection !== "High" || risk.retained !== "High" || !risk.provisional ||
+          risk.projectionBasis !== "unaccepted") return false;
+      const edit = (field, value) => {
+        const copy = structuredClone(raw);
+        copy[7].find(row => row[0] === risk.id)[packetFields.indexOf(field)] = value;
+        return validatePacket(copy);
+      };
+      for (const [field, value] of [["scenario","High"],["provisional",false],["projection",""],
+        ["retained","Critical!"],["projectionBasis","accepted"],["ratingBasis","initial-rating"]]) {
+        try { edit(field, value); return false; } catch {}
+      }
+      const changes = computeChanges(original, edit("retained","Medium")).changes;
+      return changes.length === 1 && changes[0].fields.join() === "retained" && !changes[0].regression;
+    }"""))
+
+
+def comparison_observations(v):
+    """The selected snapshot, including its missing results, owns the expanded cells."""
+    verdicts = {
+        "RESULT-SD-CSV-04.status": "Наблюдение без вердикта",
+        "SD-CSV-04.B-01": "Наблюдение без вердикта",
+        "SD-CSV-04.1": "Наблюдение без вердикта",
+        "REVIEW-SD-CSV-04": None,
+        "SD-CSV-04.C-01": "Нет данных о запуске",
+        "SD-CSV-04.3": "Пройдена",
+        "RESULT-SD-OPS-05.outputs": "Не пройдена",
+        "RESULT-SD-DOC-04.scope-check": None,
+        "SD-DOC-04.B-03": "Нет данных о запуске",
+        "SD-SMB-02.B-05": "Наблюдение без вердикта",
+        "SD-STATE-05.B-03": "Не пройдена",
+        "RESULT-SD-CSV-04.ops-10-verification": "Пройдена",
+        "RESULT-SD-CSV-04.ops-10-integration": "Пройдена"
+    }
+    data = v.evaluate("JSON.parse(byId('comparison').textContent)")
+    for fields in data[7]:
+        if fields[0] in verdicts:
+            fields[3] = "Одна правка · " + fields[3]
+    block = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    content = '<script type="application/json" id="comparison">' + block + '</script>'
+    picker = v.get("#compare-file")
+    picker.set_input_files(file_contents(content.encode()))
+    for key, verdict in verdicts.items():
+        old = v.get("#differences details.old-row").filter(has=v.get("summary").get_by_text(key, exact=True))
+        old.locator("summary").click()
+        field = old.locator("dt").get_by_text("Итог", exact=True)
+        if verdict:
+            expect(field.locator("xpath=following-sibling::dd[1]")).to_have_text(verdict)
+        else:
+            expect(field).to_have_count(0)
+    picker.set_input_files(v.file)
+    expect(v.get("#differences")).to_contain_text("Все изменения · 0")
+    verify(v.evaluate("""() => {
+      if (rows.some(row => outcome(row) !== outcome(present.index.get(row.id)))) return false;
+      const source = JSON.parse(byId('comparison').textContent);
+      const get = id => source[7].find(row => row[0] === id);
+      const local = "RESULT-SD-CSV-04.ops-10-verification", integrated = "RESULT-SD-CSV-04.ops-10-integration";
+      const a = present.index.get(local), b = present.index.get(integrated);
+      if (a.evidenceAt || a.baseline !== "d8f5b29e" ||
+          latestObservations([a, b])[0] !== b || latestObservations([b, a]).length !== 1) return false;
+      // Changing only the integration date must not leave the earlier run
+      // labelled as the latest result when a later local run also exists.
+      for (const [date, valid] of [["2026-12-15", false], ["2026-12-21", true]]) {
+        const moved = structuredClone(source);
+        for (const item of moved[7]) {
+          if (item[0] === integrated) item[20] = date;
+          if (item[31].length === 1 && item[31][0] === integrated) item[37] = date;
+        }
+        try {
+          const packet = validatePacket(moved);
+          if (!valid || packet.index.get("SD-CSV-04.3").resultDate !== date) return false;
+        } catch { if (valid) return false; }
+      }
+      const withoutOrder = structuredClone(source);
+      for (const [id, value] of [[local, "a".repeat(64)], ["SD-CSV-04.3", "invalid"]]) {
+        const bad = structuredClone(source);
+        bad[7].find(row => row[0] === id)[packetFields.indexOf("implementationMap")] = value;
+        try { validatePacket(bad); return false; } catch {}
+      }
+      const post = withoutOrder[7].find(row => row[0] === integrated);
+      post[16] = post[16].filter(([type]) => type !== "integrates");
+      try { validatePacket(withoutOrder); return false; } catch {}
+      const decision = present.index.get("REVIEW-SD-OPS-04");
+      if (decision.baseline !== "398bdba1" || decision.decisionBaseline !== "440b1d51" ||
+          decision.decisionDate !== "2026-12-14") return false;
+      const joint = "RESULT-SD-SMB-02.residual";
+      const observed = packetFields.indexOf("observedPairs");
+      const correlated = structuredClone(source);
+      const details = correlated[7].find(row => row[0] === joint)[observed];
+      const one = details.find(pair => pair[1] === "SD-SMB-02.1");
+      const five = details.find(pair => pair[1] === "SD-SMB-02.5");
+      if (one[0] !== "SD-SMB-02.B-03" || five[0] !== "SD-SMB-02.B-04") return false;
+      [one[0], five[0]] = [five[0], one[0]];
+      const reassigned = validatePacket(correlated);
+      const changed = computeChanges(present, reassigned).changes.find(change => change.before.id === joint);
+      if (changed.fields.join() !== "observedPairs" || changed.regression) return false;
+      const delta = document.createElement('div');
+      diffTable([changed], present, reassigned, delta, 1);
+      if (!delta.textContent.includes("SD-SMB-02.B-03 → SD-SMB-02.1") ||
+          !delta.textContent.includes("SD-SMB-02.B-04 → SD-SMB-02.1")) return false;
+      for (const invalid of [[one[0], one[1]], [one[0], ""], [one[0], "SD-SMB-02.8"], [one[0], 4], null]) {
+        details.push(invalid);
+        try { validatePacket(correlated); return false; } catch {}
+        details.pop();
+      }
+      const check = "SD-OPS-05.B-02", clause = "SD-OPS-05.2", proof = "RESULT-SD-OPS-05.outputs";
+      const unknown = "Нет данных о запуске", partial = "Наблюдение без вердикта";
+      get(check)[16] = get(check)[16].filter(([type]) => type !== "observation");
+      try { validatePacket(structuredClone(source)); return false; } catch {}
+      get(proof)[16] = get(proof)[16].filter(([type, id]) => type !== "observed clause" || id !== clause);
+      try { validatePacket(structuredClone(source)); return false; } catch {}
+      get(proof)[observed] = get(proof)[observed].filter(([key]) => key !== check);
+      const missing = validatePacket(source);
+      for (const [left, right, old, next] of [[missing, present, unknown, partial], [present, missing, partial, unknown]]) {
+        const {changes} = computeChanges(left, right);
+        for (const id of [check, clause]) {
+          const change = changes.find(item => item.before.id === id);
+          if (!change || change.regression || !change.fields.includes("outcome")) return false;
+          const box = document.createElement("div");
+          diffTable([change], left, right, box, 1);
+          if (![...box.querySelectorAll("tbody tr")].some(row =>
+              row.cells[3].textContent === old && row.cells[4].textContent === next)) return false;
+        }
+      }
+      return true;
+    }"""))
+
+
 def compare_pages(v):
     v.visit("analytics/compare")
     picker = v.get("#compare-file")
@@ -687,6 +1679,10 @@ def compare_pages(v):
     expect(result).to_contain_text("Все изменения · 0")
     comparison_dates(v)
     comparison_origins(v)
+    compare_identifiers(v)
+    if not v.narrow:
+        comparison_observations(v)
+        compare_basis(v)
     if v.private:
         compare_supplements(v)
     verify(v.evaluate("""() => {
@@ -754,6 +1750,138 @@ def compare_pages(v):
     expect(result).to_contain_text("Все изменения · 0")
     v.get("#content button").filter(has_text="Очистить сравнение").click()
     expect(result).to_be_empty()
+
+
+def deleted_selections(v):
+    """A live history entry survives deletion. A missing key alone grants no view."""
+    page, get = v.page, v.get
+    paths = ["menu", "other", "drawer", "missed", "changed", "denied", "visible", "pageshow"]
+    for path in paths:
+        v.visit("registry")
+        v.tab("Asset")
+        get("#search").fill("SMB")
+        filtered = path in {"other", "missed", "pageshow"}
+        if filtered:
+            v.choose("module", "adapters/adapter-transport-smb")
+        get("#density").click()
+        if v.narrow:
+            get("#sort-select").select_option("id")
+        else:
+            get("th.col-id button").click()
+        before = get("#results .entry").all_text_contents()
+        if filtered:
+            verify(0 < len(before) < 17)
+        else:
+            verify(len(before) == 17 and "ASSET-SMB-01" in before)
+        get("#save summary").click()
+        get("#save input").fill("X")
+        get("#save button").click()
+        expect(get("#save [role=status]")).to_contain_text("Сохранено")
+        page.keyboard.press("Escape")
+        saved = page.url
+        verify("saved=" in saved)
+        if path == "drawer":
+            v.at("ASSET-SMB-01").press("Enter")
+            expect(get("#heading")).to_be_focused()
+        elif path not in {"visible", "pageshow"}:
+            if v.narrow:
+                get("#menu").click()
+            get('[data-page="home"]').click()
+            expect(get("h1").first).to_have_text("Обзор безопасности")
+        if path == "menu":
+            if v.narrow:
+                get("#menu").click()
+            get("#pins button").click()
+        elif path in {"other", "drawer", "visible"}:
+            other = v.context.new_page()
+            try:
+                other.set_default_timeout(5000)
+                other.goto(v.url)
+                if v.narrow:
+                    other.locator("#menu").click()
+                other.locator("#pins button").click()
+                expect(get("#pins button")).to_have_count(0)
+            finally:
+                other.close()
+        elif path == "changed":
+            v.evaluate("""localStorage.setItem(localStorage.key(0), JSON.stringify(['Y', 'kind=Risk']))""")
+        elif path == "denied":
+            v.evaluate("""() => {
+              window.savedDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+              Object.defineProperty(window, 'localStorage', {get: () => {throw Error('denied')}});
+            }""")
+        else:
+            # Simulate another tab whose storage event never arrived.
+            v.evaluate("localStorage.removeItem(localStorage.key(0))")
+            if path == "pageshow":
+                v.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")
+        if path == "drawer":
+            verify("saved=" not in get("#back").get_attribute("href"))
+            page.keyboard.press("Escape")
+            expect(v.at("ASSET-SMB-01")).to_be_focused()
+        elif path not in {"visible", "pageshow"}:
+            page.go_back()
+        expect(get("#search")).to_have_value("SMB")
+        expect(get("#density")).to_have_attribute("aria-pressed", "true")
+        expect(get("th.col-id")).to_have_attribute("aria-sort", "ascending")
+        verify(get("#results .entry").all_text_contents() == before)
+        if filtered:
+            expect(get("#chips")).to_contain_text("adapter-transport-smb")
+            verify(("adapter-transport-smb" in page.url) != v.private)
+        if path == "denied":
+            v.evaluate("Object.defineProperty(window, 'localStorage', window.savedDescriptor)")
+        if path in {"denied", "changed"}:
+            verify(v.evaluate("localStorage.length") == 1)
+            v.evaluate("localStorage.removeItem(localStorage.key(0))")
+        verify(v.evaluate("""() => {
+          const text = location.hash + JSON.stringify(history.state);
+          return !localStorage.length && !text.includes('saved=') &&
+            (restricted ? location.hash.includes('local=') && !text.includes('SMB') : location.hash.includes('q=SMB'));
+        }"""))
+        if path == "menu":
+            page.go_forward()
+            expect(get("h1").first).to_have_text("Обзор безопасности")
+            page.go_back()
+            expect(get("#search")).to_have_value("SMB")
+        page.reload()
+        if v.private:
+            expect(get("h1").first).to_have_text("Адрес недоступен")
+        else:
+            expect(get("#search")).to_have_value("SMB")
+            verify(get("#results .entry").all_text_contents() == before)
+            if filtered:
+                expect(get("#chips")).to_contain_text("adapter-transport-smb")
+        page.goto(saved)
+        expect(get("h1").first).to_have_text("Адрес недоступен")
+
+
+def focus_origin(v):
+    """A row, a header link and the same row again are distinct focus targets."""
+    page, get = v.page, v.get
+    v.visit("registry")
+    v.tab("Asset")
+    count = get('a[aria-label^="ASSET-SMB-01 · Риски"]').first
+    count.press("Enter")
+    risk = v.at("RISK-SMB-01")
+    origin = get("#content .note a").filter(has_text="ASSET-SMB-01").first
+    for target, selected in ((risk, True), (origin, False), (risk, True)):
+        target.focus()
+        position = v.evaluate("scrollY")
+        target.press("Enter")
+        expect(get("#heading")).to_be_focused()
+        get("#back").focus()
+        page.keyboard.press("Shift+Tab")
+        verify(v.evaluate("""() => document.activeElement !== byId("back") &&
+          byId("detail").contains(document.activeElement)"""))
+        page.keyboard.press("Tab")
+        expect(get("#back")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(get("#detail")).to_be_hidden()
+        expect(target).to_be_focused()
+        expect(get(".current-row")).to_have_count(int(selected))
+        verify(abs(position - v.evaluate("scrollY")) < 3)
+    page.go_back()
+    expect(count).to_be_focused()
 
 
 def storage(v):
@@ -859,9 +1987,60 @@ def appearance(v):
         }"""))
 
 
+def shared_case(browser, folder):
+    """A later pass for B cannot hide a failure for A in other views of one case."""
+    from test_browser import example
+    import portal
+
+    portal.deliver(folder / "shared", portal.render(example(True, shared_failure=True)))
+    v = Visit(browser, folder / "shared/index.html", 1440, "public", None)
+    v.get('[data-metric="observed"]').click()
+    expect(v.at("REQ-IDLE")).to_have_count(0)
+    expect(v.at("REQ-SHARED-A")).to_have_count(1)
+    expect(v.at("REQ-SHARED-B")).to_have_count(1)
+    for key, status, other in (("A", "FAIL", "B"), ("B", "PASS", "A")):
+        clause = "REQ-SHARED-" + key
+        expected = "Пройдена" if status == "PASS" else "Не пройдена"
+        v.visit(clause)
+        link = v.get("#connections a.relation").filter(has_text="CASE-SHARED")
+        expect(link).to_contain_text(expected)
+        v.visit("CASE-SHARED")
+        expect(v.at(clause, "#connections")).to_contain_text(expected)
+        v.get('#connections .relation-group[data-kind="Requirement"] .see-all').click()
+        v.choose("outcome", status)
+        expect(v.get("#results .entry")).to_have_text(clause)
+        expect(v.get("#results .col-outcome").last).to_contain_text(expected)
+        expect(v.get("#results .col-proof a")).to_have_attribute("href", "#RESULT-SHARED-" + key + "/evidence")
+        v.visit("RESULT-SHARED-" + key)
+        expect(v.at("CASE-SHARED", "#connections")).to_contain_text(expected)
+        v.visit("analytics/matrix")
+        line = v.get("tbody tr").filter(has_text=clause)
+        expect(line).to_contain_text(expected)
+        expect(line).not_to_contain_text("RESULT-SHARED-" + other)
+        v.visit("checks")
+        v.get("#checks-mode").select_option("plan")
+        v.get("#checks-query").fill(clause)
+        v.get("#checks-result").select_option(status)
+        expect(v.get("tbody tr")).to_have_count(1)
+        expect(v.get("tbody")).to_contain_text(expected)
+        expect(v.get("tbody")).to_contain_text("RESULT-SHARED-" + key)
+        expect(v.get("tbody")).not_to_contain_text("RESULT-SHARED-" + other)
+        v.get("#checks-result").select_option("FAIL" if status == "PASS" else "PASS")
+        expect(v.get("tbody")).to_have_count(0)
+    v.finish()
+
+
 def exercise_examples(browser, folder):
+    shared_case(browser, folder)
     v = Visit(browser, folder / "target/index.html", 1440, "public", None)
-    v.get("#content .primary").click()
+    for alias in ("STRASSE", "ς", "étape", "л-004", "ё-42", "е-42"):
+        target = "REQ-NA" if alias == "е-42" else "FIND-DEMO"
+        v.visit(alias)
+        expect(v.get("#permalink")).to_have_text(target)
+        v.visit("registry")
+        v.get("#search").fill(alias)
+        expect(v.get(".entry").first).to_have_text(target)
+    v.get("#reset").click()
     v.tab("Asset")
     first = v.at("ASSET-A").locator("xpath=../..")
     expect(first.locator(".col-threats a")).to_have_text("2")
@@ -994,9 +2173,15 @@ def exercise_examples(browser, folder):
                 block(b"[]") * 2, block(b"\xff"), block(b"[" + b"0," * 400000 + b"0]")):
         rejects(raw)
     legacy = deepcopy(packet)
+    legacy.pop()
+    for entry in legacy[7]:
+        del entry[39:]
+    rejects(block(json.dumps(legacy).encode()))
+    legacy[1] = 3
+    rejects(block(json.dumps(legacy).encode()))
+    expect(v.get("#content p[role=status]")).to_contain_text("пересобрать")
     for entry in legacy[7]:
         entry.pop()
-    rejects(block(json.dumps(legacy).encode()))
     legacy[1] = 2
     rejects(block(json.dumps(legacy).encode()))
     expect(v.get("#content p[role=status]")).to_contain_text("пересобрать")
@@ -1005,7 +2190,7 @@ def exercise_examples(browser, folder):
     legacy[1] = 1
     rejects(block(json.dumps(legacy).encode()))
     expect(v.get("#content p[role=status]")).to_contain_text("пересобрать")
-    for position, value in [(0, "foreign"), (1, 1), (1, 2), (1, 4), (2, "private"), (3, "aa"),
+    for position, value in [(0, "foreign"), (1, 1), (1, 2), (1, 3), (1, 5), (2, "private"), (3, "aa"),
                             (4, "0" * 40), (5, "2026-02-31"), (6, 1)]:
         altered = deepcopy(packet)
         altered[position] = value
@@ -1018,16 +2203,16 @@ def exercise_examples(browser, folder):
         (0, 1, "Finding"), (1, 0, "REQ-NEW"), (1, 2, ["REQ-OLD"]), (1, 11, "PASS"),
     ]:
         altered = deepcopy(packet)
-        altered[-1][index][position] = value
+        altered[7][index][position] = value
         rejects(block(json.dumps(altered).encode()))
     # Two attempts on the same day do not have a unique latest verdict.
     # The file becomes consistent only after both subjects show that ambiguity.
     tied = deepcopy(packet)
-    clause, case, observation = tied[-1][:3]
+    clause, case, observation = tied[7][:3]
     additional = deepcopy(observation)
     additional[0], additional[11] = "RESULT-TIE", "PASS"
     case[16].append(["observation", additional[0], "project"])
-    tied[-1].append(additional)
+    tied[7].append(additional)
     tied[6] += 1
     rejects(block(json.dumps(tied).encode()))
     for row in (clause, case):
@@ -1040,10 +2225,10 @@ def exercise_examples(browser, folder):
     expect(v.get('#differences button[value="regression"] strong')).to_have_text("0")
     # A single old identity cannot be inherited by two new records.
     split = deepcopy(packet)
-    split[-1][0][2], split[-1][3][2] = [], ["REQ-OLD"]
+    split[7][0][2], split[7][3][2] = [], ["REQ-OLD"]
     rejects(block(json.dumps(split).encode()))
     malicious = deepcopy(packet)
-    malicious[-1][0][3] = "<img src=outside onerror=alert(1)>"
+    malicious[7][0][3] = "<img src=outside onerror=alert(1)>"
     picker.set_input_files(file_contents(block(json.dumps(malicious).encode())))
     expect(v.get("#differences")).to_contain_text("<img src=outside")
     expect(v.get("img")).to_have_count(0)
@@ -1071,8 +2256,9 @@ def main():
             browser = pw.chromium.launch(args=["--disable-background-networking", "--disable-sync"])
             for width in (1440, 360):
                 visit = Visit(browser, args.index, width, args.audience, args.screenshots)
-                for check in (dashboard, search_and_filters, save_and_restore, sources_and_history, reports,
-                              compare_pages, storage, appearance):
+                for check in (dashboard, search_and_filters, save_and_restore, sources_and_history,
+                              scoped_search, context_links, finding_links, document_findings, reports,
+                              risk_assessments, compare_pages, deleted_selections, focus_origin, storage, appearance):
                     print(f"{width} {check.__name__}", flush=True)
                     check(visit)
                 visit.finish()

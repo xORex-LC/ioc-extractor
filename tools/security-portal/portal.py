@@ -18,6 +18,7 @@ import time
 
 import assurance
 import catalog
+import identifiers
 import wire
 
 HERE = Path(__file__).resolve().parent
@@ -152,6 +153,7 @@ def public_snapshot(project):
     check_head(PROJECT, project)
     docs = snapshot(PROJECT, project, public_sources())
     rows = catalog.rows(docs)
+    catalog.check_design_translations(docs, rows)
     # Execute only committed exporter modules in a fresh directory. Its Git reads
     # are anchored to the same project object store as the document snapshot.
     tools = snapshot(PROJECT, project, {PUBLIC_TOOL, "tools/ci/github/registry.py",
@@ -353,19 +355,11 @@ def history_date(record, events):
 
 def connect(rows, docs, project):
     """Validate identities, source membership and forward edges before deriving inverses."""
-    names = set()
-    retired = set()
+    identifiers.collect(rows)
     index = {}
     for row in rows:
         for field in ("id", "kind", "status", "title", "source", "body"):
             require(isinstance(row[field], str) and row[field].strip())
-        for name in [row["id"], *row.get("aliases", [])]:
-            require(name and name.isprintable() and not re.search(r"[\s#?%]", name)
-                    and name.casefold() not in names)
-            names.add(name.casefold())
-        for name in row.get("resolvedFindings", []):
-            require(name.casefold() not in retired)
-            retired.add(name.casefold())
         require(row["source"] in docs)
         if "supplement" in row:
             require(row["supplement"] in docs)
@@ -390,7 +384,6 @@ def connect(rows, docs, project):
             row.setdefault("applicability", "Out of scope")
         row["incoming"] = []
         index[row["id"]] = row
-    require(not retired.intersection(names))
     for row in rows:
         seen = set()
         for edge in row.get("links", []):
@@ -444,7 +437,7 @@ def render(data):
     address_scope = ["portal-1", data.get("audience"), data.get("project"), data.get("revision"),
                      [row["id"] for row in data["rows"]]]
     edition = hashlib.sha256(json.dumps(address_scope).encode()).hexdigest()
-    content = json.dumps(dict(data, edition=edition), ensure_ascii=False, sort_keys=True,
+    content = json.dumps(dict(data, edition=edition, identifierRules=identifiers.rules()), ensure_ascii=False, sort_keys=True,
                          separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
     comparison = json.dumps(assurance.comparison(data), ensure_ascii=False,
                             separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")

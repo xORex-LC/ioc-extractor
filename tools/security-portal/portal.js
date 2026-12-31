@@ -11,8 +11,10 @@ function recordLink(row, title = row.id, className = "", view = "") {
   return link;
 }
 
-function meaningful(row) {
-  if (row.kind === "Risk") return tag(row.rating);
+function meaningful(row, origin) {
+  const pair = relatedResult(row, origin);
+  if (pair) return relatedVerdict(pair);
+  if (row.kind === "Risk") return riskColumn(row, "rating");
   if (["Asset", "Objective", "Module", "Threat", "Boundary", "Overview"].includes(row.kind)) {
     return element("small", row.stride || row.area || section(row));
   }
@@ -97,7 +99,7 @@ function renderRelations(row) {
     for (const [target, reasons] of bucket) {
       const link = recordLink(target, "", "relation");
       const title = element("span", "", "bar");
-      title.append(element("code", target.id), meaningful(target));
+      title.append(element("code", target.id), meaningful(target, row));
       link.append(title, element("span", target.title), element("small", [...reasons].join(" · ")));
       details.append(link);
     }
@@ -211,7 +213,8 @@ function readDocument(row, view) {
   const table = view === "inventory" || row.kind === "Module" ? "| [" + local + "](" : "| " + local + " |";
   let positionInTable = text.indexOf(table, anchor ? text.indexOf(anchor) : 0);
   if (view === "inventory" && positionInTable < 0) positionInTable = text.indexOf("| " + local + " |");
-  const needle = positionInTable >= 0 ? local : anchor || local;
+  const heading = view === "translation" ? row.translationHeading : row.sourceHeading;
+  const needle = positionInTable >= 0 ? local : anchor || heading || local;
   const position = positionInTable >= 0 ? text.indexOf(needle, positionInTable) : text.indexOf(needle);
   raw.textContent = "";
   if (position < 0) {
@@ -224,6 +227,73 @@ function readDocument(row, view) {
   }
 }
 
+
+function passageText(text) {
+  return text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replaceAll("**", "").replace(/^\| |\s*\|$/g, "");
+}
+
+function addPassages(note, text) {
+  const fragments = text.split("\n[…]\n").map(passageText);
+  const excerpt = element("p", fragments.shift());
+  for (const fragment of fragments) {
+    const gap = element("span", " […] ", "muted");
+    gap.title = "Пропуск в выдержке из протокола";
+    excerpt.append(gap, fragment);
+  }
+  note.append(excerpt);
+}
+
+function showCaseNotes(summary, row) {
+  for (const check of row.kind === "Requirement" ? plans(row) : [row]) {
+    for (const material of check.caseMaterial ?? []) {
+      if (row.kind === "Requirement" && !material.clauses.includes(row.id)) continue;
+      const note = element("details", "", "explain");
+      note.append(element("summary", display(material.mode) + " · " + check.id));
+      addPassages(note, material.ru);
+      if (material.referenceCase) note.append(recordLink(lookup(material.referenceCase)));
+      if (material.reference) note.append(element("p", "Первичное наблюдение"),
+        recordLink(lookup(material.reference), material.reference, "", "evidence"));
+      const protocol = element("p");
+      protocol.append(recordLink(lookup(material.sourceRecord ?? material.review), "Открыть протокол", "", "translation"));
+      note.append(protocol);
+      summary.push(["Контекст без итога", note]);
+    }
+  }
+  const sources = row.kind === "Case" ? direct(row, "Evidence", ["observation"]) :
+    row.kind === "Requirement" ? observations(row) : [row];
+  for (const item of sources) {
+    if (item.series && row === item) {
+      const joint = element("details", "", "explain");
+      joint.append(element("summary", "Общие итоги серии · " + Object.keys(item.caseNotes).join(" и ")),
+        element("p", "Числа относятся ко всей выборке. Разбивки по отдельным случаям в протоколе нет."));
+      addPassages(joint, item.series.ru);
+      summary.push(["Распознавание и подготовка", joint]);
+    }
+    for (const [id, passage] of Object.entries(item.caseNotes ?? {})) {
+      const check = lookup(id);
+      if (row.kind === "Case" && row !== check) continue;
+      if (row.kind === "Requirement" && !passage.clauses.includes(row.id)) continue;
+      const note = element("details", "", "explain");
+      note.append(element("summary", "Частичное наблюдение · " + id + (item.date ? " · " + item.date : "")),
+        linksFor(passage.clauses.map(lookup), "Без привязки к пункту"));
+      if (item.series) note.append(element("p",
+        "Фрагменты по этому случаю. Итоги и последующая успешная поставка общие для всей серии."));
+      addPassages(note, passage.ru);
+      if (passage.reference) note.append(element("p", "Тот же опыт"),
+        recordLink(lookup(passage.reference), passage.reference, "", "evidence"));
+      if (passage.assessmentRu) {
+        note.append(element("p", "Оценка в том же протоколе"));
+        addPassages(note, passage.assessmentRu);
+      }
+      note.append(recordLink(row === item ? check : item, row === item ? check.title : item.id, "", row === item ? "" : "evidence"));
+      const findings = partialFindings(passage, row.kind === "Requirement" ? row : null);
+      if (findings.length) note.append(linksFor(findings));
+      const label = findings.length ? "Отклонения · " + findings.length +
+        (passage.deviationClause ? " · только " + passage.deviationClause : "") : "Без вердикта по случаю";
+      summary.push([label, note]);
+    }
+  }
+}
 
 function record(row, view) {
   byId("heading").textContent = row.title;
@@ -238,7 +308,13 @@ function record(row, view) {
     summary.push(["Цель защиты", objective]);
   }
   else if (row.kind === "Risk") {
-    summary.push(["Исходная оценка", cellContent(row, "rating")], ["Прогноз после мер", tag(row.projection)]);
+    summary.push(["Исходная оценка", tag(row.rating)]);
+    if (row.ratingBasis) summary.push(["Основание оценки", display(row.ratingBasis)]);
+    if (row.alternative) summary.push(["Иные условия", tag(row.alternative)]);
+    if (row.scenario) summary.push(["Будущий сценарий", tag(row.scenario)]);
+    summary.push(["Прогноз после мер", tag(row.projection)]);
+    if (row.projectionBasis) summary.push(["Основание прогноза", display(row.projectionBasis)]);
+    if (row.retained) summary.push(["Сохранённый уровень", tag(row.retained)]);
   } else if (row.kind === "Threat") summary.push(["Категория STRIDE", row.stride]);
   else if (!["Objective", "Boundary", "Module", "Overview"].includes(row.kind)) {
     summary.push([row.kind === "Requirement" ? "Согласование" : "Статус", tag(row.status)]);
@@ -248,8 +324,17 @@ function record(row, view) {
   if (row.resolvedFindings) summary.push(["Связанные закрытые находки", row.resolvedFindings.join(", ")]);
   if (row.applicability) summary.push(["Применимость", tag(row.applicability, "applicability")]);
   if (row.implementation) summary.push(["Реализация", tag(row.implementation, "implementation")]);
-  if (row.outcome || ["Requirement", "Case", "Rule"].includes(row.kind)) {
-    summary.push(["Итог в области проверки", tag(outcome(row))]);
+  if (resultSubject(row)) {
+    summary.push(["Итог в области проверки", row.kind === "Case" ? resultWithBasis(row) : tag(outcome(row))]);
+  }
+  if (row.caseNotes && row.checkedRequirement) {
+    summary.push(["Вердикт только по пункту", recordLink(lookup(row.checkedRequirement))]);
+    if (row.checkedCase) summary.push(["Проверенный случай", recordLink(lookup(row.checkedCase))]);
+  }
+  showCaseNotes(summary, row);
+  if (row.kind === "Requirement" || row.kind === "Case") {
+    const reviews = unique((row.operations ?? []).flatMap(id => direct(lookup(id), "Evidence", ["review"])));
+    if (reviews.length) summary.push(["Полные протоколы", linksFor(reviews, "", "translation")]);
   }
   if (row.latest) {
     summary.push(["Последние свидетельства", linksFor(row.latest.map(lookup), "Нет", "evidence")],
@@ -287,6 +372,8 @@ function record(row, view) {
   ];
   if (row.cardStatus) facts.push(["Карточка целиком", tag(row.cardStatus)], ["Решения", row.decision]);
   if (row.baseline) facts.push(["Базовая версия в тексте", row.baseline]);
+  if (row.decisionDate) facts.push(["Дата решения", row.decisionDate]);
+  if (row.decisionBaseline) facts.push(["Версия решения", row.decisionBaseline]);
   if (row.assessmentBaseline) facts.push(["Версия оценки", row.assessmentBaseline]);
   const primary = row.publicBasis ?? row;
   if (primary.proposedPriority) {
@@ -326,6 +413,26 @@ function replaceAddress(address) {
   history.replaceState(frame.key, "", address);
   frame.address = address;
 }
+// A named selection can disappear while its list lives in another history
+// entry. Preserve the list, but never restore a deleted key or persist a query.
+function reconcileAddress() {
+  const entry = frame.origin ?? frame;
+  if (entry.page.name !== "registry") return;
+  const state = entry.selection ?? entry.page.selection;
+  const params = new URLSearchParams(entry.address.split("?")[1]);
+  if ((params.has("saved") && savedViews.get(params.get("saved"))?.text !== encodeList(state)) ||
+      (params.has("local") && volatileViews.get(params.get("local")) !== encodeList(state))) {
+    entry.address = listHref(state);
+  }
+  if (entry === frame) {
+    if (entry.address !== location.hash) replaceAddress(entry.address);
+  } else byId("back").href = entry.address;
+}
+function syncSavedViews() {
+  loadSaved();
+  showPins();
+  reconcileAddress();
+}
 function rememberControls() {
   const controls = byId("content").querySelectorAll("select[id], input[id]:not([type=file])");
   frame.controls = new Map([...controls].map(field => [field.id, field.value]));
@@ -356,7 +463,7 @@ function destination(hash) {
     row = rows[position];
   } else {
     const key = decodeURIComponent(path.shift());
-    row = lookup(key) ?? closures.get(key.toLowerCase());
+    row = resolveRecord(key);
   }
   const view = path.shift() ?? "";
   demand(row && !path.length && ["", "card", "evidence", "source", "translation", "inventory", "supplement"].includes(view) &&
@@ -366,6 +473,19 @@ function destination(hash) {
 function menu(open) {
   byId("navigation").hidden = !open;
   byId("menu").setAttribute("aria-expanded", String(open));
+}
+const controlsSelector = "a, button, summary, select, input";
+function controlKey(node) {
+  // The ordinal alone changes when another menu, graph or table is redrawn.
+  if (node.id) return node.id;
+  return JSON.stringify([node.localName, node.dataset.record, node.getAttribute("href"),
+    node.getAttribute("aria-label"), node.value, node.textContent]);
+}
+function rememberFocus(region, target) {
+  if (!target || !region.contains(target) || !target.matches(controlsSelector)) return null;
+  const key = controlKey(target);
+  const peers = [...region.querySelectorAll(controlsSelector)].filter(node => controlKey(node) === key);
+  return {key, index: peers.indexOf(target)};
 }
 function savePosition(target) {
   const {name, row} = frame.page;
@@ -377,7 +497,7 @@ function savePosition(target) {
     frame.selection = list;
   }
   const region = row ? byId("detail") : byId("content");
-  frame.focus = [...region.querySelectorAll("a, button, summary, select, input")].indexOf(target);
+  frame.focus = rememberFocus(region, target);
   frame.open = [...region.querySelectorAll("details")].map(node => node.open);
   if (row) {
     frame.top = region.scrollTop;
@@ -385,11 +505,10 @@ function savePosition(target) {
     frame.graph = graph && !byId("graph").hidden
       ? {kind: graph.value, offset: Number(graph.dataset.offset)} : null;
   }
-  const line = target?.closest("tr[data-pos]");
-  if (line) {
-    frame.pos = line.dataset.pos;
-    line.classList.add("current-row");
-  }
+  for (const previous of region.querySelectorAll(".current-row")) previous.classList.remove("current-row");
+  const line = frame.focus && target.closest("tr[data-pos]");
+  frame.pos = line?.dataset.pos;
+  line?.classList.add("current-row");
 }
 
 function restorePosition() {
@@ -402,12 +521,15 @@ function restorePosition() {
   [...region.querySelectorAll("details")].forEach((node, i) => {
     if (frame.open?.[i] !== undefined) node.open = frame.open[i];
   });
-  const control = region.querySelectorAll("a, button, summary, select, input")[frame.focus];
-  if (frame.pos) {
+  let control = frame.focus && [...region.querySelectorAll(controlsSelector)]
+    .filter(node => controlKey(node) === frame.focus.key)[frame.focus.index];
+  if (frame.pos !== undefined) {
     const line = region.querySelector('tr[data-pos="' + frame.pos + '"]');
     line?.classList.add("current-row");
-    (line?.contains(control) ? control : line?.querySelector(".entry"))?.focus({preventScroll: true});
-  } else control?.focus({preventScroll: true});
+    if (!control || !line?.contains(control)) control = line?.querySelector(".entry");
+  }
+  if (!control?.getClientRects().length || control.disabled) control = byId(frame.page.row ? "heading" : "main");
+  control.focus({preventScroll: true});
   if (byId("results")) byId("results").scrollLeft = frame.left ?? 0;
   if (frame.page.row) region.scrollTop = frame.top ?? 0;
   scrollTo(0, frame.y ?? 0);
@@ -519,6 +641,7 @@ function go(address, target = document.activeElement, mode = "new") {
     else history.replaceState(key, "", address || "#");
   }
   frame = next;
+  if (known) syncSavedViews();
   renderPage(known, initial);
 }
 
@@ -586,10 +709,10 @@ function init() {
   loadSaved();
   showPins();
   window.addEventListener("storage", event => {
-    if (event.key === null || event.key.startsWith(storageKey)) {
-      loadSaved();
-      showPins();
-    }
+    if (event.key === null || event.key.startsWith(storageKey)) syncSavedViews();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) syncSavedViews();
   });
   history.scrollRestoration = "manual";
   window.addEventListener("popstate", () => go(location.hash, document.activeElement, "back"));

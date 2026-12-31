@@ -4,7 +4,9 @@ docs/conventions/ru/secure-coding-convention.md
 docs/conventions/ru/security-engineering-convention.md
 docs/conventions/secure-coding-convention.md
 docs/conventions/security-engineering-convention.md
+docs/guides/daemon-operations.md
 docs/guides/libraries/README.md
+docs/guides/ru/daemon-operations.md
 docs/guides/ru/libraries/README.md
 docs/ru/ARCHITECTURE.md
 docs/ru/MODULARIZATION.md

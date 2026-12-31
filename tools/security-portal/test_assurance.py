@@ -7,6 +7,7 @@ import unittest
 
 import assurance
 import catalog
+import identifiers
 import portal
 from test_wire import private, supplement
 
@@ -256,8 +257,62 @@ class ProjectionTests(unittest.TestCase):
         cls.data = portal.payload(project)
         cls.by_id = {row["id"]: row for row in cls.data["rows"]}
 
+    def test_implementation_notes_are_reported_separately_from_test_conditions(self):
+        packet = {entry[0]: entry for entry in assurance.comparison(self.data)[7]}
+        for key, row in self.by_id.items():
+            if row["kind"] == "Requirement":
+                self.assertRegex(packet[key][49], r"^[a-f0-9]{64}$")
+                self.assertIn(row["conditionText"], row["body"])
+            else:
+                self.assertEqual("", packet[key][49])
+        item = self.by_id["SD-SMB-01.8"]
+        edited = dict(item, implementationNote="Same interface, newer test report")
+        rows = [edited if row is item else row for row in self.data["rows"]]
+        changed = next(e for e in assurance.comparison({**self.data, "rows": rows})[7] if e[0] == item["id"])
+        self.assertEqual([49], [p for p, pair in enumerate(zip(packet[item["id"]], changed, strict=True))
+                                if pair[0] != pair[1]])
+
+    def test_partial_pairs_survive_overlapping_case_plans(self):
+        key = "RESULT-SD-SMB-02.residual"
+        packet = {entry[0]: entry for entry in assurance.comparison(self.data)[7]}
+        # Ownership, order and receipt recovery concern different pairs.
+        # The retelling of the replay experiment points to the C4 original.
+        expected = [["SD-CSV-01.B-01", "SD-CSV-01.1"], ["SD-CSV-03.B-02", "SD-CSV-03.2"],
+                    ["SD-SMB-02.B-03", "SD-SMB-02.1"], ["SD-SMB-02.B-03", "SD-SMB-02.2"],
+                    ["SD-SMB-02.B-04", "SD-SMB-02.5"], ["SD-STATE-01.B-02", "SD-STATE-01.2"],
+                    ["SD-STATE-02.B-01", "SD-STATE-02.1"]]
+        self.assertEqual(expected, packet[key][48])
+        self.assertIn(["SD-SMB-02.B-07", "SD-SMB-02.8"], packet["RESULT-SD-CSV-04.replay"][48])
+        self.assertEqual([["SD-CSV-04.B-01", "SD-CSV-04.1"], ["SD-CSV-04.B-03", "SD-CSV-04.3"],
+                          ["SD-OPS-04.B-02", "SD-OPS-04.2"]],
+                         packet["RESULT-SD-CSV-04.ops-10-verification"][48])
+        self.assertEqual([["SD-CSV-04.B-03", "SD-CSV-04.3"]],
+                         packet["RESULT-SD-CSV-04.ops-10-integration"][48])
+        self.assertIn(["SD-CSV-02.C-01", ""], packet["RESULT-SD-CSV-02.g03"][48])
+        for invalid in (["SD-SMB-02.8"], ["SD-SMB-02.5", "SD-SMB-02.5"], ["SD-SMB-02.1"]):
+            bad = deepcopy(self.by_id[key])
+            bad["caseNotes"]["SD-SMB-02.B-04"]["clauses"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                assurance.comparison({**self.data, "rows": [bad if r["id"] == key else r for r in self.data["rows"]]})
+
+    def test_one_replay_has_two_deviations_but_no_case_verdict(self):
+        replay = self.by_id["RESULT-SD-CSV-04.replay"]
+        subjects = {"FIND-SMB-04": "SD-SMB-02.7", "FIND-CSV-42": "SD-SMB-02.8"}
+        self.assertEqual(list(subjects), replay["caseNotes"]["SD-CSV-04.B-02"]["deviations"])
+        for finding, subject in subjects.items():
+            links = self.by_id[finding]["links"]
+            self.assertIn({"kind": "review observation", "target": replay["id"]}, links)
+            self.assertEqual({"SD-CSV-04.2", subject},
+                             {edge["target"] for edge in links if edge["kind"] == "review clause"})
+        for item in (replay, self.by_id["SD-CSV-04.B-02"], self.by_id["SD-CSV-04.2"]):
+            self.assertNotIn("outcome", item)
+        # A summary used in an adjacent plan must not inherit the original finding.
+        self.assertNotIn({"kind": "review clause", "target": "SD-DOC-01.4"},
+                         self.by_id["FIND-DOC-53"]["links"])
+
     def test_scoped_finding_integration_and_review_keep_distinct_verdicts(self):
         observation = self.by_id["RESULT-SD-DOC-04.scope-check"]
+        self.assertEqual(observation["status"], "Case analysis")
         self.assertIn({"kind": "mentions", "target": "FIND-DOC-43"}, observation["links"])
         self.assertNotIn("outcome", observation)
         self.assertNotIn("outcome", self.by_id["SD-DOC-04.B-03"])
@@ -275,6 +330,29 @@ class ProjectionTests(unittest.TestCase):
                       self.by_id["RESULT-SD-CSV-04.ops-10-integration"]["links"])
         self.assertFalse(self.by_id["SD-CSV-04.3"]["confirmed"])
         self.assertNotIn("outcome", self.by_id["К03.1"])
+
+    def test_two_same_day_results_require_documented_order(self):
+        local = self.by_id["RESULT-SD-CSV-04.ops-10-verification"]
+        after = self.by_id["RESULT-SD-CSV-04.ops-10-integration"]
+        observed = self.by_id["SD-CSV-04.B-03"]
+        self.assertEqual([after["id"]], observed["latest"])
+        for edit in ({}, {"unlinked": True}, {"scope": "different"}, {"evidenceAt": ""}, {"outcome": "FAIL"}):
+            for reverse in (True, False):
+                req, check, proof = manual_check()
+                proof.update(source="docs/run.md")
+                before = dict(deepcopy(proof), id="EV-0", status="Local verification", confirmation="recorded",
+                              baseline="12345678")
+                before.pop("evidenceAt")
+                proof.update(status="Integration verification")
+                if "unlinked" not in edit:
+                    proof.update(edit)
+                    proof["links"].append(dict(kind="integrates", target="EV-0"))
+                check["links"].append(dict(kind="observation", target="EV-0"))
+                rows = [req, check, *([before, proof] if reverse else [proof, before])]
+                assurance.annotate(rows, PROJECT, DAY)
+                self.assertEqual(["EV-0", "EV-1"] if edit else ["EV-1"], check["latest"])
+                self.assertEqual(not edit, req["confirmed"])
+        self.assertNotIn("evidenceAt", local)
 
     def test_risk_scale_threat_and_severity_follow_their_sources(self):
         self.assertEqual(self.by_id["THR-SMB-01"]["stride"], "D")
@@ -482,9 +560,10 @@ class ProjectionTests(unittest.TestCase):
         page = portal.render(self.data)
         projection, = re.findall(rb'<script type="application/json" id="comparison">(.*?)</script>', page, re.S)
         self.assertNotIn(b"<", projection)
-        family, version, audience, project, revision, day, count, entries = json.loads(
+        family, version, audience, project, revision, day, count, entries, alphabet = json.loads(
             projection, object_pairs_hook=lambda _: self.fail("Objects in the comparison packet"))
-        self.assertEqual((family, version, audience), ("ioc.portal.compare", 3, "public"))
+        self.assertEqual((family, version, audience), ("ioc.portal.compare", 4, "public"))
+        self.assertEqual(alphabet, identifiers.VERSION)
         self.assertEqual(project, revision)
         self.assertEqual(date.fromisoformat(day).isoformat(), self.data["date"])
         self.assertEqual(count, len(entries))

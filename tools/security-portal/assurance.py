@@ -5,9 +5,11 @@ import hashlib
 import json
 import re
 
+import identifiers
+
 
 OUTCOMES = frozenset({"PASS", "FAIL", "ERROR", "NOT_RUN", "UNKNOWN"})
-OBSERVATIONS = frozenset({"Case review", "Integration verification"})
+OBSERVATIONS = frozenset({"Case review", "Local verification", "Integration verification"})
 LEVELS = frozenset({"Low", "Medium", "High", "Critical"})
 
 
@@ -39,6 +41,17 @@ def _exception(row, day):
                               and start <= day and (until is None or day <= until))
 
 
+def _integrates(after, before):
+    """Only the documented handover of the same passed check breaks a tie."""
+    return (after["status"] == "Integration verification" and before["status"] == "Local verification"
+            and after.get("checkedCase") and after.get("checkedRequirement") and after.get("source")
+            and after["outcome"] == before["outcome"] == "PASS"
+            and after.get("evidenceAt") and before.get("baseline") and not before.get("evidenceAt")
+            and all(before.get(key) == after.get(key)
+                    for key in ("source", "scope", "checkedCase", "checkedRequirement", "checkedRule"))
+            and dict(kind="integrates", target=before["id"]) in after["links"])
+
+
 def _latest(items):
     """Do not resolve undated observations or ties by insertion order."""
     if len(items) <= 1:
@@ -46,7 +59,14 @@ def _latest(items):
     if not all(item.get("date") for item in items):
         return items
     day = max(_day(item["date"]) for item in items)
-    return [item for item in items if _day(item["date"]) == day]
+    same_day = [item for item in items if _day(item["date"]) == day]
+    if len(same_day) == 2:
+        first, second = same_day
+        if _integrates(first, second):
+            return [first]
+        if _integrates(second, first):
+            return [second]
+    return same_day
 
 
 def _attribute(row, items):
@@ -150,8 +170,13 @@ def source_label(row, edge):
 
 def _fingerprint(row):
     """Compare meaning and scope independently of the snapshot's build revision."""
-    definition = [row.get(k) for k in ("body", "profile", "implementationNote", "scope", "method")]
+    definition = [row.get("conditionText", row.get("body"))]
+    definition.extend(row.get(k) for k in ("profile", "profileSource", "operationScope", "scope", "method"))
     definition.extend(sorted(row.get(k, [])) for k in ("operations", "modules", "libraries"))
+    if "caseNotes" in row:
+        definition.append(sorted((key, sorted(note.items())) for key, note in row["caseNotes"].items()))
+    if "ratingContext" in row:
+        definition.append([row["anchor"], row["ratingContext"]])
     if "riskAssets" in row:
         definition.append(sorted(row["riskAssets"].items()))
     if "dossier" in row:
@@ -159,6 +184,15 @@ def _fingerprint(row):
     elif "observation" in row:
         definition.append(row["observation"])
     return hashlib.sha256(json.dumps(definition, ensure_ascii=False).encode()).hexdigest()
+
+
+def _implementation_map(row):
+    """Track changes to supporting information without making it part of the test conditions."""
+    if "implementationNote" not in row:
+        return ""
+    _require(row["kind"] == "Requirement")
+    text = json.dumps([row["body"], row["implementationNote"]], ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _bounded_text(value, units):
@@ -172,26 +206,29 @@ def _comparison_limits(entries):
     """Do not deliver a snapshot larger than its own comparison reader accepts."""
     _require(0 < len(entries) <= 8000)
     edges = 0
-    tokens = 8 + len(entries)  # safePacket counts opening brackets and commas.
+    tokens = 9 + len(entries)  # safePacket counts opening brackets and commas.
     for fields in entries:
         aliases, links, required, latest = fields[2], fields[16], fields[24], fields[31]
         _require(len(aliases) <= 48 and len(links) <= 1024 and len(required) <= 512 and len(latest) <= 1024)
         for value in fields:
             if isinstance(value, str):
                 _bounded_text(value, 768)
-        for name in (fields[0], *aliases):
-            _bounded_text(name, 120)
-            _require(re.fullmatch(r"\w[\w.-]*", name))
         for kind, _, _ in links:
             _bounded_text(kind, 128)
-        edges += len(links)
-        tokens += len(fields) + sum(max(1, len(items)) for items in (aliases, links, required, latest))
-        tokens += 3 * len(links)
+        pairs = fields[48]
+        _require(len(pairs) <= 1024)
+        edges += len(links) + len(pairs)
+        tokens += len(fields) + sum(max(1, len(items)) for items in (aliases, links, required, latest, fields[40], pairs))
+        tokens += 3 * len(links) + 2 * len(pairs)
     _require(edges <= 45000 and tokens <= 350000)
 
 
 def _validate_revisions(row, basis, index):
     """Only the evidence for the unique latest observation supplies a result revision."""
+    if "decisionDate" in row or "decisionBaseline" in row:
+        _require(row["kind"] == "Evidence" and row["status"].startswith(("Design Gate · ", "Joint design · "))
+                 and row.get("decisionDate") and _day(row["decisionDate"]))
+        _require("decisionBaseline" not in row or re.fullmatch(r"[a-f0-9]{8,40}", row["decisionBaseline"]))
     if "baseline" in row:
         _require(row["kind"] in {"Requirement", "Operation", "Evidence"} and
                  isinstance(row["baseline"], str) and re.fullmatch(r"[a-f0-9]{8,40}", row["baseline"]))
@@ -212,12 +249,47 @@ def _validate_revisions(row, basis, index):
     _require(row.get("resultVersion", "") == version)
 
 
+def _observed_pairs(row, checks, plans):
+    """Keep the original pairing when several cases exercise overlapping clauses."""
+    notes = row.get("caseNotes", {})
+    subjects = {edge["target"] for edge in row["links"] if edge["kind"] == "observed clause"}
+    if not (checks or subjects or notes):
+        return []
+    _require(row["kind"] == "Evidence" and row["status"] in OBSERVATIONS and notes.keys() <= checks)
+    pairs = []
+    for check in sorted(checks):
+        if check == row.get("checkedCase"):
+            _require(check not in notes)
+            targets = [row["checkedRequirement"]] if row.get("checkedRequirement") else []
+        elif check in notes:
+            targets = notes[check]["clauses"]
+        else:
+            _require(len(checks) == len(subjects) == 1)
+            targets = list(subjects)
+        _require(len(targets) == len(set(targets)))
+        for clause in sorted(targets) or [""]:
+            _require(not clause or (clause, check) in plans)
+            pairs.append([check, clause])
+    direct = {row["checkedRequirement"]} if row.get("checkedCase") and row.get("checkedRequirement") else set()
+    _require({key for _, key in pairs if key} == subjects | direct)
+    return pairs
+
+
 def comparison(data):
     """Versioned, object-free transport. No markup, raw reports or source documents."""
     if "project" not in data:  # Standalone render fixtures have no comparable revision.
         return []
+    identifiers.collect(data["rows"])
     entries = []
     index = {row["id"]: row for row in data["rows"]}
+    observations, plans = {}, set()
+    for row in data["rows"]:
+        for edge in row["links"]:
+            if edge["kind"] == "observation":
+                _require(row["kind"] == "Case" and row["status"] == "Planned check")
+                observations.setdefault(edge["target"], set()).add(row["id"])
+            elif edge["kind"] == "planned case":
+                plans.add((row["id"], edge["target"]))
     for row in data["rows"]:
         dossier = row.get("dossier", {})
         basis = row.get("publicBasis", row)
@@ -243,8 +315,15 @@ def comparison(data):
             row.get("latest", []), row.get("resultScope", ""), row.get("checkedRule", ""),
             dossier.get("proposedPriority", ""), basis.get("eventDate", ""), dossier.get("eventDate", ""),
             row.get("resultDate", ""), row.get("baseline", ""),
+            row.get("profileSource", row.get("profile", "")) if row["kind"] in {"Operation", "Requirement", "Case"} else "",
+            row.get("resolvedFindings", []),
+            row.get("ratingBasis", ""), row.get("scenario", ""), row.get("alternative", ""),
+            row.get("projectionBasis", ""), row.get("retained", ""),
+            row.get("decisionDate", ""), row.get("decisionBaseline", ""),
+            _observed_pairs(row, observations.get(row["id"], set()), plans),
+            _implementation_map(row),
         ])
     _comparison_limits(entries)
     family = "ioc.portal.example" if data.get("example") else "ioc.portal.compare"
-    return [family, 3, data["audience"], data["project"], data["revision"],
-            data["date"], data["count"], entries]
+    return [family, 4, data["audience"], data["project"], data["revision"],
+            data["date"], data["count"], entries, identifiers.VERSION]

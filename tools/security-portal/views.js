@@ -34,7 +34,7 @@ const presets = new Map([
 ]);
 const headings = new Map(Object.entries({
   Asset: "Числа открывают связанные записи без повторов. Модули взяты из карты пункта. Косвенные связи отмечены отдельно.",
-  Risk: "Первая оценка из реестра и условный прогноз после мер. Принятие риска и выполнение мер сверяйте по источнику.",
+  Risk: "Сортировка и оценка риска учитывают первое значение для действующей схемы. Для иных условий, сценариев и прогноза есть отдельные фильтры. Сохранение уровня не означает принятия риска.",
   Requirement: "Решение по пункту, применимость, реализация и результат проверки учитываются отдельно.",
   Rule: "Действующая редакция правила не доказывает его выполнение. Критерий C6 описывает способ проверки.",
   Finding: "Критичность из исходной оценки и назначенный приоритет независимы. В число требований входит контекст связанных рисков.",
@@ -69,6 +69,7 @@ const storageKey = "ioc-portal.views.v1." + edition + ".";
 let list = selection();
 let visible = pageSize;
 let matches = [];
+const displayedPassages = new Map();
 let expanded = false;
 
 function encodeList(state) {
@@ -163,13 +164,20 @@ function selectionAt(query) {
   p.delete("at");
   if (p.has("saved") || p.has("local")) {
     demand(p.size === 1);
-    return decodeList(p.has("saved") ? savedViews.get(p.get("saved"))?.text : volatileViews.get(p.get("local")));
+    if (p.has("saved")) {
+      loadSaved();
+      return decodeList(savedViews.get(p.get("saved"))?.text);
+    }
+    return decodeList(volatileViews.get(p.get("local")));
   }
   const state = decodeList(p.toString());
   demand(!restricted || !(state.q || state.filters.size));
   return state;
 }
 function linkTo(kind, text, patch = {}, style = "") {
+  if (kind === "Evidence" && patch.from?.kind === "Finding" && !patch.columns) {
+    patch = {...patch, columns: [...defaults(kind), "outcome"]};
+  }
   return jump(text, listHref(selection({kind, ...patch})), style);
 }
 function metricSelection(key) {
@@ -251,10 +259,7 @@ function showPins() {
     const link = view ? jump(title, listHref(decodeList(view.text), key)) : element("small", title);
     const remove = action("×", () => {
       if (!persist(key)) return notice("Не удалось удалить представление из хранилища.");
-      savedViews.delete(key);
-      damagedViews.delete(key);
-      if (location.hash.endsWith("saved=" + key)) refreshAddress();
-      showPins();
+      syncSavedViews();
       notice("Представление удалено из этого профиля.");
     }, "icon");
     remove.setAttribute("aria-label", "Удалить представление " + title);
@@ -454,7 +459,7 @@ function renderChips() {
 }
 
 function renderRegistry(state, amount = pageSize) {
-  list = state;
+  frame.selection = list = state;
   const parent = byId("content");
   const title = element("div", "", "bar");
   const skip = action("К найденным записям ↓", () => byId("count").focus(), "plain");
@@ -578,14 +583,23 @@ function candidates(state) {
   if (state.from) return related(state.from, state.kind);
   return state.metric ? metrics.get(state.metric).items : group(state.kind);
 }
-function sortedRows(source, state) {
-  const query = normalize(state.q.trim());
+function sortedRows(source, state, passages = new Map()) {
+  const term = state.q.trim();
+  const exact = term && resolveRecord(term);
+  const query = normalize(term);
   const words = query.split(/\s+/);
-  const items = source.filter(row => words.every(word => searchIndex.get(row).includes(word))
-    && [...state.filters].every(([key, choices]) => choices.some(value => values(row, key).includes(value))));
+  const items = source.filter(row => {
+    const selected = selectedPassages(row, state, words, exact);
+    if (selected) {
+      if (!selected.entries.length && !selected.documentLink) return false;
+      passages.set(row, selected);
+    } else if (term && !matchesRecord(row, state.from, words, exact)) return false;
+    return [...state.filters].every(([key, choices]) => (selected && key === "outcome") ||
+      choices.some(value => values(row, key, state.from).includes(value)));
+  });
   const field = state.sort;
   if (field) {
-    const keys = new Map(items.map(row => [row, columnValue(row, field)]));
+    const keys = new Map(items.map(row => [row, columnValue(row, field, state.from, passages.get(row))]));
     items.sort((a, b) => {
       const first = keys.get(a);
       const second = keys.get(b);
@@ -595,8 +609,7 @@ function sortedRows(source, state) {
         : collator.compare(first, second);
       return (state.descending ? -diff : diff) || collator.compare(a.id, b.id);
     });
-  } else if (query && (lookup(query) || closures.has(query))) {
-    const exact = lookup(query) ?? closures.get(query);
+  } else if (exact) {
     items.sort((a, b) => Number(b === exact) - Number(a === exact));
   } else if (state.metric === "recent") {
     items.sort((a, b) => collator.compare(recentDate(b), recentDate(a)));
@@ -608,21 +621,24 @@ function coverage(row) {
   const clauses = direct(row, "Requirement", ["implementation map"]);
   return {total: clauses.length, count: clauses.filter(c => observations(c).length).length};
 }
-function columnValue(row, key) {
+function columnValue(row, key, origin, passage) {
   if (linkKinds.has(key)) return related(row, linkKinds.get(key)).length;
   switch (key) {
     case "coverage": {
       const data = coverage(row);
       return data.total ? data.count / data.total : null;
     }
-    case "proof": return display(row.resultConfirmation ?? "unknown", "confirmation");
+    case "proof": return display(values(row, "resultConfirmation", origin)[0] ?? "unknown", "confirmation");
     case "version": return row.evidenceAt || row.baseline || "";
     case "controls": return row.treatmentNote;
-    case "checkDate": return row.resultDate;
+    case "checkDate": {
+      const pair = relatedResult(row, origin);
+      return pair ? pair.scoped?.date : row.resultDate;
+    }
     case "method": return direct(row, "Case", ["check method"])[0]?.id;
     case "date": return recentDate(row) || row.date;
     case "kind": return section(row);
-    case "outcome": return display(outcome(row));
+    case "outcome": return display(passage?.value ?? relatedResult(row, origin)?.value ?? outcome(row));
     case "rating": case "projection": case "severity": case "priority":
       return row[key] ? ["Low", "Medium", "High", "Critical", "P3", "P2", "P1", "P0"].indexOf(row[key]) : null;
     case "operation": case "library": case "module": return values(row, key).map(v => fieldLabel(v, key)).join(", ");
@@ -630,6 +646,21 @@ function columnValue(row, key) {
       return values(row, key).map(v => display(v, key)).join(", ");
     default: return row[key];
   }
+}
+
+function riskColumn(row, key) {
+  const box = element("div", "", "column-list");
+  if (key === "rating") {
+    box.append(tag(row.rating));
+    if (row.provisional) box.append(element("small", display(row.ratingBasis)));
+    if (row.alternative) box.append(element("small", "Иные условия · " + display(row.alternative)));
+    if (row.scenario) box.append(element("small", "Будущий сценарий · " + display(row.scenario)));
+  } else {
+    box.append(tag(row.projection));
+    if (row.projectionBasis === "unaccepted") box.append(element("small", display(row.projectionBasis)));
+    if (row.retained) box.append(element("small", "Сохранён · " + display(row.retained)));
+  }
+  return box;
 }
 
 function relatedCount(row, kind) {
@@ -674,7 +705,20 @@ function cellContent(row, key) {
   if (linkKinds.has(key)) return relatedCount(row, linkKinds.get(key));
   switch (key) {
     case "id": return recordLink(row, row.id, "entry");
-    case "title": return recordLink(row, row.title, "row-title");
+    case "title": {
+      const link = recordLink(row, row.title, "row-title");
+      const selected = displayedPassages.get(row);
+      const [proof, finding] = row.kind === "Evidence" ? [row, selected?.finding ?? list.from] : [list.from, row];
+      if (proof?.kind !== "Evidence" || finding?.kind !== "Finding") return link;
+      const {label, subjects, entries} = selected ?? findingRelation(proof, finding);
+      const box = element("div", "", "column-list");
+      const showResult = row === proof && list.columns.includes("outcome") && resultSubject(proof);
+      const reason = showResult ? [] : [label];
+      if (!showResult && !entries.length && resultSubject(proof)) reason.push("Вне проверяемого фрагмента");
+      box.append(link);
+      if (reason.length || subjects.length) box.append(element("small", [...reason, ...subjects].join(" · ")));
+      return box;
+    }
     case "method": return linksFor(direct(row, "Case", ["check method"]), "Нет способа");
     case "module": case "library": case "operation": return listValues(row, key);
     case "coverage": {
@@ -700,32 +744,34 @@ function cellContent(row, key) {
       return details;
     }
     case "proof": {
-      const status = tag(row.resultConfirmation ?? "unknown", "confirmation");
-      if (row.latest?.length !== 1) return status;
-      const link = recordLink(lookup(row.latest[0]), "", "", "evidence");
+      const pair = relatedResult(row, list.from);
+      const proof = pair ? pair.scoped : row.latest?.length === 1 ? lookup(row.latest[0]) : null;
+      const status = tag(proof?.confirmation ?? "unknown", "confirmation");
+      if (!proof) return status;
+      const link = recordLink(proof, "", "", "evidence");
       link.append(status);
       return link;
     }
     case "confirmation": return badge(row);
-    case "outcome":
-      return list.columns.includes("proof") || list.columns.includes("confirmation")
+    case "outcome": {
+      const pair = displayedPassages.get(row) ?? relatedResult(row, list.from);
+      if (pair) return relatedVerdict(pair);
+      return row.kind !== "Case" && !row.caseNotes && (list.columns.includes("proof") || list.columns.includes("confirmation"))
         ? tag(outcome(row)) : resultWithBasis(row);
-    case "rating": {
-      const rating = tag(row.rating);
-      if (row.provisional) rating.append(" · предварительно");
-      return rating;
     }
+    case "rating": case "projection": return riskColumn(row, key);
     case "status": return tag(values(row, key)[0] ?? "not-applicable", key);
-    case "applicability": case "priority": case "implementation": case "severity": case "projection":
+    case "applicability": case "priority": case "implementation": case "severity":
       return tag(row[key], key);
     case "version": return evidenceVersions(row);
-    default: return columnValue(row, key) || element("span", "Нет данных", "muted");
+    default: return columnValue(row, key, list.from) || element("span", "Нет данных", "muted");
   }
 }
 
 function evidenceVersions(row) {
   const box = element("div", "", "column-list");
-  for (const [label, value] of [["Свидетельство", row.evidenceAt], ["База", row.baseline]]) {
+  for (const [label, value] of [["Свидетельство", row.evidenceAt], ["База", row.baseline],
+    ["Решение", row.decisionBaseline]]) {
     if (!value) continue;
     const component = element("code", value.slice(0, 10));
     component.title = value;
@@ -745,7 +791,8 @@ function updateTable(replace = true, amount = pageSize) {
   note.hidden = !context.length;
   note.textContent = context.length ? "Для всего раздела — " + context.join(" / ") : "";
   const source = candidates(list);
-  matches = sortedRows(source, list);
+  displayedPassages.clear();
+  matches = sortedRows(source, list, displayedPassages);
   const results = byId("results");
   results.replaceChildren();
   byId("count").textContent = "Найдено " + matches.length + " из " + source.length +

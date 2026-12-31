@@ -14,7 +14,7 @@ import assurance
 import portal
 
 
-def example(target, *, first_observation=True):
+def example(target, *, first_observation=True, shared_failure=False):
     project = ("2" if target else "1") * 40
     date = "2026-04-02" if target else "2026-04-01"
     source = "docs/example.md"
@@ -60,10 +60,10 @@ def example(target, *, first_observation=True):
     exception["exception"] = dict(approved=True, subject=exception["id"], scope=exception["scope"],
                                   basis="Решение владельца для учебного профиля", gap="implementation",
                                   start="2026-04-01", until="2026-04-02")
-    add("REQ-NA", "Requirement", "Проверка не применяется", "Accepted", applicability="excluded")
+    add("REQ-NA", "Requirement", "Проверка не применяется", "Accepted", applicability="excluded", aliases=["Е-42"])
     add("REQ-MISSING", "Requirement", "Способ проверки не выбран", "Draft")
     finding = add("FIND-DEMO", "Finding", "Демонстрационная находка", "closed" if target else "open",
-                  priority="P2", unresolved=["REQ-GONE"])
+                  priority="P2", unresolved=["REQ-GONE"], aliases=["Straße", "Σ", "ÉTAPE", "Ё-42", "Л-004"])
     if not target:
         finding["proposedPriority"] = "P1"
     add("RISK-ACCEPTED", "Risk", "Принятый риск", "Risk assessment", accepted=True, treatmentRequired=True)
@@ -89,9 +89,11 @@ def example(target, *, first_observation=True):
     for label, stamp in (("A", "2026-03-30"), ("B", "2026-03-31")):
         clause = requirement("REQ-SHARED-" + label, "Пункт общей проверки · " + label,
                              requiredChecks=[shared["id"]])
+        passed = not (shared_failure and label == "A")
         proof = add("RESULT-SHARED-" + label, "Evidence", "Протокол · " + label, "Case review",
-                    outcome="PASS", scope=shared["scope"], checkedCase=shared["id"],
-                    checkedRequirement=clause["id"], date=stamp, evidenceAt=project, evidence="Пройдено")
+                    outcome="PASS" if passed else "FAIL", scope=shared["scope"], checkedCase=shared["id"],
+                    checkedRequirement=clause["id"], date=stamp, evidenceAt=project,
+                    evidence="Пройдено" if passed else "Отказ")
         link(clause, "planned case", shared)
         link(shared, "observation", proof)
         link(proof, "checked clause", clause)

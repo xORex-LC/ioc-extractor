@@ -3,6 +3,8 @@ from datetime import date
 import json
 import re
 
+import identifiers
+
 
 _ENVELOPE = {"version", "audience", "access", "project", "revision", "complete", "count", "records"}
 _TEXT = {"id", "title", "owner", "status", "source", "condition", "profile"}
@@ -154,7 +156,7 @@ def rows(raw: bytes, audience: str, project: str, revision: str, public: list[di
     """
     records = _packet(raw, audience, project, revision)
     known = {item["id"]: item for item in public}
-    names = {name.casefold() for item in public for name in (item["id"], *item.get("aliases", []))}
+    names = identifiers.collect(public)
     local = set()
     owners = set()
     for record in records:
@@ -166,12 +168,10 @@ def rows(raw: bytes, audience: str, project: str, revision: str, public: list[di
         _require(key not in local)
         local.add(key)
         if key != record.get("publicId"):
-            _require(key.casefold() not in names, "Ambiguous primary ID")
-            names.add(key.casefold())
+            identifiers.claim(names, key)
         else:
             _require(key in known, "Missing public owner")
+        _require(len(record["aliases"]) <= 48)
         for name in record["aliases"]:
-            _require(re.fullmatch(r"\w[\w.-]*", name) and name.casefold() not in names,
-                     "Invalid or ambiguous registry name")
-            names.add(name.casefold())
+            identifiers.claim(names, name)
     return [_project(item, audience, known, local) for item in records]

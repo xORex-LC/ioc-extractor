@@ -297,6 +297,8 @@ td.col-module { max-width: 17rem; min-width: 9rem }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12.5rem, 100%), 1fr)); gap: .85rem;
   margin: 0; min-width: 0 }
 dl > div { min-width: 0 }
+#summary > div:has(details.explain) { grid-column: 1 / -1 }
+#summary details.explain { margin-top: 0; max-width: 86ch }
 dt { color: var(--dim); font-size: .875rem; margin-bottom: .18rem }
 dd { margin: 0; white-space: pre-wrap }
 #facts, #proof-meta, #dossier-meta, .versions { grid-template-columns: 1fr }
