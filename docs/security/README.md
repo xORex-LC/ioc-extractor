@@ -3,8 +3,12 @@
 Start with the [engineering convention](../conventions/security-engineering-convention.md)
 ([RU](../conventions/ru/security-engineering-convention.md)). The
 [security policy](../SECURITY-ENGINEERING.md) owns control states and release obligations.
-Use the [offline portal](../../tools/security-portal/README.md) to search by ID,
-inspect the source revision and follow links in both directions.
+
+[Open the public security portal](https://xorex-lc.github.io/ioc-extractor/)
+to search by ID and follow links in both directions. The published snapshot
+uses [project revision 04b701af](https://github.com/xORex-LC/ioc-extractor/commit/04b701af2d4c18afbebcb94c982d757ee35954b3).
+Check the source document for the full set of references. For another revision,
+[build an offline copy](../../tools/security-portal/README.md#build-a-public-copy).
 
 | Record | Purpose | Russian |
 |---|---|---|

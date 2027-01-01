@@ -1,10 +1,12 @@
 # Offline Security Engineering portal
 
-Start on the overview or open a record directly. Follow a link in either
+[Open the public portal](https://xorex-lc.github.io/ioc-extractor/) or
+[build a local copy](#build-a-public-copy). Follow a link in either
 direction and check the original document at the displayed revision. The
 Russian interface preserves source wording and offers the paired document
 where one exists. Use a current browser with JavaScript enabled.
-No site, server, account, analytics or network access is needed to read the page.
+The local copy works without a server, account or network connection.
+Use only public inputs on the hosted site. Keep restricted comparisons offline.
 
 ## Build a public copy
 
@@ -464,7 +466,7 @@ Only the assigned priority enters the queue count. The comparison retains
 the public evidence flag when an owner supplement is added or removed.
 The registry narrative alone cannot substantiate a run.
 A denied, incomplete or stale export stops the build. A successful complete
-zero-count selection is valid.
+zero-count selection is valid and stays in the owner audience through delivery.
 
 The overview uses the latest dated activity per record across both sources.
 It labels the source of the title and shows both titles for a tie. Each
@@ -505,8 +507,8 @@ Each destination must be new, under an existing trusted parent. Only a
 successful command makes the named output usable. Do not combine output trees,
 add files to them or fall back to an older index after an error. Recheck access,
 both revisions, schema and available storage, then rebuild in a fresh directory.
-Nothing here publishes a page, uploads a file, changes the registry or grants
-access.
+The build commands run locally. They do not publish a page, upload a file,
+change the registry or grant access.
 
 The trusted tools and document list belong to the checkout running the
 command. Run from a fresh clone at the named revision for a reproducible
@@ -515,12 +517,76 @@ contain at most 1 MiB. A single batch of source documents or an exporter
 response can contain at most 64 MiB. Review a new format or an unexpectedly
 large input before changing those limits.
 
+## Update the public portal
+
+GitHub Pages serves the root of `gh-pages` over HTTPS. Only a separate delivery
+to that branch updates the site. The initial snapshot uses project commit
+`04b701af2d4c18afbebcb94c982d757ee35954b3`. Its HTML is 7,642,442 bytes with
+SHA-256 `62875f396df6e77d55920565647ecc26d3de3f43f00b4c063968c07b747572cd`.
+Records and the source revision inside the page describe that snapshot.
+Use the source documents to check references missing from the graph.
+
+1. Build from the reviewed public revision in a clean checkout without
+   credentials or access to restricted inputs. Run the [offline checks](#offline-ci-and-browser-checks).
+   Review the source list, records, embedded data and rendered page. Obtain the
+   approved audience, full project commit, byte count and SHA-256 independently
+   of the file being staged. A digest identifies the reviewed bytes. It cannot
+   establish that their contents are safe to disclose.
+2. In a trusted checkout containing the delivery tool, set `BUILD` to the
+   build directory containing only `index.html`. Set `STAGE` to a new directory
+   under a protected existing parent. Use one writer. Supply `PROJECT`, `SIZE`
+   and `DIGEST` from the approval. Stop on any error and leave incomplete
+   directories unused.
+
+   ```bash
+   umask 077
+   python3 -B tools/security-portal/delivery.py public \
+     --source "$BUILD/index.html" --output "$STAGE" \
+     --project "$PROJECT" --size "$SIZE" --sha256 "$DIGEST"
+   ```
+
+3. Use a separate, clean delivery checkout on the reviewed `gh-pages` tip of
+   `https://github.com/xORex-LC/ioc-extractor.git` (repository ID `1275425692`).
+   Copy only the prepared `index.html` and empty `.nojekyll` into its root.
+   Commit those paths with the previous delivery as the sole parent. Inspect
+   `git ls-tree -l HEAD` for exactly those two regular files. Verify
+   `git show HEAD:index.html | sha256sum` against the approved digest.
+4. Verify the single push URL of `origin`, repository ID, audience, permissions,
+   Pages settings and tip again. Stop if any changed. In a fresh Bash process,
+   set `PREVIOUS` and `RELEASE` to the approved full IDs of the previous and
+   new delivery. Run the entire block together. It permits a single direct
+   descendant. The [explicit lease](https://git-scm.com/docs/git-push)
+   also requires the expected remote tip at the update. Never skip the parent
+   check, drop the expected ID or rewrite history.
+
+   ```bash
+   set -euo pipefail
+   export GIT_NO_REPLACE_OBJECTS=1
+   [[ "$PREVIOUS" =~ ^[0-9a-f]{40}$ && "$RELEASE" =~ ^[0-9a-f]{40}$ ]]
+   [[ "$(git rev-parse HEAD)" == "$RELEASE" ]]
+   [[ "$(git rev-list --parents -1 "$RELEASE")" == "$RELEASE $PREVIOUS" ]]
+   ref=refs/heads/gh-pages
+   git -c http.followRedirects=false push --no-follow-tags --recurse-submodules=no \
+     --force-with-lease="$ref:$PREVIOUS" origin "$RELEASE:$ref"
+   ```
+
+5. Confirm that GitHub reports the reviewed commit on the branch and in the
+   successful Pages build. Recheck permissions and Pages settings. Download
+   [the site](https://xorex-lc.github.io/ioc-extractor/) over HTTPS and compare
+   its byte count and digest with the approval. Check a record in the browser.
+
+If a transfer is interrupted, inspect the remote tip, build and served bytes
+before retrying. To restore an earlier approved page, repeat the delivery
+with a new commit. For unintended disclosure, stop delivery and follow the
+[security policy](../../.github/SECURITY.md). Restoring the site cannot recall
+copies already obtained.
+
 ## Offline CI and browser checks
 
 On an isolated public runner with a complete checkout, read-only contents and
 the above dependencies, run the following without credentials or shared caches.
 The [reference check](../workspace/README.md) requires its own Python dependency.
-No deployment or artifact upload is configured.
+These checks do not deploy the site or upload artifacts.
 
 ```bash
 make docs-references-check
