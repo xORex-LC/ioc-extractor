@@ -670,6 +670,134 @@ def follow_all(v, origin, kind):
     expect(get("#results tbody")).to_be_visible()
 
 
+def experiment_search(v):
+    """Keep the original report searchable without crediting its other experiments."""
+    get = v.get
+    copy = "RESULT-SD-SMB-03.residual"
+    intake = "RESULT-SD-DOC-01.residual"
+    retry = ("No partial remained at final inspection", "незавершённых копий не осталось")
+    restart = ("one rename and one download", "одно переименование и одно скачивание")
+    control = ("five artifacts", "пять артефактов")
+    preview = ("Dry run created no business rows", "не появилось бизнес-строк")
+    v.visit("checks")
+    lines = get(".analytics-table tbody tr")
+    for outcome in ("", "OBSERVED", "PASS", "FAIL"):
+        get("#checks-result").select_option(outcome)
+        for phrases, proof, case in ((retry, copy, None), (restart, copy, "SD-SMB-03.B-04"),
+                                     (control, intake, "SD-DOC-01.B-03")):
+            for phrase in phrases:
+                get("#checks-query").fill(phrase)
+                selected = lines.filter(has_text=proof)
+                if case and outcome in ("", "OBSERVED"):
+                    expect(selected).to_have_count(1)
+                    expect(selected).to_contain_text(case)
+                else:
+                    expect(selected).to_have_count(0)
+    v.visit("registry")
+    v.tab("Evidence")
+    for phrase in retry:
+        get("#search").fill(phrase)
+        expect(v.at(copy)).to_be_visible()
+    get("#search").fill("")
+    v.choose("outcome", "OBSERVED")
+    for phrase in retry:
+        get("#search").fill(phrase)
+        expect(v.at(copy)).to_have_count(0)
+    for origin, proof, include, exclude in (
+            ("SD-SMB-03.B-04", copy, restart, retry),
+            ("SD-DOC-01.B-01", intake, preview, control),
+            ("SD-DOC-01.B-03", intake, control, preview),
+            ("SD-DOC-01.5", intake, control, preview)):
+        follow_all(v, origin, "Evidence")
+        for phrase in include:
+            get("#search").fill(phrase)
+            expect(v.at(proof)).to_be_visible()
+        for phrase in exclude:
+            get("#search").fill(phrase)
+            expect(v.at(proof)).to_have_count(0)
+    v.record("SD-SMB-03.6")
+    expect(v.at(copy, "#connections")).to_have_count(1)
+    v.record("SD-SMB-03.7")
+    expect(v.at(copy, "#connections")).to_have_count(0)
+    expect(v.at("RESULT-SMB-PILOT-REVIEW.g06", "#connections")).to_have_count(1)
+
+
+def experiment_filters(v):
+    """Module, operation, subject and text must refer to the same observation."""
+    get = v.get
+    copy = "RESULT-SD-SMB-03.residual"
+    intake = "RESULT-SD-DOC-01.residual"
+    follow_all(v, "SD-SMB-03.B-04", "Evidence")
+    get("#search").fill("adapter-ingest")
+    expect(v.at(copy)).to_be_visible()
+    v.choose("operation", "SD-CSV-01")
+    expect(v.at(copy)).to_have_count(0)
+    v.choose("operation", "SD-SMB-03")
+    expect(v.at(copy)).to_be_visible()
+    follow_all(v, "SD-DOC-01.5", "Evidence")
+    get("#search").fill("five artifacts")
+    v.choose("module", "adapters/adapter-source-process")
+    expect(v.at(intake)).to_have_count(0)
+    v.choose("module", "bootstrap/ioc-app")
+    expect(v.at(intake)).to_be_visible()
+    v.visit("registry")
+    v.tab("Evidence")
+    v.choose("module", "adapters/adapter-source-process")
+    v.choose("operation", "SD-DOC-05")
+    expect(v.at(intake)).to_have_count(0)
+    v.choose("operation", "SD-DOC-01")
+    get("#search").fill("не появилось бизнес-строк")
+    expect(v.at(intake)).to_be_visible()
+    get("#search").fill("пять артефактов")
+    expect(v.at(intake)).to_have_count(0)
+    # This finding is a document link outside all three observations.
+    # It must not bypass the passage filters in either direction.
+    for related in (True, False):
+        if related:
+            follow_all(v, "FIND-DOC-02", "Evidence")
+        else:
+            v.visit("registry")
+            v.tab("Evidence")
+            get("#search").fill("FIND-DOC-02")
+        expect(v.at(intake)).to_be_visible()
+        v.choose("module", "adapters/adapter-source-process")
+        v.choose("operation", "SD-DOC-05")
+        expect(v.at(intake)).to_have_count(0)
+        if related:
+            for phrase in ("five artifacts", "пять артефактов"):
+                get("#search").fill(phrase)
+                expect(v.at(intake)).to_have_count(0)
+
+
+def deviation_scope(v):
+    """Keep the other observed clause outside the deviation in both directions."""
+    get = v.get
+    finding = "FIND-SMB-13"
+    proof = "RESULT-SD-SMB-02.residual"
+    first, affected = "SD-SMB-02.1", "SD-SMB-02.2"
+    follow_all(v, finding, "Evidence")
+    link = v.at(proof).locator("xpath=ancestor::tr")
+    expect(link).to_contain_text(affected)
+    expect(link).not_to_contain_text(first)
+    get("#search").fill(first)
+    expect(v.at(proof)).to_have_count(0)
+    get("#search").fill(affected)
+    expect(v.at(proof)).to_be_visible()
+    for clause in (first, affected):
+        follow_all(v, clause, "Evidence")
+        expect(v.at(proof)).to_be_visible()
+        get("#search").fill(finding)
+        expect(v.at(proof)).to_have_count(int(clause == affected))
+    v.visit("registry")
+    v.tab("Evidence")
+    get("#search").fill(finding)
+    v.choose("module", "core/ioc-application-tck")
+    expect(v.at(proof)).to_have_count(0)
+    v.choose("module", "core/ioc-application-tck", False)
+    v.choose("module", "adapters/adapter-ingest")
+    expect(v.at(proof)).to_be_visible()
+
+
 def finding_links(v):
     """A finding can be the subject of verification, a deviation or just a reference."""
     get = v.get
@@ -987,7 +1115,7 @@ def reports(v):
             ("SD-SMB-01.B-06", "SD-SMB-01.6", "RESULT-SMB-PILOT-REVIEW.g06"),
             ("SD-SMB-03.B-05", "SD-SMB-03.5", "RESULT-SMB-PILOT-REVIEW.g06"),
             ("SD-SMB-03.B-05", "SD-SMB-03.7", "RESULT-SMB-PILOT-REVIEW.g06"),
-            ("SD-SMB-03.B-04", "SD-SMB-03.7", "RESULT-SD-SMB-03.residual"),
+            ("SD-SMB-03.B-04", "SD-SMB-03.6", "RESULT-SD-SMB-03.residual"),
             ("SD-OPS-01.B-02", "SD-OPS-01.2", "RESULT-SERVICE-REVIEW.ops-01"),
             ("SD-SMB-02.B-03", "SD-SMB-02.2", "Отклонение · FIND-SMB-13"),
             ("SD-OPS-05.B-03", "SD-OPS-05.3", "RESULT-SD-OPS-05.g08")):
@@ -1026,7 +1154,7 @@ def reports(v):
     expect(get("#summary")).to_contain_text("Нет данных о запуске")
     page.keyboard.press("Escape")
     for case, clause in (("SD-SMB-01.B-06", "SD-SMB-01.7"), ("SD-SMB-03.B-05", "SD-SMB-03.4"),
-                         ("SD-SMB-02.B-03", "SD-SMB-02.3"),
+                         ("SD-SMB-03.B-04", "SD-SMB-03.7"), ("SD-SMB-02.B-03", "SD-SMB-02.3"),
                          ("SD-DOC-01.B-01", "SD-DOC-01.1"), ("SD-OPS-03.B-02", "SD-OPS-03.2"),
                          ("SD-BUILD-02.C-01", "SD-BUILD-02.3"), ("SD-OUT-02.B-02", "SD-OUT-02.2")):
         expect(matrix.filter(has_text=case).filter(has_text=clause).first).to_contain_text("Нет наблюдения")
@@ -2257,7 +2385,8 @@ def main():
             for width in (1440, 360):
                 visit = Visit(browser, args.index, width, args.audience, args.screenshots)
                 for check in (dashboard, search_and_filters, save_and_restore, sources_and_history,
-                              scoped_search, context_links, finding_links, document_findings, reports,
+                              scoped_search, experiment_search, experiment_filters, context_links,
+                              deviation_scope, finding_links, document_findings, reports,
                               risk_assessments, compare_pages, deleted_selections, focus_origin, storage, appearance):
                     print(f"{width} {check.__name__}", flush=True)
                     check(visit)

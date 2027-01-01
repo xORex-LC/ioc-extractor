@@ -50,6 +50,25 @@ _COPY_RECOVERY = (
      Span("Полная копия опубликована до", stop="В имитации SMB",
           require=("ID и номер поставки", "SHA-256", "одно событие закрепления"))))
 
+# S3 records one transfer on restart. The two-attempt trial in the next
+# row says nothing about cleanup on restart, even at final inspection.
+_PUBLISHED_COPY = (
+    Span("Complete file published before either CLAIMED or SNAPSHOT_PINNED |",
+         require=("On both paths recovery retained the ID and sequence, pinned the expected size and SHA-256",
+                  "and emitted one pin event across all passes.", "performed one rename and one download.")),
+    Span("Полная копия опубликована до перехода в CLAIMED либо до SNAPSHOT_PINNED |",
+         require=("На обоих путях при восстановлении сохранились ID и номер поставки, закреплены ожидаемый размер",
+                  "и SHA-256. За все проходы поступило одно событие закрепления.",
+                  "было одно переименование и одно скачивание.")))
+
+_DRY_RUN = (
+    Span("Dry run created no business rows, receipts or registrations.",
+         start="The packaged CLI", stop="The uninterrupted control",
+         require=("read synthetic HTML in isolated directories with fixed 12-hour validity and ordered registration.",)),
+    Span("При `--dry-run` не появилось бизнес-строк, квитанций и регистраций.",
+         start="В изолированных каталогах", stop="Контрольный запуск",
+         require=("на синтетическом HTML с регистрацией порядка и сроком действия 12 часов.",)))
+
 _TRANSFER = (
     Span("Interruptions after atomic transfer", stop="With a 64-byte trial limit",
          require=("after copying but before pinning", "one delivery ID", "registration order")),
@@ -167,21 +186,23 @@ EPISODES = {
     ("SD-SMB-03", "residual"): (
         Passage("CSV-01.B-01", (1,), *_COPY_RECOVERY),
         Passage("SMB-02.B-04", (1,), *_COPY_RECOVERY),
-        Passage("SMB-03.B-04", (6, 7),
-                ("Complete file published before", "No partial remained at final inspection"),
-                ("Полная копия опубликована до", "незавершённых копий не осталось")),),
+        Passage("SMB-03.B-04", (6,), *_PUBLISHED_COPY)),
     ("SD-DOC-01", "residual"): (
-        Passage("DOC-01.B-01", (4,), "Dry run created no business rows", "не появилось бизнес-строк"),
+        Passage("DOC-01.B-01", (4,), *_DRY_RUN),
         Passage("DOC-01.B-03", (5,),
-                (Span("The uninterrupted control", start="The uninterrupted control",
-                      require=("returned 0", "five artifacts")),
-                 "three of five entries", "with a new ID and rank 2"),
-                (Span("Контрольный запуск", start="Контрольный запуск",
-                      require=("пять артефактов", "код 0")),
-                 "три записи из пяти", "с новым ID и рангом 2")),
-        Passage("DOC-05.B-03", (2,),
-                Span("Dry run created no business rows", start="The packaged CLI", stop="The uninterrupted control"),
-                Span("не появилось бизнес-строк", start="В изолированных каталогах", stop="Контрольный запуск"))),
+                (Span("The uninterrupted control returned 0 and completed five artifacts.",
+                      start="The uninterrupted control"),
+                 Span("A handled write failure before hashes returned 1.",
+                      require=("SQLite retained three artifact commits", "three of five entries in a `STAGING` receipt")),
+                 Span("again on identical bytes returned 0 with a new ID and rank 2.",
+                      require=("The old receipt stayed incomplete.", "The new one covered all five artifacts."))),
+                (Span("Контрольный запуск завершил пять артефактов и вернул код 0.",
+                      start="Контрольный запуск"),
+                 Span("При обработанной ошибке записи перед hashes команда вернула 1.",
+                      require=("В SQLite остались три зафиксированных артефакта", "три записи из пяти в квитанции `STAGING`")),
+                 Span("на тех же байтах вернул 0 с новым ID и рангом 2.",
+                      require=("Прежняя квитанция осталась неполной.", "Новая охватила пять артефактов.")))),
+        Passage("DOC-05.B-03", (2,), *_DRY_RUN)),
     ("SD-DOC-02", "residual"): (
         Passage("DOC-02.B-01", (1,), *_HELD_VERSION),
         Passage("STATE-02.B-02", (2,), *_HELD_VERSION),

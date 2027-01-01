@@ -361,14 +361,19 @@ function caseResult(check, clause, evidence) {
 }
 // Split grouped evidence for display and filtering only. Preserve the single
 // source ID, with a separate line for a verdict scoped to a clause alone.
-function checkEntries(item) {
+function checkEntries(item, {requirement, finding} = {}) {
   const cases = direct(item, "Case", ["observation"]);
   const entries = [];
   if (item.caseNotes) {
     for (const check of cases) {
-      if (!item.caseNotes[check.id]) continue;
-      entries.push({item, cases: [check], clauses: observedSubjects(item, check),
-        value: "OBSERVED", partial: true});
+      const note = item.caseNotes[check.id];
+      if (!note) continue;
+      // One observation can cover several clauses while a recorded
+      // deviation concerns just one. Scope it before deriving rules,
+      // modules and the subjects shown on either side of the link.
+      const clauses = finding && note.deviationClause && partialFindings(note).includes(finding)
+        ? [lookup(note.deviationClause)] : observedSubjects(item, check);
+      entries.push({item, cases: [check], clauses, value: "OBSERVED", partial: true});
     }
   }
   if (!item.caseNotes || item.outcome) {
@@ -381,6 +386,11 @@ function checkEntries(item) {
     entry.rules = item.checkedRule && !entry.partial ? [lookup(item.checkedRule)] :
       unique(entry.clauses.flatMap(clause => direct(clause, "Rule", ["basis"])));
     entry.findings = findingGroups(entry);
+    // A case can have a wider plan than the clauses exercised here.
+    // Attribute modules only through those clauses, never the full plan.
+    const basis = requirement ? entry.clauses.filter(row => row === requirement) : entry.clauses;
+    entry.module = unique(basis.flatMap(row => subjectModules.get(row)));
+    entry.operation = unique([...entry.cases, ...basis].flatMap(row => row.operations ?? []));
   }
   return entries;
 }
@@ -412,7 +422,7 @@ function passageTerms(entry) {
   const terms = note ? [note.en, note.ru, note.assessmentEn, note.assessmentRu, note.reference] :
     [item.scope, item.verdictText?.en, item.verdictText?.ru];
   const subject = item.title.split(" · ").slice(1).filter(part => !part.includes("FIND-")).join(" · ");
-  return [item.id, item.date, item.baseline, subject, ...terms,
+  return [item.id, item.date, item.baseline, subject, ...terms, ...entry.module, ...entry.operation,
     ...[...cases, ...clauses, ...rules, ...findings].map(row => row.id)];
 }
 // Resolve a full subject ID through its actual links. For example OPS-1
@@ -435,8 +445,8 @@ function passageMatch(entry, words, exact, label) {
 }
 // A finding can be mentioned in one passage and absent from the verdict.
 // Use the very same entries as the checks table, including on the way back.
-function findingRelation(proof, finding) {
-  const entries = checkEntries(proof).filter(entry =>
+function findingRelation(proof, finding, requirement) {
+  const entries = checkEntries(proof, {requirement, finding}).filter(entry =>
     Object.values(entry.findings).some(group => group.includes(finding)));
   const directCheck = direct(proof, "Finding", ["verification result"]).includes(finding);
   const primary = entries.some(entry => entry.findings.primary.includes(finding));
@@ -459,21 +469,26 @@ function selectedPassages(row, state, words, exact) {
   const origin = state.from;
   const outcomes = state.filters.get("outcome");
   const finding = origin?.kind === "Finding" ? origin : exact?.kind === "Finding" ? exact : null;
-  const subject = ["Case", "Requirement", "Rule"].includes(exact?.kind);
-  if (!outcomes && !finding && !subject) return null;
+  const isSubject = item => ["Case", "Requirement", "Rule"].includes(item?.kind);
+  const subject = isSubject(exact);
+  // A related list already has a subject, even when the user enters
+  // ordinary words and leaves the outcome filter empty.
+  const relatedSearch = isSubject(origin) && words.some(Boolean);
+  const fields = row.caseNotes ? ["module", "operation"].filter(key => state.filters.has(key)) : [];
+  if (!outcomes && !finding && !subject && !relatedSearch && !fields.length) return null;
   if (finding && !direct(row, "Finding").includes(finding)) return {entries: []};
-  const relation = finding && findingRelation(row, finding);
-  // The unfiltered evidence registry also includes whole-document links.
-  // Empty entries are meaningful here only. A verdict filter or a second
-  // subject still needs a single passage meeting all conditions.
-  if (!outcomes && finding && finding === exact &&
-      !["Case", "Requirement", "Rule"].includes(origin?.kind)) {
-    return {...relation, finding, documentLink: true};
+  const requirement = [origin, exact].find(item => item?.kind === "Requirement");
+  const relation = finding && findingRelation(row, finding, requirement);
+  // Whole-document mentions are navigable in either direction. A subject
+  // or observation filter always requires a passage satisfying it.
+  if (relation && !outcomes && !fields.length && !subject && !isSubject(origin)) {
+    if (finding === exact) return {...relation, finding, documentLink: true};
+    if (!relation.entries.length && exact?.kind !== "Finding") return null;
   }
-  if (relation && !relation.entries.length && !outcomes && !subject && exact?.kind !== "Finding") return null;
-  const entries = relation?.entries ?? checkEntries(row);
+  const entries = relation?.entries ?? checkEntries(row, {requirement});
   const selected = entries.filter(entry => {
     if (outcomes && !outcomes.includes(entry.value)) return false;
+    if (fields.some(key => !state.filters.get(key).some(value => entry[key].includes(value)))) return false;
     if (origin?.kind === "Case" && !entry.cases.includes(origin)) return false;
     if (origin?.kind === "Requirement" && !entry.clauses.includes(origin)) return false;
     if (origin?.kind === "Rule" && !entry.rules.includes(origin)) return false;
@@ -633,8 +648,11 @@ const fieldLabels = new Map(Object.entries({
   stride: "Категория STRIDE", outcome: "Итог проверки",
   resultConfirmation: "Актуальность результата", gap: "Тип пробела"
 }));
-function values(row, field, origin) {
+function values(row, field, origin, passage) {
   if (field === "status" && ["Objective", "Asset", "Module", "Boundary", "Overview", "Risk", "Threat"].includes(row.kind)) return [];
+  if (row.caseNotes && passage?.entries.length && ["module", "operation"].includes(field)) {
+    return unique(passage.entries.flatMap(entry => entry[field]));
+  }
   const many = {module: subjectModules.get(row), library: row.libraries, operation: row.operations,
     gap: [...gaps.get(row).keys()], confirmation: [row.confirmation, row.dossier?.confirmation]};
   if (field === "outcome") {

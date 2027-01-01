@@ -595,7 +595,7 @@ function sortedRows(source, state, passages = new Map()) {
       passages.set(row, selected);
     } else if (term && !matchesRecord(row, state.from, words, exact)) return false;
     return [...state.filters].every(([key, choices]) => (selected && key === "outcome") ||
-      choices.some(value => values(row, key, state.from).includes(value)));
+      choices.some(value => values(row, key, state.from, selected).includes(value)));
   });
   const field = state.sort;
   if (field) {
@@ -641,7 +641,8 @@ function columnValue(row, key, origin, passage) {
     case "outcome": return display(passage?.value ?? relatedResult(row, origin)?.value ?? outcome(row));
     case "rating": case "projection": case "severity": case "priority":
       return row[key] ? ["Low", "Medium", "High", "Critical", "P3", "P2", "P1", "P0"].indexOf(row[key]) : null;
-    case "operation": case "library": case "module": return values(row, key).map(v => fieldLabel(v, key)).join(", ");
+    case "operation": case "library": case "module":
+      return values(row, key, origin, passage).map(v => fieldLabel(v, key)).join(", ");
     case "status": case "applicability": case "implementation": case "confirmation":
       return values(row, key).map(v => display(v, key)).join(", ");
     default: return row[key];
@@ -670,8 +671,8 @@ function relatedCount(row, kind) {
   link.setAttribute("aria-label", row.id + " · " + kinds.get(kind) + " · " + size);
   return link;
 }
-function listValues(row, key) {
-  const all = values(row, key);
+function listValues(row, key, passage) {
+  const all = values(row, key, list.from, passage);
   if (!all.length) return element("span", "Нет данных", "muted");
   const content = element("div", "", "column-list");
   const context = new Set();
@@ -720,7 +721,7 @@ function cellContent(row, key) {
       return box;
     }
     case "method": return linksFor(direct(row, "Case", ["check method"]), "Нет способа");
-    case "module": case "library": case "operation": return listValues(row, key);
+    case "module": case "library": case "operation": return listValues(row, key, displayedPassages.get(row));
     case "coverage": {
       const {count, total} = coverage(row);
       if (!total) return element("span", "Нет пунктов", "muted");

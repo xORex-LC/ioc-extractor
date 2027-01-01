@@ -154,7 +154,13 @@ def excerpt(text, selector: Selector, subject):
     for part in text.partition("\n")[2].strip().split("\n\n"):
         part = re.sub(r'^<a id="[\w-]+"></a>\n', "", part)
         if part.startswith("|"):
-            fragments.extend(part.splitlines())
+            # A lost line break can silently append a different experiment
+            # to the selected row. Compare every row with its own header.
+            rows = part.splitlines()
+            widths = {len(re.findall(r"(?<!\\)\|", line)) for line in rows}
+            if len(widths) != 1 or any(not (line.startswith("|") and line.endswith("|")) for line in rows):
+                raise ValueError(f"Unclear observation table for {subject}")
+            fragments.extend(rows)
         elif part.startswith("- "):
             fragments.extend(re.split(r"\n(?=- )", part))
         else:

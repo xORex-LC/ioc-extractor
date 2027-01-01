@@ -414,13 +414,50 @@ class ReviewNotes(unittest.TestCase):
                 for term in terms:
                     self.assertIn(term, part["en"])
 
-    def test_limit_partial_results_to_the_exercised_control(self):
+    def test_restarting_with_a_published_copy_is_distinct_from_retrying_a_download(self):
         recovery, = self.episodes("SMB-03.B-04").values()
+        self.assertEqual("RESULT-SD-SMB-03.residual", recovery["id"])
         note = recovery["caseNotes"]["SD-SMB-03.B-04"]
-        self.assertEqual(note["clauses"], ["SD-SMB-03.6", "SD-SMB-03.7"])
-        self.assertIn("one pin event", note["en"])
-        self.assertIn("No partial remained at final inspection", note["en"])
-        self.assertIn("пиковое занятие диска не измерялись", note["ru"])
+        self.assertEqual(["SD-SMB-03.6"], note["clauses"])
+        self.assertEqual({"SD-CSV-01.1", "SD-SMB-02.1", "SD-SMB-03.6"},
+                         {e["target"] for e in recovery["links"] if e["kind"] == "observed clause"})
+        for language, path, start, retry in (
+                ("en", "source", "| Complete file published before", "No partial remained at final inspection"),
+                ("ru", "translation", "| Полная копия опубликована до", "незавершённых копий не осталось")):
+            text = self.docs[recovery[path]]
+            published, = [line for line in text.splitlines() if line.startswith(start)]
+            self.assertEqual(published, note[language])
+            self.assertIn(retry, text)
+            for entry in recovery["caseNotes"].values():
+                self.assertNotIn(retry, entry[language])
+        self.assertNotIn("outcome", recovery)
+        pilot, = self.episodes("SMB-03.B-05").values()
+        self.assertEqual("RESULT-SMB-PILOT-REVIEW.g06", pilot["id"])
+        self.assertIn("SD-SMB-03.7", pilot["caseNotes"]["SD-SMB-03.B-05"]["clauses"])
+
+    def test_changed_recovery_conditions_or_effects_require_review_in_either_edition(self):
+        for language, before, after in (
+                ("", "On both paths recovery", "On just one path recovery"),
+                ("ru/", "На обоих путях при восстановлении", "Только на одном пути при восстановлении"),
+                ("", "before either CLAIMED", "after either CLAIMED"),
+                ("ru/", "до перехода в CLAIMED", "после перехода в CLAIMED"),
+                ("", "recovery retained the ID", "recovery lost the ID"),
+                ("ru/", "сохранились ID и номер", "не сохранились ID и номер"),
+                ("", "pinned the expected size", "did not verify the expected size"),
+                ("ru/", "закреплены ожидаемый размер", "не закреплены ожидаемый размер"),
+                ("", "emitted one pin event", "emitted two pin events"),
+                ("ru/", "одно событие закрепления", "два события закрепления"),
+                ("", "one rename and one download.", "one rename and two downloads."),
+                ("ru/", "и одно скачивание.", "и два скачивания."),
+                ("", "download. |\n| Transient SMB failure", "download. | Transient SMB failure")):
+            path = catalog.SEC + language + "verification/smb-import-copy-review.md"
+            with self.subTest(path=path, change=after):
+                self.assertEqual(1, self.docs[path].count(before))
+                changed = self.docs[path].replace(before, after)
+                with self.assertRaises(ValueError):
+                    catalog.rows({**self.docs, path: changed})
+
+    def test_limit_partial_results_to_the_exercised_control(self):
         indexed, = self.episodes("OPS-01.B-02").values()
         note = indexed["caseNotes"]["SD-OPS-01.B-02"]
         self.assertIn("indexed bean source rejection", note["en"])

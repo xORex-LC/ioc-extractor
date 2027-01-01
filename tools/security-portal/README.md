@@ -163,6 +163,13 @@ links to that goal without acquiring a lifecycle status from it.
   release. The interrupted document request was waiting for a session.
   Cancellation of an active CSV writer, crash recovery and a later daemon
   commit remain unverified in this experiment.
+  The [copy recovery report](../../docs/security/verification/smb-import-copy-review.md#residual)
+  distinguishes a restart with an already published copy from a transient
+  transfer failure. The first preserved the delivery identity and pinned
+  the expected size and digest once (`SD-SMB-03.B-04`, clause `.6`).
+  The second left no partial at final inspection after a retry. It gives
+  no evidence of cleanup on restart. Clause `.7` retains its separate
+  observation from the shared volume experiment (`SD-SMB-03.B-05`).
 - The [review reader](review_notes.py) matches paragraphs, table rows or
   list items in both languages. The [data path](data_reviews.py) and
   [service and build](service_reviews.py) indexes locate passages in their
@@ -184,7 +191,18 @@ links to that goal without acquiring a lifecycle status from it.
 - The results list splits shared evidence by case. A paragraph can describe
   several experiments. In that case the reader selects the relevant sentences
   or spans in each language. An ellipsis in brackets marks skipped material.
+  Observation tables must keep the header's column count on every row.
+  A merged row or a missing condition in a required passage stops the build.
   Search within results uses the passages for that row in both languages.
+  When following a case, clause or rule to related evidence, a free-text
+  query stays within the linked observations even with no outcome filter.
+  For a shared record, the module, operation, text and outcome filters must
+  match one observation. Its modules come from the clauses it exercised.
+  A case with no observed clause can identify the operation alone.
+  For instance, in the [CLI experiment](../../docs/security/verification/document-intake-review.md#residual)
+  the five completed artifacts belong to the uninterrupted control for
+  `SD-DOC-01.B-03`. Both `SD-DOC-01.B-01` and `SD-DOC-05.B-03` cite
+  the dry run in the same paragraph.
   Search for `Dry run and reconciliation` to find the binding failure
   in [OUT-03](../../docs/security/verification/out-03-review.md#binding).
   The separate cleanup observation uses its own excerpt. Totals for a
@@ -212,7 +230,8 @@ links to that goal without acquiring a lifecycle status from it.
   [expiry note](../../docs/security/verification/csv-04-review.md#expiry)
   mentions `OPS-10`. It belongs to the evidence registry under either
   name of the finding. It contributes no observation of that finding to
-  the results table and cannot satisfy an outcome filter.
+  the results table and cannot satisfy an observation filter for a
+  module, operation or outcome.
   One record can match both a clause
   verdict and a partial case observation. It still occupies one row in the
   related list. A text query and a result filter must match the same
@@ -237,7 +256,9 @@ links to that goal without acquiring a lifecycle status from it.
   original without adding another execution for that reference.
   Similarly the [copy recovery check](../../docs/security/verification/smb-import-copy-review.md#residual)
   refers to the ownership hold in `SD-SMB-02.B-03`. Its deviation belongs
-  to `SD-SMB-02.2`.
+  to `SD-SMB-02.2`. Follow `FIND-SMB-13` to see only that clause
+  and its modules. The observation for `SD-SMB-02.1` remains available
+  separately from the finding.
 - A missing or ambiguous locator, a lost or unclassified numbered section
   or a reference outside the plan stops generation. This check also covers
   simultaneous heading changes in both editions. A new prose observation

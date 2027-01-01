@@ -425,7 +425,7 @@ function renderChecks() {
     result.label.hidden = reviews;
     const source = plan ? group("Case").flatMap(plannedEntries) :
       group("Evidence").filter(row => Boolean(row.outcome || row.status === "Case review") !== reviews)
-        .flatMap(checkEntries);
+        .flatMap(item => checkEntries(item));
     const needle = normalize(query.value.trim());
     const exact = resolveRecord(query.value.trim());
     const filtered = source.filter(entry => {

@@ -121,7 +121,7 @@ class ReviewScopes(unittest.TestCase):
         observed = self.note("SMB-02.residual", "SMB-02.B-03", 1, 2)
         self.assertEqual(["FIND-SMB-13"], observed["deviations"])
         self.assertEqual("SD-SMB-02.2", observed["deviationClause"])
-        self.assertNotIn("deviations", self.note("SMB-03.residual", "SMB-03.B-04", 6, 7))
+        self.assertNotIn("deviations", self.note("SMB-03.residual", "SMB-03.B-04", 6))
 
     def test_mixed_csv_cohorts_have_one_set_of_totals_and_distinct_input_fragments(self):
         record = self.rows["RESULT-SD-CSV-02.local"]
@@ -186,14 +186,38 @@ class ReviewScopes(unittest.TestCase):
         self.assertNotIn("six tables", health["en"])
         self.assertIn("218 observations", self.context("OPS-05.C-01", "ops-10-verification", "fixture")["en"])
 
+    def test_cli_observations_require_the_same_mode_and_effect_in_both_languages(self):
+        for language, token, replacement in (
+                ("", "fixed 12-hour validity", "fixed 24-hour validity"),
+                ("ru/", "с регистрацией порядка и сроком", "без регистрации порядка и со сроком"),
+                ("", "Dry run created no", "Ordinary run created no"),
+                ("ru/", "При `--dry-run` не появилось", "Без `--dry-run` не появилось"),
+                ("", "control returned 0", "control returned 1"),
+                ("ru/", "пять артефактов и вернул код 0", "пять артефактов и вернул код 1"),
+                ("", "before hashes returned 1", "before hashes returned 0"),
+                ("ru/", "перед hashes команда вернула 1", "перед hashes команда вернула 0"),
+                ("", "identical bytes returned 0", "identical bytes returned 1"),
+                ("ru/", "на тех же байтах вернул 0", "на тех же байтах вернул 1")):
+            path = catalog.SEC + language + "verification/document-intake-review.md"
+            with self.subTest(path=path, change=replacement):
+                self.assertEqual(1, self.docs[path].count(token))
+                changed = self.docs[path].replace(token, replacement)
+                with self.assertRaises(ValueError):
+                    catalog.rows({**self.docs, path: changed})
+
     def test_control_failure_and_recovery_follow_their_own_input(self):
-        preview = self.note("DOC-01.residual", "DOC-05.B-03", 2)
-        self.assertIn("Dry run created no business rows", preview["en"])
-        self.assertNotIn("completed five artifacts", preview["en"])
+        for case, clause in (("DOC-01.B-01", 4), ("DOC-05.B-03", 2)):
+            preview = self.note("DOC-01.residual", case, clause)
+            self.assertIn("Dry run created no business rows", preview["en"])
+            self.assertIn("не появилось бизнес-строк", preview["ru"])
+            self.assertNotIn("five artifacts", preview["en"])
+            self.assertNotIn("пять артефактов", preview["ru"])
         commit = self.note("DOC-01.residual", "DOC-01.B-03", 5)
         for token in ("completed five artifacts", "three of five", "rank 2"):
             self.assertIn(token, commit["en"])
+        self.assertIn("пять артефактов", commit["ru"])
         self.assertNotIn("Dry run created", commit["en"])
+        self.assertNotIn("не появилось бизнес-строк", commit["ru"])
         for case in ("DOC-02.B-01", "STATE-02.B-02"):
             race = self.note("DOC-02.residual", case, 1 if case.startswith("DOC") else 2)
             self.assertIn("version 10", race["en"])
